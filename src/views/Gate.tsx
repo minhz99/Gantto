@@ -14,10 +14,10 @@ export function Gate() {
   const { phase, user, db, unsaved } = useStore();
   const [started, setStarted] = useState(false);
   if (!REMOTE) return <App />;
-  if (CLOUD && !CLOUD.url) return <Panel title="Chưa nối với Supabase"><p>Bản này được dựng khi chưa có địa chỉ và khoá công khai trong supabase/project.json.</p></Panel>;
+  if (CLOUD && !CLOUD.url) return <Panel title="Chưa nối với Supabase" />;
   if (phase === 'loading') return <Panel title="Đang mở..." />;
   if (phase === 'unreachable') return <Panel title="Không kết nối được máy chủ" />;
-  if (phase === 'setup-elsewhere') return <Panel title="Phần mềm chưa có tài khoản"><p>Hãy mở phần mềm ngay trên máy đang chạy nó để tạo tài khoản quản trị đầu tiên.</p></Panel>;
+  if (phase === 'setup-elsewhere') return <Panel title="Phần mềm chưa có tài khoản" />;
   if (phase === 'setup') return <Setup />;
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
   if (user.mustChange) return (
