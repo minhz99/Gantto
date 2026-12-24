@@ -16,3 +16,6 @@
 .toast button { background: none; color: inherit; border-color: currentColor; min-height: 34px; padding: 3px 10px; flex: none }
 .locked { border: 0; padding: 0; margin: 0; display: block }
 .locked :disabled { opacity: 1; cursor: default }
+.names { max-height: 300px }
+.names td { padding: 6px 10px }
+.names small { display: block }
