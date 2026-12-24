@@ -16,18 +16,18 @@ export function Board({ rows, person, filtered, open }: {
   const active = rows.filter(r => r.stage !== 'xong');
   const people = db.people.filter(p => (person ? p.id === person : p.dept === 'KT' && p.active)).map(p => {
     const leads = (r: Row) => r.tech === p.id || r.sales === p.id;
-    const mine = active.filter(r => leads(r) || joined.has(p.id + '|' + r.id)).map(r => ({ ...r, lead: leads(r) }));
+    const mine = active.filter(r => leads(r) || r.helpers.includes(p.id) || joined.has(p.id + '|' + r.id)).map(r => ({ ...r, lead: leads(r), helps: r.helpers.includes(p.id) }));
     return { ...p, mine, n: L.openCount(db, p.id) };
   }).filter(p => p.mine.length || !filtered);
   const orphans = person ? [] : active.filter(r => !r.tech);
-  const card = (r: Row & { lead: boolean }) => (
+  const card = (r: Row & { lead: boolean; helps?: boolean }) => (
     <button type="button" key={r.id} className={'card' + (r.next?.state === 'late' ? ' late' : '') + (r.lead ? '' : ' join')} onClick={() => open(r.id)}>
       <b>{r.company}</b>
       {r.next && <span>{r.next.name}{r.next.plan && <em>{leftText(r.next.plan, now)}</em>}</span>}
-      {!r.lead && <small>Tham gia</small>}
+      {!r.lead && <small>{r.helps ? 'Hỗ trợ' : 'Tham gia'}</small>}
     </button>
   );
-  const line = (key: string, title: string, sub: ReactNode, mine: (Row & { lead: boolean })[]) => {
+  const line = (key: string, title: string, sub: ReactNode, mine: (Row & { lead: boolean; helps?: boolean })[]) => {
     const paused = mine.filter(r => r.stage === 'tamdung');
     return (
       <div className="brow" key={key}>

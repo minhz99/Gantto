@@ -18,7 +18,12 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     if (el && !el.open) el.showModal();
   }, []);
   return (
-    <dialog ref={ref} aria-labelledby={id} onCancel={e => { e.preventDefault(); onClose(); }}>
+    <dialog ref={ref} aria-labelledby={id} onClose={onClose} onCancel={e => {
+      e.preventDefault();
+      // Esc đóng danh sách đang thả xuống trước, rồi mới tới hộp thoại.
+      const list = ref.current?.querySelector<HTMLElement>('.pick-open[aria-expanded=true]');
+      if (list) { list.click(); list.focus(); } else onClose();
+    }}>
       <header>
         <h2 id={id}>{title}</h2>
         <button type="button" className="ghost" onClick={onClose}>Đóng</button>

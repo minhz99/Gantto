@@ -10,7 +10,7 @@ import type { Db } from '../src/types';
 import { createApp, SERVER_META } from './app';
 import { Database } from './database';
 
-const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [] };
+const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [] };
 const seed = makeSeed('2026-12-24');
 let dir: string, db: Database, app: ReturnType<typeof createApp>, port: number;
 
@@ -95,14 +95,14 @@ test('dữ liệu ghi xuống đĩa và còn nguyên khi mở lại', async () =
   copy.close();
 });
 
-test('dữ liệu lưu trước khi có quyền xem vẫn mở và sửa được', async () => {
+test('dữ liệu lưu trước khi có quyền xem và thông tin khách hàng mới vẫn mở và sửa được', async () => {
   const cookie = await setup();
   await send(diff(EMPTY, seed), cookie);
-  db.sql.exec("UPDATE records SET json = json_remove(json, '$.shared', '$.viewers') WHERE tbl = 'projects'");
+  db.sql.exec("UPDATE records SET json = json_remove(json, '$.shared', '$.viewers', '$.helpers', '$.phone', '$.auditYear', '$.auditBy', '$.firstAudit', '$.copies') WHERE tbl = 'projects'");
   const file = path.join(dir, 'cu.db');
   db.backup(file);
   const old = new Database(file);
-  assert.deepEqual(old.data, seed);
+  assert.deepEqual(old.data, { ...seed, projects: seed.projects.map(p => ({ ...p, helpers: [], auditYear: '', firstAudit: false, copies: 0 })) });
   old.close();
 });
 

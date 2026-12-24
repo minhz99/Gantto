@@ -1,0 +1,35 @@
+import { useState, type FormEvent } from 'react';
+import { newId, update, useStore } from '../store';
+import type { Group } from '../types';
+import { Field, Modal } from '../ui';
+import { PeoplePicker } from './PeoplePicker';
+
+/** Đặt sẵn các nhóm người. `picked` là những người đang chọn, để lưu nhanh thành nhóm mới. */
+export function GroupsForm({ picked, onClose }: { picked: string[]; onClose: () => void }) {
+  const { db } = useStore();
+  const blank = (members: string[]): Group => ({ id: newId('g'), name: '', members });
+  const [list, setList] = useState<Group[]>(() => (picked.length || !db.groups.length ? [...db.groups, blank(picked)] : db.groups));
+  const set = (id: string, v: Partial<Group>) => setList(list.map(g => (g.id === id ? { ...g, ...v } : g)));
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    update(d => ({ ...d, groups: list.map(g => ({ ...g, name: g.name.trim() })).filter(g => g.name) }));
+    onClose();
+  };
+  return (
+    <Modal title="Nhóm người xem" onClose={onClose}>
+      <form onSubmit={save}>
+        <div className="body">
+          <ul className="ms">{list.map(g => (
+            <li key={g.id}>
+              <Field label="Tên nhóm"><input required pattern=".*\S.*" value={g.name} onChange={e => set(g.id, { name: e.target.value })} /></Field>
+              <PeoplePicker label="Thành viên" people={db.people.filter(p => p.active || g.members.includes(p.id))} value={g.members} onChange={members => set(g.id, { members })} />
+              <button type="button" className="danger" onClick={() => setList(list.filter(x => x !== g))}>Xoá</button>
+            </li>
+          ))}</ul>
+          <div><button type="button" onClick={() => setList([...list, blank([])])}>Thêm nhóm</button></div>
+        </div>
+        <footer><button className="primary">Lưu</button></footer>
+      </form>
+    </Modal>
+  );
+}

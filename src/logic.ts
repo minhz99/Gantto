@@ -13,6 +13,13 @@ export const defaultMilestones = (): Milestone[] => [
   { key: 'mem', name: 'Gửi bản mềm', plan: '', done: '' },
   { key: 'cung', name: 'Xuất bản cứng', plan: '', done: '' },
 ];
+export const blankProject = (): Project => ({
+  id: '', code: '', company: '', type: TYPES[0], status: 'auto', tech: '', sales: '', helpers: [], signed: '', deadline: '',
+  milestones: defaultMilestones(), industry: '', address: '', contact: '', phone: '', auditYear: '', auditBy: '', firstAudit: false,
+  copies: 0, note: '', toe: 0, proposed: '', applied: '', shared: false, viewers: [],
+});
+/** Khoảng thời gian thiếu ngày cuối, hoặc ngày cuối sớm hơn ngày đầu. */
+export const badRange = (m: Milestone) => !!m.from && m.from > m.plan;
 export const PLACES: Record<Place, string> = { CT: 'Công tác', VP1: 'Văn phòng 1', VP2: 'Văn phòng 2', VP: 'Văn phòng', NP: 'Nghỉ phép' };
 // Giữ thứ tự mã 1.1 đến 7.7 của sheet "Lịch CT".
 export const KINDS: Record<Kind, { label: string; short: string; away?: boolean; project?: boolean }> = {
@@ -67,16 +74,17 @@ export const deadlineState = (p: Project, now: string): '' | 'qua' | 'sap' => {
   return left < 0 ? 'qua' : left <= 14 ? 'sap' : '';
 };
 
-export interface Step { key: string; name: string; plan: string; done: string; state: 'done' | 'late' | 'todo' }
+/** `from` khác rỗng là một khoảng, kết thúc ở `plan`. */
+export interface Step { key: string; name: string; from: string; plan: string; done: string; state: 'done' | 'late' | 'todo' }
 
 /** Các mốc theo thứ tự: ngày ký, mốc giữa chừng, thời hạn. Ngày khảo sát lấy từ lịch nếu chưa nhập. */
 export function steps(db: Db, p: Project, now: string): Step[] {
-  const step = (key: string, name: string, plan: string, done: string): Step =>
-    ({ key, name, plan, done, state: done ? 'done' : plan && plan < now ? 'late' : 'todo' });
+  const step = (key: string, name: string, plan: string, done: string, from = ''): Step =>
+    ({ key, name, from, plan, done, state: done ? 'done' : plan && plan < now ? 'late' : 'todo' });
   const surveys = db.assignments.filter(a => a.project === p.id && a.kind === 'khaosat').map(a => a.date).sort();
   const middle = p.milestones.map(m => {
-    if (m.key !== 'khaosat') return step(m.key, m.name, m.plan, m.done);
-    return step(m.key, m.name, m.plan || surveys.find(d => d >= now) || '', m.done || surveys.findLast(d => d < now) || '');
+    if (m.key !== 'khaosat') return step(m.key, m.name, m.plan, m.done, m.from);
+    return step(m.key, m.name, m.plan || surveys.find(d => d >= now) || '', m.done || surveys.findLast(d => d < now) || '', m.from);
   });
   const signed = p.signed && p.signed <= now;
   return [
@@ -179,24 +187,27 @@ export function weekLoad(db: Db, person: string, monday: string) {
 export function validate(input: unknown): string {
   // Dữ liệu từ bên ngoài, chưa biết hình dạng nên kiểm tra từng phần.
   const db = input as Db;
-  const lists = ['people', 'projects', 'assignments', 'duties'] as const;
+  const lists = ['people', 'projects', 'assignments', 'duties', 'groups'] as const;
   if (!db || typeof db !== 'object' || lists.some(k => !Array.isArray(db[k]))) return 'Thiếu danh sách dữ liệu.';
-  const TEXT = ['id', 'code', 'company', 'type', 'tech', 'sales', 'signed', 'deadline', 'industry', 'address', 'contact', 'proposed', 'applied', 'note'] as const;
+  const TEXT = ['id', 'code', 'company', 'type', 'tech', 'sales', 'signed', 'deadline', 'industry', 'address', 'contact', 'phone', 'auditYear', 'auditBy', 'proposed', 'applied', 'note'] as const;
   const str = (v: unknown): v is string => typeof v === 'string';
   const day = (v: unknown) => str(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
   const optDay = (v: unknown) => v === undefined || v === '' || day(v);
+  const ids = (v: unknown) => Array.isArray(v) && v.every(str);
   const people = new Set(db.people.map(p => p && p.id));
   const projects = new Set(db.projects.map(p => p && p.id));
   if (!db.people.every(p => p && str(p.id) && str(p.name) && str(p.short) && typeof p.active === 'boolean' && ['KT', 'KD'].includes(p.dept))) return 'Danh sách nhân sự không hợp lệ.';
   if (!db.projects.every(p => p && typeof p.toe === 'number' && TEXT.every(k => str(p[k])) && Object.hasOwn(STATUS, p.status)
     && optDay(p.signed) && optDay(p.deadline)
-    && typeof p.shared === 'boolean' && Array.isArray(p.viewers) && p.viewers.every(str)
+    && typeof p.shared === 'boolean' && ids(p.viewers) && ids(p.helpers)
+    && typeof p.firstAudit === 'boolean' && Number.isInteger(p.copies) && p.copies >= 0 && /^(\d{4})?$/.test(p.auditYear)
     && Array.isArray(p.milestones) && new Set(p.milestones.map(m => m?.key)).size === p.milestones.length
-    && p.milestones.every(m => m && str(m.key) && str(m.name) && optDay(m.plan) && optDay(m.done))
+    && p.milestones.every(m => m && str(m.key) && str(m.name) && optDay(m.plan) && optDay(m.done) && optDay(m.from) && !badRange(m))
     && [p.tech, p.sales].every(x => !x || people.has(x)))) return 'Danh sách dự án không hợp lệ.';
   if (!db.assignments.every(a => a && str(a.id) && str(a.project) && day(a.date) && Object.hasOwn(KINDS, a.kind)
     && people.has(a.person) && (!a.project || projects.has(a.project)))) return 'Lịch phân công không hợp lệ.';
   if (!db.duties.every(d => d && str(d.id) && day(d.date) && people.has(d.person)
     && Object.hasOwn(PLACES, d.place) && ['S', 'C'].includes(d.shift))) return 'Bảng chấm công không hợp lệ.';
+  if (!db.groups.every(g => g && str(g.id) && str(g.name) && ids(g.members))) return 'Danh sách nhóm không hợp lệ.';
   return '';
 }

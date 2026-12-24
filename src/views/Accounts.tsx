@@ -6,8 +6,7 @@ import { Field, Modal } from '../ui';
 import { useSubmit } from './Gate';
 
 const NAME = CLOUD ? 'Email' : 'Tên đăng nhập';
-// Tài khoản chỉ xem cần board() của Supabase để không gửi thông tin khách hàng ra TV.
-const CHOICES = (Object.keys(ROLES) as Role[]).filter(r => CLOUD || r !== 'xem');
+const CHOICES = Object.keys(ROLES) as Role[];
 const NEW: Account = { id: '', username: '', name: '', role: 'nhanvien', person: '', active: true, mustChange: true };
 
 export function Accounts() {

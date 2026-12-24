@@ -11,7 +11,7 @@ import { rowsOf } from './Projects';
 type View = 'gantt' | 'week';
 const PAGE_MS = 15_000;
 
-/** Trang chỉ xem. Địa chỉ kết thúc bằng #tv là kiểu chiếu: chữ lớn, tự cuộn và tự đổi giữa Gantt và lịch. */
+/** Trang chỉ xem. Địa chỉ kết thúc bằng #tv là kiểu chiếu: chữ lớn, tự cuộn và tự đổi giữa tiến độ và lịch. */
 export function Tv() {
   const { db, online } = useStore();
   const [clock, setClock] = useState(() => new Date());
@@ -60,10 +60,10 @@ export function Tv() {
       </div></div>
       <main ref={body}>
         {!show && <div className="seg" role="group" aria-label="Góc nhìn">
-          <button type="button" aria-pressed={view === 'gantt'} onClick={() => setView('gantt')}>Gantt</button>
+          <button type="button" aria-pressed={view === 'gantt'} onClick={() => setView('gantt')}>Tiến độ dự án</button>
           <button type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>Lịch</button>
         </div>}
-        {view === 'gantt' ? (rows.length ? <Gantt key={now.slice(0, 7)} rows={rows} /> : <p>Chưa có dự án nào đang làm.</p>) : <>
+        {view === 'gantt' ? (rows.length ? <Gantt key={now} rows={rows} /> : <p>Chưa có dự án nào đang làm.</p>) : <>
           {!show && <div className="tools"><Stepper label={`${dm(start)} đến ${dm(L.addDays(start, 13))}`} now="Hiện tại"
             onPrev={() => setWeek(week - 1)} onNext={() => setWeek(week + 1)} onNow={() => setWeek(0)} /></div>}
           <p className="legend">{kinds.map(([k, v]) => <span key={k}><i className={'k-' + k} />{v.label}</span>)}</p>

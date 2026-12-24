@@ -7,7 +7,7 @@
 .tv .actions { opacity: .35 }
 .tv .actions:focus-within, .tv .actions:hover { opacity: 1 }
 .tv main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding-block: 14px; zoom: 1.15 }
-.tv main .tools { display: none }
+.tv main .tools, .tv main .tl, .tv main .pg-tools select { display: none }
 .tv .scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: none }
 .tv thead th { position: sticky; top: 0; z-index: 3; background: var(--card) }
 .tv .ghead { position: sticky; top: 0; z-index: 5; background: var(--card) }

@@ -13,6 +13,9 @@ Mở **SQL Editor**. Với từng file dưới đây, theo đúng thứ tự: d�
 
 1. [`20261224160000_khoi_tao.sql`](../supabase/migrations/20261224160000_khoi_tao.sql)
 2. [`20261224161000_quyen_xem.sql`](../supabase/migrations/20261224161000_quyen_xem.sql)
+3. [`20261225010000_tien_do_khach_hang.sql`](../supabase/migrations/20261225010000_tien_do_khach_hang.sql)
+
+Đã cài từ trước thì chỉ chạy file mới, **trước khi** cài bản ứng dụng mới.
 
 ## 3. Khoá đăng ký tự do
 
@@ -47,7 +50,7 @@ Lấy **Project URL** và **Publishable key** (bắt đầu bằng `sb_publishab
 
 - **Ứng dụng .exe:** GitHub, **Actions**, "Dựng ứng dụng Windows", **Run workflow**, rồi tải ở mục Artifacts. Bộ cài chưa ký số nên Windows có thể cảnh báo khi mở lần đầu.
 - **Trang web chung:** `npm run build:web` rồi đưa thư mục `dist-web/` lên một nơi chứa web tĩnh có HTTPS. Supabase không chứa trang web.
-- **TV:** tạo tài khoản quyền **Chỉ xem**, đăng nhập trên trang web, bấm **Chiếu lên TV**.
+- **TV:** tạo một tài khoản **Nhân viên** không gắn với ai trong Nhân sự, đăng nhập trên trang web, bấm **Chiếu lên TV**. Chỉ hiện các dự án để Công khai, không có thông tin khách hàng.
 
 ## Sao lưu
 

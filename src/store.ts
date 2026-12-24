@@ -16,7 +16,7 @@ const KEY = 'quan-ly-du-an/v1';
 export const REMOTE = !!CLOUD || !!document.querySelector('meta[name="qlda-server"]');
 /** Thư viện Supabase chỉ được tải ở bản dựng cho Supabase. */
 export const backend: Promise<Backend> = __CLOUD__ ? import('./cloud').then(m => m.cloud) : Promise.resolve(http);
-const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [] };
+const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [] };
 
 export interface State {
   db: Db; history: Change[][];
@@ -208,18 +208,18 @@ export const useStore = () => useSyncExternalStore(f => {
   return () => { listeners.delete(f); };
 }, () => state);
 
-/** Trang chỉ xem: bản dựng cho web, hoặc tài khoản chỉ xem ở bất kỳ bản nào. */
-export const viewOnly = (user: User | null) => CLOUD?.target === 'web' || user?.role === 'xem';
+/** Trang chỉ xem là bản dựng cho web, ai đăng nhập cũng vậy. */
+export const VIEW_ONLY = CLOUD?.target === 'web';
 
 /** Quyền của người đang dùng. Ở chế độ trình duyệt thì được làm mọi thứ. */
 export function useAccess() {
   const { user } = useStore();
-  const edit = !REMOTE || (!!user && canEdit(user) && !viewOnly(user));
+  const edit = !REMOTE || (!!user && canEdit(user) && !VIEW_ONLY);
   return {
     edit,
     admin: !REMOTE || user?.role === 'admin',
     /** Sửa được dự án này, trừ người phụ trách. */
-    own: (p: Project) => edit || (user?.role === 'nhanvien' && !viewOnly(user) && leads(user, p)),
+    own: (p: Project) => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && leads(user, p)),
     /** Có đủ dữ liệu của người này không. Trên Supabase, nhân viên chỉ tải được lịch của mình,
         nên không hiện dòng trống của người khác để khỏi tưởng họ rảnh. */
     sees: (person: string) => !CLOUD || user?.role !== 'nhanvien' || person === user.person,
