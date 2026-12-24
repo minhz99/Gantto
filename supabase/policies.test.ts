@@ -1,0 +1,191 @@
+// Chạy file SQL thật trên Postgres nhúng (PGlite), với phần auth và realtime của Supabase được giả lập tối thiểu.
+import fs from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
+import { diff, type Change } from '../src/changes';
+import { makeSeed } from '../src/seed';
+import type { Db } from '../src/types';
+
+const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [] };
+const seed = makeSeed('2026-12-24');
+const ids = { admin: 1, dieuphoi: 2, nhanvien: 3, xem: 4, khoa: 5, la: 6 } as const;
+type Who = keyof typeof ids | 'anon';
+const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const TABLES = ['people', 'projects', 'assignments', 'duties'] as const;
+
+const STUBS = `
+  create role anon; create role authenticated; create role service_role bypassrls;
+  grant usage on schema public to anon, authenticated, service_role;
+  -- Dự án Supabase cũ tự cấp quyền cho mọi thứ mới tạo, nên thử trong điều kiện dễ hở nhất.
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+  create schema auth; grant usage on schema auth to anon, authenticated, service_role;
+  create table auth.users (id uuid primary key, email text);
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+  create schema realtime; grant usage on schema realtime to authenticated;
+  create table realtime.messages (id serial, extension text, event text, topic text, private boolean);
+  alter table realtime.messages enable row level security; grant select on realtime.messages to authenticated;
+  create function realtime.topic() returns text language sql stable as $$ select current_setting('test.topic', true) $$;
+  create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language sql as
+    $$ insert into realtime.messages (extension, event, topic, private) values ('broadcast', event, topic, private) $$;`;
+
+let pg: PGlite;
+const me = seed.projects.find(p => p.tech)!.tech;
+/** Chạy một câu lệnh dưới quyền của một người, như khi gọi qua API. */
+async function as<T = any>(who: Who, sql: string, args: unknown[] = []): Promise<T[]> {
+  return pg.transaction(async tx => {
+    await tx.query("select set_config('test.uid', $1, true), set_config('test.topic', 'qlda', true)", [who === 'anon' ? '' : uuid(ids[who])]);
+    await tx.exec(`set local role ${who === 'anon' ? 'anon' : 'authenticated'}`);
+    return (await tx.query<T>(sql, args)).rows;
+  });
+}
+const code = async (p: Promise<unknown>) => { try { await p; return ''; } catch (e) { return (e as { code?: string }).code ?? String(e); } };
+const save = async (who: Who, changes: Change[]) => (await as(who, 'select public.save($1::jsonb) as r', [JSON.stringify(changes)]))[0].r as { from: number; seq: number; saved: Change[] };
+const pull = async (who: Who, since: number | null = null) => (await as(who, 'select public.pull($1) as r', [since]))[0].r;
+const edit = (id: string, over: object, from = seed) => diff(from, { ...from, projects: from.projects.map(p => (p.id === id ? { ...p, ...over } : p)) });
+const byId = <T extends { id: string }>(list: T[]) => [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
+
+beforeAll(async () => {
+  pg = new PGlite();
+  await pg.exec(STUBS);
+  await pg.exec(fs.readFileSync(new URL('./migrations/20261224160000_khoi_tao.sql', import.meta.url), 'utf8'));
+  for (const [k, n] of Object.entries(ids)) await pg.query('insert into auth.users values ($1, $2)', [uuid(n), `${k}@vi-du.test`]);
+  await pg.query("select private.make_admin('admin@vi-du.test')");
+  for (const [k, role, person] of [['dieuphoi', 'dieuphoi', ''], ['nhanvien', 'nhanvien', me], ['xem', 'xem', ''], ['khoa', 'admin', '']] as const) {
+    await pg.query('insert into public.accounts (id, username, name, role, person, active) values ($1, $2, $2, $3, $4, $5)', [uuid(ids[k]), k, role, person, k !== 'khoa']);
+  }
+}, 60_000);
+afterAll(() => pg.close());
+beforeEach(async () => {
+  await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, private.log restart identity cascade');
+  await save('admin', diff(EMPTY, seed));
+});
+
+test('ghi rồi đọc lại đúng nguyên dữ liệu', async () => {
+  const r = await pull('dieuphoi');
+  for (const t of TABLES) assert.deepEqual(r.rows[t], byId<{ id: string }>(seed[t]), t);
+});
+
+test('không đăng nhập, bị khoá hoặc không có dòng tài khoản thì không đọc, không ghi được gì', async () => {
+  for (const who of ['anon', 'khoa', 'la'] as const) {
+    for (const t of [...TABLES, 'accounts']) {
+      const rows = await as(who, `select * from public.${t}`).catch(() => []);
+      // Người bị khoá vẫn thấy dòng tài khoản của mình để ứng dụng báo đúng lý do.
+      assert.lengthOf(rows, who === 'khoa' && t === 'accounts' ? 1 : 0, `${who} ${t}`);
+    }
+    for (const f of ['public.version()', 'public.pull()', 'public.board()', "public.save('[]')"]) assert.equal(await code(as(who, `select ${f}`)), '42501', `${who} ${f}`);
+    assert.notEqual(await code(as(who, "insert into public.people values ('z', 'z', 'z', 'KT', true)")), '', who);
+    assert.lengthOf(await as(who, 'select * from realtime.messages').catch(() => []), 0, who);
+  }
+  for (const who of ['anon', 'admin', 'nhanvien'] as const) {
+    assert.equal(await code(as(who, 'select * from private.log')), '42501', who);
+    assert.equal(await code(as(who, "select private.make_admin('nhanvien@vi-du.test')")), '42501', who);
+  }
+});
+
+test('nhân viên chỉ thấy dự án của mình và lịch liên quan', async () => {
+  const mine = new Set([...seed.projects.filter(p => p.tech === me || p.sales === me).map(p => p.id), ...seed.assignments.filter(a => a.person === me && a.project).map(a => a.project)]);
+  assert.isBelow(mine.size, seed.projects.length, 'dữ liệu mẫu phải có dự án của người khác');
+  const { rows } = await pull('nhanvien');
+  assert.deepEqual(rows.projects.map((p: { id: string }) => p.id), [...mine].sort());
+  assert.deepEqual(rows.assignments, byId(seed.assignments.filter(a => a.person === me || mine.has(a.project))));
+  assert.deepEqual(rows.duties, byId(seed.duties.filter(d => d.person === me)));
+  assert.lengthOf(await as('nhanvien', 'select * from public.projects'), mine.size, 'đọc thẳng bảng cũng vậy');
+  assert.lengthOf(await as('nhanvien', 'select * from public.accounts'), 1);
+});
+
+test('nhân viên sửa dự án mình phụ trách, không sửa được gì khác', async () => {
+  const own = seed.projects.find(p => p.tech === me)!, other = seed.projects.find(p => p.tech !== me && p.sales !== me)!;
+  await save('nhanvien', edit(own.id, { note: 'mới', deadline: '2027-05-01' }));
+  assert.equal((await pull('admin')).rows.projects.find((p: { id: string }) => p.id === own.id).note, 'mới');
+  assert.equal(await code(save('nhanvien', edit(own.id, { sales: '' }))), '42501', 'đổi người phụ trách');
+  assert.notEqual(await code(save('nhanvien', edit(other.id, { note: 'x' }))), '', 'dự án của người khác');
+  assert.equal(await code(save('nhanvien', diff(seed, { ...seed, projects: [...seed.projects, { ...own, id: 'moi' }] }))), '42501', 'thêm dự án');
+  const a = seed.assignments.find(x => x.person === me)!;
+  assert.equal(await code(save('nhanvien', [{ table: 'assignments', id: a.id, before: { ...a }, after: null }])), '42501', 'xoá lịch');
+  // Ghi thẳng vào bảng, không qua save().
+  assert.lengthOf(await as('nhanvien', "update public.projects set note = 'x' where id = $1 returning id", [other.id]), 0);
+  assert.equal(await code(as('nhanvien', "update public.projects set tech = '' where id = $1", [own.id])), '42501');
+  assert.lengthOf(await as('nhanvien', 'delete from public.projects returning id'), 0);
+  assert.equal(await code(as('nhanvien', "update public.accounts set role = 'admin' returning id")), '', 'RLS lọc hết dòng');
+  assert.deepEqual((await pg.query("select count(*)::int as n from public.accounts where role = 'admin'")).rows, [{ n: 2 }]);
+});
+
+test('có tên trong lịch thì xem được dự án nhưng không sửa được', async () => {
+  const p = seed.projects.find(x => x.tech !== me && x.sales !== me && !seed.assignments.some(a => a.person === me && a.project === x.id))!;
+  const a = { id: 'a-moi', person: me, date: '2026-12-25', kind: 'hientruong' as const, project: p.id };
+  await save('dieuphoi', diff(seed, { ...seed, assignments: [...seed.assignments, a] }));
+  assert.include((await pull('nhanvien')).rows.projects.map((x: { id: string }) => x.id), p.id);
+  assert.equal(await code(save('nhanvien', edit(p.id, { note: 'x' }))), '42501');
+});
+
+test('tài khoản chỉ xem nhận đủ Gantt và lịch, không nhận thông tin khách hàng', async () => {
+  for (const t of [...TABLES]) assert.lengthOf(await as('xem', `select * from public.${t}`), 0, t);
+  assert.equal(await code(pull('xem')), '42501');
+  const b = (await as('xem', 'select public.board() as r'))[0].r;
+  assert.lengthOf(b.projects, seed.projects.length);
+  assert.lengthOf(b.assignments, seed.assignments.length);
+  assert.sameMembers(Object.keys(b.projects[0]), ['id', 'company', 'type', 'status', 'tech', 'sales', 'signed', 'deadline', 'milestones']);
+  assert.notProperty(b, 'duties');
+  assert.notEqual(await code(save('xem', edit(seed.projects[0].id, { note: 'x' }))), '');
+  const staff = (await as('nhanvien', 'select public.board() as r'))[0].r;
+  assert.deepEqual(staff.projects.map((p: { id: string }) => p.id), (await pull('nhanvien')).rows.projects.map((p: { id: string }) => p.id));
+});
+
+test('hai người sửa cùng lúc: khác trường thì giữ cả hai, cùng trường thì báo', async () => {
+  const id = seed.projects[0].id;
+  await save('admin', edit(id, { note: 'một' }));
+  const r = await save('dieuphoi', edit(id, { address: 'hai' }));
+  assert.deepInclude(r.saved[0].after, { note: 'một', address: 'hai' });
+  assert.equal(await code(save('dieuphoi', edit(id, { note: 'ba' }))), 'PT409');
+  const same = await save('dieuphoi', edit(id, { note: 'một' }));
+  assert.deepEqual([same.saved, same.from], [[], same.seq], 'gửi lại nhóm đã ghi thì bỏ qua');
+});
+
+test('ghi cả nhóm hoặc không gì cả, và không nhận dữ liệu hỏng', async () => {
+  const p = seed.projects[0];
+  const bad = (table: Change['table'], after: object): Change => ({ table, id: 'z', before: null, after: { id: 'z', ...after } as Change['after'] });
+  const good = edit(p.id, { note: 'không được giữ' });
+  for (const [c, why] of [
+    [bad('assignments', { person: 'khong-co', date: '2026-12-24', kind: 'nghi', project: '' }), '23503'],
+    [bad('assignments', { person: me, date: '2026-12-24', kind: 'nghi', project: 'khong-co' }), '23503'],
+    [bad('duties', { person: me, date: '24/12', place: 'CT', shift: 'S' }), '23514'],
+    [bad('projects', { ...p, id: 'z', milestones: [{ key: 'a', name: 'a', plan: 'mai', done: '' }] }), '23514'],
+    [bad('projects', { ...p, id: 'z', milestones: [{ key: 'a' }] }), '23514'],
+    [bad('people', { name: 'thiếu trường' }), '23502'],
+    [{ ...bad('people', {}), table: 'accounts' as 'people' }, '22023'],
+    [{ ...bad('people', {}), id: 'khac' }, '22023'],
+    [{ table: 'people', id: me, before: { ...seed.people.find(x => x.id === me)! }, after: null }, '23503'],
+  ] as [Change, string][]) assert.equal(await code(save('admin', [...good, c])), why, JSON.stringify(c).slice(0, 80));
+  assert.equal((await pull('admin')).rows.projects.find((x: { id: string }) => x.id === p.id).note, p.note);
+});
+
+test('chỉ tải phần đổi, và xoá dự án kèm lịch trong một lần', async () => {
+  const { seq } = await pull('admin');
+  assert.deepInclude(await pull('admin', seq), { whole: false, touched: [] });
+  const p = seed.projects.find(x => seed.assignments.some(a => a.project === x.id))!;
+  const gone = seed.assignments.filter(a => a.project === p.id);
+  await save('dieuphoi', diff(seed, { ...seed, projects: seed.projects.filter(x => x !== p), assignments: seed.assignments.filter(a => a.project !== p.id) }));
+  const r = await pull('admin', seq);
+  assert.isFalse(r.whole);
+  assert.deepEqual(r.rows, { people: [], projects: [], assignments: [], duties: [] });
+  assert.sameDeepMembers(r.touched, [['projects', p.id], ...gone.map(a => ['assignments', a.id])]);
+  assert.isTrue((await pull('nhanvien', seq)).whole);
+});
+
+test('chỉ quản trị sửa tài khoản, và phải còn một quản trị', async () => {
+  const role = (who: Who, target: Who, value: string) => as(who, 'update public.accounts set role = $1 where id = $2 returning id', [value, uuid(ids[target as 'admin'])]);
+  assert.lengthOf(await role('dieuphoi', 'dieuphoi', 'admin'), 0);
+  assert.equal(await code(role('admin', 'admin', 'nhanvien')), '23514');
+  assert.equal(await code(as('admin', 'delete from public.accounts')), '42501');
+  assert.equal(await code(as('admin', "update public.accounts set username = 'x'")), '42501');
+  await as('nhanvien', 'select public.password_changed()');
+  const flags = (await pg.query<{ username: string; must_change: boolean }>('select username, must_change from public.accounts')).rows;
+  assert.deepEqual(flags.filter(f => !f.must_change).map(f => f.username).sort(), ['admin@vi-du.test', 'nhanvien']);
+});
+
+test('mỗi lần lưu báo một lần, chỉ người đang hoạt động nghe được', async () => {
+  await pg.exec('truncate realtime.messages');
+  await save('admin', edit(seed.projects[0].id, { note: 'n' }));
+  assert.deepEqual(await as('xem', 'select event, topic, private from realtime.messages'), [{ event: 'db', topic: 'qlda', private: true }]);
+});

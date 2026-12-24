@@ -27,3 +27,4 @@
 .pg-group { background: var(--zone-soft); border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600 }
 .pg-group span { position: sticky; left: 0; display: inline-flex; gap: 8px; padding: 7px 14px }
 .pg-group b { color: var(--mute); font-weight: 600 }
+.pg-mark:disabled { opacity: 1 }

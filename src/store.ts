@@ -1,24 +1,28 @@
 // Nơi lưu dữ liệu, có hai chế độ:
-// - Máy chủ: trang do server/ phục vụ. Sửa thì hiện ngay, rồi gửi lên theo từng nhóm thay đổi.
+// - Dùng chung: Supabase hoặc máy chủ trong server/. Sửa thì hiện ngay, rồi gửi lên theo từng nhóm thay đổi.
 // - Trình duyệt: bản bấm thử và "npm run dev", lưu trong localStorage.
 // Giao diện chỉ gọi update/undo/replaceAll và useStore, không cần biết đang ở chế độ nào.
 import { useSyncExternalStore } from 'react';
 import { canEdit, leads, mayChange, type User } from './access';
+import { ApiError, CLOUD, type Backend } from './backend';
 import { apply, ConflictError, diff, invert, type Change, type Item } from './changes';
+import { http } from './http';
 import { today, validate } from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
 import type { Db, Project } from './types';
 
 const KEY = 'quan-ly-du-an/v1';
-export const REMOTE = !!document.querySelector('meta[name="qlda-server"]');
+export const REMOTE = !!CLOUD || !!document.querySelector('meta[name="qlda-server"]');
+/** Thư viện Supabase chỉ được tải ở bản dựng cho Supabase. */
+export const backend: Promise<Backend> = __CLOUD__ ? import('./cloud').then(m => m.cloud) : Promise.resolve(http);
 const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [] };
 
 export interface State {
   db: Db; history: Change[][];
   /** Chế độ trình duyệt: có lưu được không. */
   persistent: boolean;
-  /** Chế độ máy chủ. */
+  /** Chế độ dùng chung. */
   phase: 'loading' | 'setup' | 'setup-elsewhere' | 'login' | 'ready' | 'unreachable';
   user: User | null; online: boolean; unsaved: number; notice: string;
 }
@@ -55,29 +59,14 @@ if (!REMOTE) addEventListener('storage', e => {
   if (db) set({ db, history: [] });
 });
 
-// ---------- Chế độ máy chủ ----------
+// ---------- Chế độ dùng chung ----------
 
 let base = EMPTY; // bản mới nhất máy chủ đã xác nhận
 let seq = -1;
 let queue: Change[][] = []; // đã hiện trên màn hình, chưa được máy chủ xác nhận
 let sending = false;
-let events: EventSource | null = null;
+let stop: (() => void) | null = null; // ngừng nghe thay đổi
 let owner = ''; // hàng chờ thuộc về ai, để không gửi nhầm dưới tên người khác
-
-export class ApiError extends Error {
-  status: number;
-  constructor(status: number, message: string) { super(message); this.status = status; }
-}
-/** status 0 nghĩa là không tới được máy chủ. */
-export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let res: Response, data: { error?: string };
-  try {
-    res = await fetch(path, { method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-    data = await res.json() as { error?: string };
-  } catch { throw new ApiError(0, 'Không kết nối được máy chủ.'); }
-  if (!res.ok) throw new ApiError(res.status, data.error ?? 'Máy chủ gặp lỗi.');
-  return data as T;
-}
 
 /** Vẽ lại màn hình: bản của máy chủ cộng những gì đang chờ gửi. Nhóm không ghép được nữa thì bỏ. */
 function rebase(extra: Partial<State> = {}) {
@@ -93,14 +82,14 @@ function rebase(extra: Partial<State> = {}) {
 }
 
 async function pull() {
-  const r = await api<{ seq: number; db: Db }>('GET', '/api/db');
+  const r = await (await backend).load(seq, base);
   if (r.seq < seq) return;
   base = r.db;
   seq = r.seq;
   rebase({ online: true });
 }
 
-const signedOut = () => { events?.close(); events = null; set({ phase: 'login', user: null }); };
+const signedOut = () => { stop?.(); stop = null; set({ phase: 'login', user: null }); };
 
 async function flush() {
   if (sending) return;
@@ -108,7 +97,7 @@ async function flush() {
   while (queue.length && state.phase === 'ready') {
     const batch = queue[0];
     try {
-      const r = await api<{ from: number; seq: number; saved: Change[] }>('POST', '/api/changes', { changes: batch });
+      const r = await (await backend).save(batch);
       queue = queue.slice(1);
       if (r.from === seq) {
         base = apply(base, r.saved);
@@ -132,37 +121,33 @@ async function flush() {
   sending = false;
 }
 
-function listen() {
-  events?.close();
-  const mine = new EventSource('/api/events');
-  events = mine;
+async function listen() {
+  stop?.();
+  stop = null;
   const refresh = () => void pull().catch(e => { if (e instanceof ApiError && e.status === 401) signedOut(); else set({ online: false }); });
-  mine.addEventListener('db', e => {
-    if (!state.online) { set({ online: true }); void flush(); }
-    if (Number(e.data) > seq && !sending) refresh();
-    else if (sending) setTimeout(() => { if (Number(e.data) > seq) refresh(); }, 500);
+  stop = (await backend).listen({
+    version: n => {
+      if (!state.online) { set({ online: true }); void flush(); }
+      if (n > seq && !sending) refresh();
+      else if (sending) setTimeout(() => { if (n > seq) refresh(); }, 500);
+    },
+    account: id => { if (!id || id === state.user?.id) void connect(); },
+    down: () => set({ online: false }),
   });
-  mine.addEventListener('user', e => { if (e.data === state.user?.id) void connect(); });
-  mine.onerror = () => {
-    if (events !== mine) return;
-    set({ online: false });
-    // Trình duyệt tự nối lại, trừ khi máy chủ từ chối (phiên hết hạn hoặc tài khoản bị khoá).
-    if (mine.readyState === EventSource.CLOSED) setTimeout(() => { if (events === mine) void connect(); }, 2000);
-  };
 }
 
 /** Hỏi máy chủ xem đang là ai, rồi tải dữ liệu. Gọi lúc mở trang và sau khi đăng nhập. */
 export async function connect() {
   try {
-    const { user, setup } = await api<{ user: User | null; setup: '' | 'here' | 'elsewhere' }>('GET', '/api/me');
+    const { user, setup } = await (await backend).me();
     if (setup) return set({ phase: setup === 'here' ? 'setup' : 'setup-elsewhere', user: null });
     if (!user) return signedOut();
-    if (owner && owner !== user.id) { queue = []; set({ history: [], unsaved: 0 }); }
+    if (owner && owner !== user.id) { queue = []; base = EMPTY; seq = -1; set({ db: EMPTY, history: [], unsaved: 0 }); }
     owner = user.id;
     if (user.mustChange) return set({ user, phase: 'ready' });
     await pull();
     set({ user, phase: 'ready', online: true });
-    listen();
+    await listen();
     void flush();
   } catch {
     if (state.phase === 'loading' || state.phase === 'unreachable') set({ phase: 'unreachable' }); else set({ online: false });
@@ -170,7 +155,7 @@ export async function connect() {
   }
 }
 export async function logout() {
-  await api('POST', '/api/logout', {});
+  await (await backend).logout();
   signedOut();
 }
 
@@ -223,13 +208,21 @@ export const useStore = () => useSyncExternalStore(f => {
   return () => { listeners.delete(f); };
 }, () => state);
 
+/** Trang chỉ xem: bản dựng cho web, hoặc tài khoản chỉ xem ở bất kỳ bản nào. */
+export const viewOnly = (user: User | null) => CLOUD?.target === 'web' || user?.role === 'xem';
+
 /** Quyền của người đang dùng. Ở chế độ trình duyệt thì được làm mọi thứ. */
 export function useAccess() {
   const { user } = useStore();
-  const edit = !REMOTE || (!!user && canEdit(user));
+  const edit = !REMOTE || (!!user && canEdit(user) && !viewOnly(user));
   return {
     edit,
     admin: !REMOTE || user?.role === 'admin',
-    steps: (p: Project) => edit || (!!user && leads(user, p)),
+    /** Sửa được dự án này, trừ người phụ trách. */
+    own: (p: Project) => edit || (user?.role === 'nhanvien' && !viewOnly(user) && leads(user, p)),
+    /** Có đủ dữ liệu của người này không. Trên Supabase, nhân viên chỉ tải được lịch của mình,
+        nên ô trống của người khác không có nghĩa là họ rảnh. */
+    sees: (person: string) => !CLOUD || user?.role !== 'nhanvien' || person === user.person,
+    partial: !!CLOUD && user?.role === 'nhanvien',
   };
 }

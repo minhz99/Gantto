@@ -1,0 +1,45 @@
+# Cài Supabase cho phần mềm
+
+Làm một lần. Không gửi mật khẩu database và khoá bí mật (`sb_secret_...`) cho ai, kể cả trong chat hay trong repo.
+
+## 1. Tạo dự án
+
+1. Vào <https://supabase.com/dashboard>, đăng ký bằng email công ty.
+2. Bấm **New project**, đặt tên, chọn vùng **Southeast Asia (Singapore)**, tạo mật khẩu database và cất vào nơi an toàn.
+
+## 2. Tạo bảng và phân quyền
+
+Mở **SQL Editor**, dán toàn bộ nội dung [`supabase/migrations/20261224160000_khoi_tao.sql`](../supabase/migrations/20261224160000_khoi_tao.sql) rồi bấm **Run**. Chỉ chạy một lần.
+
+## 3. Khoá đăng ký tự do
+
+Trong **Authentication**, phần cấu hình đăng ký, tắt **Allow new users to sign up**. Nếu quên thì người lạ đăng ký được nhưng vẫn không thấy dữ liệu, vì chưa được cấp quyền.
+
+Trong **Realtime**, phần **Settings**, tắt **Allow public access**.
+
+## 4. Tạo quản trị đầu tiên
+
+1. **Authentication**, **Users**, **Add user**, **Create new user**: nhập email và mật khẩu, chọn tự xác nhận email.
+2. **SQL Editor**, chạy lệnh sau với đúng email đó:
+
+```sql
+select private.make_admin('email-cua-ban');
+```
+
+## 5. Cài hàm tạo tài khoản
+
+Trong **Edge Functions**, tạo hàm mới tên đúng là `accounts`, dán nội dung [`supabase/functions/accounts/index.ts`](../supabase/functions/accounts/index.ts) rồi deploy. Khoá bí mật do Supabase tự cấp cho hàm, không phải nhập.
+
+## 6. Nối phần mềm
+
+Lấy **Project URL** và **Publishable key** (bắt đầu bằng `sb_publishable_`) trong phần API Keys, điền vào `supabase/project.json`. Hai giá trị này được phép công khai, vì quyền đọc dữ liệu do Postgres quyết định.
+
+## 7. Dựng và phát hành
+
+- **Ứng dụng .exe:** GitHub, **Actions**, "Dựng ứng dụng Windows", **Run workflow**, rồi tải ở mục Artifacts. Bộ cài chưa ký số nên Windows có thể cảnh báo khi mở lần đầu.
+- **Trang web chung:** `npm run build:web` rồi đưa thư mục `dist-web/` lên một nơi chứa web tĩnh có HTTPS. Supabase không chứa trang web.
+- **TV:** tạo tài khoản quyền **Chỉ xem**, đăng nhập trên trang web, bấm **Chiếu lên TV**.
+
+## Sao lưu
+
+Gói miễn phí không tự sao lưu và tạm dừng dự án sau một tuần không dùng. Quản trị có thể tải bản sao trong phần mềm, nút **Sao lưu**.

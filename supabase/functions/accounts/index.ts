@@ -1,0 +1,60 @@
+// Tạo tài khoản và cấp lại mật khẩu tạm. Cần khoá bí mật nên phải chạy trên Supabase, không nằm trong ứng dụng.
+// Khoá do Supabase tự đưa vào biến môi trường, không ghi ở đâu trong mã nguồn.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const url = Deno.env.get('SUPABASE_URL')!;
+const key = (name: string) => JSON.parse(Deno.env.get(name)!).default as string;
+const headers = {
+  'Access-Control-Allow-Origin': '*', // quyền nằm ở token đăng nhập, không ở cookie
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+const ROLES = ['admin', 'dieuphoi', 'nhanvien', 'xem'];
+const reply = (status: number, body: unknown) => Response.json(body, { status, headers });
+
+/** Bỏ các ký tự dễ nhầm như 0/O, 1/l. */
+function temporary() {
+  const letters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 55 ký tự
+  const out: string[] = [];
+  while (out.length < 14) for (const b of crypto.getRandomValues(new Uint8Array(32))) if (b < 220 && out.length < 14) out.push(letters[b % 55]);
+  return out.join('');
+}
+
+Deno.serve(async req => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers });
+  if (req.method !== 'POST') return reply(405, { error: 'Yêu cầu không hợp lệ.' });
+
+  // Đọc bằng token của người gọi. API kiểm tra token, RLS chỉ cho thấy dòng của chính họ (quản trị thấy tất cả).
+  const caller = createClient(url, key('SUPABASE_PUBLISHABLE_KEYS'), {
+    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+    auth: { persistSession: false },
+  });
+  const { data: role } = await caller.rpc('my_role');
+  if (role !== 'admin') return reply(403, { error: 'Chỉ quản trị mới quản lý được tài khoản.' });
+
+  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+  const text = (k: string) => (typeof body?.[k] === 'string' ? (body[k] as string).trim() : '');
+  const admin = createClient(url, key('SUPABASE_SECRET_KEYS'), { auth: { persistSession: false } });
+  const password = temporary();
+
+  if (text('reset')) {
+    const id = text('reset');
+    const { data: known } = await admin.from('accounts').select('id').eq('id', id).maybeSingle();
+    if (!known) return reply(404, { error: 'Không tìm thấy tài khoản.' });
+    const { error } = await admin.auth.admin.updateUserById(id, { password });
+    if (error) return reply(422, { error: 'Không đổi được mật khẩu.' });
+    await admin.from('accounts').update({ must_change: true }).eq('id', id);
+    return reply(200, { password });
+  }
+
+  const email = text('username').toLowerCase(), name = text('name');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(422, { error: 'Email không hợp lệ.' });
+  if (!name || !ROLES.includes(text('role'))) return reply(422, { error: 'Thiếu họ tên hoặc quyền.' });
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error || !data.user) return reply(422, { error: error?.code === 'email_exists' ? 'Email này đã có tài khoản.' : 'Không tạo được tài khoản.' });
+  const { error: failed } = await admin.from('accounts').insert({ id: data.user.id, username: email, name, role: text('role'), person: text('person') });
+  if (failed) {
+    await admin.auth.admin.deleteUser(data.user.id); // không để lại tài khoản dở dang
+    return reply(422, { error: 'Không tạo được tài khoản.' });
+  }
+  return reply(200, { password });
+});

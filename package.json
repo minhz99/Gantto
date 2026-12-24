@@ -1,21 +1,25 @@
 {
   "name": "quan-ly-du-an",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Quản lý dự án và điều phối nhân lực",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && vite build --ssr server/index.ts --outDir dist-server",
+    "build:app": "tsc --noEmit && vite build --mode app",
+    "build:web": "tsc --noEmit && vite build --mode web",
     "preview": "vite preview",
     "server": "npm run build && node --disable-warning=ExperimentalWarning dist-server/index.js",
     "test": "vitest run"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

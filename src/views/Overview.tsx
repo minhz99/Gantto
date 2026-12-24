@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import * as L from '../logic';
-import { useStore } from '../store';
+import { useAccess, useStore } from '../store';
 import type { Kind, Stage } from '../types';
 import { dm, leftText, wd } from '../ui';
 
@@ -21,6 +21,7 @@ const STAGE_COLOR: Record<Stage, string> = {
 
 export function Overview() {
   const { db } = useStore();
+  const { sees } = useAccess();
   const [hoverStage, setHoverStage] = useState<Stage | null>(null);
   const now = L.today();
   const weekStart = L.monday(now);
@@ -38,7 +39,7 @@ export function Overview() {
   const dueSoon = due.length - late;
   const clashes = L.conflicts(db).filter(c => c.date >= weekStart);
 
-  const load = db.people.filter(p => p.dept === 'KT' && p.active)
+  const load = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id))
     .map(p => ({ ...p, n: L.openCount(db, p.id) })).sort((a, b) => b.n - a.n);
   const max = Math.max(L.LIMIT + 2, ...load.map(p => p.n));
   const ticks: number[] = [];

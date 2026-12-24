@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ROLES, type Role, type User } from '../access';
-import { api, useStore } from '../store';
+import { ROLES, type Role } from '../access';
+import { CLOUD, type Account } from '../backend';
+import { backend, useStore } from '../store';
 import { Field, Modal } from '../ui';
 import { useSubmit } from './Gate';
 
-interface Account extends User { active: boolean }
+const NAME = CLOUD ? 'Email' : 'Tên đăng nhập';
+// Tài khoản chỉ xem cần board() của Supabase để không gửi thông tin khách hàng ra TV.
+const CHOICES = (Object.keys(ROLES) as Role[]).filter(r => CLOUD || r !== 'xem');
+const SCOPE: Partial<Record<Role, string>> = { nhanvien: CLOUD ? ' Chỉ thấy dự án mình phụ trách hoặc có tên trong lịch.' : ' Xem được mọi thứ.' };
+const hint = (r: Role) => ROLES[r].hint + (SCOPE[r] ?? '');
 const NEW: Account = { id: '', username: '', name: '', role: 'nhanvien', person: '', active: true, mustChange: true };
 
 export function Accounts() {
@@ -13,18 +18,18 @@ export function Accounts() {
   const [edit, setEdit] = useState<Account | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
-    try { setUsers((await api<{ users: Account[] }>('GET', '/api/users')).users); setError(''); } catch (e) { setError((e as Error).message); }
+    try { setUsers(await (await backend).users()); setError(''); } catch (e) { setError((e as Error).message); }
   }, []);
   useEffect(() => { void load(); }, [load]);
   return (
     <>
       <div className="tools"><button type="button" className="primary" onClick={() => setEdit(NEW)}>Thêm tài khoản</button></div>
-      <ul className="roles">{Object.values(ROLES).map(r => <li key={r.name}><b>{r.name}</b>{r.hint}</li>)}</ul>
+      <ul className="roles">{CHOICES.map(r => <li key={r}><b>{ROLES[r].name}</b>{hint(r)}</li>)}</ul>
       {error && <p className="warn" role="alert">{error}</p>}
       {users && (
         <div className="scroll" tabIndex={0} role="region" aria-label="Danh sách tài khoản">
           <table>
-            <thead><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Quyền</th><th>Là ai trong Nhân sự</th><th>Tình trạng</th></tr></thead>
+            <thead><tr><th>Họ tên</th><th>{NAME}</th><th>Quyền</th><th>Là ai trong Nhân sự</th><th>Tình trạng</th></tr></thead>
             <tbody>{users.map(u => (
               <tr key={u.id}>
                 <td className="name"><button type="button" className="link" onClick={() => setEdit(u)}>{u.name}</button>{u.id === user?.id && <small>Bạn</small>}</td>
@@ -46,13 +51,13 @@ function AccountForm({ initial, onClose }: { initial: Account; onClose: () => vo
   const [u, setU] = useState(initial);
   const [issued, setIssued] = useState('');
   const save = useSubmit(async () => {
-    if (u.id) { await api('PUT', `/api/users/${u.id}`, u); onClose(); } else setIssued((await api<{ password: string }>('POST', '/api/users', u)).password);
+    if (u.id) { await (await backend).updateUser(u); onClose(); } else setIssued(await (await backend).createUser(u));
   });
-  const reset = useSubmit(async () => { setIssued((await api<{ password: string }>('POST', `/api/users/${u.id}`, { reset: true })).password); });
+  const reset = useSubmit(async () => { setIssued(await (await backend).resetPassword(u.id)); });
   if (issued) return (
     <Modal title="Mật khẩu tạm" onClose={onClose}>
       <div className="body">
-        <p>Gửi cho {u.name}: tên đăng nhập <b>{u.username.trim().toLowerCase()}</b>, mật khẩu tạm</p>
+        <p>Gửi cho {u.name}: {NAME.toLowerCase()} <b>{u.username.trim().toLowerCase()}</b>, mật khẩu tạm</p>
         <p className="issued">{issued}</p>
         <p className="hint">Chỉ hiện một lần. Người này sẽ phải đặt mật khẩu mới khi đăng nhập.</p>
       </div>
@@ -70,12 +75,12 @@ function AccountForm({ initial, onClose }: { initial: Account; onClose: () => vo
             {db.people.filter(p => p.active || p.id === u.person).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select></Field>
           <Field label="Họ tên"><input required value={u.name} onChange={e => setU({ ...u, name: e.target.value })} /></Field>
-          <Field label="Tên đăng nhập"><input required disabled={!!u.id} autoCapitalize="none" value={u.username} onChange={e => setU({ ...u, username: e.target.value })} /></Field>
+          <Field label={NAME}><input required type={CLOUD ? 'email' : 'text'} disabled={!!u.id} autoCapitalize="none" value={u.username} onChange={e => setU({ ...u, username: e.target.value })} /></Field>
           <Field label="Quyền" wide><select value={u.role} onChange={e => setU({ ...u, role: e.target.value as Role })}>
-            {(Object.keys(ROLES) as Role[]).map(r => <option key={r} value={r}>{ROLES[r].name}</option>)}
+            {CHOICES.map(r => <option key={r} value={r}>{ROLES[r].name}</option>)}
           </select></Field>
-          <p className="wide hint">{ROLES[u.role].hint}</p>
-          {u.role === 'nhanvien' && !u.person && <p className="wide hint">Chưa gắn với ai trong Nhân sự thì tài khoản này chỉ xem được.</p>}
+          <p className="wide hint">{hint(u.role)}</p>
+          {u.role === 'nhanvien' && !u.person && <p className="wide hint">Chưa gắn với ai trong Nhân sự thì tài khoản này không sửa được dự án nào{CLOUD ? ', và không thấy dự án nào' : ''}.</p>}
           {u.id && <label className="check wide"><input type="checkbox" checked={u.active} onChange={e => setU({ ...u, active: e.target.checked })} />Được phép đăng nhập</label>}
           {save.error}{reset.error}
         </div>

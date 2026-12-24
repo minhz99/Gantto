@@ -9,12 +9,12 @@ const num = (n: number) => String(n).replace('.', ',');
 
 export function Saturday({ month }: { month: string }) {
   const { db } = useStore();
-  const { edit } = useAccess();
+  const { edit, sees } = useAccess();
   const dates = L.saturdays(month);
   const bad = new Set(L.conflicts(db).map(c => c.person + c.date));
   const person = (id: string) => db.people.find(p => p.id === id);
   const score = L.dutyScore(db, month);
-  const staff = db.people.filter(p => p.dept === 'KT' && p.active);
+  const staff = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id));
   const add = (duty: Omit<Duty, 'id'>) => update(d => ({ ...d, duties: [...d.duties, { ...duty, id: newId('d') }] }));
   const remove = (id: string) => update(d => ({ ...d, duties: d.duties.filter(x => x.id !== id) }));
   return (

@@ -127,7 +127,9 @@ test('quyền nhân viên và khoá tài khoản', async () => {
   const cookie = await member(admin, 'nhanvien', 'kt1');
   const first = (over: object) => diff(seed, { ...seed, projects: seed.projects.map((p, i) => (i ? p : { ...p, ...over })) });
   assert.equal((await send(first({ milestones: seed.projects[0].milestones.map(m => ({ ...m, done: '2026-12-24' })) }), cookie)).status, 200);
-  assert.equal((await send(first({ company: 'x' }), cookie)).status, 403);
+  assert.equal((await send(first({ note: 'x' }), cookie)).status, 200);
+  assert.equal((await send(first({ tech: 'kt2' }), cookie)).status, 403);
+  assert.equal((await send(diff(seed, { ...seed, projects: seed.projects.slice(1) }), cookie)).status, 403);
   assert.equal((await call('GET', '/api/users', undefined, { cookie })).status, 403);
   assert.equal((await call('GET', '/api/log', undefined, { cookie })).status, 403);
   const { users } = (await call('GET', '/api/users', undefined, { cookie: admin })).body;
