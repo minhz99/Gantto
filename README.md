@@ -9,7 +9,8 @@ Bản chạy bằng `START.cmd` với máy chủ tại chỗ vẫn dùng đượ
 ## Chức năng
 
 - **Tổng quan:** dự án quá hạn và sắp đến hạn, số dự án mỗi kỹ thuật phụ trách, trùng lịch, ai đi đâu hôm nay.
-- **Dự án:** hợp đồng, các mốc, người phụ trách, thông tin khách hàng. Xem theo Tiến độ dự án (lăn chuột trên thanh ngang để co giãn, kéo mốc để đổi ngày dự kiến), việc của từng người hoặc dạng bảng.
+- **Dự án:** hợp đồng, 9 mốc chuẩn từ gửi kế hoạch tới nghiệm thu, một hoặc nhiều sản phẩm bàn giao có hạn riêng, người phụ trách, thông tin khách hàng. Xem theo Tiến độ dự án (lăn chuột trên thanh ngang để co giãn, kéo mốc để đổi ngày dự kiến), việc của từng người hoặc dạng bảng.
+- **Thông báo:** người phụ trách và người hỗ trợ được báo khi có người khác đưa mình vào dự án, đổi mốc, thời hạn hoặc sản phẩm, và khi một mốc trễ hoặc còn 7 ngày.
 - **Điều phối:** lịch người theo ngày, phân công cả nhóm, cảnh báo trùng trước khi lưu. Ba góc nhìn trên cùng dữ liệu: theo người, theo dự án (thanh thời gian) và tải công việc theo tuần.
 - **Chấm công:** bảng cả tháng cho mọi ngày trong tuần, ghi theo ngày hoặc nửa ngày, điền nhanh từ lịch điều phối. Bộ lọc Thứ 7 xếp ca trực theo nơi trực và tính công trực.
 - **Nhân sự:** danh sách người của hai khối.

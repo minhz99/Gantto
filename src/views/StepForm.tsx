@@ -18,7 +18,7 @@ export function StepDates({ value: m, onChange }: { value: Milestone; onChange: 
       <Field label="Kiểu"><select value={isRange ? 'range' : 'day'} onChange={e => {
         const { from: _, ...day } = m;
         onChange(e.target.value === 'range' ? { ...m, from: m.plan } : day);
-      }}><option value="day">Một ngày</option><option value="range">Khoảng thời gian</option></select></Field>
+      }}><option value="day">Một ngày</option><option value="range">Khoảng ngày</option></select></Field>
       {isRange ? <Field label="Từ ngày"><input type="date" value={m.from} onChange={e => onChange({ ...m, from: e.target.value })} /></Field> : <span className="gap" />}
       <Field label={isRange ? 'Đến ngày' : 'Dự kiến'}><input type="date" value={m.plan} onChange={e => onChange({ ...m, plan: e.target.value })} /></Field>
       <Field label="Ngày xong"><input type="date" value={m.done} onChange={e => onChange({ ...m, done: e.target.value })} /></Field>

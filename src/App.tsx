@@ -3,6 +3,7 @@ import { dismiss, logout, REMOTE, undo, useAccess, useStore } from './store';
 import { Modal } from './ui';
 import { Accounts } from './views/Accounts';
 import { Attendance } from './views/Attendance';
+import { Bell } from './views/Bell';
 import { Backup } from './views/Backup';
 import { PasswordForm } from './views/Gate';
 import { Overview } from './views/Overview';
@@ -41,6 +42,7 @@ export function App() {
           <h1>Quản lý dự án</h1>
           <div className="actions">
             {user && <span className="whoami">{user.name}</span>}
+            {user?.person && <Bell user={user} />}
             <button type="button" onClick={undo} disabled={!history.length}>Hoàn tác</button>
             {access.admin && <button type="button" onClick={() => setBackup(true)}>Sao lưu</button>}
             {user && <button type="button" onClick={() => setPassword(true)}>Đổi mật khẩu</button>}
