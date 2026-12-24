@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import * as L from '../logic';
-import '../print.css';
+import printCss from '../print.css?inline';
 import { newId, update, useStore } from '../store';
 import type { Duty, Place, Shift } from '../types';
 import { dm, Stepper } from '../ui';
@@ -25,6 +25,8 @@ export function Saturday() {
   const scoreGroups = Array.from({ length: cols }, (_, i) => score.slice(i * perCol, (i + 1) * perCol)).filter(g => g.length);
   return (
     <>
+      {/* Gắn kiểu in cùng trang này, để in các trang khác không bị ẩn nút và tên dự án. */}
+      <style>{printCss}</style>
       <div className="print-only print-title">
         <h1>Lịch trực thứ 7 — {monthLabel}</h1>
         <p>Định mức: {num(dates.length / 2)} công ({dates.length} thứ 7) · Công tác: 1 công · Văn phòng: 0,5 công</p>
