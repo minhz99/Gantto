@@ -1,0 +1,46 @@
+import { assert, test } from 'vitest';
+import { mayChange } from './access';
+import { apply, ConflictError, diff, invert, merge, type Change, type Item } from './changes';
+import { makeSeed } from './seed';
+
+const db = makeSeed('2026-12-24');
+const edit = (over: object, i = 0) => ({ ...db, projects: db.projects.map((p, j) => (j === i ? { ...p, ...over } : p)) });
+
+test('so sánh rồi ghép lại ra đúng bản mới, đảo lại ra bản cũ', () => {
+  const next = { ...edit({ note: 'mới' }), assignments: db.assignments.slice(3), duties: [...db.duties, { ...db.duties[0], id: 'moi' }] };
+  const changes = diff(db, next);
+  assert.equal(changes.length, 5);
+  assert.deepEqual(apply(db, changes), next);
+  const byId = (x: { id: string }, y: { id: string }) => x.id.localeCompare(y.id);
+  assert.deepEqual([...apply(next, invert(changes)).assignments].sort(byId), [...db.assignments].sort(byId));
+  assert.deepEqual(diff(db, structuredClone(db)), []);
+});
+
+test('hai người sửa hai trường khác nhau thì giữ cả hai, cùng trường thì báo', () => {
+  const mine = diff(db, edit({ note: 'của tôi' })), other = diff(db, edit({ address: 'của bạn' })), clash = diff(db, edit({ note: 'khác' }));
+  const both = apply(apply(db, other), mine).projects[0];
+  assert.deepEqual([both.note, both.address], ['của tôi', 'của bạn']);
+  assert.throws(() => apply(apply(db, mine), clash), ConflictError);
+  assert.deepEqual(apply(apply(db, mine), mine), apply(db, mine), 'gửi lại lần nữa không sao');
+});
+
+test('không xoá mục người khác vừa sửa, không sửa mục đã bị xoá', () => {
+  const a: Item = { id: 'x', v: 1 }, b: Item = { id: 'x', v: 2 };
+  assert.throws(() => merge(b, { table: 'people', id: 'x', before: a, after: null }), ConflictError);
+  assert.throws(() => merge(null, { table: 'people', id: 'x', before: a, after: b }), ConflictError);
+  assert.equal(merge(null, { table: 'people', id: 'x', before: a, after: null }), null);
+});
+
+test('nhân viên chỉ ghi được ngày mốc ở dự án mình phụ trách', () => {
+  const p = db.projects[0], as = (c: Change, person = p.tech) => mayChange({ role: 'nhanvien', person }, c, p as unknown as Item);
+  const done = diff(db, edit({ milestones: p.milestones.map(m => ({ ...m, done: '2026-12-24' })) }))[0];
+  const renamed = diff(db, edit({ milestones: p.milestones.map(m => ({ ...m, name: 'x' })) }))[0];
+  assert.isTrue(as(done));
+  assert.isFalse(as(done, 'kt9'));
+  assert.isFalse(as(done, ''));
+  assert.isFalse(as(renamed));
+  assert.isFalse(as(diff(db, edit({ deadline: '2027-09-09' }))[0]));
+  assert.isFalse(as({ ...done, before: { ...done.before!, tech: 'kt9' } }), 'khai sai bản cũ không qua mặt được');
+  assert.isFalse(as(diff(db, { ...db, assignments: [] })[0]));
+  assert.isTrue(mayChange({ role: 'dieuphoi', person: '' }, renamed, p as unknown as Item));
+});

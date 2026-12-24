@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import * as L from '../logic';
+import { useAccess } from '../store';
 import type { Kind } from '../types';
 import { dm, Stepper } from '../ui';
 import { AssignForm, type Draft } from './AssignForm';
@@ -19,6 +20,7 @@ const HINT: Record<View, string> = {
 export interface ViewProps { start: string; weeks: number; open: (d: Draft) => void }
 
 export function Schedule() {
+  const access = useAccess();
   const now = L.today();
   const thisWeek = L.monday(now);
   const [view, setView] = useState<View>('person');
@@ -51,7 +53,7 @@ export function Schedule() {
           <option value={1}>1 tuần</option><option value={2}>2 tuần</option><option value={4}>4 tuần</option>
           <option value={8}>8 tuần</option><option value={13}>1 quý</option>
         </select>
-        <button type="button" className="primary" onClick={() => setDraft({ people: [], from: now, to: now })}>Phân công nhóm</button>
+        {access.edit && <button type="button" className="primary" onClick={() => setDraft({ people: [], from: now, to: now })}>Phân công nhóm</button>}
       </div>
       <p className="hint">{HINT[view]}</p>
       {view !== 'load' && <p className="legend">{kinds.filter(([, v]) => view === 'person' || v.project).map(([k, v]) => <span key={k}><i className={'k-' + k} />{v.label}</span>)}

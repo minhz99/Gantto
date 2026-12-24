@@ -3,7 +3,8 @@ export type Stage = 'sap' | 'lam' | 'viet' | 'tamdung' | 'xong';
 /** 'auto' là để phần mềm tự suy ra giai đoạn từ mốc và lịch. */
 export type Status = 'auto' | Stage;
 export type Kind = 'khaosat' | 'hientruong' | 'nghi' | 'trong' | 'dichuyen' | 'baocao' | 'dihoc';
-export type Place = 'CT' | 'VP1' | 'VP2';
+/** Thứ 7 dùng CT, VP1, VP2. Các ngày khác dùng CT, VP (văn phòng) và NP (nghỉ phép). */
+export type Place = 'CT' | 'VP1' | 'VP2' | 'VP' | 'NP';
 export type Shift = 'S' | 'C';
 
 export interface Person { id: string; name: string; short: string; dept: Dept; active: boolean }
@@ -21,6 +22,7 @@ export interface Project {
 }
 /** Một người làm một việc trong một ngày. */
 export interface Assignment { id: string; person: string; date: string; kind: Kind; project: string }
+/** Một buổi công của một người: trực thứ 7 hoặc chấm công ngày khác. */
 export interface Duty { id: string; person: string; date: string; place: Place; shift: Shift }
 export interface Db {
   version: 2; people: Person[]; projects: Project[]; assignments: Assignment[]; duties: Duty[];

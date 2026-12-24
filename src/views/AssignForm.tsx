@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import * as L from '../logic';
-import { newId, update, useStore } from '../store';
+import { newId, update, useAccess, useStore } from '../store';
 import type { Assignment, Kind } from '../types';
 import { dm, Field, Modal, wd } from '../ui';
 
@@ -10,6 +10,7 @@ export interface Draft { people: string[]; from: string; to: string; project?: s
 
 export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   const { db } = useStore();
+  const access = useAccess();
   const [people, setPeople] = useState(draft.people);
   const [from, setFrom] = useState(draft.from);
   const [to, setTo] = useState(draft.to);
@@ -38,9 +39,10 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
     <Modal title={single ? `${single.name}, ${wd(draft.from)} ${dm(draft.from)}` : 'Phân công nhóm'} onClose={onClose}>
       {existing.length > 0 && <ul className="list body">{existing.map(a => (
         <li key={a.id}><b>{label(a)}</b>
-          <button type="button" className="danger" onClick={() => update(d => ({ ...d, assignments: d.assignments.filter(x => x.id !== a.id) }))}>Xoá</button></li>
+          {access.edit && <button type="button" className="danger" onClick={() => update(d => ({ ...d, assignments: d.assignments.filter(x => x.id !== a.id) }))}>Xoá</button>}</li>
       ))}</ul>}
-      <form onSubmit={save}>
+      {!access.edit && !existing.length && <p className="body">Chưa có việc nào trong ngày này.</p>}
+      {access.edit && <form onSubmit={save}>
         <div className="body grid">
           <Field label="Việc"><select value={kind} onChange={e => setKind(e.target.value as Kind)}>{KINDS.map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
           {needs && <Field label="Dự án"><select value={project} onChange={e => setProject(e.target.value)}>
@@ -61,7 +63,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
             `${db.people.find(p => p.id === c.person)?.short} ${dm(c.date)}`).join(', ')}{clashes.length > 6 && ` và ${clashes.length - 6} lượt khác`}. Vẫn lưu được nếu bạn chắc chắn.</p>}
         </div>
         <footer><button className="primary" disabled={!ready}>{clashes.length ? 'Vẫn phân công' : 'Phân công'}{added.length > 0 && ` ${added.length} lượt`}</button></footer>
-      </form>
+      </form>}
     </Modal>
   );
 }

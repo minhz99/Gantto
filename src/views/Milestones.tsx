@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import * as L from '../logic';
-import { update, useStore } from '../store';
+import { update, useAccess, useStore } from '../store';
 import { dm, dmy, Field, leftText, Modal } from '../ui';
 import type { Row } from './Projects';
 
@@ -55,6 +55,7 @@ export function Milestones({ rows, open }: { rows: Row[]; open: (id: string) => 
 
 export function StepForm({ project, step, onClose }: { project: string; step: L.Step; onClose: () => void }) {
   const { db } = useStore();
+  const access = useAccess();
   const p = db.projects.find(x => x.id === project);
   // Chỉ ghi ngày người dùng nhập, không chép ngày suy ra từ lịch vào mốc.
   const saved = p?.milestones.find(m => m.key === step.key);
@@ -68,20 +69,21 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
     }));
     onClose();
   };
+  const can = !!p && access.steps(p);
   const fromSchedule = !saved?.done && step.done;
   return (
     <Modal title={step.name} onClose={onClose}>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); save(done); }}>
-        <div className="body grid">
+        <fieldset className="locked" disabled={!can}><div className="body grid">
           <p className="wide">{p?.company}</p>
           <Field label="Dự kiến"><input type="date" value={plan} onChange={e => setPlan(e.target.value)} /></Field>
           <Field label="Ngày xong"><input type="date" value={done} onChange={e => setDone(e.target.value)} /></Field>
           {fromSchedule && <p className="wide hint">Đang tính là xong ngày {dmy(step.done)} theo lịch điều phối.</p>}
-        </div>
-        <footer>
+        </div></fieldset>
+        {can && <footer>
           {!done && <button type="button" onClick={() => save(L.today())}>Xong hôm nay</button>}
           <button className="primary">Lưu</button>
-        </footer>
+        </footer>}
       </form>
     </Modal>
   );

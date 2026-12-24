@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import * as L from '../logic';
-import { newId, update, useStore } from '../store';
+import { newId, update, useAccess, useStore } from '../store';
 import type { Dept, Person } from '../types';
 import { Field, Modal } from '../ui';
 
@@ -8,13 +8,14 @@ const DEPT: Record<Dept, string> = { KT: 'Kỹ thuật', KD: 'Kinh doanh' };
 
 export function People() {
   const { db } = useStore();
+  const access = useAccess();
   const [edit, setEdit] = useState<Person | null>(null);
   const month = L.today().slice(0, 7);
   return (
     <>
-      <div className="tools">
+      {access.edit && <div className="tools">
         <button type="button" className="primary" onClick={() => setEdit({ id: '', name: '', short: '', dept: 'KT', active: true })}>Thêm người</button>
-      </div>
+      </div>}
       <div className="scroll">
         <table>
           <thead><tr><th>Họ tên</th><th>Khối</th><th>Dự án đang phụ trách</th><th>Ngày đi trong tháng</th><th>Tình trạng</th></tr></thead>
@@ -23,7 +24,7 @@ export function People() {
             const away = new Set(db.assignments.filter(a => a.person === p.id && a.date.startsWith(month) && L.KINDS[a.kind].away && a.kind !== 'dihoc').map(a => a.date)).size;
             return (
               <tr key={p.id}>
-                <td className="name"><button type="button" className="link" onClick={() => setEdit(p)}>{p.name}</button></td>
+                <td className="name">{access.edit ? <button type="button" className="link" onClick={() => setEdit(p)}>{p.name}</button> : p.name}</td>
                 <td>{DEPT[p.dept]}</td>
                 <td className={p.dept === 'KT' && n > L.LIMIT ? 'red' : ''}>{n}</td>
                 <td>{p.dept === 'KT' ? away : ''}</td>
