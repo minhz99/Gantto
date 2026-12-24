@@ -1,13 +1,13 @@
 // Chuyển hai file Excel cũ (quản lý dự án, trực thứ 7) thành dữ liệu của phần mềm.
 // Không đọc số giấy tờ, ngày sinh hay điện thoại nhân viên.
-import { addDays, defaultMilestones, groupBy, TYPES, weekday } from './logic';
+import { addDays, blankProject, defaultMilestones, groupBy, TYPES, weekday } from './logic';
 import type { Assignment, Db, Dept, Duty, Kind, Person, Place, Project, Shift } from './types';
 import { ExcelError, readWorkbook, type Sheet, type Value } from './xlsx';
 
 interface OldProject {
-  no: number; year: number; code: string; company: string; type: string; sales: string; tech: string;
+  no: number; year: number; company: string; type: string; sales: string; tech: string;
   signed: string; deadline: string; survey: string; visits: string[]; team: string[]; soft: string; hard: string;
-  address: string; industry: string; toe: number; contact: string; proposed: string; applied: string; note: string;
+  address: string; industry: string; contact: string; phone: string; auditYear: string; note: string;
 }
 export interface OldData {
   people: { name: string; dept: Dept }[];
@@ -33,6 +33,15 @@ const splitNames = (v: Value | undefined) => (typeof v === 'string' ? clean(v).s
 
 // Cột trong trang "Thoi han du an". Mỗi dự án hai dòng: dòng trên của kinh doanh, dòng dưới của kỹ thuật.
 const C = { no: 1, code: 2, signed1: 3, company: 4, type: 5, signed: 6, deadline: 7, person: 8, survey: 9, visit: 10, visitEnd: 27, soft: 28, report: 29, hard: 30, note: 31 };
+
+/** Ô liên hệ ghi lẫn tên, chức vụ, email và điện thoại trên nhiều dòng. */
+function person(text: string) {
+  const phones = text.match(/(?:\+84|\b0)[\d .-]{7,}\d/g) ?? [];
+  const rest = phones.reduce((s, p) => s.replace(p, ''), text).split('\n')
+    .map(l => l.replace(/^[\s,;:.()/-]+|[\s,;:(/-]+$/g, '').replace(/\s*[,;:-]?\s*(?:SĐT|ĐT|Tel|Mobile|Phone)\.?:?$/i, '')).filter(Boolean);
+  return { contact: rest.join(', '), phone: phones.map(p => p.trim()).join(', ') };
+}
+const yearOf = (v: Value | undefined) => toDate(v).slice(0, 4) || (/^\d{1,2}\/(20\d{2})$/.exec(clean(v))?.[1] ?? '');
 
 function readProjects(s: Sheet, info: Sheet | undefined, warnings: string[]): OldProject[] {
   if (clean(s.at(1, C.company)) !== 'Công ty' || clean(s.at(1, C.soft)) !== 'File mềm' || clean(s.at(1, C.hard)) !== 'In file cứng') {
@@ -66,11 +75,10 @@ function readProjects(s: Sheet, info: Sheet | undefined, warnings: string[]): Ol
     const type = clean(s.at(r, C.type));
     out.push({
       no, year, company, sales, tech, signed, survey, soft, hard, team: [...new Set(team)], visits: [...new Set(visits)].sort(),
-      code: both(C.code).map(clean)[0] ?? '', type: TYPES.includes(type) ? type : 'Khác',
+      type: TYPES.includes(type) ? type : 'Khác',
       deadline: date(C.deadline) || (signed && days ? addDays(signed, +days) : ''),
-      address: join(...[at(5), at(4), at(3)]), industry: at(6), toe: row && info && typeof info.at(row, 8) === 'number' ? info.at(row, 8) as number : 0,
-      contact: join(at(13), at(14), at(15)), proposed: at(10), applied: at(11),
-      note: join(...labelled('Thời hạn trong file cũ', C.deadline), ...labelled('Khảo sát', C.survey), ...labelled('Bản mềm', C.soft), ...labelled('Báo cáo', C.report), ...labelled('Bản cứng', C.hard), ...words(C.note), at(12)),
+      address: join(...[at(5), at(4), at(3)]), industry: at(6), ...person(at(14)), auditYear: row && info ? yearOf(info.at(row, 9)) : '',
+      note: join(...labelled('Thời hạn trong file cũ', C.deadline), ...labelled('Khảo sát', C.survey), ...labelled('Bản mềm', C.soft), ...labelled('Báo cáo', C.report), ...labelled('Bản cứng', C.hard), ...words(C.note), at(12), at(13), at(15)),
     });
   }
   if (odd.length) warnings.push(`Có ngày đi hiện trường không đọc được ở dự án số ${[...new Set(odd)].join(', ')}.`);
@@ -243,12 +251,12 @@ export function importOld(db: Db, old: OldData, from: number, choice: Record<str
     if (have.has(pid) || twin.has(`${key(p.company)}|${p.signed}`)) { skipped++; continue; }
     const done: Record<string, string> = { khaosat: p.survey, mem: p.soft, cung: p.hard };
     projects.push({
-      id: pid, code: p.code || `DA ${p.no}`, company: p.company, type: p.type,
+      ...blankProject(), id: pid, company: p.company, type: p.type,
       // Có ngày bản cứng là đã xong, kể cả khi file cũ quên ghi ngày bản mềm.
       status: p.hard && !p.soft ? 'xong' : 'auto',
       tech: id(p.tech), sales: id(p.sales), signed: p.signed, deadline: p.deadline,
       milestones: defaultMilestones().map(m => ({ ...m, done: done[m.key] ?? '' })),
-      industry: p.industry, toe: p.toe, address: p.address, contact: p.contact, proposed: p.proposed, applied: p.applied, note: p.note, shared: false, viewers: [],
+      industry: p.industry, address: p.address, contact: p.contact, phone: p.phone, auditYear: p.auditYear, note: p.note,
     } satisfies Project);
   }
   const valid = new Set(projects.map(p => p.id));
@@ -288,7 +296,7 @@ export function importOld(db: Db, old: OldData, from: number, choice: Record<str
     newDuties.set(did, { id: did, person, date: x.date, place: x.place, shift: x.shift });
   }
   duties.push(...newDuties.values());
-  const next: Db = { version: 2, people, projects, assignments, duties };
+  const next: Db = { version: 2, people, projects, assignments, duties, groups: db.groups };
   return {
     db: next, skipped,
     added: {

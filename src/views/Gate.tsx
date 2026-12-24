@@ -4,7 +4,7 @@ import { App } from '../App';
 import { today } from '../logic';
 import { makeSeed } from '../seed';
 import { CLOUD } from '../backend';
-import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore, viewOnly } from '../store';
+import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore, VIEW_ONLY } from '../store';
 import { Field } from '../ui';
 import { ImportOld } from './ImportOld';
 import { Tv } from './Tv';
@@ -23,7 +23,7 @@ export function Gate() {
   if (user.mustChange) return (
     <Panel title="Đặt mật khẩu mới"><PasswordForm onDone={() => void connect()} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
   );
-  if (viewOnly(user)) return <Tv />;
+  if (VIEW_ONLY) return <Tv />;
   if (!started && !db.people.length && !db.projects.length) {
     return user.role === 'admin' ? <FirstData onStart={() => setStarted(true)} />
       : <Panel title="Chưa có dữ liệu" />;

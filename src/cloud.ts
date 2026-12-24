@@ -3,12 +3,12 @@ import { createClient, FunctionsHttpError, isAuthRetryableFetchError } from '@su
 import type { Role, User } from './access';
 import { ApiError, CLOUD, type Account, type Backend } from './backend';
 import { TABLES, type Change, type Item, type Table } from './changes';
-import type { Db, Project } from './types';
+import { blankProject } from './logic';
+import type { Db } from './types';
 
 const POLL_MS = 60_000; // phòng khi kênh báo thay đổi bị đứt mà không hay
 const db = createClient(CLOUD?.url || 'http://chua-cau-hinh.invalid', CLOUD?.key || 'chua-cau-hinh', { auth: { detectSessionInUrl: false } });
 const OFFLINE = 'Không kết nối được Supabase.';
-let viewer = false; // chỉ tải dữ liệu của trang chỉ xem
 
 interface Failure { code?: string; message: string }
 function problem(e: Failure, status: number): ApiError {
@@ -37,7 +37,7 @@ async function manage(body: object): Promise<string> {
 }
 
 interface AccountRow { id: string; username: string; name: string; role: Role; person: string; active: boolean; must_change: boolean }
-const account = ({ must_change, ...u }: AccountRow): Account => ({ ...u, mustChange: must_change && u.role !== 'xem' }); // TV thì không có ai ngồi đổi mật khẩu
+const account = ({ must_change, ...u }: AccountRow): Account => ({ ...u, mustChange: must_change });
 
 async function self(): Promise<User | null> {
   const { data, error } = await db.auth.getSession();
@@ -47,21 +47,24 @@ async function self(): Promise<User | null> {
   return row?.active ? account(row) : null;
 }
 
-const BLANK: Omit<Project, 'id'> = {
-  code: '', company: '', type: '', status: 'auto', tech: '', sales: '', signed: '', deadline: '', milestones: [],
-  industry: '', toe: 0, address: '', contact: '', proposed: '', applied: '', note: '', shared: false, viewers: [],
-};
+/** Hỏi một cột của file SQL mới nhất, để báo sớm nếu còn thiếu. */
+const installed = () => run(db.from('projects').select('helpers').limit(1));
 
 export const cloud: Backend = {
   async me() {
     const user = await self();
-    viewer = CLOUD?.target === 'web' || user?.role === 'xem';
+    // Ứng dụng mới hơn database thì mời đăng nhập lại, ở đó báo rõ còn thiếu file SQL.
+    if (user) try { await installed(); } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 422) throw e;
+      await db.auth.signOut({ scope: 'local' });
+      return { user: null, setup: '' };
+    }
     return { user, setup: '' };
   },
   async load(since, base) {
-    if (viewer) {
+    if (CLOUD?.target === 'web') {
       const b = await run<{ seq: number } & Pick<Db, 'people' | 'projects' | 'assignments'>>(db.rpc('board'));
-      return { seq: b.seq, db: { version: 2, people: b.people, projects: b.projects.map(p => ({ ...BLANK, ...p })), assignments: b.assignments, duties: [] } };
+      return { seq: b.seq, db: { version: 2, people: b.people, projects: b.projects.map(p => ({ ...blankProject(), ...p })), assignments: b.assignments, duties: [], groups: [] } };
     }
     const r = await run<{ seq: number; whole: boolean; rows: Record<Table, Item[]>; touched: [Table, string][] }>(db.rpc('pull', since < 0 ? {} : { since }));
     if (r.whole) return { seq: r.seq, db: { version: 2, ...r.rows } as unknown as Db };
@@ -114,7 +117,7 @@ export const cloud: Backend = {
       throw new ApiError(error.status ?? 400, error.status === 429 ? 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.' : 'Email hoặc mật khẩu không đúng.');
     }
     if (await self()) {
-      await run(db.from('projects').select('shared').limit(1)); // cột của file SQL mới nhất, để báo sớm nếu còn thiếu
+      try { await installed(); } catch (e) { await db.auth.signOut({ scope: 'local' }); throw e; }
       return;
     }
     await db.auth.signOut({ scope: 'local' });

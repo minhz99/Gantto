@@ -1,0 +1,56 @@
+// Phép tính cho biểu đồ theo thời gian: khung đang xem, co giãn, vạch chia và xếp nhãn không đè nhau.
+import { addDays, addMonths, diffDays } from './logic';
+
+const EPOCH = '2000-01-01';
+/** Ngày thành số, để khung xem co giãn mượt mà không bị làm tròn. */
+export const num = (d: string) => diffDays(EPOCH, d);
+export const dayOf = (n: number) => addDays(EPOCH, Math.floor(n));
+
+/** Khung đang xem: từ ngày thứ `at`, rộng `days` ngày. */
+export interface View { at: number; days: number }
+export const MIN_DAYS = 14;
+
+/** Giữ khung nằm trong phạm vi `all`. */
+export function fit(v: View, all: View): View {
+  const days = Math.min(Math.max(v.days, Math.min(MIN_DAYS, all.days)), all.days);
+  return { days, at: Math.min(Math.max(v.at, all.at), all.at + all.days - days) };
+}
+/** Co giãn quanh một điểm của khung, 0 là mép trái, 1 là mép phải. Điểm đó đứng yên trên màn hình. */
+export function zoom(v: View, factor: number, point: number, all: View): View {
+  const days = fit({ ...v, days: v.days * factor }, all).days;
+  return fit({ at: v.at + (v.days - days) * point, days }, all);
+}
+
+export interface Tick { x: number; label: string }
+/** Vạch chia theo bề rộng thật: `major` là tháng hoặc năm, `minor` là ngày hoặc đầu tuần. */
+export function ticks(v: View, width: number): { major: Tick[]; minor: Tick[] } {
+  const day = width / v.days, month = day * 30.4;
+  const x = (d: string) => ((num(d) - v.at) / v.days) * 100;
+  const every = month >= 24 ? 1 : month >= 10 ? 3 : 12;
+  const major: Tick[] = [], minor: Tick[] = [], last = v.at + v.days;
+  for (let m = dayOf(v.at).slice(0, 7); num(`${m}-01`) < last; m = addMonths(m, 1)) {
+    const n = Number(m.slice(5)), first = num(`${m}-01`) < v.at;
+    if ((n - 1) % every && !(first && every > 1)) continue;
+    // Tháng đầu bị cắt thì nhãn dời vào mép trái, trừ khi sẽ đè lên nhãn kế tiếp.
+    const next = addMonths(m, every - ((n - 1) % every));
+    if (first && (num(`${next}-01`) - v.at) * day < 100) continue;
+    major.push({ x: Math.max(0, x(`${m}-01`)), label: every === 12 ? m.slice(0, 4)
+      : month >= 84 ? `Tháng ${n}/${m.slice(0, 4)}` : n === 1 || (!major.length && month * every >= 44) ? `${n}/${m.slice(month * every >= 52 ? 0 : 2, 4)}` : `T${n}` });
+  }
+  const step = day >= 20 ? 1 : day >= 3.6 ? 7 : 0;
+  // 2000-01-03 là thứ 2.
+  if (step) for (let n = step === 1 ? Math.ceil(v.at) : Math.ceil((v.at - 2) / 7) * 7 + 2; n < last; n += step) minor.push({ x: x(dayOf(n)), label: String(Number(dayOf(n).slice(8))) });
+  return { major, minor };
+}
+
+/** Xếp mỗi đoạn vào làn trên cùng còn trống. Trả về số thứ tự làn theo đúng thứ tự đầu vào. */
+export function lanes(items: { left: number; right: number }[]): number[] {
+  const ends: number[] = [], out = items.map(() => 0);
+  items.map((s, i) => ({ ...s, i })).sort((a, b) => a.left - b.left).forEach(s => {
+    let lane = ends.findIndex(e => e <= s.left);
+    if (lane < 0) lane = ends.length;
+    ends[lane] = s.right;
+    out[s.i] = lane;
+  });
+  return out;
+}

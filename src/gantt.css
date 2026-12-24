@@ -1,30 +1,67 @@
-/* Gantt ở trang Dự án. Dùng chung khung .gantt/.grow với lịch theo dự án trong styles.css. */
+/* Biểu đồ Tiến độ dự án. Dùng chung khung .gantt/.grow với lịch theo dự án trong styles.css. */
+:root {
+  --c-khaosat: light-dark(#257de0, #338ced);
+  --c-mem: light-dark(#f47230, #e76624);
+  --c-cung: light-dark(#00b894, #00a888);
+  --c-khac: light-dark(#8089a5, #8f98b2);
+}
+.c-khaosat { --c: var(--c-khaosat) } .c-mem { --c: var(--c-mem) } .c-cung { --c: var(--c-cung) } .c-khac { --c: var(--c-khac) }
+
+/* Thanh ngang chọn khoảng thời gian */
+.tl { display: grid; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px 12px; box-shadow: var(--shadow-sm) }
+.tl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.tl-head strong { margin-right: auto; font-variant-numeric: tabular-nums }
+.tl-head button { min-height: 34px; padding: 4px 12px; font-size: 14px }
+.tl-bar { position: relative; height: 40px; border-radius: 7px; background: var(--zone); overflow: hidden; cursor: pointer; touch-action: none; user-select: none }
+.tl-bar > span { position: absolute; top: 0; bottom: 0; padding: 10px 0 0 6px; border-left: 1px solid var(--line); font-size: 12.5px; color: var(--mute); white-space: nowrap; pointer-events: none }
+.tl-now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); pointer-events: none }
+.tl-view { position: absolute; top: 0; bottom: 0; min-width: 28px; border: 2px solid var(--link); border-radius: 7px; background: color-mix(in srgb, var(--link) 16%, transparent); cursor: grab }
+.tl-view:active { cursor: grabbing }
+.tl-view:focus-visible { outline-offset: -4px }
+.tl-view i { position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize }
+.tl-view i::after { content: ""; position: absolute; top: 10px; bottom: 10px; left: 4px; width: 2px; border-radius: 1px; background: var(--link) }
+.tl-view i:first-child { left: 0 } .tl-view i:last-child { right: 0 }
+
+.pg-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px }
+.pg-tools select { width: auto }
+.pg-tools .legend i { background: var(--c) }
+.pg-tools .legend .todo { background: color-mix(in srgb, var(--c) 22%, var(--card)); border: 2px solid var(--c) }
+.pg-tools .legend .late { background: var(--redbg); border: 2px solid var(--red) }
+.pg-tools .legend .pg-key { background: light-dark(#d9e0f0, #333d61) }
+.pg-tools .legend .pg-key.over { background: repeating-linear-gradient(135deg, var(--red) 0 3px, var(--redbg) 3px 6px) }
+
 .pg .gname .tag { padding: 1px 6px; font-size: 12px }
-.pg .gtrack { min-height: 60px; overflow: hidden }
+.pg-next { font-size: 12.5px; color: var(--mute); margin-top: 2px }
+.pg .gtrack { min-height: 0; overflow: hidden }
 .pg-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line) }
-.pg-bar, .pg-done, .pg-over { position: absolute; top: 12px; height: 16px; border-radius: 4px }
-.pg-bar { background: light-dark(#d3ddfb, #26335f) }
-.pg-bar.paused { background: repeating-linear-gradient(135deg, var(--line) 0 6px, transparent 6px 12px) }
-.pg-done { background: light-dark(#7894f5, #4a68dc) }
+.pg-bar, .pg-over { position: absolute; top: 6px; height: 16px; border-radius: 4px }
+.pg-bar { background: light-dark(#d9e0f0, #333d61) }
+.pg-bar.paused { background: repeating-linear-gradient(135deg, light-dark(#c6cee2, #414c73) 0 6px, transparent 6px 12px) }
 .pg-over { background: repeating-linear-gradient(135deg, var(--red) 0 4px, var(--redbg) 4px 8px); border-radius: 0 4px 4px 0 }
-.pg .nowline { background: var(--ink); opacity: .45 }
-.pg-note { position: absolute; top: 34px; font-size: 13px; color: var(--mute); white-space: nowrap }
-.pg-note.red { color: var(--red) }
-.pg-mark { position: absolute; top: 4px; width: 26px; height: 32px; min-height: 0; margin-left: -13px; padding: 0; border: 0; background: none; display: grid; place-items: center; z-index: 3 }
-.pg-mark i { width: 14px; height: 14px; transform: rotate(45deg); border: 2px solid var(--ink); background: var(--card); border-radius: 2px; box-shadow: 0 0 0 2px var(--card) }
-.pg-mark.done i { background: var(--ink) }
-.pg-mark.late i { border-color: var(--red); background: var(--redbg) }
-.pg-mark.end i { width: 6px; height: 24px; transform: none; background: var(--ink) }
-.pg-mark.end.late i { background: var(--red) }
-.pg-mark.can { cursor: ew-resize; touch-action: none }
-.pg-mark:hover, .pg-mark.on, .pg-mark:focus-visible { z-index: 5 }
-.pg-mark.on span { position: absolute; top: 30px; background: var(--ink); color: var(--card); font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 4px }
-.pg-key { background: light-dark(#d3ddfb, #26335f) }
-.pg-key.done { background: light-dark(#7894f5, #4a68dc) }
-.pg-key.over { background: repeating-linear-gradient(135deg, var(--red) 0 3px, var(--redbg) 3px 6px) }
+.pg .nowline { background: var(--red); opacity: .55; width: 1.5px }
+.pg-sign { position: absolute; top: 6px; height: 16px; padding-left: 6px; border-left: 3px solid var(--ink); font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none }
+.pg-out { position: absolute; top: 28px; left: 8px; font-size: 13px; color: var(--mute) }
+
+.pg-step, .pg-due { position: absolute; z-index: 3; min-height: 0; height: 22px; padding: 0; border: 0; background: none; display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 500; white-space: nowrap }
+.pg-step.flip, .pg-due.flip { flex-direction: row-reverse }
+.pg-step > i { flex: none; height: 14px; border: 2px solid var(--c); border-radius: 50%; background: color-mix(in srgb, var(--c) 22%, var(--card)) }
+.pg-step.range > i { height: 16px; border-radius: 4px }
+.pg-step.done > i { background: var(--c) }
+.pg-step.late > i { border-color: var(--red); background: var(--redbg) }
+.pg-step.late span, .pg-due.late span { color: var(--red); font-weight: 600 }
+.pg-step span, .pg-due span { border-radius: 4px; padding: 0 2px; background: color-mix(in srgb, var(--card) 85%, transparent) }
+.pg-due.late span { background: var(--card) }
+.pg-due { top: 3px }
+.pg-due > i { flex: none; width: 4px; height: 22px; border-radius: 2px; background: var(--ink) }
+.pg-due.late > i { background: var(--red) }
+.pg-step.can, .pg-due.can { cursor: ew-resize; touch-action: none }
+.pg-step:hover:not(:disabled), .pg-step.on, .pg-step:focus-visible, .pg-due.on, .pg-due:focus-visible { z-index: 5 }
+.pg-step.on span, .pg-due.on span { background: var(--ink); color: var(--card) }
+.pg-step:disabled, .pg-due:disabled { opacity: 1 }
+
+.gantt .ghead .gtrack { overflow: hidden; touch-action: pan-x }
 .gantt .ghead .pg-month { top: 3px; color: var(--ink); font-size: 13px }
 .gantt .ghead .pg-week { top: 21px; font-size: 11.5px; font-weight: 500 }
 .pg-group { background: var(--zone-soft); border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600 }
 .pg-group span { position: sticky; left: 0; display: inline-flex; gap: 8px; padding: 7px 14px }
 .pg-group b { color: var(--mute); font-weight: 600 }
-.pg-mark:disabled { opacity: 1 }

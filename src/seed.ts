@@ -42,20 +42,21 @@ export function makeSeed(now: string): Db {
     ['Nhà máy Thuỷ sản Cửa Biển', 'KKKNK', 5, 4, 'xong', 140, -28, 'Thuỷ sản'],
   ];
   const projects: Project[] = rows.map(([company, type, t, s, status, ago, left, industry], i) => ({
-    id: 'p' + (i + 1), code: `${String(i + 1).padStart(2, '0')}/HĐ-MẪU`, company, type, tech: 'kt' + t, sales: 'kd' + s,
+    ...L.blankProject(), id: 'p' + (i + 1), company, type, tech: 'kt' + t, sales: 'kd' + s,
     // Giai đoạn đang làm để phần mềm tự suy ra từ mốc và lịch bên dưới.
     status: status === 'tamdung' || status === 'xong' ? status : 'auto', signed: D(-ago), deadline: D(left),
     milestones: [
       // Dự án đang làm thì để trống, ngày khảo sát lấy từ lịch.
-      { key: 'khaosat', name: 'Khảo sát', plan: status === 'sap' ? D(6 + (i % 9)) : '', done: status === 'sap' || status === 'lam' ? '' : D(8 - ago) },
+      { key: 'khaosat', name: 'Khảo sát', ...(status === 'sap' && i % 2 ? { from: D(4 + (i % 9)) } : {}), plan: status === 'sap' ? D(6 + (i % 9)) : '', done: status === 'sap' || status === 'lam' ? '' : D(8 - ago) },
       // Gần đến hạn thì bản mềm đã gửi, trừ một dự án để trễ làm ví dụ.
       { key: 'mem', name: 'Gửi bản mềm', plan: D(left - 9),
         done: status === 'xong' ? D(left - 8) : status === 'viet' && left <= 7 && left !== -2 ? D(left - 8) : '' },
       ...(i === 4 ? [{ key: 'gopy', name: 'Khách góp ý', plan: D(left - 6), done: '' }] : []),
+      ...(status === 'viet' || status === 'lam' ? [{ key: 'baocao', name: 'Viết báo cáo', from: D(left - 24), plan: D(left - 11), done: status === 'viet' && left <= 7 && left !== -2 ? D(left - 11) : '' }] : []),
       { key: 'cung', name: 'Xuất bản cứng', plan: D(left - 3), done: status === 'xong' ? D(left - 2) : '' },
     ],
-    industry, toe: 900 + (i * 737) % 5200, address: '', contact: '',
-    proposed: '', applied: '', note: status === 'tamdung' ? 'Chờ nhà máy bổ sung số liệu.' : '', shared: false, viewers: [],
+    industry, helpers: i % 3 === 0 ? ['kt' + (t % 13 + 1)] : [], firstAudit: i % 4 === 0,
+    auditYear: i % 4 ? String(Number(now.slice(0, 4)) - 3) : '', copies: 3 + (i % 3), note: status === 'tamdung' ? 'Chờ nhà máy bổ sung số liệu.' : '',
   }));
 
   const assignments: Assignment[] = [], duties: Duty[] = [];
@@ -110,5 +111,5 @@ export function makeSeed(now: string): Db {
     add('CT', w * 3, ['S', 'C']); add('CT', w * 3 + 1, ['S', 'C']); add('VP1', w * 3 + 2, ['S', 'C']);
     add('VP1', w * 3 + 5, ['S']); add('VP2', w * 3 + 7, ['S', 'C']);
   }));
-  return { version: 2, people, projects, assignments, duties };
+  return { version: 2, people, projects, assignments, duties, groups: [] };
 }

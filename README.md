@@ -9,7 +9,7 @@ Bản chạy bằng `START.cmd` với máy chủ tại chỗ vẫn dùng đượ
 ## Chức năng
 
 - **Tổng quan:** dự án quá hạn và sắp đến hạn, số dự án mỗi kỹ thuật phụ trách, trùng lịch, ai đi đâu hôm nay.
-- **Dự án:** hợp đồng, các mốc, người phụ trách, thông tin khách hàng. Xem theo biểu đồ Gantt (kéo mốc để đổi ngày dự kiến), mốc tiến độ, việc của từng người hoặc dạng bảng.
+- **Dự án:** hợp đồng, các mốc, người phụ trách, thông tin khách hàng. Xem theo Tiến độ dự án (lăn chuột trên thanh ngang để co giãn, kéo mốc để đổi ngày dự kiến), việc của từng người hoặc dạng bảng.
 - **Điều phối:** lịch người theo ngày, phân công cả nhóm, cảnh báo trùng trước khi lưu. Ba góc nhìn trên cùng dữ liệu: theo người, theo dự án (thanh thời gian) và tải công việc theo tuần.
 - **Chấm công:** bảng cả tháng cho mọi ngày trong tuần, ghi theo ngày hoặc nửa ngày, điền nhanh từ lịch điều phối. Bộ lọc Thứ 7 xếp ca trực theo nơi trực và tính công trực.
 - **Nhân sự:** danh sách người của hai khối.
@@ -35,7 +35,7 @@ Bộ cài .exe dựng bằng GitHub Actions, workflow "Dựng ứng dụng Windo
 
 ## Tài khoản và quyền
 
-Phần này nói về máy chủ tại chỗ. Trên Supabase, nhân viên thấy dự án mình phụ trách, có tên trong lịch, được quản lý cho xem, hoặc dự án công khai. Có thêm quyền "Chỉ xem" cho TV.
+Phần này nói về máy chủ tại chỗ. Trên Supabase, nhân viên thấy dự án mình phụ trách, đang hỗ trợ, có tên trong lịch, được quản lý cho xem, hoặc dự án công khai. Người hỗ trợ thấy mọi thông tin nhưng không sửa được. TV đăng nhập bằng một tài khoản nhân viên không gắn với ai.
 
 Lần chạy đầu, mở phần mềm ngay trên máy chạy nó để tạo tài khoản quản trị, rồi chọn dữ liệu ban đầu. Nếu trình duyệt còn dữ liệu nhập ở bản trước, phần mềm hỏi có đưa vào không. Dữ liệu trong trình duyệt không bị xoá.
 
@@ -75,7 +75,7 @@ Máy chủ đọc biến môi trường `PORT` (5173), `HOST` (localhost), `DATA
 Nằm trong `src/logic.ts`, riêng mức công nằm trong `src/attendance.ts`:
 
 - Mỗi kỹ thuật nên phụ trách tối đa 6 dự án chưa kết thúc. Vượt mức thì cảnh báo, không chặn.
-- Mốc có ngày dự kiến và ngày xong. Quá ngày dự kiến mà chưa xong là trễ. Ngày khảo sát để trống thì lấy từ lịch điều phối.
+- Mốc là một ngày hoặc một khoảng ngày, có ngày dự kiến và ngày xong. Quá ngày dự kiến mà chưa xong là trễ. Ngày khảo sát để trống thì lấy từ lịch điều phối.
 - Giai đoạn tự suy ra: chưa khảo sát là sắp làm, đã khảo sát là đang làm, hết lịch hiện trường hoặc đã gửi bản mềm là đang viết báo cáo, xong mọi mốc là hoàn thành. Có thể chọn tay để thay thế.
 - Trùng lịch: hai dự án phải đi trong cùng ngày, có việc trong ngày nghỉ, trực văn phòng khi đang đi công tác, hoặc trực hai nơi trong một ca. Viết báo cáo làm kèm việc khác được.
 - Công ngày thường: văn phòng 1 công, công tác 1,1 công, nửa ngày tính một nửa. Nghỉ phép đếm riêng, không cộng vào công. Chủ nhật tính như ngày thường.

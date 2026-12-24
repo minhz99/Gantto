@@ -1,22 +1,24 @@
 // Chuyển dữ liệu bản cũ (chưa có mốc dự án, chưa có quyền xem) sang bản hiện tại, để không mất những gì đã nhập.
-import { addDays, defaultMilestones, today } from './logic';
+import { addDays, blankProject, defaultMilestones, today } from './logic';
 import { makeSeed } from './seed';
 import type { Project, Status } from './types';
 
-interface ProjectV1 extends Omit<Project, 'milestones' | 'status' | 'shared' | 'viewers'> {
+interface ProjectV1 extends Omit<Project, 'milestones' | 'status'> {
   status: string; fileDate?: string; reportDate?: string; printDate?: string;
 }
 const STATUS: Record<string, Status> = { chuanbi: 'sap', hientruong: 'lam', baocao: 'viet', tamdung: 'tamdung', xong: 'xong' };
 
-/** Dữ liệu lưu trước khi có quyền xem từng dự án thì coi là chưa cho ai xem thêm. */
-export const withViewers = <T extends object>(p: T) => ({ shared: false, viewers: [], ...p });
+const { shared, viewers, helpers, phone, auditYear, auditBy, firstAudit, copies } = blankProject();
+/** Điền các trường thêm về sau mà dữ liệu cũ chưa có. Chưa có quyền xem thì coi là chưa cho ai xem thêm. */
+export const upgrade = <T extends object>(p: T) => ({ shared, viewers, helpers, phone, auditYear, auditBy, firstAudit, copies, ...p });
 
 export function migrate(input: unknown): unknown {
   const db = input as { version?: number; projects?: ProjectV1[] } | null;
   if (!Array.isArray(db?.projects)) return input;
-  if (db.version !== 1) return { ...db, projects: db.projects.map(withViewers) };
+  if (db.version !== 1) return { groups: [], ...db, projects: db.projects.map(upgrade) };
   const sample = makeSeed(today()).projects;
   return {
+    groups: [],
     ...db,
     version: 2,
     projects: db.projects.map(({ fileDate, reportDate, printDate, ...p }) => {
@@ -27,7 +29,7 @@ export function migrate(input: unknown): unknown {
           || (m.key === 'khaosat' && same && p.status === 'hientruong' && addDays(same.signed, 8)) || m.done,
       }));
       if (reportDate) milestones.splice(2, 0, { key: 'baocao', name: 'Báo cáo', plan: '', done: reportDate });
-      return withViewers({ ...p, status: STATUS[p.status] ?? p.status, milestones });
+      return upgrade({ ...p, status: STATUS[p.status] ?? p.status, milestones });
     }),
   };
 }

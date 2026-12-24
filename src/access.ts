@@ -1,12 +1,11 @@
 // Ai được sửa gì. Máy chủ hoặc Supabase là nơi quyết định, trình duyệt dùng cùng quy tắc để ẩn nút không bấm được.
 import { same, type Change, type Item } from './changes';
 
-export type Role = 'admin' | 'dieuphoi' | 'nhanvien' | 'xem';
+export type Role = 'admin' | 'dieuphoi' | 'nhanvien';
 export const ROLES: Record<Role, { name: string }> = {
   admin: { name: 'Quản trị' },
   dieuphoi: { name: 'Điều phối' },
   nhanvien: { name: 'Nhân viên' },
-  xem: { name: 'Chỉ xem' },
 };
 export interface User { id: string; username: string; name: string; role: Role; person: string; mustChange: boolean }
 
@@ -19,5 +18,5 @@ export function mayChange(u: Pick<User, 'role' | 'person'>, c: Change, current: 
   if (canEdit(u)) return true;
   if (u.role !== 'nhanvien' || c.table !== 'projects' || !current || !c.before || !c.after || !leads(u, current)) return false;
   const { before, after } = c;
-  return ['id', 'tech', 'sales', 'shared', 'viewers'].every(k => same(before[k], after[k]));
+  return ['id', 'tech', 'sales', 'helpers', 'shared', 'viewers'].every(k => same(before[k], after[k]));
 }

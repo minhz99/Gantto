@@ -5,11 +5,10 @@ import type { Db, Project, Stage } from '../types';
 import { dmy } from '../ui';
 import { Board } from './Board';
 import { Gantt } from './Gantt';
-import { Milestones } from './Milestones';
-import { blankProject, ProjectForm } from './ProjectForm';
+import { ProjectForm } from './ProjectForm';
 
-type View = 'gantt' | 'steps' | 'board' | 'table';
-const VIEWS: [View, string][] = [['gantt', 'Gantt'], ['steps', 'Mốc tiến độ'], ['board', 'Việc từng người'], ['table', 'Bảng']];
+type View = 'gantt' | 'board' | 'table';
+const VIEWS: [View, string][] = [['gantt', 'Tiến độ dự án'], ['board', 'Việc từng người'], ['table', 'Bảng']];
 /** Dự án kèm những gì suy ra từ mốc và lịch, để các góc nhìn không phải tính lại. */
 export interface Row extends Project { stage: Stage; steps: L.Step[]; next?: L.Step }
 
@@ -35,8 +34,8 @@ export function Projects() {
   const words = q.trim().toLowerCase();
   const rows = rowsOf(db, now)
     .filter(p => (stage === '' || (stage === 'open' ? p.stage !== 'xong' : p.stage === stage))
-      && (!person || p.tech === person || p.sales === person || db.assignments.some(a => a.project === p.id && a.person === person))
-      && (!words || `${p.company} ${p.code} ${p.industry}`.toLowerCase().includes(words)));
+      && (!person || p.tech === person || p.sales === person || p.helpers.includes(person) || db.assignments.some(a => a.project === p.id && a.person === person))
+      && (!words || `${p.company} ${p.industry}`.toLowerCase().includes(words)));
   const open = (id: string) => setEdit(db.projects.find(p => p.id === id) ?? null);
   return (
     <>
@@ -44,7 +43,7 @@ export function Projects() {
         {VIEWS.map(([k, label]) => <button type="button" key={k} aria-pressed={k === view} onClick={() => setView(k)}>{label}</button>)}
       </div>
       <div className="tools">
-        <input type="search" aria-label="Tìm dự án" placeholder="Tìm công ty, số hợp đồng, ngành" value={q} onChange={e => setQ(e.target.value)} />
+        <input type="search" aria-label="Tìm dự án" placeholder="Tìm công ty, ngành nghề" value={q} onChange={e => setQ(e.target.value)} />
         <select aria-label="Giai đoạn" value={stage} onChange={e => setStage(e.target.value as typeof stage)}>
           <option value="open">Chưa kết thúc</option>
           <option value="">Tất cả giai đoạn</option>
@@ -54,10 +53,9 @@ export function Projects() {
           <option value="">Mọi người</option>
           {db.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        {access.edit && <button type="button" className="primary" onClick={() => setEdit(blankProject())}>Thêm dự án</button>}
+        {access.edit && <button type="button" className="primary" onClick={() => setEdit({ ...L.blankProject(), signed: now })}>Thêm dự án</button>}
       </div>
       {view === 'gantt' && <Gantt rows={rows} open={open} />}
-      {view === 'steps' && <Milestones rows={rows} open={open} />}
       {view === 'board' && <Board rows={rows} person={person} filtered={!!words || stage !== 'open'} open={open} />}
       {view === 'table' && (
         <div className="scroll" tabIndex={0} role="region" aria-label="Bảng danh sách dự án">
@@ -67,7 +65,7 @@ export function Projects() {
               const s = L.deadlineState(p, now);
               return (
                 <tr key={p.id}>
-                  <td className="name"><button type="button" className="link" onClick={() => open(p.id)}>{p.company}</button><small>{p.code}</small></td>
+                  <td className="name"><button type="button" className="link" onClick={() => open(p.id)}>{p.company}</button></td>
                   <td>{p.type}</td>
                   <td><span className={'tag s-' + p.stage}>{L.STAGE[p.stage]}</span></td>
                   <td>{name(p.tech)}</td><td>{name(p.sales)}</td>

@@ -267,32 +267,8 @@ td.name { min-width: 230px }
 .grow:not(.member) .block { top: 8px; bottom: 22px }
 .legend .mark { width: 11px; height: 11px; border-radius: 2px }
 
-/* Milestones Timeline */
-.tracks { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden }
-.tracks > li { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; padding: 15px 18px; border-bottom: 1px solid var(--line) }
-.tracks > li:last-child { border-bottom: 0 }
-.who { display: grid; gap: 5px; justify-items: start; align-content: start }
-.who .link { min-height: 0; line-height: 1.35 }
-.who-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
-.progress-mini { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums }
-.progress-mini-bar { width: 52px; height: 6px; background: var(--zone); border-radius: 999px; overflow: hidden }
-.progress-mini-bar i { display: block; height: 100%; background: var(--brand); border-radius: 999px }
-.tracks ol { list-style: none; margin: 0; padding: 0; display: grid }
-.tracks ol li { position: relative }
-.tracks ol li::before { content: ""; position: absolute; top: 11px; left: calc(-50% + 13px); width: calc(100% - 26px); height: 4px; background: var(--line); border-radius: 2px }
-.tracks ol li:first-child::before { display: none }
-.tracks ol li.done::before { background: var(--brand) }
-.tracks ol button { position: relative; width: 100%; border: 0; background: none; padding: 0 4px 4px; display: grid; justify-items: center; align-content: start; text-align: center; font-size: 13.5px; line-height: 1.4; font-weight: 400; border-radius: 6px }
-.tracks ol button:hover { background: var(--zone-soft) }
-.tracks ol i { width: 26px; height: 26px; border-radius: 50%; border: 4px solid var(--line); background: var(--card); margin-bottom: 5px; transition: transform .15s ease }
-.tracks ol button:hover i { transform: scale(1.08) }
-.tracks .done i { background: var(--brand); border-color: var(--brand) }
-.tracks .next i { border-color: var(--link); box-shadow: 0 0 0 4px var(--brand-soft) }
-.tracks .late i { border-color: var(--red); background: var(--redbg); box-shadow: 0 0 0 4px light-dark(rgba(192, 21, 37, .14), rgba(255, 139, 146, .18)) }
-.tracks ol b { font-weight: 600 }
-.tracks ol span { color: var(--mute) }
-.tracks em, .card em { font-style: normal; font-weight: 600; color: var(--link) }
-.tracks .late em, .card.late em { color: var(--red) }
+.card em { font-style: normal; font-weight: 600; color: var(--link) }
+.card.late em { color: var(--red) }
 
 /* Kanban Board */
 .board { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden }
@@ -310,7 +286,20 @@ td.name { min-width: 230px }
 .card.late { background: var(--redbg); border-color: light-dark(#f2b5bc, #7a2631) }
 .card.join { background: none; border: 1px dashed var(--mute) }
 .ms { display: grid; gap: 12px }
-.ms li { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: 10px; align-items: end }
+.ms li { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--line); border-radius: 8px }
+.ms li > * { grid-column: span 2 } .ms li > .warn { grid-column: 1/-1 }
+.ms li > .field:first-child { grid-column: span 4 }
+.group-row { display: flex; gap: 8px }
+.group-row button { flex: none }
+.pick { position: relative }
+.pick-open { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; font-weight: 400 }
+.pick-open::after { content: ""; flex: none; width: 7px; height: 7px; margin: -3px 3px 0; border: solid var(--mute); border-width: 0 2px 2px 0; transform: rotate(45deg) }
+.pick-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto }
+.pick-open b { flex: none; font-size: 12.5px; padding: 0 7px; border-radius: 999px; background: var(--zone) }
+.pick-list { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 6; display: grid; gap: 6px; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-md) }
+.pick-list > div { max-height: 220px; overflow-y: auto }
+.pick-list .check { min-height: 36px; padding: 0 4px; border-radius: 5px }
+.pick-list .check:hover { background: var(--zone-soft) }
 
 /* Dialogs */
 dialog { width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); overflow-y: auto; box-shadow: 0 20px 50px rgba(5, 8, 22, .35) }
@@ -341,7 +330,6 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
 @media (max-width: 800px) {
-  .tracks > li { grid-template-columns: minmax(0, 1fr) }
   .brow { grid-template-columns: minmax(0, 1fr) }
   .bhead { display: none }
   .brow > div { border-left: 0; padding: 6px 14px }
@@ -351,12 +339,8 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .brow .none { display: none }
 }
 @media (max-width: 520px) {
-  .tracks ol { grid-template-columns: minmax(0, 1fr) !important }
-  .tracks ol li::before { top: calc(-50% + 11px); left: 9px; width: 4px; height: calc(100% - 22px) }
-  .tracks ol button { grid-template-columns: 22px 1fr auto auto; justify-items: start; text-align: left; align-items: center; align-content: center; gap: 10px; padding: 0 }
-  .tracks ol i { width: 22px; height: 22px; margin: 0 }
-  .ms li { grid-template-columns: 1fr 1fr }
-  .ms li .field:first-child { grid-column: 1/-1 }
+  .ms li > .field:first-child { grid-column: 1/-1 }
+  .ms li > * { grid-column: span 3 }
   .grow { grid-template-columns: 160px minmax(0, 1fr) }
   .gname { font-size: 13px; padding: 6px }
   .member .gname { padding-left: 14px }

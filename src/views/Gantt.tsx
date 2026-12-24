@@ -2,47 +2,62 @@ import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent } fro
 import '../gantt.css';
 import * as L from '../logic';
 import { update, useAccess, useStore } from '../store';
+import { fit, lanes, num, ticks, type View } from '../timeline';
 import type { Stage } from '../types';
-import { dm, dmy, leftText, Stepper } from '../ui';
-import { StepForm } from './Milestones';
+import { dm, dmy, leftText } from '../ui';
 import type { Row } from './Projects';
+import { StepForm } from './StepForm';
+import { TimeBar, useWheel, useWidth } from './TimeBar';
 
 type Group = 'none' | 'tech' | 'stage';
 interface Drag { project: string; key: string; from: number; day: number; days: number }
 
-/** Lùi về đầu tháng, giữ một phần quá khứ để thấy việc đã làm. */
-const home = (now: string, months: number) => L.addMonths(now.slice(0, 7), months > 6 ? -3 : months > 1 ? -1 : 0);
+// Mỗi mốc có sẵn một màu cố định, mốc do người dùng thêm dùng chung một màu.
+const HUES = ['khaosat', 'mem', 'cung'];
+const hue = (key: string) => (HUES.includes(key) ? key : 'khac');
+const LANE = 24, HEAD = 26;
+/** Bề rộng chữ ước lượng, đủ để tránh các nhãn đè nhau. */
+const textWidth = (s: string) => s.length * 6.7 + 8;
+
+/** Ngày của mốc để vẽ: khoảng thì có đầu và cuối, mốc xong thì lấy ngày xong. */
+const extent = (s: L.Step) => {
+  const to = s.done && (!s.from || s.done >= s.from) ? s.done : s.plan;
+  return { from: s.from && s.from <= to ? s.from : to, to };
+};
 
 /** Không có `open` là chỉ xem: không bấm được gì trong biểu đồ. */
 export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void }) {
   const { db } = useStore();
   const access = useAccess();
-  const now = L.today();
-  const [months, setMonths] = useState(4);
-  const [first, setFirst] = useState(() => home(now, 4));
+  const now = L.today(), today = num(now);
+  const home: View = { at: today - 30, days: 120 };
+  const [chosen, setChosen] = useState<View | null>(null);
   const [group, setGroup] = useState<Group>('none');
   const [edit, setEdit] = useState<{ project: string; step: L.Step } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const moved = useRef(false);
+  const head = useRef<HTMLDivElement>(null);
+  const width = useWidth(head, 900);
 
-  const start = `${first}-01`;
-  const end = L.addDays(`${L.addMonths(first, months)}-01`, -1);
-  const n = L.diffDays(start, end) + 1;
-  const pct = (days: number) => `${(days / n) * 100}%`;
-  const at = (d: string) => L.diffDays(start, d);
-  const clamp = (d: number) => Math.min(n, Math.max(0, d));
-  const heads = Array.from({ length: months }, (_, i) => L.addMonths(first, i));
-  const weeks = months <= 6 ? L.range(start, end).filter(d => L.weekday(d) === 1) : [];
+  // Cả dòng thời gian: đủ mọi ngày của các dự án đang hiện, luôn có hôm nay.
+  const dates = rows.flatMap(r => r.steps.flatMap(s => [s.from, s.plan, s.done])).filter(Boolean).map(num);
+  const lo = dates.reduce((a, b) => Math.min(a, b), today - 60) - 14, hi = dates.reduce((a, b) => Math.max(a, b), today + 120) + 30;
+  const all: View = { at: lo, days: hi - lo };
+  const view = fit(chosen ?? home, all);
+  useWheel(head, all, view, setChosen);
+
+  const px = (n: number) => ((n - view.at) / view.days) * width;
+  const { major, minor } = ticks(view, width);
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? 'Chưa phân công';
 
-  /** Đổi ngày dự kiến của một mốc. Trả về false nếu thời hạn sẽ sớm hơn ngày ký. */
+  /** Dời ngày dự kiến của một mốc, khoảng thì dời cả hai đầu. Không cho thời hạn sớm hơn ngày ký. */
   const move = (row: Row, step: L.Step, days: number) => {
     const plan = L.addDays(step.plan, days);
     if (step.key === 'han' && row.signed && plan < row.signed) return;
     update(d => ({
       ...d,
       projects: d.projects.map(p => (p.id !== row.id ? p : step.key === 'han' ? { ...p, deadline: plan }
-        : { ...p, milestones: p.milestones.map(m => (m.key === step.key ? { ...m, plan } : m)) })),
+        : { ...p, milestones: p.milestones.map(m => (m.key !== step.key ? m : { ...m, plan, ...(m.from ? { from: L.addDays(m.from, days) } : {}) })) })),
     }));
   };
   // Mốc đã xong thì ngày là sự thật, còn ngày khảo sát lấy từ lịch thì phải sửa ở lịch, nên đều không kéo được.
@@ -52,10 +67,8 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
   const onDown = (e: PointerEvent<HTMLButtonElement>, row: Row, s: L.Step) => {
     moved.current = false;
     if (e.button !== 0 || !movable(row, s)) return;
-    const track = e.currentTarget.parentElement;
-    if (!track) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    setDrag({ project: row.id, key: s.key, from: e.clientX, day: track.clientWidth / n, days: 0 });
+    setDrag({ project: row.id, key: s.key, from: e.clientX, day: width / view.days, days: 0 });
   };
   const onMove = (e: PointerEvent) => {
     if (!drag) return;
@@ -87,53 +100,76 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
 
   const line = (r: Row) => {
     const paused = r.stage === 'tamdung', closed = r.stage === 'xong';
-    const steps = r.steps.map(s => (drag && drag.project === r.id && drag.key === s.key && drag.days
-      ? { ...s, plan: L.addDays(s.plan, drag.days), dragging: true } : { ...s, dragging: false }));
-    const deadline = steps.find(s => s.key === 'han')?.plan ?? '';
-    const dates = steps.map(s => s.done || s.plan).filter(Boolean).sort();
-    const from = r.signed || dates[0], to = deadline || dates[dates.length - 1];
-    const doneTo = closed ? to : steps.filter(s => s.key !== 'han' && s.done).map(s => s.done).sort().at(-1);
-    const left = from ? clamp(at(from)) : 0;
-    const bar = (a: string | undefined, b: string | undefined, cls: string) => {
-      if (!a || !b || a > b || b < start || a > end) return null;
-      const x = clamp(at(a));
-      return <i className={cls} style={{ left: pct(x), width: pct(clamp(at(b) + 1) - x) }} />;
+    const steps = r.steps.map(s => {
+      if (!drag?.days || drag.project !== r.id || drag.key !== s.key) return { ...s, dragging: false };
+      return { ...s, plan: L.addDays(s.plan, drag.days), from: s.from && L.addDays(s.from, drag.days), dragging: true };
+    });
+    const due = steps.find(s => s.key === 'han');
+    const dated = steps.filter(s => s.done || s.plan);
+    const first = dated.map(s => extent(s).from).sort()[0], last = dated.map(s => extent(s).to).sort().at(-1);
+    const start = r.signed || first, end = due?.plan || last;
+    const bar = (a: number, b: number, cls: string) => {
+      const x = Math.max(0, px(a)), w = Math.min(width, px(b)) - x;
+      return w > 0 && <i className={cls} style={{ left: x, width: w }} />;
     };
-    const note = closed ? 'Đã hoàn thành' : paused ? 'Tạm dừng'
-      : r.next ? `${r.next.name}${r.next.plan ? `: ${leftText(r.next.plan, now).toLowerCase()}` : ': chưa đặt ngày'}` : '';
-    const visible = !!from && !!to && to >= start && from <= end;
+
+    // Nhãn đủ tên và ngày. Chỉ khi quá chật mới rút còn ngày, tên xem ở chú giải màu.
+    const shown = steps.filter(s => s.key !== 'ky' && s.key !== 'han' && (s.done || s.plan)).map(s => {
+      const { from, to } = extent(s), isRange = from !== to;
+      const x = px(num(from)), w = Math.max(isRange ? 12 : 0, px(num(to) + 1) - x);
+      return { s, from, to, isRange, x: isRange ? x : px(num(to) + 0.5) - 7, w: isRange ? w : 14 };
+    }).filter(i => i.x + i.w > 0 && i.x < width);
+    const layout = (full: boolean) => {
+      const items = shown.map(i => {
+        const when = i.isRange ? `${dm(i.from)} – ${dm(i.to)}` : dm(i.to);
+        const label = full || hue(i.s.key) === 'khac' ? `${i.s.name} ${when}` : when, tw = textWidth(label);
+        const x = Math.max(0, i.x), w = Math.min(width, i.x + i.w) - x;
+        const flip = x + w + tw > width && x > tw;
+        return { ...i, x, w, label, flip, left: flip ? x - tw : x, right: flip ? x + w + 4 : x + w + tw + 4 };
+      });
+      const lane = lanes(items);
+      return { items, lane, count: Math.max(1, ...lane.map(n => n + 1)) };
+    };
+    let plan = layout(true);
+    if (plan.count > 4) plan = layout(false);
+
+    const visible = !!start && !!end && num(end) + 1 > view.at && num(start) < view.at + view.days;
+    const dueX = due?.plan ? px(num(due.plan) + 1) : -1, over = !closed && !paused && !!due?.plan && due.plan < now;
+    const dueText = due?.plan ? `Hạn ${dm(due.plan)}` : '', dueFlip = dueX + textWidth(dueText) + 8 > width;
+    const signX = r.signed ? px(num(r.signed)) : -1, signText = `Ký ${dm(r.signed)}`;
     return (
       <div className="grow pg" key={r.id}>
         <div className="gname">
           <div>
             {open ? <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button> : <b>{r.company}</b>}
             <div className="gmeta"><span className={'tag s-' + r.stage}>{L.STAGE[r.stage]}</span>{group !== 'tech' && <span>{name(r.tech)}</span>}</div>
+            {!closed && !paused && r.next && <div className={'pg-next' + (r.next.state === 'late' ? ' red' : '')}>{r.next.name}{r.next.plan ? `: ${leftText(r.next.plan, now).toLowerCase()}` : ': chưa đặt ngày'}</div>}
           </div>
         </div>
-        <div className="gtrack">
-          {heads.slice(1).map(m => <i key={m} className="pg-line" style={{ left: pct(at(`${m}-01`)) }} />)}
-          {bar(from, to, 'pg-bar' + (paused ? ' paused' : ''))}
-          {bar(from, doneTo, 'pg-done')}
-          {!closed && !paused && deadline && deadline < now && bar(L.addDays(deadline, 1), now, 'pg-over')}
-          {now >= start && now <= end && <i className="nowline" style={{ left: pct(at(now) + 0.5) }} />}
-          {steps.filter(s => s.key !== 'ky').map(s => {
-            const d = s.done || s.plan;
-            if (!d || d < start || d > end) return null;
-            const can = movable(r, s);
-            const said = `${s.name}, ${s.done ? 'xong' : s.state === 'late' ? 'trễ, dự kiến' : 'dự kiến'} ${dmy(d)}`;
+        <div className="gtrack" style={{ height: HEAD + plan.count * LANE + 8 }}>
+          {major.map(t => t.x > 0 && <i key={t.x} className="pg-line" style={{ left: `${t.x}%` }} />)}
+          {start && end && bar(num(start), num(end) + 1, 'pg-bar' + (paused ? ' paused' : ''))}
+          {over && bar(num(due.plan) + 1, today + 1, 'pg-over')}
+          {today >= view.at && today <= view.at + view.days && <i className="nowline" style={{ left: px(today + 0.5) }} />}
+          {signX >= 0 && signX < width && <span className="pg-sign" style={{ left: signX }}>{(px(num(end ?? r.signed)) - signX > textWidth(signText) + 8) && signText}</span>}
+          {due && dueX >= 0 && dueX <= width && (
+            <button type="button" disabled={!open} className={`pg-due${over ? ' late' : ''}${movable(r, due) ? ' can' : ''}${due.dragging ? ' on' : ''}${dueFlip ? ' flip' : ''}`} style={dueFlip ? { right: width - dueX } : { left: dueX - 4 }}
+              title={`Thời hạn hợp đồng ${dmy(due.plan)}`} aria-label={`${r.company}: Thời hạn hợp đồng ${dmy(due.plan)}`}
+              onPointerDown={e => onDown(e, r, due)} onPointerMove={onMove} onPointerUp={() => onUp(r, due)} onPointerCancel={() => setDrag(null)}
+              onKeyDown={e => onKey(e, r, due)} onClick={() => onClick(r, due)}><i /><span>{dueText}</span></button>
+          )}
+          {plan.items.map(({ s, x, w, isRange, from, to, label, flip }, i) => {
+            const said = `${s.name}, ${s.done ? 'xong' : s.state === 'late' ? 'trễ, dự kiến' : 'dự kiến'} ${isRange ? `${dmy(from)} đến ` : ''}${dmy(to)}`;
             return (
-              <button type="button" key={s.key} disabled={!open} className={`pg-mark ${s.state}${s.key === 'han' ? ' end' : ''}${can ? ' can' : ''}${s.dragging ? ' on' : ''}`}
-                style={{ left: pct(at(d) + 0.5) }} title={said} aria-label={`${r.company}: ${said}`}
+              <button type="button" key={s.key} disabled={!open} className={`pg-step c-${hue(s.key)} ${s.state}${isRange ? ' range' : ''}${movable(r, s) ? ' can' : ''}${s.dragging ? ' on' : ''}${flip ? ' flip' : ''}`}
+                style={{ top: HEAD + plan.lane[i] * LANE, ...(flip ? { right: width - x - w } : { left: x }) }} title={said} aria-label={`${r.company}: ${said}`}
                 onPointerDown={e => onDown(e, r, s)} onPointerMove={onMove} onPointerUp={() => onUp(r, s)} onPointerCancel={() => setDrag(null)}
                 onKeyDown={e => onKey(e, r, s)} onClick={() => onClick(r, s)}>
-                <i />{s.dragging && <span>{dm(d)}</span>}
+                <i style={{ width: w }} /><span>{label}</span>
               </button>
             );
           })}
-          {visible
-            ? <span className={'pg-note' + (r.next?.state === 'late' && !paused && !closed ? ' red' : '')}
-              style={left / n > 0.6 ? { right: pct(n - clamp(at(to) + 1)) } : { left: pct(left) }}>{note}</span>
-            : <span className="pg-note" style={{ left: 8 }}>{!from || !to ? 'Chưa đủ ngày để vẽ' : to < start ? `‹ Hạn ${dmy(to)}` : `Bắt đầu ${dmy(from)} ›`}</span>}
+          {!visible && <span className="pg-out">{!start || !end ? 'Chưa đủ ngày để vẽ' : num(end) < view.at ? `‹ Hạn ${dmy(end)}` : `Bắt đầu ${dmy(start)} ›`}</span>}
         </div>
       </div>
     );
@@ -141,44 +177,34 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
 
   return (
     <>
-      <div className="tools">
-        <Stepper label={months === 1 ? `Tháng ${dm(start).slice(3)}/${start.slice(0, 4)}` : `${start.slice(5, 7)}/${start.slice(0, 4)} đến ${end.slice(5, 7)}/${end.slice(0, 4)}`} now="Hiện tại"
-          onPrev={() => setFirst(L.addMonths(first, -1))} onNext={() => setFirst(L.addMonths(first, 1))} onNow={() => setFirst(home(now, months))} />
-        <select aria-label="Khoảng thời gian" value={months} onChange={e => {
-          const next = Number(e.target.value);
-          if (first === home(now, months)) setFirst(home(now, next));
-          setMonths(next);
-        }}>
-          <option value={1}>1 tháng</option><option value={2}>2 tháng</option><option value={4}>4 tháng</option>
-          <option value={6}>6 tháng</option><option value={12}>1 năm</option>
-        </select>
+      <TimeBar all={all} view={view} home={fit(home, all)} onChange={setChosen} />
+      <div className="pg-tools">
+        <p className="legend">
+          <span><i className="pg-key" />Ký đến thời hạn</span><span><i className="pg-key over" />Quá hạn</span>
+          <span><i className="c-khaosat" />Khảo sát</span><span><i className="c-mem" />Gửi bản mềm</span><span><i className="c-cung" />Xuất bản cứng</span><span><i className="c-khac" />Mốc khác</span>
+          <span><i className="c-khac todo" />Chưa xong</span><span><i className="late" />Trễ</span>
+        </p>
         <select aria-label="Nhóm theo" value={group} onChange={e => setGroup(e.target.value as Group)}>
           <option value="none">Không nhóm, gấp nhất ở trên</option><option value="tech">Nhóm theo người phụ trách</option><option value="stage">Nhóm theo giai đoạn</option>
         </select>
       </div>
-      <p className="legend">
-        <span><i className="pg-key done" />Đã qua các mốc</span><span><i className="pg-key" />Còn lại đến thời hạn</span><span><i className="pg-key over" />Quá hạn hợp đồng</span>
-        <span><i className="mark done" />Mốc đã xong</span><span><i className="mark todo" />Mốc chưa xong</span><span><i className="mark late" />Mốc trễ</span>
-      </p>
-      {rows.length > 0 && (
-        <div className="scroll" tabIndex={0} role="region" aria-label="Biểu đồ Gantt các dự án">
-          <div className="gantt" style={{ minWidth: 960 }}>
-            <div className="grow ghead">
-              <div className="gname">Dự án</div>
-              <div className="gtrack">
-                {heads.map(m => <span key={m} className="pg-month" style={{ left: pct(at(`${m}-01`)) }}>{months > 6 ? `T${Number(m.slice(5))}` : `Tháng ${Number(m.slice(5))}`}</span>)}
-                {weeks.map(d => <span key={d} className="pg-week" style={{ left: pct(at(d)) }}>{Number(d.slice(8))}</span>)}
-              </div>
+      <div className="scroll" tabIndex={0} role="region" aria-label="Tiến độ dự án" hidden={!rows.length}>
+        <div className="gantt" style={{ minWidth: 860 }}>
+          <div className="grow ghead">
+            <div className="gname">Dự án</div>
+            <div className="gtrack" ref={head}>
+              {major.map(t => <span key={t.x} className="pg-month" style={{ left: `${t.x}%` }}>{t.label}</span>)}
+              {minor.map(t => <span key={t.x} className="pg-week" style={{ left: `${t.x}%` }}>{t.label}</span>)}
             </div>
-            {groups.filter(g => g[2].length).map(([k, label, list]) => (
-              <Fragment key={k}>
-                {label && <div className="pg-group"><span>{label}<b>{list.length}</b></span></div>}
-                {list.map(line)}
-              </Fragment>
-            ))}
           </div>
+          {groups.filter(g => g[2].length).map(([k, label, list]) => (
+            <Fragment key={k}>
+              {label && <div className="pg-group"><span>{label}<b>{list.length}</b></span></div>}
+              {list.map(line)}
+            </Fragment>
+          ))}
         </div>
-      )}
+      </div>
       {edit && <StepForm {...edit} onClose={() => setEdit(null)} />}
     </>
   );

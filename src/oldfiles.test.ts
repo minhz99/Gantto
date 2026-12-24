@@ -40,12 +40,12 @@ const projects = excel({
     A5: 2, D5: 'Nhà máy Ba', E5: 'DA#', F5: day('2026-05-02'), G6: day('2026-08-30'), H6: 'Trần Văn Kỹ', J6: day('2026-07-15'), J5: 'Minh B',
     A7: 3, D7: 'Dự án xưa', F7: day('2019-01-02'), H8: 'Người Cũ', A9: 4, D9: 'Chỉ có tên', A11: 5,
   },
-  'Thong tin ': { A3: 1, E3: 'Hà Nội', F3: 'Xi măng', H3: 1200, N3: 'Phòng kỹ thuật' },
+  'Thong tin ': { A3: 1, E3: 'Hà Nội', F3: 'Xi măng', H3: 1200, I3: '05/2023', N3: 'Anh Mẫu - Phòng kỹ thuật\nSĐT: 0900 000 000\nmau@vi-du.test' },
   'Lịch CT': { A1: 'Năm 2026', A3: 'Tháng', C3: 5, A6: 'Trần Văn Kỹ', E6: 5.5, F6: 2.2, G6: 3.3, A7: 'Hoàng Nam', F7: '2.2', A8: 0 },
   'Nhân sự': { A5: 1, B5: 'Trần Văn Kỹ', D5: 1, E5: 'Lê Thị Bán', K5: '012345678', A6: 2, B6: 'Đỗ Nam', A7: 3, B7: 'Hoàng Nam', A8: 4, B8: 'Vũ Minh', A9: 5, B9: 'Hồ Minh', A10: 'Tổng', A11: 1, B11: 'Đỗ Nam' },
 });
 const duty = excel({ T5: { C3: 'Tuần 1 -', E3: day('2026-05-09'), K3: 'Tuần 2 -', M3: day('2026-05-10'), B5: 'Công tác', C5: 'S', D5: 'Kỹ', F5: 'C', G5: 'Kỹ', B22: 'VP A', C22: 'S+C', D22: 'Nam', K22: 'S', L22: 'Nam', B35: 'VP B', C35: 'S', D35: 'Lạ', AQ5: 'Kỹ', AR5: 2 } });
-const empty: Db = { version: 2, people: [], projects: [], assignments: [], duties: [] };
+const empty: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [] };
 
 test('đọc ngày kiểu số và kiểu chữ', () => {
   assert.deepEqual([day('2026-05-04'), '26.04.18', '26/04/2018', '31.02.20', '75 ngày', 5].map(toDate), ['2026-05-04', '2018-04-26', '2018-04-26', '', '', '']);
@@ -60,7 +60,7 @@ test('nhập hai file cũ, nhập lại không nhân đôi', async () => {
   assert.equal(validate(db), '');
   assert.deepEqual(added, { people: 5, projects: 2, open: 1, assignments: 7, duties: 5 });
   const [one, two] = db.projects;
-  assert.deepEqual([one.company, one.deadline, one.address, one.toe, one.milestones.map(m => m.done).join()], ['Nhà máy Một & Hai', '2026-06-15', 'Hà Nội', 1200, ',2026-06-01,2026-06-10']);
+  assert.deepEqual([one.company, one.deadline, one.address, one.toe, one.code, one.auditYear, one.contact, one.phone, one.milestones.map(m => m.done).join()], ['Nhà máy Một & Hai', '2026-06-15', 'Hà Nội', 0, '', '2023', 'Anh Mẫu - Phòng kỹ thuật, mau@vi-du.test', '0900 000 000', ',2026-06-01,2026-06-10']);
   assert.deepEqual([two.type, two.deadline], ['Khác', '2026-08-30']);
   const who = (id: string) => db.people.find(p => p.id === id)?.name;
   assert.deepEqual(db.assignments.map(a => [who(a.person), a.date, a.kind, a.project].join(' ')).sort(), [

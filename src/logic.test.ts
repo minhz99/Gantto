@@ -7,14 +7,13 @@ import type { Assignment, Db, Duty, Kind, Place, Project, Shift, Status } from '
 const base = (assignments: Assignment[] = [], duties: Duty[] = []): Db => ({
   version: 2,
   people: [{ id: 'a', name: 'A', short: 'A', dept: 'KT', active: true }, { id: 'b', name: 'B', short: 'B', dept: 'KT', active: true }],
-  projects: [], assignments, duties,
+  projects: [], assignments, duties, groups: [],
 });
 const work = (kind: Kind, project = '', person = 'a', date = '2026-05-02'): Assignment => ({ id: 'x', person, date, kind, project });
 const duty = (place: Place, shift: Shift, person = 'a', date = '2026-05-02'): Duty => ({ id: 'y', place, shift, person, date });
 
 const project = (over: Partial<Project> = {}): Project => ({
-  id: 'p1', code: '', company: 'X', type: 'KTNL', status: 'auto', tech: '', sales: '', signed: '2026-05-01', deadline: '2026-07-01',
-  milestones: L.defaultMilestones(), industry: '', toe: 0, address: '', contact: '', proposed: '', applied: '', note: '', shared: false, viewers: [], ...over,
+  ...L.blankProject(), id: 'p1', company: 'X', signed: '2026-05-01', deadline: '2026-07-01', ...over,
 });
 const withDone = (...keys: string[]) => L.defaultMilestones().map(m => ({ ...m, done: keys.includes(m.key) ? '2026-05-05' : '' }));
 
@@ -86,10 +85,12 @@ test('trạng thái mốc và mốc kế tiếp', () => {
 });
 
 test('nâng cấp dữ liệu bản 1', () => {
-  const { milestones: _, ...old } = project();
-  const v1 = { ...base(), version: 1, projects: [{ ...old, status: 'baocao', fileDate: '2026-05-02', reportDate: '', printDate: '' }] };
+  const { milestones: _, shared: _s, viewers: _v, helpers: _h, copies: _c, ...old } = project();
+  const { groups: _g, ...rest } = base();
+  const v1 = { ...rest, version: 1, projects: [{ ...old, status: 'baocao', fileDate: '2026-05-02', reportDate: '', printDate: '' }] };
   const db = migrate(v1) as Db;
-  assert.deepEqual(db.projects.map(p => [p.shared, p.viewers]), db.projects.map(() => [false, []]));
+  assert.deepEqual(db.projects.map(p => [p.shared, p.viewers, p.helpers, p.copies]), db.projects.map(() => [false, [], [], 0]));
+  assert.deepEqual(db.groups, []);
   assert.equal(L.validate(db), '');
   assert.equal(db.projects[0].status, 'viet');
   assert.equal(db.projects[0].milestones.find(m => m.key === 'mem')?.done, '2026-05-02');

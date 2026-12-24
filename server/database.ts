@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Role, User } from '../src/access';
 import { apply, TABLES, type Change, type Item } from '../src/changes';
 import { validate } from '../src/logic';
-import { withViewers } from '../src/migrate';
+import { upgrade } from '../src/migrate';
 import type { Db } from '../src/types';
 
 const SESSION_DAYS = 30;
@@ -59,12 +59,12 @@ export class Database {
   }
 
   #load(): Db {
-    const db: Db = { version: 2, people: [], projects: [], assignments: [], duties: [] };
+    const db: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [] };
     for (const r of this.sql.prepare('SELECT tbl, json FROM records ORDER BY rowid').all()) {
       const table = TABLES.find(t => t === r.tbl);
       if (table) {
         const x = JSON.parse(String(r.json));
-        (db[table] as unknown[]).push(table === 'projects' ? withViewers(x) : x);
+        (db[table] as unknown[]).push(table === 'projects' ? upgrade(x) : x);
       }
     }
     return db;
