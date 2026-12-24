@@ -17,8 +17,10 @@ export function Milestones({ rows, open }: { rows: Row[]; open: (id: string) => 
     <>
       <p className="hint">Việc gấp nhất ở trên. Chấm đặc là đã xong, chấm rỗng là chưa, màu đỏ là trễ. Bấm một mốc để ghi ngày.</p>
       <ul className="tracks">{rows.map(p => {
-        const doneCount = p.steps.filter(s => s.state === 'done').length;
-        const pct = p.steps.length ? Math.round((doneCount / p.steps.length) * 100) : 0;
+        // Không tính ngày ký và thời hạn, để khớp số mốc ở biểu đồ Theo dự án.
+        const mid = p.steps.filter(s => s.key !== 'ky' && s.key !== 'han');
+        const doneCount = mid.filter(s => s.state === 'done').length;
+        const pct = mid.length ? Math.round((doneCount / mid.length) * 100) : 0;
         return (
           <li key={p.id}>
             <div className="who">
@@ -26,9 +28,9 @@ export function Milestones({ rows, open }: { rows: Row[]; open: (id: string) => 
               <small>{name(p.tech)}</small>
               <div className="who-tags">
                 <span className={'tag s-' + p.stage}>{L.STAGE[p.stage]}</span>
-                <span className="progress-mini" title={`Hoàn thành ${doneCount}/${p.steps.length} mốc (${pct}%)`}>
+                <span className="progress-mini" title={`Hoàn thành ${doneCount}/${mid.length} mốc (${pct}%)`}>
                   <span className="progress-mini-bar"><i style={{ width: `${pct}%` }} /></span>
-                  {doneCount}/{p.steps.length}
+                  {doneCount}/{mid.length} mốc
                 </span>
               </div>
             </div>

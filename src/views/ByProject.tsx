@@ -39,6 +39,8 @@ export function ByProject({ start, weeks, open }: ViewProps) {
   const nowInRange = now >= start && now <= last;
   const nowPct = pct(L.diffDays(start, now) + 0.5);
   const nowLine = nowInRange && <i className="nowline" style={{ left: nowPct }} />;
+  // Bỏ nhãn ngày nằm ngay dưới nhãn "Hôm nay" để hai chữ không đè nhau.
+  const underBadge = (d: string) => nowInRange && d <= now && L.diffDays(d, now) + 0.5 <= (weeks * 7) / 26;
   const grid = { backgroundSize: `${pct(weeks <= 2 ? 1 : 7)} 100%` };
 
   return (
@@ -47,7 +49,7 @@ export function ByProject({ start, weeks, open }: ViewProps) {
         <div className="grow ghead">
           <div className="gname">Dự án</div>
           <div className="gtrack">
-            {ticks.map(d => <span key={d} style={{ left: pct(L.diffDays(start, d)) }}>{weeks <= 2 ? `${wd(d)} ${d.slice(8)}` : dm(d)}</span>)}
+            {ticks.filter(d => !underBadge(d)).map(d => <span key={d} style={{ left: pct(L.diffDays(start, d)) }}>{weeks <= 2 ? `${wd(d)} ${d.slice(8)}` : dm(d)}</span>)}
             {nowInRange && <b className="today-badge" style={{ left: nowPct }}>Hôm nay</b>}
           </div>
         </div>

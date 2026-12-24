@@ -17,7 +17,7 @@ export function Load({ start, weeks, onWeek }: { start: string; weeks: number; o
         <span className="swatch-row"><i className="h0" />Trống (0%)</span>
         <span className="swatch-row"><i className="h1" />Nhẹ (≤25%)</span>
         <span className="swatch-row"><i className="h2" />Vừa (≤50%)</span>
-        <span className="swatch-row"><i className="h3" />Cao (≤75%)</span>
+        <span className="swatch-row"><i className="h3" />Cao (dưới 100%)</span>
         <span className="swatch-row"><i className="h4" />Đầy / Nghỉ</span>
       </div>
       <div className="scroll" tabIndex={0} role="region" aria-label="Bảng tải công việc theo tuần">

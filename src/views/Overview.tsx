@@ -91,7 +91,7 @@ export function Overview() {
         </div>
         <div className={`stat-card${dueSoon ? ' warn-accent' : ''}`}>
           <b>{dueSoon}</b>
-          <span>đến hạn trong 14 ngày</span>
+          <span>đến hạn hợp đồng trong 14 ngày</span>
           <span className="stat-sub">{dueSoon ? 'Theo dõi sát mốc bàn giao' : 'Không có hạn gấp'}</span>
         </div>
         <div className={`stat-card${clashes.length ? ' bad' : ''}`}>
