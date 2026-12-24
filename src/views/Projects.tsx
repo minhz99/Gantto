@@ -4,17 +4,18 @@ import { useStore } from '../store';
 import type { Project, Stage } from '../types';
 import { dmy } from '../ui';
 import { Board } from './Board';
+import { Gantt } from './Gantt';
 import { Milestones } from './Milestones';
 import { blankProject, ProjectForm } from './ProjectForm';
 
-type View = 'steps' | 'board' | 'table';
-const VIEWS: [View, string][] = [['steps', 'Mốc tiến độ'], ['board', 'Việc từng người'], ['table', 'Bảng']];
+type View = 'gantt' | 'steps' | 'board' | 'table';
+const VIEWS: [View, string][] = [['gantt', 'Gantt'], ['steps', 'Mốc tiến độ'], ['board', 'Việc từng người'], ['table', 'Bảng']];
 /** Dự án kèm những gì suy ra từ mốc và lịch, để các góc nhìn không phải tính lại. */
 export interface Row extends Project { stage: Stage; steps: L.Step[]; next?: L.Step }
 
 export function Projects() {
   const { db } = useStore();
-  const [view, setView] = useState<View>('steps');
+  const [view, setView] = useState<View>('gantt');
   const [q, setQ] = useState('');
   const [stage, setStage] = useState<'' | 'open' | Stage>('open');
   const [person, setPerson] = useState('');
@@ -52,6 +53,7 @@ export function Projects() {
         </select>
         <button type="button" className="primary" onClick={() => setEdit(blankProject())}>Thêm dự án</button>
       </div>
+      {view === 'gantt' && <Gantt rows={rows} open={open} />}
       {view === 'steps' && <Milestones rows={rows} open={open} />}
       {view === 'board' && <Board rows={rows} person={person} filtered={!!words || stage !== 'open'} open={open} />}
       {view === 'table' && (

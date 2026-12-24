@@ -53,7 +53,7 @@ export function Milestones({ rows, open }: { rows: Row[]; open: (id: string) => 
   );
 }
 
-function StepForm({ project, step, onClose }: { project: string; step: L.Step; onClose: () => void }) {
+export function StepForm({ project, step, onClose }: { project: string; step: L.Step; onClose: () => void }) {
   const { db } = useStore();
   const p = db.projects.find(x => x.id === project);
   // Chỉ ghi ngày người dùng nhập, không chép ngày suy ra từ lịch vào mốc.
