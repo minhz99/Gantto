@@ -15,6 +15,8 @@ function problem(e: Failure, status: number): ApiError {
   const own = /[à-ỹ]/i.test(e.message); // thông báo do hàm của mình viết thì hiện nguyên văn
   if (status === 0) return new ApiError(0, OFFLINE);
   if (status === 401) return new ApiError(401, 'Phiên đăng nhập đã hết hạn.');
+  // Hàm, bảng hoặc cột chưa có: chưa chạy đủ các file SQL.
+  if (['PGRST202', 'PGRST204', 'PGRST205', '42703', '42P01'].includes(e.code ?? '')) return new ApiError(422, 'Supabase chưa cài đủ. Quản trị cần chạy đủ các file SQL ở bước 2 của hướng dẫn cài.');
   if (status === 409 && (e.code === 'PT409' || e.code === '23505')) return new ApiError(409, 'Người khác vừa sửa mục này. Đã tải bản mới nhất, hãy xem rồi sửa lại.');
   if (e.code === '42501') return new ApiError(403, own ? e.message : 'Bạn không có quyền sửa mục này.');
   if (e.code === '23503') return new ApiError(422, 'Không lưu được vì mục này đang được dùng, hoặc trỏ tới mục đã bị xoá.');
@@ -111,7 +113,10 @@ export const cloud: Backend = {
       if (isAuthRetryableFetchError(error)) throw new ApiError(0, OFFLINE);
       throw new ApiError(error.status ?? 400, error.status === 429 ? 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.' : 'Email hoặc mật khẩu không đúng.');
     }
-    if (await self()) return;
+    if (await self()) {
+      await run(db.from('projects').select('shared').limit(1)); // cột của file SQL mới nhất, để báo sớm nếu còn thiếu
+      return;
+    }
     await db.auth.signOut({ scope: 'local' });
     throw new ApiError(403, 'Tài khoản chưa được cấp quyền hoặc đã bị khoá.');
   },
