@@ -12,7 +12,15 @@ Web quản lý dự án và điều phối nhân lực cho công ty khoảng 20 
 - **Trực thứ 7:** xếp ca sáng/chiều theo nơi trực và tính công.
 - **Nhân sự:** danh sách người của hai khối.
 
-## Chạy trên máy
+## Chạy trên Windows bằng nhấp đúp
+
+Nhấp đúp `START.cmd`. File này tự chuẩn bị Node.js, thư viện và bản build, chỉ làm lại phần đã thay đổi, rồi mở <http://localhost:5173/>. Đóng cửa sổ để dừng.
+
+- Máy chưa có Node.js phù hợp thì tải bản riêng vào `.start/node`, không cài vào Windows.
+- Nhật ký 5 lần chạy gần nhất nằm trong `.start/logs`. Xóa thư mục `.start` không ảnh hưởng dữ liệu.
+- Dữ liệu gắn với địa chỉ `localhost:5173`, nên khi cổng này bận, file báo lỗi chứ không tự đổi cổng.
+
+## Chạy bằng lệnh
 
 Cần Node.js 22 trở lên.
 
