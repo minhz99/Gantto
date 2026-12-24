@@ -7,7 +7,7 @@ Web quản lý dự án và điều phối nhân lực cho công ty khoảng 20 
 ## Chức năng
 
 - **Tổng quan:** dự án quá hạn và sắp đến hạn, số dự án mỗi kỹ thuật phụ trách, trùng lịch, ai đi đâu hôm nay.
-- **Dự án:** hợp đồng, các mốc, người phụ trách, thông tin khách hàng. Xem theo mốc tiến độ, theo việc của từng người hoặc dạng bảng.
+- **Dự án:** hợp đồng, các mốc, người phụ trách, thông tin khách hàng. Xem theo biểu đồ Gantt (kéo mốc để đổi ngày dự kiến), mốc tiến độ, việc của từng người hoặc dạng bảng.
 - **Điều phối:** lịch người theo ngày, phân công cả nhóm, cảnh báo trùng trước khi lưu. Ba góc nhìn trên cùng dữ liệu: theo người, theo dự án (thanh thời gian) và tải công việc theo tuần.
 - **Trực thứ 7:** xếp ca sáng/chiều theo nơi trực và tính công.
 - **Nhân sự:** danh sách người của hai khối.
