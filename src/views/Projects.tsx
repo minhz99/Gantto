@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import * as L from '../logic';
-import { useStore } from '../store';
+import { useAccess, useStore } from '../store';
 import type { Project, Stage } from '../types';
 import { dmy } from '../ui';
 import { Board } from './Board';
@@ -15,6 +15,7 @@ export interface Row extends Project { stage: Stage; steps: L.Step[]; next?: L.S
 
 export function Projects() {
   const { db } = useStore();
+  const access = useAccess();
   const [view, setView] = useState<View>('gantt');
   const [q, setQ] = useState('');
   const [stage, setStage] = useState<'' | 'open' | Stage>('open');
@@ -51,7 +52,7 @@ export function Projects() {
           <option value="">Mọi người</option>
           {db.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <button type="button" className="primary" onClick={() => setEdit(blankProject())}>Thêm dự án</button>
+        {access.edit && <button type="button" className="primary" onClick={() => setEdit(blankProject())}>Thêm dự án</button>}
       </div>
       {view === 'gantt' && <Gantt rows={rows} open={open} />}
       {view === 'steps' && <Milestones rows={rows} open={open} />}

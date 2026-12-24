@@ -165,18 +165,19 @@ export function validate(input: unknown): string {
   const db = input as Db;
   const lists = ['people', 'projects', 'assignments', 'duties'] as const;
   if (!db || typeof db !== 'object' || lists.some(k => !Array.isArray(db[k]))) return 'Thiếu danh sách dữ liệu.';
+  const TEXT = ['id', 'code', 'company', 'type', 'tech', 'sales', 'signed', 'deadline', 'industry', 'address', 'contact', 'proposed', 'applied', 'note'] as const;
   const str = (v: unknown): v is string => typeof v === 'string';
   const day = (v: unknown) => str(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
   const optDay = (v: unknown) => v === undefined || v === '' || day(v);
   const people = new Set(db.people.map(p => p && p.id));
   const projects = new Set(db.projects.map(p => p && p.id));
-  if (!db.people.every(p => p && str(p.id) && str(p.name) && ['KT', 'KD'].includes(p.dept))) return 'Danh sách nhân sự không hợp lệ.';
-  if (!db.projects.every(p => p && str(p.id) && str(p.company) && Object.hasOwn(STATUS, p.status)
+  if (!db.people.every(p => p && str(p.id) && str(p.name) && str(p.short) && typeof p.active === 'boolean' && ['KT', 'KD'].includes(p.dept))) return 'Danh sách nhân sự không hợp lệ.';
+  if (!db.projects.every(p => p && typeof p.toe === 'number' && TEXT.every(k => str(p[k])) && Object.hasOwn(STATUS, p.status)
     && optDay(p.signed) && optDay(p.deadline)
     && Array.isArray(p.milestones) && new Set(p.milestones.map(m => m?.key)).size === p.milestones.length
     && p.milestones.every(m => m && str(m.key) && str(m.name) && optDay(m.plan) && optDay(m.done))
     && [p.tech, p.sales].every(x => !x || people.has(x)))) return 'Danh sách dự án không hợp lệ.';
-  if (!db.assignments.every(a => a && str(a.id) && day(a.date) && Object.hasOwn(KINDS, a.kind)
+  if (!db.assignments.every(a => a && str(a.id) && str(a.project) && day(a.date) && Object.hasOwn(KINDS, a.kind)
     && people.has(a.person) && (!a.project || projects.has(a.project)))) return 'Lịch phân công không hợp lệ.';
   if (!db.duties.every(d => d && str(d.id) && day(d.date) && people.has(d.person)
     && ['CT', 'VP1', 'VP2'].includes(d.place) && ['S', 'C'].includes(d.shift))) return 'Lịch trực thứ 7 không hợp lệ.';

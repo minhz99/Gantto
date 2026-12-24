@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import * as L from '../logic';
-import { newId, update, useStore } from '../store';
+import { newId, update, useAccess, useStore } from '../store';
 import type { Milestone, Project, Status } from '../types';
 import { Field, Modal } from '../ui';
 
@@ -13,6 +13,7 @@ export const blankProject = (): Project => ({
 
 export function ProjectForm({ initial, onClose }: { initial: Project; onClose: () => void }) {
   const { db } = useStore();
+  const access = useAccess();
   const [p, setP] = useState(initial);
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setP(old => ({ ...old, [k]: v }));
   const setStep = (i: number, v: Partial<Milestone>) => set('milestones', p.milestones.map((m, j) => (j === i ? { ...m, ...v } : m)));
@@ -48,9 +49,9 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
     onClose();
   };
   return (
-    <Modal title={p.id ? 'Sửa dự án' : 'Thêm dự án'} onClose={onClose}>
+    <Modal title={!access.edit ? 'Thông tin dự án' : p.id ? 'Sửa dự án' : 'Thêm dự án'} onClose={onClose}>
       <form onSubmit={save}>
-        <div className="body grid">
+        <fieldset className="locked" disabled={!access.edit}><div className="body grid">
           <Field label="Công ty" wide>{text('company')}</Field>
           <Field label="Số hợp đồng">{text('code')}</Field>
           <Field label="Loại dự án"><select value={p.type} onChange={e => set('type', e.target.value)}>{L.TYPES.map(t => <option key={t}>{t}</option>)}</select></Field>
@@ -83,11 +84,11 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
           <Field label="Giải pháp đã áp dụng" wide>{area('applied')}</Field>
           <Field label="Ghi chú" wide>{area('note')}</Field>
           {days.length > 0 && <p className="wide hint">Số ngày trong lịch: {days.map(x => `${x.name} ${x.n}`).join(', ')}.</p>}
-        </div>
-        <footer>
+        </div></fieldset>
+        {access.edit && <footer>
           {p.id && <button type="button" className="danger" onClick={remove}>Xoá dự án và lịch của dự án</button>}
           <button className="primary">Lưu</button>
-        </footer>
+        </footer>}
       </form>
     </Modal>
   );

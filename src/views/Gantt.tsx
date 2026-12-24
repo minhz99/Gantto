@@ -1,7 +1,7 @@
 import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import '../gantt.css';
 import * as L from '../logic';
-import { update, useStore } from '../store';
+import { update, useAccess, useStore } from '../store';
 import type { Stage } from '../types';
 import { dm, dmy, leftText, Stepper } from '../ui';
 import { StepForm } from './Milestones';
@@ -15,6 +15,7 @@ const home = (now: string, months: number) => L.addMonths(now.slice(0, 7), month
 
 export function Gantt({ rows, open }: { rows: Row[]; open: (id: string) => void }) {
   const { db } = useStore();
+  const access = useAccess();
   const now = L.today();
   const [months, setMonths] = useState(4);
   const [first, setFirst] = useState(() => home(now, 4));
@@ -45,7 +46,7 @@ export function Gantt({ rows, open }: { rows: Row[]; open: (id: string) => void 
   };
   // Mốc đã xong thì ngày là sự thật, còn ngày khảo sát lấy từ lịch thì phải sửa ở lịch, nên đều không kéo được.
   const movable = (row: Row, s: L.Step) => s.state !== 'done' && !!s.plan
-    && (s.key === 'han' || !!row.milestones.find(m => m.key === s.key)?.plan);
+    && (s.key === 'han' ? access.edit : access.steps(row)) && (s.key === 'han' || !!row.milestones.find(m => m.key === s.key)?.plan);
 
   const onDown = (e: PointerEvent<HTMLButtonElement>, row: Row, s: L.Step) => {
     moved.current = false;

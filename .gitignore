@@ -7,4 +7,7 @@ node_modules/
 *.csv
 sao-luu*.json
 dist/
+dist-server/
+# Dữ liệu và bản sao lưu của máy chủ
+data/
 .start/

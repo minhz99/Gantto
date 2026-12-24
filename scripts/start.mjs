@@ -8,9 +8,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 
-// Dữ liệu người dùng nằm trong localStorage, gắn với đúng địa chỉ này.
-// Đổi tên máy hoặc cổng thì trình duyệt coi như trang khác và dữ liệu trông như bị mất.
-const PORT = 5173; // trùng cổng của "npm run dev" để dùng chung dữ liệu
+// Dữ liệu nằm trong data/ và do server/ quản lý. Vẫn giữ nguyên địa chỉ này vì dữ liệu nhập ở bản trước
+// còn trong localStorage, chỉ đọc lại được khi đúng tên máy và cổng.
+const PORT = 5173;
 const URL_APP = `http://localhost:${PORT}/`;
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -20,6 +20,7 @@ const LOCK = at('.start', 'lock');
 const STAMP = at('.start', 'build.json');
 const KEEP_LOGS = 5;
 const LOCK_STALE_MS = 15_000;
+const SERVER_META = '<meta name="qlda-server" content="1">'; // server/app.ts chèn vào trang
 const openBrowser = !process.argv.includes('--no-open');
 
 class StartError extends Error {}
@@ -80,9 +81,13 @@ const npmCli = [
 process.env.PATH = nodeDir + path.delimiter + (process.env.PATH ?? '');
 delete process.env.NODE_ENV; // NODE_ENV=production đặt sẵn trên máy sẽ làm thiếu công cụ build
 
-function npm(args) {
-  const [cmd, argv, shell] = npmCli ? [process.execPath, [npmCli, ...args], false] : [`npm ${args.join(' ')}`, [], true];
-  log(`\n> npm ${args.join(' ')}\n`);
+const npm = (args) => (npmCli ? run([npmCli, ...args]) : run(args, 'npm'));
+// Gọi thẳng công cụ bằng node, không qua "npm run", vì tệp .cmd của npm hỏng khi đường dẫn có dấu &.
+const tool = (file, ...args) => run([at('node_modules', ...file.split('/')), ...args]);
+
+function run(args, shellCommand) {
+  const [cmd, argv, shell] = shellCommand ? [`${shellCommand} ${args.join(' ')}`, [], true] : [process.execPath, args, false];
+  log(`\n> ${shellCommand ?? 'node'} ${args.join(' ')}\n`);
   return new Promise((resolve) => {
     let out = '';
     const child = spawn(cmd, argv, { cwd: ROOT, shell, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -137,7 +142,7 @@ function sourceHash() {
   const files = fs.readdirSync(ROOT, { withFileTypes: true })
     .filter((e) => e.isFile() && (/\.(html|json|[cm]?[jt]s)$/.test(e.name) || e.name.startsWith('.env')))
     .map((e) => e.name);
-  for (const dir of ['src', 'public']) {
+  for (const dir of ['src', 'server', 'public']) {
     if (!fs.existsSync(at(dir))) continue;
     for (const e of fs.readdirSync(at(dir), { recursive: true, withFileTypes: true })) {
       if (e.isFile()) files.push(path.relative(ROOT, path.join(e.parentPath, e.name)));
@@ -151,6 +156,10 @@ function sourceHash() {
 const distHash = () => {
   try { return sha(fs.readFileSync(at('dist', 'index.html'))); } catch { return null; }
 };
+const SERVER = at('dist-server', 'index.js');
+const serverHash = () => {
+  try { return sha(fs.readFileSync(SERVER)); } catch { return null; }
+};
 function distComplete() {
   const html = fs.readFileSync(at('dist', 'index.html'), 'utf8');
   return [...html.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].every((m) => fs.existsSync(at('dist', m[1])));
@@ -159,15 +168,20 @@ function distComplete() {
 async function ensureBuild() {
   const source = sourceHash();
   const old = readJson(STAMP);
-  if (old?.source === source && old.dist === distHash() && old.dist && distComplete()) return say('[3/4] Kiểm tra và build: không có thay đổi, dùng bản đã build');
+  if (old?.source === source && old.dist === distHash() && old.dist && distComplete() && old.server && old.server === serverHash()) return say('[3/4] Kiểm tra và build: không có thay đổi, dùng bản đã build');
 
   say('[3/4] Kiểm tra và build: đang chạy...');
   fs.rmSync(STAMP, { force: true });
-  const [test, build] = await Promise.all([npm(['test']), npm(['run', 'build'])]);
+  const vite = 'vite/bin/vite.js';
+  const [test, ...builds] = await Promise.all([
+    tool('vitest/vitest.mjs', 'run'), tool('typescript/bin/tsc', '--noEmit'),
+    tool(vite, 'build'), tool(vite, 'build', '--ssr', 'server/index.ts', '--outDir', 'dist-server'),
+  ]);
+  const build = builds.find((b) => !b.ok) ?? { ok: true, out: '' };
   if (!build.ok) throw new StartError(`Mã nguồn có lỗi, không build được.\n${tail(build.out)}`);
   // Quy tắc tính toán và chuyển đổi dữ liệu sai thì có thể làm hỏng dữ liệu đã lưu, nên không mở.
   if (!test.ok) throw new StartError(`Kiểm thử không đạt nên chưa mở phần mềm.\n${tail(test.out)}`);
-  fs.writeFileSync(STAMP, JSON.stringify({ source, dist: distHash() }));
+  fs.writeFileSync(STAMP, JSON.stringify({ source, dist: distHash(), server: serverHash() }));
 }
 
 // ---------- Máy chủ ----------
@@ -200,8 +214,8 @@ async function serve() {
   say('[4/4] Khởi chạy...');
   let out = '';
   let exited = false;
-  const child = spawn(process.execPath, [at('node_modules', 'vite', 'bin', 'vite.js'), 'preview', '--host', 'localhost', '--port', String(PORT), '--strictPort'],
-    { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', SERVER],
+    { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PORT: String(PORT), HOST: 'localhost', DATA_DIR: at('data') } });
   for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', (d) => { out = (out + d).slice(-20_000); log(d); });
   const closed = new Promise((resolve) => {
     child.on('error', (e) => { out += e.message; exited = true; resolve(1); });
@@ -220,6 +234,7 @@ async function serve() {
   if (!exited && !stopping) {
     unlock();
     say(`\nPhần mềm đang chạy tại: ${URL_APP}`);
+    say(`Dữ liệu: ${at('data')} (tự sao lưu mỗi ngày vào thư mục backups bên trong)`);
     say('Giữ cửa sổ này mở khi dùng. Đóng cửa sổ hoặc nhấn Ctrl+C để dừng.');
     say(`Nhật ký: ${logFile}\n`);
     open();
@@ -238,14 +253,16 @@ try {
   const before = await portState();
   if (before.state === 'other') {
     throw new StartError(`Cổng ${PORT} đang bị chương trình khác dùng. Hãy đóng chương trình đó rồi chạy lại.\n`
-      + 'Không tự đổi cổng, vì dữ liệu đã nhập gắn với địa chỉ này.');
+      + 'Không tự đổi cổng, vì dữ liệu cũ trong trình duyệt gắn với địa chỉ này.');
   }
   await ensureDeps(before.state === 'app');
   await ensureBuild();
   if (before.state === 'app') {
     const now = await portState();
     say(`\nPhần mềm đang chạy sẵn tại: ${URL_APP}`);
-    if (now.html && sha(now.html) !== distHash()) say('Lưu ý: bản đang chạy được mở từ nơi khác (ví dụ "npm run dev" hoặc thư mục khác).');
+    if (now.html && !now.html.includes(SERVER_META)) {
+      say('Lưu ý: đang chạy là bản cũ chỉ lưu trong trình duyệt. Hãy đóng cửa sổ đang chạy rồi mở lại START.cmd để dùng bản mới. Dữ liệu cũ vẫn còn.');
+    } else if (now.html && sha(now.html.replace(SERVER_META, '')) !== distHash()) say('Lưu ý: bản đang chạy cũ hơn hoặc mở từ thư mục khác. Đóng cửa sổ đang chạy rồi mở lại START.cmd để dùng bản mới.');
     open();
   } else {
     await serve();

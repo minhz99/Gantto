@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { today, validate } from '../logic';
 import { migrate } from '../migrate';
 import { makeSeed } from '../seed';
-import { replaceAll, useStore } from '../store';
+import { readLocal, REMOTE, replaceAll, useStore } from '../store';
 import type { Db } from '../types';
 import { Field, Modal } from '../ui';
 
 export function Backup({ onClose }: { onClose: () => void }) {
   const { db } = useStore();
   const [text, setText] = useState('');
+  const [local] = useState(readLocal);
   const [msg, setMsg] = useState('');
   const copy = async () => {
     const json = JSON.stringify(db);
@@ -38,6 +39,9 @@ export function Backup({ onClose }: { onClose: () => void }) {
         <p role="status">{msg}</p>
         <div className="row">
           <button type="button" onClick={restore} disabled={!text.trim()}>Khôi phục</button>
+          {REMOTE && local && <button type="button" onClick={() => { setText(JSON.stringify(local)); setMsg(`Đã lấy ${local.projects.length} dự án từ trình duyệt này. Bấm Khôi phục để thay toàn bộ dữ liệu trên máy chủ.`); }}>
+            Lấy dữ liệu cũ trong trình duyệt này
+          </button>}
           <button type="button" className="danger" onClick={() => { replaceAll(makeSeed(today())); setMsg('Đã tạo lại dữ liệu mẫu.'); }}>
             Tạo lại dữ liệu mẫu
           </button>
