@@ -59,6 +59,16 @@ export function makeSeed(now: string): Db {
     auditYear: i % 4 ? String(Number(now.slice(0, 4)) - 3) : '', copies: 3 + (i % 3), note: status === 'tamdung' ? 'Chờ nhà máy bổ sung số liệu.' : '',
   }));
 
+  // Hai tình huống thật hay gặp: đã giao bản cứng còn chờ thẩm định, và một hợp đồng có hai sản phẩm.
+  const waiting = projects[15];
+  waiting.milestones = waiting.milestones.map(m => ({ ...m, done: m.done || D(-12 + waiting.milestones.indexOf(m)) }));
+  for (const s of L.STANDARD.slice(-3)) waiting.milestones.push({ ...L.newStep(s), ...(s.kind === 'nop' ? { plan: D(-5), done: D(-5) } : s.kind === 'thamdinh' ? { from: D(2), plan: D(17) } : { plan: D(30) }) });
+  let n = 0;
+  const two = L.addProduct(projects[4], () => `s${++n}`);
+  two.products = [{ ...two.products[0], name: 'KTNL' }, { id: 's2', name: 'KKKNK', deadline: D(96), copies: 4 }];
+  two.milestones = two.milestones.map(m => (m.product !== 's2' ? m : { ...m, plan: L.kindOf(m) === 'mem' ? D(75) : L.kindOf(m) === 'cung' ? D(90) : '' }));
+  projects[4] = two;
+
   const assignments: Assignment[] = [], duties: Duty[] = [];
   const m = L.monday(now);
   const put = (project: string, team: number[], kind: Kind, offsets: number[]) => offsets.forEach(o => team.forEach(t =>

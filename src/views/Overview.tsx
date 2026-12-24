@@ -10,11 +10,12 @@ const REASON = {
   shift: 'Ghi hai nơi trong cùng một buổi',
 };
 
-const STAGE_ORDER: Stage[] = ['sap', 'lam', 'viet', 'tamdung', 'xong'];
+const STAGE_ORDER: Stage[] = ['sap', 'lam', 'viet', 'duyet', 'tamdung', 'xong'];
 const STAGE_COLOR: Record<Stage, string> = {
   sap: '#8fa3e8',
   lam: '#2f5ef0',
   viet: '#2ea872',
+  duyet: '#8d6fe0',
   tamdung: '#e5a317',
   xong: '#8f98b2',
 };
@@ -35,7 +36,7 @@ export function Overview() {
     const step = L.nextStep(L.steps(db, p, now));
     return step?.plan && L.diffDays(now, step.plan) <= 14 ? [{ ...p, step }] : [];
   }).sort((a, b) => a.step.plan.localeCompare(b.step.plan));
-  const late = due.filter(p => p.deadline < now).length;
+  const late = due.filter(p => L.dueOf(p) < now).length;
   const dueSoon = due.length - late;
   const clashes = L.conflicts(db).filter(c => c.date >= weekStart);
 

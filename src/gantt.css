@@ -3,9 +3,10 @@
   --c-khaosat: light-dark(#257de0, #338ced);
   --c-mem: light-dark(#f47230, #e76624);
   --c-cung: light-dark(#00b894, #00a888);
+  --c-duyet: light-dark(#6a4ce2, #9887ef);
   --c-khac: light-dark(#8089a5, #8f98b2);
 }
-.c-khaosat { --c: var(--c-khaosat) } .c-mem { --c: var(--c-mem) } .c-cung { --c: var(--c-cung) } .c-khac { --c: var(--c-khac) }
+.c-khaosat { --c: var(--c-khaosat) } .c-mem { --c: var(--c-mem) } .c-cung { --c: var(--c-cung) } .c-duyet { --c: var(--c-duyet) } .c-khac { --c: var(--c-khac) }
 
 /* Thanh ngang chọn khoảng thời gian */
 .tl { display: grid; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px 12px; box-shadow: var(--shadow-sm) }

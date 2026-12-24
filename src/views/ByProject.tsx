@@ -19,7 +19,8 @@ export function ByProject({ start, weeks, open }: ViewProps) {
   const inRange = db.assignments.filter(a => a.project && a.date >= start && a.date <= last);
   const rows = db.projects
     .filter(p => L.isOpen(p) || inRange.some(a => a.project === p.id))
-    .sort((a, b) => (a.deadline || '9').localeCompare(b.deadline || '9'));
+    .map(p => ({ ...p, due: L.dueOf(p) }))
+    .sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
   const ticks = L.range(start, last).filter(d => weeks <= 2 || L.weekday(d) === 1);
 
   // Gộp theo ngày: mỗi ngày một ô, ghi số người.
@@ -57,13 +58,13 @@ export function ByProject({ start, weeks, open }: ViewProps) {
           const work = inRange.filter(a => a.project === p.id);
           const isShown = shown.includes(p.id);
           const from = p.signed && p.signed > start ? p.signed : start;
-          const to = p.deadline && p.deadline < last ? p.deadline : last;
-          const bar = p.signed && p.deadline && from <= to;
+          const to = p.due && p.due < last ? p.due : last;
+          const bar = p.signed && p.due && from <= to;
           const state = L.deadlineState(p, now);
           const allSteps = L.steps(db, p, now);
-          const marks = allSteps.filter(s => s.key !== 'ky' && s.key !== 'han')
+          const marks = allSteps.filter(s => !L.isEdge(s))
             .map(s => ({ ...s, at: s.done || s.plan })).filter(s => s.at >= start && s.at <= last);
-          const midSteps = allSteps.filter(s => s.key !== 'ky' && s.key !== 'han');
+          const midSteps = allSteps.filter(s => !L.isEdge(s));
           const midDone = midSteps.filter(s => s.state === 'done').length;
           const team = db.people.filter(x => work.some(a => a.person === x.id));
           return (
@@ -72,9 +73,9 @@ export function ByProject({ start, weeks, open }: ViewProps) {
                 <div className="gname">
                   <button type="button" className="expand" aria-expanded={isShown} aria-label={`Thành viên của ${p.company}`}
                     onClick={() => setShown(isShown ? shown.filter(x => x !== p.id) : [...shown, p.id])}>{isShown ? '−' : '+'}</button>
-                  <div><button type="button" className="link" onClick={() => setEdit(p)}>{p.company}</button>
+                  <div><button type="button" className="link" onClick={() => setEdit(db.projects.find(x => x.id === p.id) ?? null)}>{p.company}</button>
                     <div className="gmeta">
-                      <span className={state === 'qua' ? 'red' : ''}>{p.status === 'tamdung' && 'Tạm dừng. '}{p.deadline ? `${state === 'qua' ? 'Quá hạn' : 'Hạn'} ${dmy(p.deadline)}` : 'Chưa có thời hạn'}</span>
+                      <span className={state === 'qua' ? 'red' : ''}>{p.status === 'tamdung' && 'Tạm dừng. '}{p.due ? `${state === 'qua' ? 'Quá hạn' : 'Hạn'} ${dmy(p.due)}` : 'Chưa có thời hạn'}</span>
                       {midSteps.length > 0 && <span className="done-pill">{midDone}/{midSteps.length} mốc</span>}
                     </div></div>
                 </div>
@@ -84,7 +85,7 @@ export function ByProject({ start, weeks, open }: ViewProps) {
                   {blocks(work, date => open({ people: [], from: date, to: date, project: p.id }))}
                   {marks.map(s => <i key={s.key} className={'mark ' + s.state} style={{ left: pct(L.diffDays(start, s.at) + 0.5) }}
                     role="img" aria-label={`${s.name} ${dmy(s.at)}`} title={`${s.name}: ${s.done ? 'xong' : 'dự kiến'} ${dmy(s.at)}`} />)}
-                  {p.deadline >= start && p.deadline <= last && <i className={'due' + (state === 'qua' ? ' late' : '')} title={`Thời hạn ${dmy(p.deadline)}`} style={{ left: pct(L.diffDays(start, p.deadline) + 1) }} />}
+                  {p.due >= start && p.due <= last && <i className={'due' + (state === 'qua' ? ' late' : '')} title={`Thời hạn ${dmy(p.due)}`} style={{ left: pct(L.diffDays(start, p.due) + 1) }} />}
                 </div>
               </div>
               {isShown && team.map(x => (

@@ -165,6 +165,7 @@ td.name { min-width: 230px }
 .s-sap { background: light-dark(#eef2ff, #222b4d) }
 .s-lam { background: light-dark(#c3d1ff, #213a94) }
 .s-viet { background: light-dark(#c5ecd8, #11523a) }
+.s-duyet { background: light-dark(#e0d8fb, #3a2a77) }
 .s-tamdung { background: light-dark(#ffe3a3, #5c4300) }
 .s-xong { background: light-dark(#e3e6ee, #2b3248) }
 
@@ -272,7 +273,7 @@ td.name { min-width: 230px }
 
 /* Kanban Board */
 .board { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden }
-.brow { display: grid; grid-template-columns: 195px repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--line) }
+.brow { display: grid; grid-template-columns: 180px repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line) }
 .brow:last-child { border-bottom: 0 }
 .brow > div { padding: 10px; display: grid; gap: 8px; align-content: start; border-left: 1px solid var(--line) }
 .brow > div:first-child { border-left: 0; padding-left: 14px; gap: 3px }
@@ -286,6 +287,18 @@ td.name { min-width: 230px }
 .card.late { background: var(--redbg); border-color: light-dark(#f2b5bc, #7a2631) }
 .card.join { background: none; border: 1px dashed var(--mute) }
 .ms { display: grid; gap: 12px }
+.steps { display: grid; gap: 6px }
+.steps > li { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.05fr) repeat(3, minmax(0, 1.1fr)) 40px; gap: 6px; align-items: center }
+.steps > li > .warn { grid-column: 1/-1 }
+.steps input, .steps select { padding-inline: 8px; min-height: 38px; font-size: 14.5px }
+.steps .head { font-size: 13px; color: var(--mute) }
+.steps .field > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+.steps .danger { min-height: 38px; padding: 0 }
+.product { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 8px }
+.product-head { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, .8fr) auto; gap: 8px; align-items: end }
+.product-list { display: grid; gap: 12px }
+.add-step { width: auto; justify-self: start }
+dialog:has(.steps) { width: min(900px, calc(100vw - 24px)) }
 .ms li { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--line); border-radius: 8px }
 .ms li > * { grid-column: span 2 } .ms li > .warn { grid-column: 1/-1 }
 .ms li > .field:first-child { grid-column: span 4 }
@@ -345,6 +358,12 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .gname { font-size: 13px; padding: 6px }
   .member .gname { padding-left: 14px }
   .grid { grid-template-columns: minmax(0, 1fr) }
+  .steps > li { grid-template-columns: 1fr 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
+  .steps > li > .field:first-child { grid-column: 1/-1 }
+  .steps .head, .steps .gap { display: none !important }
+  .steps .field > span { position: static; clip-path: none; width: auto; height: auto }
+  .product-head { grid-template-columns: 1fr 1fr }
+  .product-head > .field:first-child { grid-column: 1/-1 }
   .bar, nav, main { padding-inline: 14px }
   .chart-axis, .load li { grid-template-columns: 112px 1fr 56px; gap: 8px }
   .load-name { font-size: 13.5px }

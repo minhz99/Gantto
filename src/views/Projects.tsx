@@ -53,7 +53,7 @@ export function Projects() {
           <option value="">Mọi người</option>
           {db.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        {access.edit && <button type="button" className="primary" onClick={() => setEdit({ ...L.blankProject(), signed: now })}>Thêm dự án</button>}
+        {access.edit && <button type="button" className="primary" onClick={() => setEdit({ ...L.blankProject(), milestones: L.newMilestones(), signed: now })}>Thêm dự án</button>}
       </div>
       {view === 'gantt' && <Gantt rows={rows} open={open} />}
       {view === 'board' && <Board rows={rows} person={person} filtered={!!words || stage !== 'open'} open={open} />}
@@ -70,7 +70,7 @@ export function Projects() {
                   <td><span className={'tag s-' + p.stage}>{L.STAGE[p.stage]}</span></td>
                   <td>{name(p.tech)}</td><td>{name(p.sales)}</td>
                   <td>{dmy(p.signed)}</td>
-                  <td>{dmy(p.deadline)}{s && <small className={s === 'qua' ? 'red' : ''}>{s === 'qua' ? 'Quá hạn' : 'Sắp đến hạn'}</small>}</td>
+                  <td>{dmy(L.dueOf(p))}{s && <small className={s === 'qua' ? 'red' : ''}>{s === 'qua' ? 'Quá hạn' : 'Sắp đến hạn'}</small>}</td>
                 </tr>
               );
             })}</tbody>

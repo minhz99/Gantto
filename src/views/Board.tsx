@@ -5,7 +5,7 @@ import type { Stage } from '../types';
 import { leftText } from '../ui';
 import type { Row } from './Projects';
 
-const COLS: Stage[] = ['sap', 'lam', 'viet'];
+const COLS: Stage[] = ['sap', 'lam', 'viet', 'duyet'];
 
 export function Board({ rows, person, filtered, open }: {
   rows: Row[]; person: string; filtered: boolean; open: (id: string) => void;
