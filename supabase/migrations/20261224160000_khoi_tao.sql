@@ -268,7 +268,8 @@ end $$;
 create function public.save(changes jsonb) returns jsonb
 language plpgsql security invoker set search_path = '' as $$
 declare
-  first bigint; c record; cur jsonb; nxt jsonb; k text; cols text; n int; saved jsonb := '[]';
+  first bigint; c record; cur jsonb; nxt jsonb; k text; cols text; n int;
+  saved jsonb[] := '{}'; -- mảng Postgres, vì nối dài một jsonb lớn rất chậm khi nhập cả file Excel
 begin
   if private.role() is null then raise exception 'Tài khoản không hoạt động.' using errcode = '42501'; end if;
   first := private.lock_writes();
@@ -309,10 +310,10 @@ begin
     -- RLS không báo lỗi khi sửa hoặc xoá dòng không được phép, chỉ không đụng tới dòng nào.
     get diagnostics n = row_count;
     if n = 0 then raise exception 'Bạn không có quyền sửa mục này.' using errcode = '42501'; end if;
-    saved := saved || jsonb_build_object('table', c.tbl, 'id', c.id, 'before', cur, 'after', nxt);
+    saved := array_append(saved, jsonb_build_object('table', c.tbl, 'id', c.id, 'before', cur, 'after', nxt));
   end loop;
-  if saved <> '[]' then perform private.announce('db'); end if;
-  return jsonb_build_object('from', first, 'seq', private.lock_writes(), 'saved', saved);
+  if cardinality(saved) > 0 then perform private.announce('db'); end if;
+  return jsonb_build_object('from', first, 'seq', private.lock_writes(), 'saved', to_jsonb(saved));
 end $$;
 
 /* Dữ liệu cho trang chỉ xem: đủ để vẽ Gantt và lịch, không có khách hàng liên hệ, địa chỉ, ghi chú, số hợp đồng. */
