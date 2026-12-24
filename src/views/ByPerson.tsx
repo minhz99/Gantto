@@ -38,7 +38,7 @@ export function ByPerson({ start, weeks, open }: Omit<ViewProps, 'open'> & Parti
               const said = items.map(a => `${L.KINDS[a.kind].label} ${company(a.project)}`).join(', ') || 'trống';
               return (
                 <td key={d} className={(L.weekday(d) === 0 ? 'sun ' : '') + (isBad ? 'clash' : '')}>
-                  <button type="button" disabled={!open} title={`${wd(d)} ${dm(d)}: ${said}`} aria-label={`${p.name} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`}
+                  <button type="button" disabled={!open} title={`${wd(d)} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`} aria-label={`${p.name} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`}
                     onClick={() => open?.({ people: [p.id], from: d, to: d })}>
                     {items.map(a => <span key={a.id} className={'chip k-' + a.kind}>{!dense && <><b>{L.KINDS[a.kind].short}</b>{brief(a.project)}</>}</span>)}
                   </button>

@@ -19,7 +19,6 @@ export function Saturday({ month }: { month: string }) {
   const remove = (id: string) => update(d => ({ ...d, duties: d.duties.filter(x => x.id !== id) }));
   return (
     <>
-      {edit && <p className="hint">Chọn tên để thêm người trực, bấm vào tên để bỏ. Tên màu đỏ là đang vướng lịch khác.</p>}
       <div className="scroll" tabIndex={0} role="region" aria-label="Bảng phân công trực thứ 7">
         <table className="duty">
           <thead><tr><th className="name">Nơi trực</th>{dates.map(d => <th key={d}>Thứ 7, {dm(d)}</th>)}</tr></thead>
@@ -51,7 +50,6 @@ export function Saturday({ month }: { month: string }) {
           <h2>Công trực trong tháng</h2>
           <span className="count-pill">Định mức: {num(dates.length / 2)} công</span>
         </div>
-        <p className="hint">Mỗi ca công tác tính 1 công, mỗi ca văn phòng 0,5 công. Vạch đứng là mức tối thiểu cần đạt.</p>
         <ul className="scores">{score.map(s => {
           const maxScore = Math.max(s.need * 1.6, ...score.map(x => x.score), 1);
           const pct = Math.min(100, (s.score / maxScore) * 100);

@@ -83,22 +83,18 @@ export function Overview() {
         <div className="stat-card">
           <b>{open.length}</b>
           <span>dự án chưa kết thúc</span>
-          <span className="stat-sub">trên tổng {totalProjects} dự án</span>
         </div>
         <div className={`stat-card${late ? ' bad' : ''}`}>
           <b>{late}</b>
           <span>quá hạn hợp đồng</span>
-          <span className="stat-sub">{late ? 'Cần ưu tiên xử lý' : 'Đúng tiến độ'}</span>
         </div>
         <div className={`stat-card${dueSoon ? ' warn-accent' : ''}`}>
           <b>{dueSoon}</b>
           <span>đến hạn hợp đồng trong 14 ngày</span>
-          <span className="stat-sub">{dueSoon ? 'Theo dõi sát mốc bàn giao' : 'Không có hạn gấp'}</span>
         </div>
         <div className={`stat-card${clashes.length ? ' bad' : ''}`}>
           <b>{clashes.length}</b>
           <span>lượt trùng lịch từ tuần này</span>
-          <span className="stat-sub">{clashes.length ? 'Xem ở Điều phối / Thứ 7' : 'Lịch không xung đột'}</span>
         </div>
       </div>
 
@@ -109,7 +105,6 @@ export function Overview() {
               <h2>Số dự án mỗi kỹ thuật đang phụ trách</h2>
               {overCount > 0 && <span className="count-pill bad">{overCount} vượt mức</span>}
             </div>
-            <p className="hint">Vạch đứng là mức khuyến nghị tối đa {L.LIMIT} dự án chưa kết thúc.</p>
             <div className="chart-axis" aria-hidden="true">
               <span />
               <div className="axis-scale">
@@ -200,7 +195,7 @@ export function Overview() {
               <h2>Cơ cấu lịch tuần này</h2>
               <span className="count-pill">{totalWeekWork} lượt</span>
             </div>
-            <p className="hint">Từ {dm(weekStart)} đến {dm(weekEnd)} ({totalWeekWork ? 'tính theo từng lượt phân công' : 'chưa có phân công'}).</p>
+            <p className="hint">{dm(weekStart)} đến {dm(weekEnd)}</p>
             {totalWeekWork > 0 ? (
               <>
                 <div className="stack-bar" role="img" aria-label={kindCounts.map(k => `${k.label}: ${k.count}`).join(', ')}>
@@ -223,7 +218,7 @@ export function Overview() {
                 </div>
               </>
             ) : (
-              <p className="empty-note">Chưa có phân công nào trong tuần này.</p>
+              <p className="empty-note">Chưa có phân công</p>
             )}
           </section>
         </div>
@@ -239,7 +234,7 @@ export function Overview() {
                 <div><b>{p.company}</b><small>{p.step.name}, {name(p.tech)}</small></div>
                 <span className={p.step.state === 'late' ? 'tag bad' : 'tag'}>{leftText(p.step.plan, now)}</span>
               </li>
-            ))}</ul> : <p className="empty-note">Không có mốc nào cần chú ý.</p>}
+            ))}</ul> : <p className="empty-note">Không có</p>}
           </section>
 
           <section className="panel">
@@ -252,8 +247,8 @@ export function Overview() {
                 <div><b>{name(c.person)}</b><small>{REASON[c.reason]}</small></div>
                 <span className="tag bad">{wd(c.date)} {dm(c.date)}</span>
               </li>
-            ))}</ul> : <p className="empty-note">Không có ai bị trùng lịch.</p>}
-            {clashes.length > 8 && <p className="hint">Còn {clashes.length - 8} lượt khác, xem ở phần Điều phối và Chấm công.</p>}
+            ))}</ul> : <p className="empty-note">Không có</p>}
+            {clashes.length > 8 && <p className="hint">Còn {clashes.length - 8} lượt khác</p>}
           </section>
 
           <section className="panel">
@@ -266,7 +261,7 @@ export function Overview() {
                 <div><b>{name(a.person)}</b><small>{company(a.project)}</small></div>
                 <span className={'tag k-' + a.kind}>{L.KINDS[a.kind].label}</span>
               </li>
-            ))}</ul> : <p className="empty-note">Chưa có lịch cho hôm nay.</p>}
+            ))}</ul> : <p className="empty-note">Chưa có lịch</p>}
           </section>
         </div>
       </div>

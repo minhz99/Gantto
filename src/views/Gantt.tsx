@@ -156,7 +156,6 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
           <option value="none">Không nhóm, gấp nhất ở trên</option><option value="tech">Nhóm theo người phụ trách</option><option value="stage">Nhóm theo giai đoạn</option>
         </select>
       </div>
-      {open && <p className="hint">Kéo hình thoi rỗng sang trái hoặc phải để đổi ngày dự kiến, bấm để ghi ngày xong. Kéo nhầm thì bấm Hoàn tác.</p>}
       <p className="legend">
         <span><i className="pg-key done" />Đã qua các mốc</span><span><i className="pg-key" />Còn lại đến thời hạn</span><span><i className="pg-key over" />Quá hạn hợp đồng</span>
         <span><i className="mark done" />Mốc đã xong</span><span><i className="mark todo" />Mốc chưa xong</span><span><i className="mark late" />Mốc trễ</span>

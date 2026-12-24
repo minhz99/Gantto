@@ -83,6 +83,8 @@ Nằm trong `src/logic.ts`, riêng mức công nằm trong `src/attendance.ts`:
 
 ## Mã nguồn
 
+Giao diện không có câu giải thích hay gợi ý cách dùng (yêu cầu ngày 25/12/2026). Chỉ giữ nhãn, chú giải màu, trạng thái lỗi và cảnh báo.
+
 TypeScript toàn bộ. Giao diện dùng React và Vite, máy chủ trong `server/` chỉ dùng thư viện có sẵn của Node.js và SQLite. `src/store.ts` là nơi duy nhất giao diện đọc và ghi dữ liệu. `src/access.ts` (quyền) và `src/changes.ts` (ghép thay đổi của nhiều người) dùng chung cho cả hai bên. `src/backend.ts` là phần nối với nơi lưu, có hai bản: `src/http.ts` (máy chủ tại chỗ) và `src/cloud.ts` (Supabase). Quyền trên Supabase nằm trong `supabase/migrations`, kiểm thử ở `supabase/policies.test.ts` trên Postgres nhúng.
 
 ## Dữ liệu thật

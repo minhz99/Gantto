@@ -221,8 +221,7 @@ export function useAccess() {
     /** Sửa được dự án này, trừ người phụ trách. */
     own: (p: Project) => edit || (user?.role === 'nhanvien' && !viewOnly(user) && leads(user, p)),
     /** Có đủ dữ liệu của người này không. Trên Supabase, nhân viên chỉ tải được lịch của mình,
-        nên ô trống của người khác không có nghĩa là họ rảnh. */
+        nên không hiện dòng trống của người khác để khỏi tưởng họ rảnh. */
     sees: (person: string) => !CLOUD || user?.role !== 'nhanvien' || person === user.person,
-    partial: !!CLOUD && user?.role === 'nhanvien',
   };
 }

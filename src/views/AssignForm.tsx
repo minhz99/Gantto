@@ -60,7 +60,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
           </fieldset>
           {span > 92 && <p className="warn wide">Mỗi lần chỉ xếp được tối đa 3 tháng.</p>}
           {clashes.length > 0 && <p className="warn wide">Trùng lịch: {clashes.slice(0, 6).map(c =>
-            `${db.people.find(p => p.id === c.person)?.short} ${dm(c.date)}`).join(', ')}{clashes.length > 6 && ` và ${clashes.length - 6} lượt khác`}. Vẫn lưu được nếu bạn chắc chắn.</p>}
+            `${db.people.find(p => p.id === c.person)?.short} ${dm(c.date)}`).join(', ')}{clashes.length > 6 && ` và ${clashes.length - 6} lượt khác`}</p>}
         </div>
         <footer><button className="primary" disabled={!ready}>{clashes.length ? 'Vẫn phân công' : 'Phân công'}{added.length > 0 && ` ${added.length} lượt`}</button></footer>
       </form>}

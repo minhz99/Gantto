@@ -2,11 +2,11 @@
 import { same, type Change, type Item } from './changes';
 
 export type Role = 'admin' | 'dieuphoi' | 'nhanvien' | 'xem';
-export const ROLES: Record<Role, { name: string; hint: string }> = {
-  admin: { name: 'Quản trị', hint: 'Sửa mọi thứ, tạo tài khoản, khôi phục dữ liệu.' },
-  dieuphoi: { name: 'Điều phối', hint: 'Sửa dự án, lịch, chấm công và nhân sự.' },
-  nhanvien: { name: 'Nhân viên', hint: 'Sửa dự án mình phụ trách, trừ người phụ trách và quyền xem.' },
-  xem: { name: 'Chỉ xem', hint: 'Chỉ xem Gantt và lịch, dùng cho TV.' },
+export const ROLES: Record<Role, { name: string }> = {
+  admin: { name: 'Quản trị' },
+  dieuphoi: { name: 'Điều phối' },
+  nhanvien: { name: 'Nhân viên' },
+  xem: { name: 'Chỉ xem' },
 };
 export interface User { id: string; username: string; name: string; role: Role; person: string; mustChange: boolean }
 

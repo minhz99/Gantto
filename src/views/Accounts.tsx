@@ -8,8 +8,6 @@ import { useSubmit } from './Gate';
 const NAME = CLOUD ? 'Email' : 'Tên đăng nhập';
 // Tài khoản chỉ xem cần board() của Supabase để không gửi thông tin khách hàng ra TV.
 const CHOICES = (Object.keys(ROLES) as Role[]).filter(r => CLOUD || r !== 'xem');
-const SCOPE: Partial<Record<Role, string>> = { nhanvien: CLOUD ? ' Thấy dự án của mình, dự án công khai và dự án được cho xem.' : ' Xem được mọi thứ.' };
-const hint = (r: Role) => ROLES[r].hint + (SCOPE[r] ?? '');
 const NEW: Account = { id: '', username: '', name: '', role: 'nhanvien', person: '', active: true, mustChange: true };
 
 export function Accounts() {
@@ -24,7 +22,6 @@ export function Accounts() {
   return (
     <>
       <div className="tools"><button type="button" className="primary" onClick={() => setEdit(NEW)}>Thêm tài khoản</button></div>
-      <ul className="roles">{CHOICES.map(r => <li key={r}><b>{ROLES[r].name}</b>{hint(r)}</li>)}</ul>
       {error && <p className="warn" role="alert">{error}</p>}
       {users && (
         <div className="scroll" tabIndex={0} role="region" aria-label="Danh sách tài khoản">
@@ -59,7 +56,6 @@ function AccountForm({ initial, onClose }: { initial: Account; onClose: () => vo
       <div className="body">
         <p>Gửi cho {u.name}: {NAME.toLowerCase()} <b>{u.username.trim().toLowerCase()}</b>, mật khẩu tạm</p>
         <p className="issued">{issued}</p>
-        <p className="hint">Chỉ hiện một lần. Người này sẽ phải đặt mật khẩu mới khi đăng nhập.</p>
       </div>
     </Modal>
   );
@@ -79,8 +75,6 @@ function AccountForm({ initial, onClose }: { initial: Account; onClose: () => vo
           <Field label="Quyền" wide><select value={u.role} onChange={e => setU({ ...u, role: e.target.value as Role })}>
             {CHOICES.map(r => <option key={r} value={r}>{ROLES[r].name}</option>)}
           </select></Field>
-          <p className="wide hint">{hint(u.role)}</p>
-          {u.role === 'nhanvien' && !u.person && <p className="wide hint">Chưa gắn với ai trong Nhân sự thì tài khoản này không sửa được dự án nào{CLOUD ? ', và không thấy dự án nào' : ''}.</p>}
           {u.id && <label className="check wide"><input type="checkbox" checked={u.active} onChange={e => setU({ ...u, active: e.target.checked })} />Được phép đăng nhập</label>}
           {save.error}{reset.error}
         </div>
