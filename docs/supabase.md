@@ -9,7 +9,10 @@ Làm một lần. Không gửi mật khẩu database và khoá bí mật (`sb_se
 
 ## 2. Tạo bảng và phân quyền
 
-Mở **SQL Editor**, dán toàn bộ nội dung [`supabase/migrations/20261224160000_khoi_tao.sql`](../supabase/migrations/20261224160000_khoi_tao.sql) rồi bấm **Run**. Chỉ chạy một lần.
+Mở **SQL Editor**. Với từng file dưới đây, theo đúng thứ tự: dán toàn bộ nội dung rồi bấm **Run**. Mỗi file chỉ chạy một lần.
+
+1. [`20261224160000_khoi_tao.sql`](../supabase/migrations/20261224160000_khoi_tao.sql)
+2. [`20261224161000_quyen_xem.sql`](../supabase/migrations/20261224161000_quyen_xem.sql)
 
 ## 3. Khoá đăng ký tự do
 

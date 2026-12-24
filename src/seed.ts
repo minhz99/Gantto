@@ -55,7 +55,7 @@ export function makeSeed(now: string): Db {
       { key: 'cung', name: 'Xuất bản cứng', plan: D(left - 3), done: status === 'xong' ? D(left - 2) : '' },
     ],
     industry, toe: 900 + (i * 737) % 5200, address: '', contact: '',
-    proposed: '', applied: '', note: status === 'tamdung' ? 'Chờ nhà máy bổ sung số liệu.' : '',
+    proposed: '', applied: '', note: status === 'tamdung' ? 'Chờ nhà máy bổ sung số liệu.' : '', shared: false, viewers: [],
   }));
 
   const assignments: Assignment[] = [], duties: Duty[] = [];

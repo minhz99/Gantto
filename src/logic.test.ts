@@ -14,7 +14,7 @@ const duty = (place: Place, shift: Shift, person = 'a', date = '2026-05-02'): Du
 
 const project = (over: Partial<Project> = {}): Project => ({
   id: 'p1', code: '', company: 'X', type: 'KTNL', status: 'auto', tech: '', sales: '', signed: '2026-05-01', deadline: '2026-07-01',
-  milestones: L.defaultMilestones(), industry: '', toe: 0, address: '', contact: '', proposed: '', applied: '', note: '', ...over,
+  milestones: L.defaultMilestones(), industry: '', toe: 0, address: '', contact: '', proposed: '', applied: '', note: '', shared: false, viewers: [], ...over,
 });
 const withDone = (...keys: string[]) => L.defaultMilestones().map(m => ({ ...m, done: keys.includes(m.key) ? '2026-05-05' : '' }));
 
@@ -89,6 +89,7 @@ test('nâng cấp dữ liệu bản 1', () => {
   const { milestones: _, ...old } = project();
   const v1 = { ...base(), version: 1, projects: [{ ...old, status: 'baocao', fileDate: '2026-05-02', reportDate: '', printDate: '' }] };
   const db = migrate(v1) as Db;
+  assert.deepEqual(db.projects.map(p => [p.shared, p.viewers]), db.projects.map(() => [false, []]));
   assert.equal(L.validate(db), '');
   assert.equal(db.projects[0].status, 'viet');
   assert.equal(db.projects[0].milestones.find(m => m.key === 'mem')?.done, '2026-05-02');

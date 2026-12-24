@@ -19,6 +19,8 @@ export interface Project {
   milestones: Milestone[];
   industry: string; toe: number; address: string; contact: string;
   proposed: string; applied: string; note: string;
+  /** Mọi nhân viên xem được. Sai thì chỉ người phụ trách, người có trong lịch và `viewers` (id trong Nhân sự). */
+  shared: boolean; viewers: string[];
 }
 /** Một người làm một việc trong một ngày. */
 export interface Assignment { id: string; person: string; date: string; kind: Kind; project: string }

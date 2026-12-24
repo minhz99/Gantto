@@ -35,13 +35,13 @@ Bộ cài .exe dựng bằng GitHub Actions, workflow "Dựng ứng dụng Windo
 
 ## Tài khoản và quyền
 
-Phần này nói về máy chủ tại chỗ. Trên Supabase, nhân viên chỉ thấy dự án mình phụ trách hoặc có tên trong lịch, và có thêm quyền "Chỉ xem" cho TV.
+Phần này nói về máy chủ tại chỗ. Trên Supabase, nhân viên thấy dự án mình phụ trách, có tên trong lịch, được quản lý cho xem, hoặc dự án công khai. Có thêm quyền "Chỉ xem" cho TV.
 
 Lần chạy đầu, mở phần mềm ngay trên máy chạy nó để tạo tài khoản quản trị, rồi chọn dữ liệu ban đầu. Nếu trình duyệt còn dữ liệu nhập ở bản trước, phần mềm hỏi có đưa vào không. Dữ liệu trong trình duyệt không bị xoá.
 
 - **Quản trị:** sửa mọi thứ, tạo tài khoản, khôi phục dữ liệu.
 - **Điều phối:** sửa dự án, lịch, chấm công và nhân sự.
-- **Nhân viên:** xem mọi thứ, sửa dự án mình phụ trách, trừ việc đổi người phụ trách.
+- **Nhân viên:** xem mọi thứ, sửa dự án mình phụ trách, trừ người phụ trách và quyền xem.
 
 ## Nhập hai file Excel cũ
 

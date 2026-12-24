@@ -95,6 +95,17 @@ test('dữ liệu ghi xuống đĩa và còn nguyên khi mở lại', async () =
   copy.close();
 });
 
+test('dữ liệu lưu trước khi có quyền xem vẫn mở và sửa được', async () => {
+  const cookie = await setup();
+  await send(diff(EMPTY, seed), cookie);
+  db.sql.exec("UPDATE records SET json = json_remove(json, '$.shared', '$.viewers') WHERE tbl = 'projects'");
+  const file = path.join(dir, 'cu.db');
+  db.backup(file);
+  const old = new Database(file);
+  assert.deepEqual(old.data, seed);
+  old.close();
+});
+
 test('hai người sửa cùng lúc', async () => {
   const admin = await setup();
   await send(diff(EMPTY, seed), admin);

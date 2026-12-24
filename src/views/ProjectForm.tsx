@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { CLOUD } from '../backend';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import type { Milestone, Project, Status } from '../types';
@@ -8,7 +9,7 @@ const STATUSES = Object.entries(L.STATUS) as [Status, string][];
 const BUILT_IN = L.defaultMilestones().map(m => m.key);
 export const blankProject = (): Project => ({
   id: '', code: '', company: '', type: L.TYPES[0], status: 'auto', tech: '', sales: '', signed: L.today(), deadline: '',
-  milestones: L.defaultMilestones(), industry: '', toe: 0, address: '', contact: '', proposed: '', applied: '', note: '',
+  milestones: L.defaultMilestones(), industry: '', toe: 0, address: '', contact: '', proposed: '', applied: '', note: '', shared: false, viewers: [],
 });
 
 export function ProjectForm({ initial, onClose }: { initial: Project; onClose: () => void }) {
@@ -76,6 +77,20 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
           </ul>
           <div className="wide"><button type="button" onClick={() => set('milestones', [...p.milestones, { key: newId('m'), name: '', plan: '', done: '' }])}>Thêm mốc</button></div>
           <p className="wide hint">Ngày khảo sát để trống thì lấy theo lịch điều phối.</p>
+          {CLOUD && <>
+            <h3 className="wide">Ai được xem</h3>
+            <Field label="Quyền xem" wide><select disabled={!access.edit} value={p.shared ? 'all' : 'some'} onChange={e => set('shared', e.target.value === 'all')}>
+              <option value="some">Tùy chỉnh: chỉ người liên quan và người được chọn</option>
+              <option value="all">Công khai: mọi nhân viên</option>
+            </select></Field>
+            {!p.shared && <div className="wide checks" role="group" aria-label="Người được chọn xem">
+              {db.people.filter(x => (x.active || p.viewers.includes(x.id)) && x.id !== p.tech && x.id !== p.sales).map(x => (
+                <label key={x.id} className="check"><input type="checkbox" disabled={!access.edit} checked={p.viewers.includes(x.id)}
+                  onChange={e => set('viewers', e.target.checked ? [...p.viewers, x.id] : p.viewers.filter(v => v !== x.id))} />{x.name}</label>
+              ))}
+            </div>}
+            <p className="wide hint">Người phụ trách, người có tên trong lịch, điều phối và quản trị luôn xem được. Quyền này chỉ để xem, không cho sửa.</p>
+          </>}
           <h3 className="wide">Khách hàng</h3>
           <Field label="Ngành nghề">{text('industry')}</Field>
           <Field label="TOE"><input type="number" min={0} value={p.toe || ''} onChange={e => set('toe', Number(e.target.value))} /></Field>
