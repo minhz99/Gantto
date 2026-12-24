@@ -25,7 +25,7 @@ export function Saturday() {
           onPrev={() => setMonth(L.addMonths(month, -1))} onNext={() => setMonth(L.addMonths(month, 1))} onNow={() => setMonth(L.today().slice(0, 7))} />
       </div>
       <p className="hint">Chọn tên để thêm người trực, bấm vào tên để bỏ. Tên màu đỏ là đang vướng lịch khác.</p>
-      <div className="scroll">
+      <div className="scroll" tabIndex={0} role="region" aria-label="Bảng phân công trực thứ 7">
         <table className="duty">
           <thead><tr><th className="name">Nơi trực</th>{dates.map(d => <th key={d}>Thứ 7, {dm(d)}</th>)}</tr></thead>
           <tbody>{PLACES.flatMap(([place, label]) => SHIFTS.map(([shift, shiftLabel]) => (
@@ -51,12 +51,33 @@ export function Saturday() {
           )))}</tbody>
         </table>
       </div>
-      <section>
-        <h2>Công trực trong tháng</h2>
-        <p className="hint">Mỗi ca công tác tính 1 công, mỗi ca văn phòng 0,5 công. Cần ít nhất {num(dates.length / 2)} công.</p>
-        <ul className="scores">{score.map(s => (
-          <li key={s.person} className={s.ok ? '' : 'short'}><span>{person(s.person)?.name}</span><b>{num(s.score)}</b><small>{s.ok ? 'Đủ công' : 'Chưa đủ công'}</small></li>
-        ))}</ul>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Công trực trong tháng</h2>
+          <span className="count-pill">Định mức: {num(dates.length / 2)} công</span>
+        </div>
+        <p className="hint">Mỗi ca công tác tính 1 công, mỗi ca văn phòng 0,5 công. Vạch đứng là mức tối thiểu cần đạt.</p>
+        <ul className="scores">{score.map(s => {
+          const maxScore = Math.max(s.need * 1.6, ...score.map(x => x.score), 1);
+          const pct = Math.min(100, (s.score / maxScore) * 100);
+          const needPct = Math.min(100, (s.need / maxScore) * 100);
+          return (
+            <li key={s.person} className={`score-card ${s.ok ? 'ok' : 'short'}`}>
+              <div className="score-top">
+                <span>{person(s.person)?.name}</span>
+                <b>{num(s.score)}</b>
+              </div>
+              <div className="score-track" role="img" aria-label={`${person(s.person)?.name}: ${num(s.score)} trên định mức ${num(s.need)} công`}>
+                <i style={{ width: `${pct}%` }} />
+                <em style={{ left: `${needPct}%` }} />
+              </div>
+              <div className="score-meta">
+                <span className={s.ok ? 'state-ok' : ''}>{s.ok ? 'Đủ công' : `Thiếu ${num(s.need - s.score)} công`}</span>
+                <span>Mục tiêu {num(s.need)}</span>
+              </div>
+            </li>
+          );
+        })}</ul>
       </section>
     </>
   );

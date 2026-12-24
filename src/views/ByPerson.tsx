@@ -21,7 +21,7 @@ export function ByPerson({ start, weeks, open }: ViewProps) {
   const company = (id: string) => db.projects.find(p => p.id === id)?.company ?? '';
   const brief = (id: string) => company(id).replace(/^(Nhà máy|Công ty TNHH|Công ty CP|Công ty|Toà nhà|Bệnh viện|Khách sạn|Trung tâm)\s+/i, '');
   return (
-    <div className="scroll">
+    <div className="scroll" tabIndex={0} role="region" aria-label="Lịch điều phối theo người">
       <table className={dense ? 'plan dense' : 'plan'}>
         <thead><tr><th className="name">Kỹ thuật</th>
           {dense

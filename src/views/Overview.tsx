@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import * as L from '../logic';
 import { useStore } from '../store';
+import type { Kind, Stage } from '../types';
 import { dm, leftText, wd } from '../ui';
 
 const REASON = {
@@ -8,11 +10,24 @@ const REASON = {
   shift: 'Trực hai nơi trong cùng một ca',
 };
 
+const STAGE_ORDER: Stage[] = ['sap', 'lam', 'viet', 'tamdung', 'xong'];
+const STAGE_COLOR: Record<Stage, string> = {
+  sap: '#8fa3e8',
+  lam: '#2f5ef0',
+  viet: '#2ea872',
+  tamdung: '#e5a317',
+  xong: '#8f98b2',
+};
+
 export function Overview() {
   const { db } = useStore();
+  const [hoverStage, setHoverStage] = useState<Stage | null>(null);
   const now = L.today();
+  const weekStart = L.monday(now);
+  const weekEnd = L.addDays(weekStart, 6);
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? 'Chưa phân công';
   const company = (id: string) => db.projects.find(p => p.id === id)?.company ?? '';
+
   const open = db.projects.filter(L.isOpen);
   const due = open.filter(p => L.deadlineState(p, now));
   const soon = open.filter(p => p.status !== 'tamdung').flatMap(p => {
@@ -20,66 +35,237 @@ export function Overview() {
     return step?.plan && L.diffDays(now, step.plan) <= 14 ? [{ ...p, step }] : [];
   }).sort((a, b) => a.step.plan.localeCompare(b.step.plan));
   const late = due.filter(p => p.deadline < now).length;
-  const clashes = L.conflicts(db).filter(c => c.date >= L.monday(now));
+  const dueSoon = due.length - late;
+  const clashes = L.conflicts(db).filter(c => c.date >= weekStart);
+
   const load = db.people.filter(p => p.dept === 'KT' && p.active)
     .map(p => ({ ...p, n: L.openCount(db, p.id) })).sort((a, b) => b.n - a.n);
   const max = Math.max(L.LIMIT + 2, ...load.map(p => p.n));
+  const ticks: number[] = [];
+  for (let i = 0; i <= max; i += 2) ticks.push(i);
+  if (ticks[ticks.length - 1] !== max) ticks.push(max);
+
+  // Phân bổ dự án theo giai đoạn (cho biểu đồ tròn SVG)
+  const stageCounts = STAGE_ORDER.map(s => ({
+    stage: s,
+    label: L.STAGE[s],
+    count: db.projects.filter(p => L.stageOf(db, p, now) === s).length,
+    color: STAGE_COLOR[s],
+  })).filter(item => item.count > 0);
+  const totalProjects = db.projects.length;
+  const radius = 56;
+  const circumference = 2 * Math.PI * radius;
+  let offsetAcc = 0;
+  const donutSlices = stageCounts.map(item => {
+    const len = totalProjects ? (item.count / totalProjects) * circumference : 0;
+    const dashOffset = -offsetAcc;
+    offsetAcc += len;
+    return { ...item, len, dashOffset, pct: totalProjects ? Math.round((item.count / totalProjects) * 100) : 0 };
+  });
+  const activeSlice = hoverStage ? donutSlices.find(s => s.stage === hoverStage) : null;
+
+  // Phân bổ lượt phân công trong tuần hiện tại theo loại việc
+  const weekAssignments = db.assignments.filter(a => a.date >= weekStart && a.date <= weekEnd);
+  const kindCounts = (Object.keys(L.KINDS) as Kind[]).map(k => ({
+    kind: k,
+    label: L.KINDS[k].label,
+    count: weekAssignments.filter(a => a.kind === k).length,
+  })).filter(x => x.count > 0);
+  const totalWeekWork = weekAssignments.length;
+
   const todayWork = db.assignments.filter(a => a.date === now);
+  const overCount = load.filter(p => p.n > L.LIMIT).length;
+
   return (
     <>
       <div className="stats">
-        <div><b>{open.length}</b><span>dự án chưa kết thúc</span></div>
-        <div className={late ? 'bad' : ''}><b>{late}</b><span>quá hạn hợp đồng</span></div>
-        <div><b>{due.length - late}</b><span>đến hạn hợp đồng trong 14 ngày</span></div>
-        <div className={clashes.length ? 'bad' : ''}><b>{clashes.length}</b><span>lượt trùng lịch từ tuần này</span></div>
+        <div className="stat-card">
+          <b>{open.length}</b>
+          <span>dự án chưa kết thúc</span>
+          <span className="stat-sub">trên tổng {totalProjects} dự án</span>
+        </div>
+        <div className={`stat-card${late ? ' bad' : ''}`}>
+          <b>{late}</b>
+          <span>quá hạn hợp đồng</span>
+          <span className="stat-sub">{late ? 'Cần ưu tiên xử lý' : 'Đúng tiến độ'}</span>
+        </div>
+        <div className={`stat-card${dueSoon ? ' warn-accent' : ''}`}>
+          <b>{dueSoon}</b>
+          <span>đến hạn hợp đồng trong 14 ngày</span>
+          <span className="stat-sub">{dueSoon ? 'Theo dõi sát mốc bàn giao' : 'Không có hạn gấp'}</span>
+        </div>
+        <div className={`stat-card${clashes.length ? ' bad' : ''}`}>
+          <b>{clashes.length}</b>
+          <span>lượt trùng lịch từ tuần này</span>
+          <span className="stat-sub">{clashes.length ? 'Xem ở Điều phối / Thứ 7' : 'Lịch không xung đột'}</span>
+        </div>
       </div>
+
       <div className="cols">
-        <section>
-          <h2>Số dự án mỗi kỹ thuật đang phụ trách</h2>
-          <p className="hint">Vạch đứng là mức tối đa {L.LIMIT} dự án.</p>
-          <ul className="load">
-            {load.map(p => (
-              <li key={p.id} className={p.n > L.LIMIT ? 'over' : ''}>
-                <span>{p.name}</span>
-                <span className="track">
-                  <i style={{ width: `${(p.n / max) * 100}%` }} />
-                  <em style={{ left: `${(L.LIMIT / max) * 100}%` }} />
-                </span>
-                <b>{p.n}</b>
-              </li>
-            ))}
-          </ul>
-        </section>
         <div className="stack-col">
-          <section>
-            <h2>Mốc trễ hoặc đến trong 14 ngày</h2>
-            {soon.length ? <ul className="list">{soon.map(p => {
-              return (
-                <li key={p.id}>
-                  <div><b>{p.company}</b><small>{p.step.name}, {name(p.tech)}</small></div>
-                  <span className={p.step.state === 'late' ? 'tag bad' : 'tag'}>{leftText(p.step.plan, now)}</span>
-                </li>
-              );
-            })}</ul> : <p>Không có mốc nào cần chú ý.</p>}
+          <section className="panel">
+            <div className="panel-head">
+              <h2>Số dự án mỗi kỹ thuật đang phụ trách</h2>
+              {overCount > 0 && <span className="count-pill bad">{overCount} vượt mức</span>}
+            </div>
+            <p className="hint">Vạch đứng là mức khuyến nghị tối đa {L.LIMIT} dự án chưa kết thúc.</p>
+            <div className="chart-axis" aria-hidden="true">
+              <span />
+              <div className="axis-scale">
+                {ticks.map(t => (
+                  <span key={t} className={t === L.LIMIT ? 'limit-label' : ''} style={{ left: `${(t / max) * 100}%` }}>
+                    {t === L.LIMIT ? `${t} (tối đa)` : t}
+                  </span>
+                ))}
+              </div>
+              <span />
+            </div>
+            <ul className="load">
+              {load.map(p => {
+                const over = p.n > L.LIMIT;
+                return (
+                  <li key={p.id} className={over ? 'over' : ''}>
+                    <span className="load-name" title={p.name}>{p.name}</span>
+                    <span className="track" role="img" aria-label={`${p.name}: ${p.n} trên tối đa ${L.LIMIT} dự án${over ? ', vượt mức' : ''}`}>
+                      {ticks.map(t => t > 0 && t < max && (
+                        <span key={t} className="grid-tick" style={{ left: `${(t / max) * 100}%` }} />
+                      ))}
+                      <i style={{ width: `${(p.n / max) * 100}%` }} />
+                      <em style={{ left: `${(L.LIMIT / max) * 100}%` }} />
+                    </span>
+                    <span className="load-val">
+                      {over && <span className="over-badge">+{p.n - L.LIMIT}</span>}
+                      <b>{p.n}</b>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
-          <section>
-            <h2>Trùng lịch</h2>
+
+          <section className="panel">
+            <div className="panel-head">
+              <h2>Phân bổ dự án theo giai đoạn</h2>
+              <span className="count-pill">{totalProjects} dự án</span>
+            </div>
+            <div className="donut-layout">
+              <div className="donut-wrap">
+                <svg className="donut-svg" viewBox="0 0 144 144" role="img" aria-label={`Biểu đồ phân bổ ${totalProjects} dự án theo giai đoạn`}>
+                  <circle cx="72" cy="72" r={radius} fill="none" stroke="var(--zone)" strokeWidth="22" />
+                  {donutSlices.map(s => (
+                    <circle
+                      key={s.stage}
+                      className="donut-seg"
+                      cx="72"
+                      cy="72"
+                      r={radius}
+                      fill="none"
+                      stroke={s.color}
+                      strokeWidth={hoverStage === s.stage ? 26 : 22}
+                      strokeDasharray={`${Math.max(0, s.len - 2)} ${circumference}`}
+                      strokeDashoffset={s.dashOffset}
+                      onMouseEnter={() => setHoverStage(s.stage)}
+                      onMouseLeave={() => setHoverStage(null)}
+                    >
+                      <title>{`${s.label}: ${s.count} dự án (${s.pct}%)`}</title>
+                    </circle>
+                  ))}
+                </svg>
+                <div className="donut-center">
+                  <b>{activeSlice ? activeSlice.count : totalProjects}</b>
+                  <span>{activeSlice ? `${activeSlice.pct}%` : 'dự án'}</span>
+                </div>
+              </div>
+              <ul className="donut-legend">
+                {donutSlices.map(s => (
+                  <li
+                    key={s.stage}
+                    className={hoverStage === s.stage ? 'active' : ''}
+                    onMouseEnter={() => setHoverStage(s.stage)}
+                    onMouseLeave={() => setHoverStage(null)}
+                  >
+                    <span className="donut-swatch" style={{ background: s.color }} />
+                    <span>{s.label}</span>
+                    <span className="donut-pct">{s.pct}%</span>
+                    <span className="donut-cnt">{s.count}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-head">
+              <h2>Cơ cấu lịch tuần này</h2>
+              <span className="count-pill">{totalWeekWork} lượt</span>
+            </div>
+            <p className="hint">Từ {dm(weekStart)} đến {dm(weekEnd)} ({totalWeekWork ? 'tính theo từng lượt phân công' : 'chưa có phân công'}).</p>
+            {totalWeekWork > 0 ? (
+              <>
+                <div className="stack-bar" role="img" aria-label={kindCounts.map(k => `${k.label}: ${k.count}`).join(', ')}>
+                  {kindCounts.map(k => (
+                    <span
+                      key={k.kind}
+                      className={`mix-k-${k.kind}`}
+                      style={{ width: `${(k.count / totalWeekWork) * 100}%` }}
+                      title={`${k.label}: ${k.count} lượt (${Math.round((k.count / totalWeekWork) * 100)}%)`}
+                    />
+                  ))}
+                </div>
+                <div className="mix-grid">
+                  {kindCounts.map(k => (
+                    <div key={k.kind} className="mix-item">
+                      <span className="label"><i className={`mix-k-${k.kind}`} />{k.label}</span>
+                      <b>{k.count}</b>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="empty-note">Chưa có phân công nào trong tuần này.</p>
+            )}
+          </section>
+        </div>
+
+        <div className="stack-col">
+          <section className="panel">
+            <div className="panel-head">
+              <h2>Mốc trễ hoặc đến trong 14 ngày</h2>
+              <span className={`count-pill${soon.some(p => p.step.state === 'late') ? ' bad' : ''}`}>{soon.length}</span>
+            </div>
+            {soon.length ? <ul className="list">{soon.map(p => (
+              <li key={p.id}>
+                <div><b>{p.company}</b><small>{p.step.name}, {name(p.tech)}</small></div>
+                <span className={p.step.state === 'late' ? 'tag bad' : 'tag'}>{leftText(p.step.plan, now)}</span>
+              </li>
+            ))}</ul> : <p className="empty-note">Không có mốc nào cần chú ý.</p>}
+          </section>
+
+          <section className="panel">
+            <div className="panel-head">
+              <h2>Trùng lịch</h2>
+              <span className={`count-pill${clashes.length ? ' bad' : ''}`}>{clashes.length}</span>
+            </div>
             {clashes.length ? <ul className="list">{clashes.slice(0, 8).map(c => (
               <li key={c.person + c.date}>
                 <div><b>{name(c.person)}</b><small>{REASON[c.reason]}</small></div>
                 <span className="tag bad">{wd(c.date)} {dm(c.date)}</span>
               </li>
-            ))}</ul> : <p>Không có ai bị trùng lịch.</p>}
+            ))}</ul> : <p className="empty-note">Không có ai bị trùng lịch.</p>}
             {clashes.length > 8 && <p className="hint">Còn {clashes.length - 8} lượt khác, xem ở phần Điều phối và Trực thứ 7.</p>}
           </section>
-          <section>
-            <h2>Hôm nay, {wd(now)} {dm(now)}</h2>
+
+          <section className="panel">
+            <div className="panel-head">
+              <h2>Hôm nay, {wd(now)} {dm(now)}</h2>
+              <span className="count-pill">{todayWork.length}</span>
+            </div>
             {todayWork.length ? <ul className="list">{todayWork.map(a => (
               <li key={a.id}>
                 <div><b>{name(a.person)}</b><small>{company(a.project)}</small></div>
                 <span className={'tag k-' + a.kind}>{L.KINDS[a.kind].label}</span>
               </li>
-            ))}</ul> : <p>Chưa có lịch cho hôm nay.</p>}
+            ))}</ul> : <p className="empty-note">Chưa có lịch cho hôm nay.</p>}
           </section>
         </div>
       </div>

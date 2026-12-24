@@ -55,7 +55,7 @@ export function Projects() {
       {view === 'steps' && <Milestones rows={rows} open={open} />}
       {view === 'board' && <Board rows={rows} person={person} filtered={!!words || stage !== 'open'} open={open} />}
       {view === 'table' && (
-        <div className="scroll">
+        <div className="scroll" tabIndex={0} role="region" aria-label="Bảng danh sách dự án">
           <table>
             <thead><tr><th>Công ty</th><th>Loại</th><th>Giai đoạn</th><th>Kỹ thuật</th><th>Kinh doanh</th><th>Ký ngày</th><th>Thời hạn</th></tr></thead>
             <tbody>{rows.map(p => {

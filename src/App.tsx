@@ -43,7 +43,8 @@ export function App() {
         </nav>
       </div>
       <main>
-        <p className="notice">
+        <p className="notice" role="status">
+          <span aria-hidden="true" className="notice-dot" />
           {persistent
             ? 'Bản mẫu với dữ liệu giả. Thay đổi chỉ lưu trong trình duyệt này, người khác không thấy.'
             : 'Trình duyệt không cho lưu. Thay đổi sẽ mất khi bạn đóng trang.'}

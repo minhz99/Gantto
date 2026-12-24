@@ -16,26 +16,38 @@ export function Milestones({ rows, open }: { rows: Row[]; open: (id: string) => 
   return (
     <>
       <p className="hint">Việc gấp nhất ở trên. Chấm đặc là đã xong, chấm rỗng là chưa, màu đỏ là trễ. Bấm một mốc để ghi ngày.</p>
-      <ul className="tracks">{rows.map(p => (
-        <li key={p.id}>
-          <div className="who">
-            <button type="button" className="link" onClick={() => open(p.id)}>{p.company}</button>
-            <small>{name(p.tech)}</small>
-            <span className={'tag s-' + p.stage}>{L.STAGE[p.stage]}</span>
-          </div>
-          <ol style={{ gridTemplateColumns: `repeat(${p.steps.length}, minmax(0, 1fr))` }}>{p.steps.map(s => {
-            const isNext = s.key === p.next?.key && p.stage !== 'xong' && p.stage !== 'tamdung';
-            return (
-              <li key={s.key} className={s.state + (isNext ? ' next' : '')}>
-                <button type="button" onClick={() => (s.key === 'ky' || s.key === 'han' ? open(p.id) : setEdit({ project: p.id, step: s }))}>
-                  <i /><b>{s.name}</b><span>{note(s)}</span>
-                  {(isNext || (s.state === 'late' && p.stage !== 'tamdung')) && s.plan && <em>{leftText(s.plan, now)}</em>}
-                </button>
-              </li>
-            );
-          })}</ol>
-        </li>
-      ))}</ul>
+      <ul className="tracks">{rows.map(p => {
+        // Không tính ngày ký và thời hạn, để khớp số mốc ở biểu đồ Theo dự án.
+        const mid = p.steps.filter(s => s.key !== 'ky' && s.key !== 'han');
+        const doneCount = mid.filter(s => s.state === 'done').length;
+        const pct = mid.length ? Math.round((doneCount / mid.length) * 100) : 0;
+        return (
+          <li key={p.id}>
+            <div className="who">
+              <button type="button" className="link" onClick={() => open(p.id)}>{p.company}</button>
+              <small>{name(p.tech)}</small>
+              <div className="who-tags">
+                <span className={'tag s-' + p.stage}>{L.STAGE[p.stage]}</span>
+                <span className="progress-mini" title={`Hoàn thành ${doneCount}/${mid.length} mốc (${pct}%)`}>
+                  <span className="progress-mini-bar"><i style={{ width: `${pct}%` }} /></span>
+                  {doneCount}/{mid.length} mốc
+                </span>
+              </div>
+            </div>
+            <ol style={{ gridTemplateColumns: `repeat(${p.steps.length}, minmax(0, 1fr))` }}>{p.steps.map(s => {
+              const isNext = s.key === p.next?.key && p.stage !== 'xong' && p.stage !== 'tamdung';
+              return (
+                <li key={s.key} className={s.state + (isNext ? ' next' : '')}>
+                  <button type="button" onClick={() => (s.key === 'ky' || s.key === 'han' ? open(p.id) : setEdit({ project: p.id, step: s }))}>
+                    <i /><b>{s.name}</b><span>{note(s)}</span>
+                    {(isNext || (s.state === 'late' && p.stage !== 'tamdung')) && s.plan && <em>{leftText(s.plan, now)}</em>}
+                  </button>
+                </li>
+              );
+            })}</ol>
+          </li>
+        );
+      })}</ul>
       {edit && <StepForm {...edit} onClose={() => setEdit(null)} />}
     </>
   );
