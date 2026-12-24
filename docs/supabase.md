@@ -37,6 +37,12 @@ Trong **Edge Functions**, tạo hàm mới tên đúng là `accounts`, dán nộ
 
 Lấy **Project URL** và **Publishable key** (bắt đầu bằng `sb_publishable_`) trong phần API Keys, điền vào `supabase/project.json`. Hai giá trị này được phép công khai, vì quyền đọc dữ liệu do Postgres quyết định.
 
+Để biết đã cài đủ chưa, đăng nhập trong ứng dụng bằng tài khoản quản trị:
+
+- "Supabase chưa cài đủ": còn thiếu file SQL ở bước 2.
+- "Tài khoản chưa được cấp quyền": chưa chạy lệnh ở bước 4.
+- Tạo tài khoản mà báo không gọi được hàm accounts: xem lại bước 5.
+
 ## 7. Dựng và phát hành
 
 - **Ứng dụng .exe:** GitHub, **Actions**, "Dựng ứng dụng Windows", **Run workflow**, rồi tải ở mục Artifacts. Bộ cài chưa ký số nên Windows có thể cảnh báo khi mở lần đầu.
