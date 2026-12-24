@@ -29,6 +29,15 @@ Lần chạy đầu, mở phần mềm ngay trên máy chạy nó để tạo t�
 - **Điều phối:** sửa dự án, lịch, chấm công và nhân sự.
 - **Nhân viên:** xem mọi thứ, chỉ ghi ngày các mốc ở dự án mình phụ trách.
 
+## Nhập hai file Excel cũ
+
+Quản trị chọn ở lần chạy đầu, hoặc vào Sao lưu, "Nhập từ file Excel cũ". Tệp được đọc trong trình duyệt, có bản xem trước và bảng ghép tên viết tắt.
+
+- Chỉ thêm những gì chưa có, không sửa và không xoá dữ liệu đang có. Nhập lại không nhân đôi.
+- Không lấy số giấy tờ, ngày sinh, điện thoại nhân viên.
+- Thời hạn ghi "75 ngày" được tính từ ngày ký theo ngày lịch, chữ gốc nằm trong ghi chú.
+- "Lịch CT" không ghi dự án. Phần mềm lấy dự án từ ngày đi hiện trường, chỗ không suy ra được thì để trống.
+
 ## Dữ liệu và sao lưu
 
 Mọi dữ liệu nằm trong `data/qlda.db`, không đưa lên Git. Mỗi ngày phần mềm tự sao một bản vào `data/backups`, giữ 14 bản. Để khôi phục: dừng phần mềm, xoá `qlda.db-wal` và `qlda.db-shm` nếu có, rồi chép bản sao đè lên `data/qlda.db`. Các bản này nằm cùng máy, nên cần chép thêm ra nơi khác.

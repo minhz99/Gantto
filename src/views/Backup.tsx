@@ -5,12 +5,14 @@ import { makeSeed } from '../seed';
 import { readLocal, REMOTE, replaceAll, useStore } from '../store';
 import type { Db } from '../types';
 import { Field, Modal } from '../ui';
+import { ImportOld } from './ImportOld';
 
 export function Backup({ onClose }: { onClose: () => void }) {
   const { db } = useStore();
   const [text, setText] = useState('');
   const [local] = useState(readLocal);
   const [msg, setMsg] = useState('');
+  const [excel, setExcel] = useState(false);
   const copy = async () => {
     const json = JSON.stringify(db);
     try {
@@ -29,8 +31,9 @@ export function Backup({ onClose }: { onClose: () => void }) {
     replaceAll(data as Db);
     setMsg('Đã khôi phục. Bấm Hoàn tác nếu muốn quay lại.');
   };
+  if (excel) return <ImportOld onClose={onClose} />;
   return (
-    <Modal title="Sao lưu dữ liệu" onClose={onClose}>
+    <Modal title="Sao lưu và nhập dữ liệu" onClose={onClose}>
       <div className="body">
         <button type="button" className="primary" onClick={copy}>Sao chép toàn bộ dữ liệu</button>
         <Field label="Dán bản sao lưu để khôi phục" wide>
@@ -39,6 +42,7 @@ export function Backup({ onClose }: { onClose: () => void }) {
         <p role="status">{msg}</p>
         <div className="row">
           <button type="button" onClick={restore} disabled={!text.trim()}>Khôi phục</button>
+          <button type="button" onClick={() => setExcel(true)}>Nhập từ file Excel cũ</button>
           {REMOTE && local && <button type="button" onClick={() => { setText(JSON.stringify(local)); setMsg(`Đã lấy ${local.projects.length} dự án từ trình duyệt này. Bấm Khôi phục để thay toàn bộ dữ liệu trên máy chủ.`); }}>
             Lấy dữ liệu cũ trong trình duyệt này
           </button>}

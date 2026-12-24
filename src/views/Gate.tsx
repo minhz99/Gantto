@@ -5,6 +5,7 @@ import { today } from '../logic';
 import { makeSeed } from '../seed';
 import { api, connect, logout, readLocal, REMOTE, replaceAll, useStore } from '../store';
 import { Field } from '../ui';
+import { ImportOld } from './ImportOld';
 
 /** Quyết định hiện gì trước khi vào phần mềm: tạo quản trị, đăng nhập, đổi mật khẩu, chọn dữ liệu ban đầu. */
 export function Gate() {
@@ -114,14 +115,17 @@ export function PasswordForm({ onDone }: { onDone: () => void }) {
 
 function FirstData({ onStart }: { onStart: () => void }) {
   const [local] = useState(readLocal);
+  const [excel, setExcel] = useState(false);
   return (
     <Panel title="Bắt đầu với dữ liệu nào?">
       <div className="choices">
         {local && <button type="button" className="primary" onClick={() => replaceAll(local)}>Dùng dữ liệu đã nhập trong trình duyệt này
           <small>{local.projects.length} dự án, {local.people.length} người, {local.assignments.length} lượt phân công. Bản trong trình duyệt vẫn được giữ.</small></button>}
+        <button type="button" onClick={() => setExcel(true)}>Nhập từ hai file Excel cũ<small>File quản lý dự án và file trực thứ 7. Được xem trước khi nhập.</small></button>
         <button type="button" onClick={onStart}>Bắt đầu trống<small>Tự thêm người ở trang Nhân sự rồi thêm dự án.</small></button>
         <button type="button" onClick={() => replaceAll(makeSeed(today()))}>Dùng dữ liệu mẫu<small>Người và công ty đều là giả, để tập dùng.</small></button>
       </div>
+      {excel && <ImportOld onClose={() => setExcel(false)} />}
     </Panel>
   );
 }
