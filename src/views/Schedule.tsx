@@ -10,12 +10,6 @@ import { Load } from './Load';
 
 type View = 'person' | 'project' | 'load';
 const VIEWS: [View, string][] = [['person', 'Theo người'], ['project', 'Theo dự án'], ['load', 'Tải công việc']];
-const HINT: Record<View, string> = {
-  person: 'Bấm vào một ô để xem, thêm hoặc xoá việc của người đó. Viền đỏ là trùng lịch.',
-  project: 'Thanh nhạt kéo từ ngày ký đến thời hạn. Ô màu là ngày có người làm, hình thoi là mốc. Bấm dấu + để xem từng thành viên.',
-  load: 'Số ngày bận trên số ngày làm được, từ thứ 2 đến thứ 6. Người còn trống nhiều xếp trước. Bấm một ô để mở lịch tuần đó.',
-};
-
 /** Phần chung mà cả ba góc nhìn nhận vào. */
 export interface ViewProps { start: string; weeks: number; open: (d: Draft) => void }
 
@@ -55,7 +49,6 @@ export function Schedule() {
         </select>
         {access.edit && <button type="button" className="primary" onClick={() => setDraft({ people: [], from: now, to: now })}>Phân công nhóm</button>}
       </div>
-      <p className="hint">{HINT[view]}{access.partial && ' Người khác chỉ hiện ở dự án bạn được xem, ô trống không có nghĩa là họ rảnh.'}</p>
       {view !== 'load' && <p className="legend">{kinds.filter(([, v]) => view === 'person' || v.project).map(([k, v]) => <span key={k}><i className={'k-' + k} />{v.label}</span>)}
         {view === 'project' && <><span><i className="mark done" />Mốc đã xong</span><span><i className="mark todo" />Mốc chưa xong</span><span><i className="mark late" />Mốc trễ</span></>}</p>}
       {view === 'person' && <ByPerson start={start} weeks={weeks} open={setDraft} />}

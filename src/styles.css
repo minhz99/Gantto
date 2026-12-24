@@ -68,9 +68,7 @@ main { padding-block: 18px 56px; display: grid; gap: 18px; grid-template-columns
 .stats .stat-card.bad { border-top-color: var(--red); background: linear-gradient(180deg, var(--redbg) 0%, var(--card) 58%) }
 .stats b { display: block; font-size: 36px; line-height: 1.08; font-variant-numeric: tabular-nums; letter-spacing: -.02em }
 .stats span { font-size: 14px; color: var(--mute) }
-.stats .stat-sub { font-size: 12.5px; font-weight: 600; color: var(--link) }
-.stats .stat-card.warn-accent .stat-sub { color: var(--amber) }
-.stats .bad b, .stats .bad .stat-sub { color: var(--red) }
+.stats .bad b { color: var(--red) }
 
 /* Dashboard Layout & Cards */
 .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start }

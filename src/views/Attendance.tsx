@@ -69,7 +69,6 @@ function Month({ month, openSaturday }: { month: string; openSaturday: () => voi
           <li><i className="att-VP">VP</i>Văn phòng</li><li><i className="att-CT">CT</i>Công tác</li><li><i className="att-NP">P</i>Nghỉ phép</li>
         </ul>
       </div>
-      {edit && <p className="hint">Chọn loại công rồi bấm vào ô để ghi, bấm vào ngày để ghi cho mọi người đang hiện. "Điền ngày trống theo lịch" lấy công tác và ngày nghỉ từ Điều phối, còn lại ghi văn phòng, tới hôm nay. Ô viền đỏ là không khớp với lịch.</p>}
       <div className="scroll" tabIndex={0} role="region" aria-label="Bảng chấm công">
         <table className="att">
           <thead><tr>
@@ -97,7 +96,7 @@ function Month({ month, openSaturday }: { month: string; openSaturday: () => voi
                   return (
                     <td key={date} className={cls}>
                       {sat || edit
-                        ? <button type="button" aria-label={label} title={sat ? `${describe(list)}. Bấm để xếp ở bộ lọc Thứ 7` : describe(list)}
+                        ? <button type="button" aria-label={label} title={describe(list)}
                           onClick={() => (sat ? openSaturday() : paint([{ person: p.id, date }]))}><Marks list={list} /></button>
                         : <span title={describe(list)}><Marks list={list} /></span>}
                     </td>
@@ -108,7 +107,6 @@ function Month({ month, openSaturday }: { month: string; openSaturday: () => voi
           })}</tbody>
         </table>
       </div>
-      <p className="hint">Ngày thường: văn phòng 1 công, công tác 1,1 công, nửa ngày tính một nửa. Thứ 7: mỗi buổi công tác 1 công, mỗi buổi văn phòng 0,5 công. Nghỉ phép đếm riêng, không cộng vào công. Chủ nhật tính như ngày thường.</p>
     </>
   );
 }

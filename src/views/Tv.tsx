@@ -69,7 +69,6 @@ export function Tv() {
           <p className="legend">{kinds.map(([k, v]) => <span key={k}><i className={'k-' + k} />{v.label}</span>)}</p>
           <ByPerson start={start} weeks={2} />
         </>}
-        {!show && <p className="hint">Trang này chỉ để xem. Muốn sửa thì mở ứng dụng Quản lý dự án trên máy tính.</p>}
       </main>
     </div>
   );

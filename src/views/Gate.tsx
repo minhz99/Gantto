@@ -16,18 +16,17 @@ export function Gate() {
   if (!REMOTE) return <App />;
   if (CLOUD && !CLOUD.url) return <Panel title="Chưa nối với Supabase"><p>Bản này được dựng khi chưa có địa chỉ và khoá công khai trong supabase/project.json.</p></Panel>;
   if (phase === 'loading') return <Panel title="Đang mở..." />;
-  if (phase === 'unreachable') return <Panel title="Không kết nối được máy chủ"><p>{CLOUD ? 'Kiểm tra kết nối mạng.' : 'Kiểm tra cửa sổ chạy phần mềm còn mở không.'} Trang sẽ tự thử lại.</p></Panel>;
+  if (phase === 'unreachable') return <Panel title="Không kết nối được máy chủ" />;
   if (phase === 'setup-elsewhere') return <Panel title="Phần mềm chưa có tài khoản"><p>Hãy mở phần mềm ngay trên máy đang chạy nó để tạo tài khoản quản trị đầu tiên.</p></Panel>;
   if (phase === 'setup') return <Setup />;
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
   if (user.mustChange) return (
-    <Panel title="Đặt mật khẩu mới"><p>Bạn đang dùng mật khẩu tạm. Hãy đặt mật khẩu của riêng bạn để tiếp tục.</p>
-      <PasswordForm onDone={() => void connect()} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
+    <Panel title="Đặt mật khẩu mới"><PasswordForm onDone={() => void connect()} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
   );
   if (viewOnly(user)) return <Tv />;
   if (!started && !db.people.length && !db.projects.length) {
     return user.role === 'admin' ? <FirstData onStart={() => setStarted(true)} />
-      : <Panel title="Chưa có dữ liệu"><p>Quản trị chưa nhập dữ liệu. Trang sẽ tự cập nhật khi có.</p></Panel>;
+      : <Panel title="Chưa có dữ liệu" />;
   }
   return <App />;
 }
@@ -63,7 +62,6 @@ function Setup() {
   });
   return (
     <Panel title="Tạo tài khoản quản trị">
-      <p>Đây là lần chạy đầu tiên. Tài khoản này sẽ tạo tài khoản cho những người khác.</p>
       <form onSubmit={submit}>
         <Field label="Họ tên"><input required autoComplete="name" value={name} onChange={e => setName(e.target.value)} /></Field>
         <Field label="Tên đăng nhập"><input required autoComplete="username" autoCapitalize="none" value={username} onChange={e => setUsername(e.target.value)} /></Field>
@@ -92,7 +90,6 @@ function Login({ unsaved }: { unsaved: number }) {
         {error}
         <button className="primary" disabled={busy}>Đăng nhập</button>
       </form>
-      <p className="hint">Quên mật khẩu thì nhờ quản trị cấp lại.</p>
     </Panel>
   );
 }
@@ -124,10 +121,10 @@ function FirstData({ onStart }: { onStart: () => void }) {
     <Panel title="Bắt đầu với dữ liệu nào?">
       <div className="choices">
         {local && <button type="button" className="primary" onClick={() => replaceAll(local)}>Dùng dữ liệu đã nhập trong trình duyệt này
-          <small>{local.projects.length} dự án, {local.people.length} người, {local.assignments.length} lượt phân công. Bản trong trình duyệt vẫn được giữ.</small></button>}
-        <button type="button" onClick={() => setExcel(true)}>Nhập từ hai file Excel cũ<small>File quản lý dự án và file trực thứ 7. Được xem trước khi nhập.</small></button>
-        <button type="button" onClick={onStart}>Bắt đầu trống<small>Tự thêm người ở trang Nhân sự rồi thêm dự án.</small></button>
-        <button type="button" onClick={() => replaceAll(makeSeed(today()))}>Dùng dữ liệu mẫu<small>Người và công ty đều là giả, để tập dùng.</small></button>
+          <small>{local.projects.length} dự án, {local.people.length} người, {local.assignments.length} lượt phân công</small></button>}
+        <button type="button" onClick={() => setExcel(true)}>Nhập từ hai file Excel cũ</button>
+        <button type="button" onClick={onStart}>Bắt đầu trống</button>
+        <button type="button" onClick={() => replaceAll(makeSeed(today()))}>Dùng dữ liệu mẫu</button>
       </div>
       {excel && <ImportOld onClose={() => setExcel(false)} />}
     </Panel>

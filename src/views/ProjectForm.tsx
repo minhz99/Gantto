@@ -62,7 +62,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
           <Field label="Kinh doanh phụ trách">{who('sales', 'KD')}</Field>
           <Field label="Ngày ký">{date('signed')}</Field>
           <Field label="Thời hạn">{date('deadline')}</Field>
-          {load > L.LIMIT && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {L.LIMIT}. Vẫn lưu được, nhưng nên san bớt.</p>}
+          {load > L.LIMIT && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {L.LIMIT}.</p>}
           {lateSign && <p className="warn wide">Thời hạn đang sớm hơn ngày ký.</p>}
           <h3 className="wide">Các mốc</h3>
           <ul className="wide ms">
@@ -76,7 +76,6 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
             ))}
           </ul>
           <div className="wide"><button type="button" onClick={() => set('milestones', [...p.milestones, { key: newId('m'), name: '', plan: '', done: '' }])}>Thêm mốc</button></div>
-          <p className="wide hint">Ngày khảo sát để trống thì lấy theo lịch điều phối.</p>
           {CLOUD && <>
             <h3 className="wide">Ai được xem</h3>
             <Field label="Quyền xem" wide><select disabled={!access.edit} value={p.shared ? 'all' : 'some'} onChange={e => set('shared', e.target.value === 'all')}>
@@ -89,7 +88,6 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
                   onChange={e => set('viewers', e.target.checked ? [...p.viewers, x.id] : p.viewers.filter(v => v !== x.id))} />{x.name}</label>
               ))}
             </div>}
-            <p className="wide hint">Người phụ trách, người có tên trong lịch, điều phối và quản trị luôn xem được. Quyền này chỉ để xem, không cho sửa.</p>
           </>}
           <h3 className="wide">Khách hàng</h3>
           <Field label="Ngành nghề">{text('industry')}</Field>
@@ -99,7 +97,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
           <Field label="Giải pháp đề xuất" wide>{area('proposed')}</Field>
           <Field label="Giải pháp đã áp dụng" wide>{area('applied')}</Field>
           <Field label="Ghi chú" wide>{area('note')}</Field>
-          {days.length > 0 && <p className="wide hint">Số ngày trong lịch: {days.map(x => `${x.name} ${x.n}`).join(', ')}.</p>}
+          {days.length > 0 && <p className="wide hint">Số ngày trong lịch: {days.map(x => `${x.name} ${x.n}`).join(', ')}</p>}
         </div></fieldset>
         {can && <footer>
           {p.id && access.edit && <button type="button" className="danger" onClick={remove}>Xoá dự án và lịch của dự án</button>}

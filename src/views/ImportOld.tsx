@@ -25,8 +25,7 @@ export function ImportOld({ onClose, onDone }: { onClose: () => void; onDone?: (
   const uses = useMemo(() => (old ? names(old, from) : []), [old, from]);
   const result = useMemo(() => (old ? importOld(db, old, from, choice, today()) : null), [db, old, from, choice]);
   if (done) return (
-    <Modal title="Đã nhập" onClose={onClose}><div className="body"><p role="status">{done}</p>
-      <p className="hint">Nếu thấy sai, bấm Hoàn tác ở góc trên trước khi sửa việc khác.</p></div></Modal>
+    <Modal title="Đã nhập" onClose={onClose}><div className="body"><p role="status">{done}</p></div></Modal>
   );
   const save = () => {
     if (!result) return;
@@ -43,19 +42,18 @@ export function ImportOld({ onClose, onDone }: { onClose: () => void; onDone?: (
   return (
     <Modal title="Nhập từ hai file Excel cũ" onClose={onClose}>
       <div className="body">
-        <Field label="Chọn file quản lý dự án và file trực thứ 7, chọn cùng lúc cả hai" wide>
+        <Field label="File quản lý dự án và file trực thứ 7" wide>
           <input type="file" multiple accept=".xlsx,.xlsm" onChange={e => void open(e.target.files)} />
         </Field>
-        <p className="hint">Tệp được đọc ngay trên máy này. Số giấy tờ, ngày sinh và điện thoại nhân viên không được lấy. Địa chỉ và liên hệ khách hàng được lấy cùng dự án.</p>
         {msg && <p role="status">{msg}</p>}
         {old && result && <>
           <Field label="Lấy từ năm" wide><select value={from} onChange={e => { setFrom(+e.target.value); setChoice({}); }}>
             {years.map(y => <option key={y} value={y}>{y}</option>)}
           </select></Field>
           <p><b>Sẽ thêm:</b> {result.added.projects} dự án ({result.added.open} chưa xong), {result.added.people} người, {result.added.assignments} lượt đi, {result.added.duties} ca trực thứ 7.
-            {result.skipped > 0 && ` Bỏ qua ${result.skipped} dự án đã có.`} Dữ liệu đang có được giữ nguyên.</p>
+            {result.skipped > 0 && ` Bỏ qua ${result.skipped} dự án đã có.`}</p>
           {uses.some(u => !u.sure) && <>
-            <p><b>Kiểm tra tên viết tắt.</b> Phần mềm đoán theo người còn làm gần đây, hãy sửa chỗ sai.</p>
+            <h3>Kiểm tra tên viết tắt</h3>
             <div className="scroll names" tabIndex={0} role="region" aria-label="Tên viết tắt">
               <table><thead><tr><th>Trong file</th><th>Là ai</th></tr></thead><tbody>
                 {uses.filter(u => !u.sure).map(u => (

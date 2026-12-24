@@ -42,7 +42,6 @@ export function Board({ rows, person, filtered, open }: {
   };
   return (
     <>
-      <p className="hint">Dự án tự chuyển cột theo mốc và lịch. Thẻ ghi mốc kế tiếp, viền nét đứt là tham gia chứ không phụ trách.</p>
       <div className="board">
         <div className="brow bhead"><div>Người</div>{COLS.map(c => <div key={c}>{L.STAGE[c]}</div>)}</div>
         {orphans.length > 0 && line('', 'Chưa có người phụ trách', null, orphans.map(r => ({ ...r, lead: true })))}

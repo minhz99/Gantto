@@ -54,7 +54,7 @@ function PersonForm({ initial, onClose }: { initial: Person; onClose: () => void
       <form onSubmit={save}>
         <div className="body grid">
           <Field label="Họ tên" wide><input required value={p.name} onChange={e => setP({ ...p, name: e.target.value })} /></Field>
-          <Field label="Tên gọi trên lịch"><input value={p.short} placeholder="Tự lấy từ họ tên" onChange={e => setP({ ...p, short: e.target.value })} /></Field>
+          <Field label="Tên gọi trên lịch"><input value={p.short} onChange={e => setP({ ...p, short: e.target.value })} /></Field>
           {/* Đổi khối của người đã có việc sẽ làm mất họ khỏi lịch, nên chỉ chọn khi thêm mới. */}
           <Field label="Khối"><select value={p.dept} disabled={!!p.id} onChange={e => setP({ ...p, dept: e.target.value as Dept })}><option value="KT">Kỹ thuật</option><option value="KD">Kinh doanh</option></select></Field>
           <label className="check wide"><input type="checkbox" checked={p.active} onChange={e => setP({ ...p, active: e.target.checked })} />Đang làm việc</label>
