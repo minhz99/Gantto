@@ -1,0 +1,47 @@
+import { useState } from 'react';
+import { today, validate } from '../logic';
+import { makeSeed } from '../seed';
+import { replaceAll, useStore } from '../store';
+import type { Db } from '../types';
+import { Field, Modal } from '../ui';
+
+export function Backup({ onClose }: { onClose: () => void }) {
+  const { db } = useStore();
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState('');
+  const copy = async () => {
+    const json = JSON.stringify(db);
+    try {
+      await navigator.clipboard.writeText(json);
+      setMsg('Đã sao chép. Hãy dán vào một tệp để giữ lại.');
+    } catch {
+      setText(json);
+      setMsg('Trình duyệt chặn sao chép tự động. Hãy chọn và sao chép nội dung trong ô bên dưới.');
+    }
+  };
+  const restore = () => {
+    let data: unknown;
+    try { data = JSON.parse(text); } catch { setMsg('Nội dung không phải bản sao lưu hợp lệ.'); return; }
+    const error = validate(data);
+    if (error) { setMsg(error); return; }
+    replaceAll(data as Db);
+    setMsg('Đã khôi phục. Bấm Hoàn tác nếu muốn quay lại.');
+  };
+  return (
+    <Modal title="Sao lưu dữ liệu" onClose={onClose}>
+      <div className="body">
+        <button type="button" className="primary" onClick={copy}>Sao chép toàn bộ dữ liệu</button>
+        <Field label="Dán bản sao lưu để khôi phục" wide>
+          <textarea rows={6} value={text} onChange={e => setText(e.target.value)} />
+        </Field>
+        <p role="status">{msg}</p>
+        <div className="row">
+          <button type="button" onClick={restore} disabled={!text.trim()}>Khôi phục</button>
+          <button type="button" className="danger" onClick={() => { replaceAll(makeSeed(today())); setMsg('Đã tạo lại dữ liệu mẫu.'); }}>
+            Tạo lại dữ liệu mẫu
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

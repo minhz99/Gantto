@@ -1,0 +1,65 @@
+import { useState, type FormEvent } from 'react';
+import * as L from '../logic';
+import { newId, update, useStore } from '../store';
+import type { Dept, Person } from '../types';
+import { Field, Modal } from '../ui';
+
+const DEPT: Record<Dept, string> = { KT: 'Kỹ thuật', KD: 'Kinh doanh' };
+
+export function People() {
+  const { db } = useStore();
+  const [edit, setEdit] = useState<Person | null>(null);
+  const month = L.today().slice(0, 7);
+  return (
+    <>
+      <div className="tools">
+        <button type="button" className="primary" onClick={() => setEdit({ id: '', name: '', short: '', dept: 'KT', active: true })}>Thêm người</button>
+      </div>
+      <div className="scroll">
+        <table>
+          <thead><tr><th>Họ tên</th><th>Khối</th><th>Dự án đang phụ trách</th><th>Ngày đi trong tháng</th><th>Tình trạng</th></tr></thead>
+          <tbody>{db.people.map(p => {
+            const n = db.projects.filter(x => L.isOpen(x) && (x.tech === p.id || x.sales === p.id)).length;
+            const away = new Set(db.assignments.filter(a => a.person === p.id && a.date.startsWith(month) && L.KINDS[a.kind].away && a.kind !== 'dihoc').map(a => a.date)).size;
+            return (
+              <tr key={p.id}>
+                <td className="name"><button type="button" className="link" onClick={() => setEdit(p)}>{p.name}</button></td>
+                <td>{DEPT[p.dept]}</td>
+                <td className={p.dept === 'KT' && n > L.LIMIT ? 'red' : ''}>{n}</td>
+                <td>{p.dept === 'KT' ? away : ''}</td>
+                <td>{p.active ? 'Đang làm' : 'Đã nghỉ việc'}</td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </div>
+      {edit && <PersonForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}
+    </>
+  );
+}
+
+function PersonForm({ initial, onClose }: { initial: Person; onClose: () => void }) {
+  const [p, setP] = useState(initial);
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    const name = p.name.trim();
+    if (!name) return;
+    const next = { ...p, name, short: p.short.trim() || (name.split(' ').at(-1) ?? name) };
+    update(d => ({ ...d, people: next.id ? d.people.map(x => (x.id === next.id ? next : x)) : [...d.people, { ...next, id: newId('n') }] }));
+    onClose();
+  };
+  return (
+    <Modal title={p.id ? 'Sửa thông tin' : 'Thêm người'} onClose={onClose}>
+      <form onSubmit={save}>
+        <div className="body grid">
+          <Field label="Họ tên" wide><input required value={p.name} onChange={e => setP({ ...p, name: e.target.value })} /></Field>
+          <Field label="Tên gọi trên lịch"><input value={p.short} placeholder="Tự lấy từ họ tên" onChange={e => setP({ ...p, short: e.target.value })} /></Field>
+          {/* Đổi khối của người đã có việc sẽ làm mất họ khỏi lịch, nên chỉ chọn khi thêm mới. */}
+          <Field label="Khối"><select value={p.dept} disabled={!!p.id} onChange={e => setP({ ...p, dept: e.target.value as Dept })}><option value="KT">Kỹ thuật</option><option value="KD">Kinh doanh</option></select></Field>
+          <label className="check wide"><input type="checkbox" checked={p.active} onChange={e => setP({ ...p, active: e.target.checked })} />Đang làm việc</label>
+        </div>
+        <footer><button className="primary">Lưu</button></footer>
+      </form>
+    </Modal>
+  );
+}

@@ -1,0 +1,40 @@
+# Quản lý dự án
+
+Web quản lý dự án và điều phối nhân lực cho công ty khoảng 20 người, thay cho hai file Excel quản lý dự án và lịch trực thứ 7.
+
+**Trạng thái: bản mẫu.** Dữ liệu là giả và chỉ lưu trong trình duyệt của từng người. Chưa có đăng nhập, phân quyền hay dữ liệu dùng chung.
+
+## Chức năng
+
+- **Tổng quan:** dự án quá hạn và sắp đến hạn, số dự án mỗi kỹ thuật phụ trách, trùng lịch, ai đi đâu hôm nay.
+- **Dự án:** hợp đồng, thời hạn, người phụ trách, bàn giao, thông tin khách hàng.
+- **Điều phối:** lịch người theo ngày, phân công cả nhóm, cảnh báo trùng trước khi lưu.
+- **Trực thứ 7:** xếp ca sáng/chiều theo nơi trực và tính công.
+- **Nhân sự:** danh sách người của hai khối.
+
+## Chạy trên máy
+
+Cần Node.js 22 trở lên.
+
+```sh
+npm install
+npm run dev      # mở địa chỉ hiện trong cửa sổ lệnh
+npm test         # kiểm thử quy tắc nghiệp vụ
+npm run build    # kiểm tra kiểu và dựng ra thư mục dist/
+```
+
+## Quy tắc nghiệp vụ
+
+Nằm trong `src/logic.ts`:
+
+- Mỗi kỹ thuật nên phụ trách tối đa 6 dự án chưa kết thúc. Vượt mức thì cảnh báo, không chặn.
+- Trùng lịch: hai dự án phải đi trong cùng ngày, có việc trong ngày nghỉ, trực văn phòng khi đang đi công tác, hoặc trực hai nơi trong một ca. Viết báo cáo làm kèm việc khác được.
+- Công trực thứ 7: mỗi ca công tác 1 công, mỗi ca văn phòng 0,5 công. Đủ công khi đạt ít nhất một nửa số thứ 7 trong tháng.
+
+## Mã nguồn
+
+TypeScript và React, dựng bằng Vite. `src/store.ts` là nơi duy nhất đọc và ghi dữ liệu, sẽ được thay bằng lời gọi máy chủ khi làm bản dùng chung.
+
+## Dữ liệu thật
+
+Không đưa file Excel, số giấy tờ, điện thoại hay liên hệ khách hàng lên repo này. `.gitignore` đã chặn các tệp Excel và CSV.

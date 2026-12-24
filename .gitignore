@@ -1,0 +1,9 @@
+node_modules/
+.env*
+# Không đưa dữ liệu thật lên repo
+*.xls
+*.xlsx
+*.xlsm
+*.csv
+sao-luu*.json
+dist/
