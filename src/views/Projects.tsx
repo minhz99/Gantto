@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import * as L from '../logic';
 import { useAccess, useStore } from '../store';
-import type { Project, Stage } from '../types';
+import type { Db, Project, Stage } from '../types';
 import { dmy } from '../ui';
 import { Board } from './Board';
 import { Gantt } from './Gantt';
@@ -12,6 +12,15 @@ type View = 'gantt' | 'steps' | 'board' | 'table';
 const VIEWS: [View, string][] = [['gantt', 'Gantt'], ['steps', 'Mốc tiến độ'], ['board', 'Việc từng người'], ['table', 'Bảng']];
 /** Dự án kèm những gì suy ra từ mốc và lịch, để các góc nhìn không phải tính lại. */
 export interface Row extends Project { stage: Stage; steps: L.Step[]; next?: L.Step }
+
+/** Gấp nhất ở trên: xếp theo mốc kế tiếp, dự án tạm dừng và đã xong xuống cuối. */
+export function rowsOf(db: Db, now: string): Row[] {
+  const key = (r: Row) => (r.stage === 'xong' ? '3' : r.stage === 'tamdung' ? '2' : r.next?.plan ? '0' + r.next.plan : '1');
+  return db.projects.map((p): Row => {
+    const steps = L.steps(db, p, now);
+    return { ...p, steps, next: L.nextStep(steps), stage: L.stageOf(db, p, now) };
+  }).sort((a, b) => key(a).localeCompare(key(b)));
+}
 
 export function Projects() {
   const { db } = useStore();
@@ -24,17 +33,10 @@ export function Projects() {
   const now = L.today();
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
   const words = q.trim().toLowerCase();
-  // Gấp nhất ở trên: xếp theo mốc kế tiếp, dự án tạm dừng và đã xong xuống cuối.
-  const key = (r: Row) => (r.stage === 'xong' ? '3' : r.stage === 'tamdung' ? '2' : r.next?.plan ? '0' + r.next.plan : '1');
-  const rows = db.projects
-    .map((p): Row => {
-      const steps = L.steps(db, p, now);
-      return { ...p, steps, next: L.nextStep(steps), stage: L.stageOf(db, p, now) };
-    })
+  const rows = rowsOf(db, now)
     .filter(p => (stage === '' || (stage === 'open' ? p.stage !== 'xong' : p.stage === stage))
       && (!person || p.tech === person || p.sales === person || db.assignments.some(a => a.project === p.id && a.person === person))
-      && (!words || `${p.company} ${p.code} ${p.industry}`.toLowerCase().includes(words)))
-    .sort((a, b) => key(a).localeCompare(key(b)));
+      && (!words || `${p.company} ${p.code} ${p.industry}`.toLowerCase().includes(words)));
   const open = (id: string) => setEdit(db.projects.find(p => p.id === id) ?? null);
   return (
     <>

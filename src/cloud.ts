@@ -1,0 +1,131 @@
+// Nối với Supabase. Mọi quyền do Postgres quyết định, xem supabase/migrations.
+import { createClient, FunctionsHttpError, isAuthRetryableFetchError } from '@supabase/supabase-js';
+import type { Role, User } from './access';
+import { ApiError, CLOUD, type Account, type Backend } from './backend';
+import { TABLES, type Change, type Item, type Table } from './changes';
+import type { Db, Project } from './types';
+
+const POLL_MS = 60_000; // phòng khi kênh báo thay đổi bị đứt mà không hay
+const db = createClient(CLOUD?.url || 'http://chua-cau-hinh.invalid', CLOUD?.key || 'chua-cau-hinh', { auth: { detectSessionInUrl: false } });
+const OFFLINE = 'Không kết nối được Supabase.';
+let viewer = false; // chỉ tải dữ liệu của trang chỉ xem
+
+interface Failure { code?: string; message: string }
+function problem(e: Failure, status: number): ApiError {
+  const own = /[à-ỹ]/i.test(e.message); // thông báo do hàm của mình viết thì hiện nguyên văn
+  if (status === 0) return new ApiError(0, OFFLINE);
+  if (status === 401) return new ApiError(401, 'Phiên đăng nhập đã hết hạn.');
+  if (status === 409 && (e.code === 'PT409' || e.code === '23505')) return new ApiError(409, 'Người khác vừa sửa mục này. Đã tải bản mới nhất, hãy xem rồi sửa lại.');
+  if (e.code === '42501') return new ApiError(403, own ? e.message : 'Bạn không có quyền sửa mục này.');
+  if (e.code === '23503') return new ApiError(422, 'Không lưu được vì mục này đang được dùng, hoặc trỏ tới mục đã bị xoá.');
+  if (/^2[23]/.test(e.code ?? '')) return new ApiError(422, own ? e.message : 'Dữ liệu không hợp lệ nên không lưu được.');
+  return new ApiError(status, 'Supabase gặp lỗi.');
+}
+async function run<T>(call: PromiseLike<{ data: unknown; error: Failure | null; status: number }>): Promise<T> {
+  const { data, error, status } = await call;
+  if (error) throw problem(error, status);
+  return data as T;
+}
+async function manage(body: object): Promise<string> {
+  const { data, error } = await db.functions.invoke<{ password: string }>('accounts', { body });
+  if (data?.password) return data.password;
+  if (!(error instanceof FunctionsHttpError)) throw new ApiError(0, 'Không gọi được hàm accounts trên Supabase. Kiểm tra mạng, hoặc hàm chưa được cài.');
+  const said = await (error.context as Response).json().catch(() => null) as { error?: string } | null;
+  throw new ApiError((error.context as Response).status, said?.error ?? 'Supabase gặp lỗi.');
+}
+
+interface AccountRow { id: string; username: string; name: string; role: Role; person: string; active: boolean; must_change: boolean }
+const account = ({ must_change, ...u }: AccountRow): Account => ({ ...u, mustChange: must_change && u.role !== 'xem' }); // TV thì không có ai ngồi đổi mật khẩu
+
+async function self(): Promise<User | null> {
+  const { data, error } = await db.auth.getSession();
+  if (error && isAuthRetryableFetchError(error)) throw new ApiError(0, OFFLINE);
+  if (!data.session) return null;
+  const row = await run<AccountRow | null>(db.from('accounts').select('*').eq('id', data.session.user.id).maybeSingle());
+  return row?.active ? account(row) : null;
+}
+
+const BLANK: Omit<Project, 'id'> = {
+  code: '', company: '', type: '', status: 'auto', tech: '', sales: '', signed: '', deadline: '', milestones: [],
+  industry: '', toe: 0, address: '', contact: '', proposed: '', applied: '', note: '',
+};
+
+export const cloud: Backend = {
+  async me() {
+    const user = await self();
+    viewer = CLOUD?.target === 'web' || user?.role === 'xem';
+    return { user, setup: '' };
+  },
+  async load(since, base) {
+    if (viewer) {
+      const b = await run<{ seq: number } & Pick<Db, 'people' | 'projects' | 'assignments'>>(db.rpc('board'));
+      return { seq: b.seq, db: { version: 2, people: b.people, projects: b.projects.map(p => ({ ...BLANK, ...p })), assignments: b.assignments, duties: [] } };
+    }
+    const r = await run<{ seq: number; whole: boolean; rows: Record<Table, Item[]>; touched: [Table, string][] }>(db.rpc('pull', since < 0 ? {} : { since }));
+    if (r.whole) return { seq: r.seq, db: { version: 2, ...r.rows } as unknown as Db };
+    const out = { ...base } as unknown as Record<Table, Item[]>;
+    for (const t of TABLES) {
+      const touched = new Set(r.touched.filter(x => x[0] === t).map(x => x[1]));
+      if (!touched.size) continue;
+      const fresh = new Map(r.rows[t].map(x => [x.id, x]));
+      const kept = out[t].flatMap(x => { // giữ nguyên thứ tự đang hiện
+        if (!touched.has(x.id)) return [x];
+        const now = fresh.get(x.id);
+        fresh.delete(x.id);
+        return now ? [now] : [];
+      });
+      out[t] = [...kept, ...fresh.values()];
+    }
+    return { seq: r.seq, db: out as unknown as Db };
+  },
+  save: changes => run<{ from: number; seq: number; saved: Change[] }>(db.rpc('save', { changes })),
+  listen(on) {
+    const ask = async () => {
+      try { on.version(await run<number>(db.rpc('version'))); } catch (e) {
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) on.account(''); else on.down();
+      }
+    };
+    const channel = db.channel('qlda', { config: { private: true } })
+      .on('broadcast', { event: 'db' }, () => void ask())
+      .on('broadcast', { event: 'accounts' }, () => void self().then(u => { if (JSON.stringify(u) !== mine) on.account(''); }, () => on.down()));
+    let mine = '';
+    void self().then(u => { mine = JSON.stringify(u); }, () => {});
+    void db.realtime.setAuth().then(() => channel.subscribe());
+    const timer = setInterval(() => void ask(), POLL_MS);
+    const wake = () => { if (!document.hidden) void ask(); };
+    document.addEventListener('visibilitychange', wake);
+    addEventListener('online', wake);
+    addEventListener('offline', on.down);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', wake);
+      removeEventListener('online', wake);
+      removeEventListener('offline', on.down);
+      void db.removeChannel(channel);
+    };
+  },
+  setup: () => Promise.reject(new ApiError(405, 'Tạo quản trị đầu tiên trên trang Supabase.')),
+  async login(email, password) {
+    const { error } = await db.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) {
+      if (isAuthRetryableFetchError(error)) throw new ApiError(0, OFFLINE);
+      throw new ApiError(error.status ?? 400, error.status === 429 ? 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.' : 'Email hoặc mật khẩu không đúng.');
+    }
+    if (await self()) return;
+    await db.auth.signOut({ scope: 'local' });
+    throw new ApiError(403, 'Tài khoản chưa được cấp quyền hoặc đã bị khoá.');
+  },
+  async logout() { await db.auth.signOut({ scope: 'local' }); },
+  async password(current, next) {
+    const { data } = await db.auth.getSession();
+    const { error: wrong } = await db.auth.signInWithPassword({ email: data.session?.user.email ?? '', password: current });
+    if (wrong) throw isAuthRetryableFetchError(wrong) ? new ApiError(0, OFFLINE) : new ApiError(422, 'Mật khẩu hiện tại không đúng.');
+    const { error } = await db.auth.updateUser({ password: next });
+    if (error) throw new ApiError(422, error.code === 'same_password' ? 'Mật khẩu mới phải khác mật khẩu cũ.' : error.code === 'weak_password' ? 'Mật khẩu mới quá yếu.' : 'Không đổi được mật khẩu.');
+    await run(db.rpc('password_changed'));
+  },
+  users: async () => (await run<AccountRow[]>(db.from('accounts').select('*').order('name'))).map(account),
+  createUser: u => manage({ username: u.username, name: u.name, role: u.role, person: u.person }),
+  async updateUser(u) { await run(db.from('accounts').update({ name: u.name.trim(), role: u.role, person: u.person, active: u.active }).eq('id', u.id)); },
+  resetPassword: id => manage({ reset: id }),
+};

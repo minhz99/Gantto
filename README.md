@@ -2,7 +2,9 @@
 
 Web quản lý dự án và điều phối nhân lực cho công ty khoảng 20 người, thay cho hai file Excel quản lý dự án và lịch trực thứ 7.
 
-Có máy chủ, đăng nhập, phân quyền và dữ liệu dùng chung. Mặc định chỉ mở được trên chính máy đang chạy.
+Kiến trúc: ứng dụng Windows (.exe, đóng gói bằng Tauri) để sửa và trang web chung chỉ để xem, cả hai nối về một dự án Supabase. Cách cài nằm trong [docs/supabase.md](docs/supabase.md).
+
+Bản chạy bằng `START.cmd` với máy chủ tại chỗ vẫn dùng được cho đến khi chuyển hẳn sang Supabase.
 
 ## Chức năng
 
@@ -21,13 +23,25 @@ Nhấp đúp `START.cmd`. File này tự chuẩn bị Node.js, thư viện và b
 - Nhật ký 5 lần chạy gần nhất nằm trong `.start/logs`. Xóa thư mục `.start` không ảnh hưởng dữ liệu.
 - Khi cổng 5173 bận, file báo lỗi chứ không tự đổi cổng, vì dữ liệu của bản cũ trong trình duyệt gắn với địa chỉ này.
 
+## Các bản dựng
+
+| Lệnh | Kết quả | Lưu ở đâu |
+| --- | --- | --- |
+| `npm run build:app` | `dist-app/`, phần giao diện của .exe | Supabase |
+| `npm run build:web` | `dist-web/`, trang chỉ xem và chiếu lên TV (`#tv`) | Supabase |
+| `npm run build` | `dist/`, `dist-server/` | Máy chủ tại chỗ, hoặc trình duyệt khi chạy thử |
+
+Bộ cài .exe dựng bằng GitHub Actions, workflow "Dựng ứng dụng Windows".
+
 ## Tài khoản và quyền
+
+Phần này nói về máy chủ tại chỗ. Trên Supabase, nhân viên chỉ thấy dự án mình phụ trách hoặc có tên trong lịch, và có thêm quyền "Chỉ xem" cho TV.
 
 Lần chạy đầu, mở phần mềm ngay trên máy chạy nó để tạo tài khoản quản trị, rồi chọn dữ liệu ban đầu. Nếu trình duyệt còn dữ liệu nhập ở bản trước, phần mềm hỏi có đưa vào không. Dữ liệu trong trình duyệt không bị xoá.
 
 - **Quản trị:** sửa mọi thứ, tạo tài khoản, khôi phục dữ liệu.
 - **Điều phối:** sửa dự án, lịch, chấm công và nhân sự.
-- **Nhân viên:** xem mọi thứ, chỉ ghi ngày các mốc ở dự án mình phụ trách.
+- **Nhân viên:** xem mọi thứ, sửa dự án mình phụ trách, trừ việc đổi người phụ trách.
 
 ## Nhập hai file Excel cũ
 
@@ -69,7 +83,7 @@ Nằm trong `src/logic.ts`, riêng mức công nằm trong `src/attendance.ts`:
 
 ## Mã nguồn
 
-TypeScript toàn bộ. Giao diện dùng React và Vite, máy chủ trong `server/` chỉ dùng thư viện có sẵn của Node.js và SQLite. `src/store.ts` là nơi duy nhất giao diện đọc và ghi dữ liệu. `src/access.ts` (quyền) và `src/changes.ts` (ghép thay đổi của nhiều người) dùng chung cho cả hai bên.
+TypeScript toàn bộ. Giao diện dùng React và Vite, máy chủ trong `server/` chỉ dùng thư viện có sẵn của Node.js và SQLite. `src/store.ts` là nơi duy nhất giao diện đọc và ghi dữ liệu. `src/access.ts` (quyền) và `src/changes.ts` (ghép thay đổi của nhiều người) dùng chung cho cả hai bên. `src/backend.ts` là phần nối với nơi lưu, có hai bản: `src/http.ts` (máy chủ tại chỗ) và `src/cloud.ts` (Supabase). Quyền trên Supabase nằm trong `supabase/migrations`, kiểm thử ở `supabase/policies.test.ts` trên Postgres nhúng.
 
 ## Dữ liệu thật
 

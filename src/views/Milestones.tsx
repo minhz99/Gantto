@@ -69,7 +69,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
     }));
     onClose();
   };
-  const can = !!p && access.steps(p);
+  const can = !!p && access.own(p);
   const fromSchedule = !saved?.done && step.done;
   return (
     <Modal title={step.name} onClose={onClose}>

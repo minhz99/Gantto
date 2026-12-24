@@ -14,6 +14,7 @@ export const blankProject = (): Project => ({
 export function ProjectForm({ initial, onClose }: { initial: Project; onClose: () => void }) {
   const { db } = useStore();
   const access = useAccess();
+  const can = access.edit || (!!initial.id && access.own(initial));
   const [p, setP] = useState(initial);
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setP(old => ({ ...old, [k]: v }));
   const setStep = (i: number, v: Partial<Milestone>) => set('milestones', p.milestones.map((m, j) => (j === i ? { ...m, ...v } : m)));
@@ -24,7 +25,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   const area = (k: 'contact' | 'proposed' | 'applied' | 'note') =>
     <textarea rows={2} value={p[k]} onChange={e => set(k, e.target.value)} />;
   const who = (k: 'tech' | 'sales', dept: 'KT' | 'KD') => (
-    <select value={p[k]} onChange={e => set(k, e.target.value)}>
+    <select disabled={!access.edit} value={p[k]} onChange={e => set(k, e.target.value)}>
       <option value="">Chưa phân công</option>
       {db.people.filter(x => x.dept === dept && (x.active || x.id === p[k])).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
     </select>
@@ -49,9 +50,9 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
     onClose();
   };
   return (
-    <Modal title={!access.edit ? 'Thông tin dự án' : p.id ? 'Sửa dự án' : 'Thêm dự án'} onClose={onClose}>
+    <Modal title={!can ? 'Thông tin dự án' : p.id ? 'Sửa dự án' : 'Thêm dự án'} onClose={onClose}>
       <form onSubmit={save}>
-        <fieldset className="locked" disabled={!access.edit}><div className="body grid">
+        <fieldset className="locked" disabled={!can}><div className="body grid">
           <Field label="Công ty" wide>{text('company')}</Field>
           <Field label="Số hợp đồng">{text('code')}</Field>
           <Field label="Loại dự án"><select value={p.type} onChange={e => set('type', e.target.value)}>{L.TYPES.map(t => <option key={t}>{t}</option>)}</select></Field>
@@ -85,8 +86,8 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
           <Field label="Ghi chú" wide>{area('note')}</Field>
           {days.length > 0 && <p className="wide hint">Số ngày trong lịch: {days.map(x => `${x.name} ${x.n}`).join(', ')}.</p>}
         </div></fieldset>
-        {access.edit && <footer>
-          {p.id && <button type="button" className="danger" onClick={remove}>Xoá dự án và lịch của dự án</button>}
+        {can && <footer>
+          {p.id && access.edit && <button type="button" className="danger" onClick={remove}>Xoá dự án và lịch của dự án</button>}
           <button className="primary">Lưu</button>
         </footer>}
       </form>

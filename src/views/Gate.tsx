@@ -3,17 +3,20 @@ import '../account.css';
 import { App } from '../App';
 import { today } from '../logic';
 import { makeSeed } from '../seed';
-import { api, connect, logout, readLocal, REMOTE, replaceAll, useStore } from '../store';
+import { CLOUD } from '../backend';
+import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore, viewOnly } from '../store';
 import { Field } from '../ui';
 import { ImportOld } from './ImportOld';
+import { Tv } from './Tv';
 
 /** Quyết định hiện gì trước khi vào phần mềm: tạo quản trị, đăng nhập, đổi mật khẩu, chọn dữ liệu ban đầu. */
 export function Gate() {
   const { phase, user, db, unsaved } = useStore();
   const [started, setStarted] = useState(false);
   if (!REMOTE) return <App />;
+  if (CLOUD && !CLOUD.url) return <Panel title="Chưa nối với Supabase"><p>Bản này được dựng khi chưa có địa chỉ và khoá công khai trong supabase/project.json.</p></Panel>;
   if (phase === 'loading') return <Panel title="Đang mở..." />;
-  if (phase === 'unreachable') return <Panel title="Không kết nối được máy chủ"><p>Kiểm tra cửa sổ chạy phần mềm còn mở không. Trang sẽ tự thử lại.</p></Panel>;
+  if (phase === 'unreachable') return <Panel title="Không kết nối được máy chủ"><p>{CLOUD ? 'Kiểm tra kết nối mạng.' : 'Kiểm tra cửa sổ chạy phần mềm còn mở không.'} Trang sẽ tự thử lại.</p></Panel>;
   if (phase === 'setup-elsewhere') return <Panel title="Phần mềm chưa có tài khoản"><p>Hãy mở phần mềm ngay trên máy đang chạy nó để tạo tài khoản quản trị đầu tiên.</p></Panel>;
   if (phase === 'setup') return <Setup />;
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
@@ -21,6 +24,7 @@ export function Gate() {
     <Panel title="Đặt mật khẩu mới"><p>Bạn đang dùng mật khẩu tạm. Hãy đặt mật khẩu của riêng bạn để tiếp tục.</p>
       <PasswordForm onDone={() => void connect()} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
   );
+  if (viewOnly(user)) return <Tv />;
   if (!started && !db.people.length && !db.projects.length) {
     return user.role === 'admin' ? <FirstData onStart={() => setStarted(true)} />
       : <Panel title="Chưa có dữ liệu"><p>Quản trị chưa nhập dữ liệu. Trang sẽ tự cập nhật khi có.</p></Panel>;
@@ -54,7 +58,7 @@ function Setup() {
   const [again, setAgain] = useState('');
   const { submit, busy, error } = useSubmit(async () => {
     if (password !== again) throw new Error('Hai lần nhập mật khẩu không giống nhau.');
-    await api('POST', '/api/setup', { name, username, password });
+    await (await backend).setup(name, username, password);
     await connect();
   });
   return (
@@ -76,14 +80,14 @@ function Login({ unsaved }: { unsaved: number }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const { submit, busy, error } = useSubmit(async () => {
-    await api('POST', '/api/login', { username, password });
+    await (await backend).login(username, password);
     await connect();
   });
   return (
     <Panel title="Quản lý dự án">
       {unsaved > 0 && <p className="warn">Còn {unsaved} thay đổi chưa lưu. Đăng nhập lại đúng tài khoản cũ để lưu tiếp.</p>}
       <form onSubmit={submit}>
-        <Field label="Tên đăng nhập"><input required autoFocus autoComplete="username" autoCapitalize="none" value={username} onChange={e => setUsername(e.target.value)} /></Field>
+        <Field label={CLOUD ? 'Email' : 'Tên đăng nhập'}><input required autoFocus type={CLOUD ? 'email' : 'text'} autoComplete="username" autoCapitalize="none" value={username} onChange={e => setUsername(e.target.value)} /></Field>
         <Field label="Mật khẩu"><input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>
         {error}
         <button className="primary" disabled={busy}>Đăng nhập</button>
@@ -99,7 +103,7 @@ export function PasswordForm({ onDone }: { onDone: () => void }) {
   const [again, setAgain] = useState('');
   const { submit, busy, error } = useSubmit(async () => {
     if (next !== again) throw new Error('Hai lần nhập mật khẩu mới không giống nhau.');
-    await api('POST', '/api/password', { current, next });
+    await (await backend).password(current, next);
     onDone();
   });
   return (

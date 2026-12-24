@@ -1,17 +1,18 @@
 import * as L from '../logic';
-import { useStore } from '../store';
+import { useAccess, useStore } from '../store';
 import type { Assignment } from '../types';
 import { dm, wd } from '../ui';
 import type { ViewProps } from './Schedule';
 
-export function ByPerson({ start, weeks, open }: ViewProps) {
+export function ByPerson({ start, weeks, open }: Omit<ViewProps, 'open'> & Partial<Pick<ViewProps, 'open'>>) {
+  const access = useAccess();
   const { db } = useStore();
   const now = L.today();
   const days = L.range(start, L.addDays(start, weeks * 7 - 1));
   const last = days[days.length - 1];
   const dense = weeks > 4; // quá 4 tuần thì chỉ còn chỗ cho màu
   const people = db.people.filter(p => p.dept === 'KT'
-    && (p.active || db.assignments.some(a => a.person === p.id && a.date >= start && a.date <= last)));
+    && ((p.active && access.sees(p.id)) || db.assignments.some(a => a.person === p.id && a.date >= start && a.date <= last)));
   const bad = new Set(L.conflicts(db).map(c => c.person + c.date));
   const cells = new Map<string, Assignment[]>();
   db.assignments.forEach(a => {
@@ -37,8 +38,8 @@ export function ByPerson({ start, weeks, open }: ViewProps) {
               const said = items.map(a => `${L.KINDS[a.kind].label} ${company(a.project)}`).join(', ') || 'trống';
               return (
                 <td key={d} className={(L.weekday(d) === 0 ? 'sun ' : '') + (isBad ? 'clash' : '')}>
-                  <button type="button" title={`${wd(d)} ${dm(d)}: ${said}`} aria-label={`${p.name} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`}
-                    onClick={() => open({ people: [p.id], from: d, to: d })}>
+                  <button type="button" disabled={!open} title={`${wd(d)} ${dm(d)}: ${said}`} aria-label={`${p.name} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`}
+                    onClick={() => open?.({ people: [p.id], from: d, to: d })}>
                     {items.map(a => <span key={a.id} className={'chip k-' + a.kind}>{!dense && <><b>{L.KINDS[a.kind].short}</b>{brief(a.project)}</>}</span>)}
                   </button>
                 </td>

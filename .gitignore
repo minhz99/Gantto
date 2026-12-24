@@ -8,6 +8,10 @@ node_modules/
 sao-luu*.json
 dist/
 dist-server/
+dist-app/
+dist-web/
 # Dữ liệu và bản sao lưu của máy chủ
 data/
 .start/
+src-tauri/target/
+src-tauri/gen/

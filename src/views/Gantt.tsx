@@ -13,7 +13,8 @@ interface Drag { project: string; key: string; from: number; day: number; days: 
 /** Lùi về đầu tháng, giữ một phần quá khứ để thấy việc đã làm. */
 const home = (now: string, months: number) => L.addMonths(now.slice(0, 7), months > 6 ? -3 : months > 1 ? -1 : 0);
 
-export function Gantt({ rows, open }: { rows: Row[]; open: (id: string) => void }) {
+/** Không có `open` là chỉ xem: không bấm được gì trong biểu đồ. */
+export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void }) {
   const { db } = useStore();
   const access = useAccess();
   const now = L.today();
@@ -46,7 +47,7 @@ export function Gantt({ rows, open }: { rows: Row[]; open: (id: string) => void 
   };
   // Mốc đã xong thì ngày là sự thật, còn ngày khảo sát lấy từ lịch thì phải sửa ở lịch, nên đều không kéo được.
   const movable = (row: Row, s: L.Step) => s.state !== 'done' && !!s.plan
-    && (s.key === 'han' ? access.edit : access.steps(row)) && (s.key === 'han' || !!row.milestones.find(m => m.key === s.key)?.plan);
+    && access.own(row) && (s.key === 'han' || !!row.milestones.find(m => m.key === s.key)?.plan);
 
   const onDown = (e: PointerEvent<HTMLButtonElement>, row: Row, s: L.Step) => {
     moved.current = false;
@@ -76,7 +77,7 @@ export function Gantt({ rows, open }: { rows: Row[]; open: (id: string) => void 
   };
   const onClick = (row: Row, s: L.Step) => {
     if (moved.current) { moved.current = false; return; }
-    if (s.key === 'han') open(row.id); else setEdit({ project: row.id, step: s });
+    if (s.key === 'han') open?.(row.id); else setEdit({ project: row.id, step: s });
   };
 
   const groups: [string, string, Row[]][] = group === 'none' ? [['', '', rows]]
@@ -105,7 +106,7 @@ export function Gantt({ rows, open }: { rows: Row[]; open: (id: string) => void 
       <div className="grow pg" key={r.id}>
         <div className="gname">
           <div>
-            <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button>
+            {open ? <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button> : <b>{r.company}</b>}
             <div className="gmeta"><span className={'tag s-' + r.stage}>{L.STAGE[r.stage]}</span>{group !== 'tech' && <span>{name(r.tech)}</span>}</div>
           </div>
         </div>
@@ -121,7 +122,7 @@ export function Gantt({ rows, open }: { rows: Row[]; open: (id: string) => void 
             const can = movable(r, s);
             const said = `${s.name}, ${s.done ? 'xong' : s.state === 'late' ? 'trễ, dự kiến' : 'dự kiến'} ${dmy(d)}`;
             return (
-              <button type="button" key={s.key} className={`pg-mark ${s.state}${s.key === 'han' ? ' end' : ''}${can ? ' can' : ''}${s.dragging ? ' on' : ''}`}
+              <button type="button" key={s.key} disabled={!open} className={`pg-mark ${s.state}${s.key === 'han' ? ' end' : ''}${can ? ' can' : ''}${s.dragging ? ' on' : ''}`}
                 style={{ left: pct(at(d) + 0.5) }} title={said} aria-label={`${r.company}: ${said}`}
                 onPointerDown={e => onDown(e, r, s)} onPointerMove={onMove} onPointerUp={() => onUp(r, s)} onPointerCancel={() => setDrag(null)}
                 onKeyDown={e => onKey(e, r, s)} onClick={() => onClick(r, s)}>
@@ -155,7 +156,7 @@ export function Gantt({ rows, open }: { rows: Row[]; open: (id: string) => void 
           <option value="none">Không nhóm, gấp nhất ở trên</option><option value="tech">Nhóm theo người phụ trách</option><option value="stage">Nhóm theo giai đoạn</option>
         </select>
       </div>
-      <p className="hint">Kéo hình thoi rỗng sang trái hoặc phải để đổi ngày dự kiến, bấm để ghi ngày xong. Kéo nhầm thì bấm Hoàn tác.</p>
+      {open && <p className="hint">Kéo hình thoi rỗng sang trái hoặc phải để đổi ngày dự kiến, bấm để ghi ngày xong. Kéo nhầm thì bấm Hoàn tác.</p>}
       <p className="legend">
         <span><i className="pg-key done" />Đã qua các mốc</span><span><i className="pg-key" />Còn lại đến thời hạn</span><span><i className="pg-key over" />Quá hạn hợp đồng</span>
         <span><i className="mark done" />Mốc đã xong</span><span><i className="mark todo" />Mốc chưa xong</span><span><i className="mark late" />Mốc trễ</span>

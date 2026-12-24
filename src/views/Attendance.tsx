@@ -33,7 +33,7 @@ export function Attendance() {
 
 function Month({ month, openSaturday }: { month: string; openSaturday: () => void }) {
   const { db } = useStore();
-  const { edit } = useAccess();
+  const { edit, sees } = useAccess();
   const [mark, setMark] = useState<A.Mark | ''>('VP');
   const [half, setHalf] = useState<keyof typeof HALVES>('ngay');
   const [dept, setDept] = useState<keyof typeof DEPTS>('');
@@ -42,7 +42,7 @@ function Month({ month, openSaturday }: { month: string; openSaturday: () => voi
   const totals = useMemo(() => A.totals(db, month), [db, month]);
   const cells = useMemo(() => L.groupBy(db.duties.filter(d => d.date.startsWith(month)), d => d.person + d.date), [db.duties, month]);
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
-  const people = db.people.filter(p => (p.active || totals.has(p.id)) && (!dept || p.dept === dept));
+  const people = db.people.filter(p => (p.active || totals.has(p.id)) && sees(p.id) && (!dept || p.dept === dept));
   const paint = (list: A.Cell[]) => update(d => A.setMarks(d, list, [...HALVES[half][1]], mark, () => newId('d')));
   const canFill = `${month}-01` <= now;
   return (

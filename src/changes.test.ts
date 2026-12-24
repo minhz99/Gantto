@@ -31,16 +31,17 @@ test('không xoá mục người khác vừa sửa, không sửa mục đã bị
   assert.equal(merge(null, { table: 'people', id: 'x', before: a, after: null }), null);
 });
 
-test('nhân viên chỉ ghi được ngày mốc ở dự án mình phụ trách', () => {
+test('nhân viên sửa được dự án mình phụ trách, trừ người phụ trách', () => {
   const p = db.projects[0], as = (c: Change, person = p.tech) => mayChange({ role: 'nhanvien', person }, c, p as unknown as Item);
   const done = diff(db, edit({ milestones: p.milestones.map(m => ({ ...m, done: '2026-12-24' })) }))[0];
-  const renamed = diff(db, edit({ milestones: p.milestones.map(m => ({ ...m, name: 'x' })) }))[0];
+  const handed = diff(db, edit({ tech: 'kt9' }))[0];
   assert.isTrue(as(done));
   assert.isFalse(as(done, 'kt9'));
   assert.isFalse(as(done, ''));
-  assert.isFalse(as(renamed));
-  assert.isFalse(as(diff(db, edit({ deadline: '2027-09-09' }))[0]));
+  assert.isFalse(as(handed));
+  assert.isFalse(as({ ...done, after: null }), 'xoá dự án');
+  assert.isTrue(as(diff(db, edit({ deadline: '2027-09-09' }))[0]));
   assert.isFalse(as({ ...done, before: { ...done.before!, tech: 'kt9' } }), 'khai sai bản cũ không qua mặt được');
   assert.isFalse(as(diff(db, { ...db, assignments: [] })[0]));
-  assert.isTrue(mayChange({ role: 'dieuphoi', person: '' }, renamed, p as unknown as Item));
+  assert.isTrue(mayChange({ role: 'dieuphoi', person: '' }, handed, p as unknown as Item));
 });
