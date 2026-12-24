@@ -36,16 +36,19 @@ export function ByProject({ start, weeks, open }: ViewProps) {
         </button>
       );
     });
-  const nowLine = now >= start && now <= last && <i className="nowline" style={{ left: pct(L.diffDays(start, now) + 0.5) }} />;
+  const nowInRange = now >= start && now <= last;
+  const nowPct = pct(L.diffDays(start, now) + 0.5);
+  const nowLine = nowInRange && <i className="nowline" style={{ left: nowPct }} />;
   const grid = { backgroundSize: `${pct(weeks <= 2 ? 1 : 7)} 100%` };
 
   return (
-    <div className="scroll">
+    <div className="scroll" tabIndex={0} role="region" aria-label="Biểu đồ tiến độ dự án">
       <div className="gantt" style={{ minWidth: weeks > 4 ? 1000 : weeks > 2 ? 860 : 720 }}>
         <div className="grow ghead">
           <div className="gname">Dự án</div>
           <div className="gtrack">
             {ticks.map(d => <span key={d} style={{ left: pct(L.diffDays(start, d)) }}>{weeks <= 2 ? `${wd(d)} ${d.slice(8)}` : dm(d)}</span>)}
+            {nowInRange && <b className="today-badge" style={{ left: nowPct }}>Hôm nay</b>}
           </div>
         </div>
         {rows.map(p => {
@@ -55,8 +58,11 @@ export function ByProject({ start, weeks, open }: ViewProps) {
           const to = p.deadline && p.deadline < last ? p.deadline : last;
           const bar = p.signed && p.deadline && from <= to;
           const state = L.deadlineState(p, now);
-          const marks = L.steps(db, p, now).filter(s => s.key !== 'ky' && s.key !== 'han')
+          const allSteps = L.steps(db, p, now);
+          const marks = allSteps.filter(s => s.key !== 'ky' && s.key !== 'han')
             .map(s => ({ ...s, at: s.done || s.plan })).filter(s => s.at >= start && s.at <= last);
+          const midSteps = allSteps.filter(s => s.key !== 'ky' && s.key !== 'han');
+          const midDone = midSteps.filter(s => s.state === 'done').length;
           const team = db.people.filter(x => work.some(a => a.person === x.id));
           return (
             <Fragment key={p.id}>
@@ -65,7 +71,10 @@ export function ByProject({ start, weeks, open }: ViewProps) {
                   <button type="button" className="expand" aria-expanded={isShown} aria-label={`Thành viên của ${p.company}`}
                     onClick={() => setShown(isShown ? shown.filter(x => x !== p.id) : [...shown, p.id])}>{isShown ? '−' : '+'}</button>
                   <div><button type="button" className="link" onClick={() => setEdit(p)}>{p.company}</button>
-                    <small className={state === 'qua' ? 'red' : ''}>{p.status === 'tamdung' && 'Tạm dừng. '}{p.deadline ? `${state === 'qua' ? 'Quá hạn' : 'Hạn'} ${dmy(p.deadline)}` : 'Chưa có thời hạn'}</small></div>
+                    <div className="gmeta">
+                      <span className={state === 'qua' ? 'red' : ''}>{p.status === 'tamdung' && 'Tạm dừng. '}{p.deadline ? `${state === 'qua' ? 'Quá hạn' : 'Hạn'} ${dmy(p.deadline)}` : 'Chưa có thời hạn'}</span>
+                      {midSteps.length > 0 && <span className="done-pill">{midDone}/{midSteps.length} mốc</span>}
+                    </div></div>
                 </div>
                 <div className="gtrack" style={grid}>
                   {bar && <i className={'gbar' + (state === 'qua' ? ' late' : '')} style={{ left: pct(L.diffDays(start, from)), width: pct(L.diffDays(from, to) + 1) }} />}
