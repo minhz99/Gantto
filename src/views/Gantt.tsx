@@ -12,9 +12,11 @@ import { TimeBar, useWheel, useWidth } from './TimeBar';
 type Group = 'none' | 'tech' | 'stage';
 interface Drag { project: string; key: string; from: number; day: number; days: number }
 
-// Mỗi mốc có sẵn một màu cố định, mốc do người dùng thêm dùng chung một màu.
-const HUES = ['khaosat', 'mem', 'cung'];
-const hue = (key: string) => (HUES.includes(key) ? key : 'khac');
+// Mỗi loại mốc chính một màu cố định, phần sau khi giao bản cứng chung một màu, còn lại là mốc khác.
+const HUES: Record<string, string> = { khaosat: 'khaosat', mem: 'mem', cung: 'cung', nop: 'duyet', thamdinh: 'duyet', nghiemthu: 'duyet' };
+const hue = (s: { key: string }) => HUES[L.kindOf(s)] ?? 'khac';
+/** Những màu mà chỉ nhìn chú giải thì chưa biết là mốc nào, nên nhãn luôn phải có tên. */
+const shared = (s: { key: string }) => ['khac', 'duyet'].includes(hue(s));
 const LANE = 24, HEAD = 26;
 /** Bề rộng chữ ước lượng, đủ để tránh các nhãn đè nhau. */
 const textWidth = (s: string) => s.length * 6.7 + 8;
@@ -35,6 +37,7 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
   const [group, setGroup] = useState<Group>('none');
   const [edit, setEdit] = useState<{ project: string; step: L.Step } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [shownProducts, setShownProducts] = useState<string[]>([]);
   const moved = useRef(false);
   const head = useRef<HTMLDivElement>(null);
   const width = useWidth(head, 900);
@@ -53,16 +56,17 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
   /** Dời ngày dự kiến của một mốc, khoảng thì dời cả hai đầu. Không cho thời hạn sớm hơn ngày ký. */
   const move = (row: Row, step: L.Step, days: number) => {
     const plan = L.addDays(step.plan, days);
-    if (step.key === 'han' && row.signed && plan < row.signed) return;
+    const due = L.kindOf(step) === 'han';
+    if (due && row.signed && plan < row.signed) return;
     update(d => ({
       ...d,
-      projects: d.projects.map(p => (p.id !== row.id ? p : step.key === 'han' ? { ...p, deadline: plan }
+      projects: d.projects.map(p => (p.id !== row.id ? p : due ? (step.product ? { ...p, products: p.products.map(x => (x.id === step.product ? { ...x, deadline: plan } : x)) } : { ...p, deadline: plan })
         : { ...p, milestones: p.milestones.map(m => (m.key !== step.key ? m : { ...m, plan, ...(m.from ? { from: L.addDays(m.from, days) } : {}) })) })),
     }));
   };
   // Mốc đã xong thì ngày là sự thật, còn ngày khảo sát lấy từ lịch thì phải sửa ở lịch, nên đều không kéo được.
   const movable = (row: Row, s: L.Step) => s.state !== 'done' && !!s.plan
-    && access.own(row) && (s.key === 'han' || !!row.milestones.find(m => m.key === s.key)?.plan);
+    && access.own(row) && (L.kindOf(s) === 'han' || !!row.milestones.find(m => m.key === s.key)?.plan);
 
   const onDown = (e: PointerEvent<HTMLButtonElement>, row: Row, s: L.Step) => {
     moved.current = false;
@@ -90,7 +94,7 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
   };
   const onClick = (row: Row, s: L.Step) => {
     if (moved.current) { moved.current = false; return; }
-    if (s.key === 'han') open?.(row.id); else setEdit({ project: row.id, step: s });
+    if (L.kindOf(s) === 'han') open?.(row.id); else setEdit({ project: row.id, step: s });
   };
 
   const groups: [string, string, Row[]][] = group === 'none' ? [['', '', rows]]
@@ -98,31 +102,24 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
       : [...db.people.map((p): [string, string, Row[]] => [p.id, p.name, rows.filter(r => r.tech === p.id)]),
         ['-', 'Chưa phân công', rows.filter(r => !db.people.some(p => p.id === r.tech))]];
 
-  const line = (r: Row) => {
+  /** Vẽ một dòng: thanh từ ngày ký đến hạn, và các mốc xếp làn bên dưới. */
+  const track = (r: Row, list: L.Step[], due: L.Step | undefined, end: string | undefined) => {
     const paused = r.stage === 'tamdung', closed = r.stage === 'xong';
-    const steps = r.steps.map(s => {
-      if (!drag?.days || drag.project !== r.id || drag.key !== s.key) return { ...s, dragging: false };
-      return { ...s, plan: L.addDays(s.plan, drag.days), from: s.from && L.addDays(s.from, drag.days), dragging: true };
-    });
-    const due = steps.find(s => s.key === 'han');
-    const dated = steps.filter(s => s.done || s.plan);
-    const first = dated.map(s => extent(s).from).sort()[0], last = dated.map(s => extent(s).to).sort().at(-1);
-    const start = r.signed || first, end = due?.plan || last;
+    const first = list.filter(s => s.done || s.plan).map(s => extent(s).from).sort()[0], start = r.signed || first;
     const bar = (a: number, b: number, cls: string) => {
       const x = Math.max(0, px(a)), w = Math.min(width, px(b)) - x;
       return w > 0 && <i className={cls} style={{ left: x, width: w }} />;
     };
-
-    // Nhãn đủ tên và ngày. Chỉ khi quá chật mới rút còn ngày, tên xem ở chú giải màu.
-    const shown = steps.filter(s => s.key !== 'ky' && s.key !== 'han' && (s.done || s.plan)).map(s => {
+    const shown = list.filter(s => !L.isEdge(s) && (s.done || s.plan)).map(s => {
       const { from, to } = extent(s), isRange = from !== to;
       const x = px(num(from)), w = Math.max(isRange ? 12 : 0, px(num(to) + 1) - x);
       return { s, from, to, isRange, x: isRange ? x : px(num(to) + 0.5) - 7, w: isRange ? w : 14 };
     }).filter(i => i.x + i.w > 0 && i.x < width);
+    // Nhãn đủ tên và ngày. Chỉ khi quá chật mới rút còn ngày, tên xem ở chú giải màu.
     const layout = (full: boolean) => {
       const items = shown.map(i => {
         const when = i.isRange ? `${dm(i.from)} – ${dm(i.to)}` : dm(i.to);
-        const label = full || hue(i.s.key) === 'khac' ? `${i.s.name} ${when}` : when, tw = textWidth(label);
+        const label = full || shared(i.s) ? `${i.s.name} ${when}` : when, tw = textWidth(label);
         const x = Math.max(0, i.x), w = Math.min(width, i.x + i.w) - x;
         const flip = x + w + tw > width && x > tw;
         return { ...i, x, w, label, flip, left: flip ? x - tw : x, right: flip ? x + w + 4 : x + w + tw + 4 };
@@ -134,44 +131,76 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
     if (plan.count > 4) plan = layout(false);
 
     const visible = !!start && !!end && num(end) + 1 > view.at && num(start) < view.at + view.days;
-    const dueX = due?.plan ? px(num(due.plan) + 1) : -1, over = !closed && !paused && !!due?.plan && due.plan < now;
-    const dueText = due?.plan ? `Hạn ${dm(due.plan)}` : '', dueFlip = dueX + textWidth(dueText) + 8 > width;
+    const dueX = due?.plan ? px(num(due.plan) + 1) : -1, over = !paused && due?.state === 'late';
+    const dueText = due?.plan ? `${due.product ? due.name : 'Hạn'} ${dm(due.plan)}` : '', dueFlip = dueX + textWidth(dueText) + 8 > width;
     const signX = r.signed ? px(num(r.signed)) : -1, signText = `Ký ${dm(r.signed)}`;
     return (
-      <div className="grow pg" key={r.id}>
-        <div className="gname">
-          <div>
-            {open ? <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button> : <b>{r.company}</b>}
-            <div className="gmeta"><span className={'tag s-' + r.stage}>{L.STAGE[r.stage]}</span>{group !== 'tech' && <span>{name(r.tech)}</span>}</div>
-            {!closed && !paused && r.next && <div className={'pg-next' + (r.next.state === 'late' ? ' red' : '')}>{r.next.name}{r.next.plan ? `: ${leftText(r.next.plan, now).toLowerCase()}` : ': chưa đặt ngày'}</div>}
-          </div>
-        </div>
-        <div className="gtrack" style={{ height: HEAD + plan.count * LANE + 8 }}>
-          {major.map(t => t.x > 0 && <i key={t.x} className="pg-line" style={{ left: `${t.x}%` }} />)}
-          {start && end && bar(num(start), num(end) + 1, 'pg-bar' + (paused ? ' paused' : ''))}
-          {over && bar(num(due.plan) + 1, today + 1, 'pg-over')}
-          {today >= view.at && today <= view.at + view.days && <i className="nowline" style={{ left: px(today + 0.5) }} />}
-          {signX >= 0 && signX < width && <span className="pg-sign" style={{ left: signX }}>{(px(num(end ?? r.signed)) - signX > textWidth(signText) + 8) && signText}</span>}
-          {due && dueX >= 0 && dueX <= width && (
-            <button type="button" disabled={!open} className={`pg-due${over ? ' late' : ''}${movable(r, due) ? ' can' : ''}${due.dragging ? ' on' : ''}${dueFlip ? ' flip' : ''}`} style={dueFlip ? { right: width - dueX } : { left: dueX - 4 }}
-              title={`Thời hạn hợp đồng ${dmy(due.plan)}`} aria-label={`${r.company}: Thời hạn hợp đồng ${dmy(due.plan)}`}
-              onPointerDown={e => onDown(e, r, due)} onPointerMove={onMove} onPointerUp={() => onUp(r, due)} onPointerCancel={() => setDrag(null)}
-              onKeyDown={e => onKey(e, r, due)} onClick={() => onClick(r, due)}><i /><span>{dueText}</span></button>
-          )}
-          {plan.items.map(({ s, x, w, isRange, from, to, label, flip }, i) => {
-            const said = `${s.name}, ${s.done ? 'xong' : s.state === 'late' ? 'trễ, dự kiến' : 'dự kiến'} ${isRange ? `${dmy(from)} đến ` : ''}${dmy(to)}`;
-            return (
-              <button type="button" key={s.key} disabled={!open} className={`pg-step c-${hue(s.key)} ${s.state}${isRange ? ' range' : ''}${movable(r, s) ? ' can' : ''}${s.dragging ? ' on' : ''}${flip ? ' flip' : ''}`}
-                style={{ top: HEAD + plan.lane[i] * LANE, ...(flip ? { right: width - x - w } : { left: x }) }} title={said} aria-label={`${r.company}: ${said}`}
-                onPointerDown={e => onDown(e, r, s)} onPointerMove={onMove} onPointerUp={() => onUp(r, s)} onPointerCancel={() => setDrag(null)}
-                onKeyDown={e => onKey(e, r, s)} onClick={() => onClick(r, s)}>
-                <i style={{ width: w }} /><span>{label}</span>
-              </button>
-            );
-          })}
-          {!visible && <span className="pg-out">{!start || !end ? 'Chưa đủ ngày để vẽ' : num(end) < view.at ? `‹ Hạn ${dmy(end)}` : `Bắt đầu ${dmy(start)} ›`}</span>}
-        </div>
+      <div className="gtrack" style={{ height: HEAD + plan.count * LANE + 8 }}>
+        {major.map(t => t.x > 0 && <i key={t.x} className="pg-line" style={{ left: `${t.x}%` }} />)}
+        {start && end && bar(num(start), num(end) + 1, 'pg-bar' + (paused ? ' paused' : ''))}
+        {over && !closed && bar(num(due.plan) + 1, today + 1, 'pg-over')}
+        {today >= view.at && today <= view.at + view.days && <i className="nowline" style={{ left: px(today + 0.5) }} />}
+        {signX >= 0 && signX < width && <span className="pg-sign" style={{ left: signX }}>{(px(num(due?.plan || end || r.signed)) - signX > textWidth(signText) + 8) && signText}</span>}
+        {due && dueX >= 0 && dueX <= width && (
+          <button type="button" disabled={!open} className={`pg-due${over ? ' late' : ''}${movable(r, due) ? ' can' : ''}${isDragged(r, due) ? ' on' : ''}${dueFlip ? ' flip' : ''}`} style={dueFlip ? { right: width - dueX } : { left: dueX - 4 }}
+            title={`${due.name} ${dmy(due.plan)}`} aria-label={`${r.company}: ${due.name} ${dmy(due.plan)}`}
+            onPointerDown={e => onDown(e, r, due)} onPointerMove={onMove} onPointerUp={() => onUp(r, due)} onPointerCancel={() => setDrag(null)}
+            onKeyDown={e => onKey(e, r, due)} onClick={() => onClick(r, due)}><i /><span>{dueText}</span></button>
+        )}
+        {plan.items.map(({ s, x, w, isRange, from, to, label, flip }, i) => {
+          const said = `${s.name}, ${s.done ? 'xong' : s.state === 'late' ? 'trễ, dự kiến' : 'dự kiến'} ${isRange ? `${dmy(from)} đến ` : ''}${dmy(to)}`;
+          return (
+            <button type="button" key={s.key} disabled={!open} className={`pg-step c-${hue(s)} ${s.state}${isRange ? ' range' : ''}${movable(r, s) ? ' can' : ''}${isDragged(r, s) ? ' on' : ''}${flip ? ' flip' : ''}`}
+              style={{ top: HEAD + plan.lane[i] * LANE, ...(flip ? { right: width - x - w } : { left: x }) }} title={said} aria-label={`${r.company}: ${said}`}
+              onPointerDown={e => onDown(e, r, s)} onPointerMove={onMove} onPointerUp={() => onUp(r, s)} onPointerCancel={() => setDrag(null)}
+              onKeyDown={e => onKey(e, r, s)} onClick={() => onClick(r, s)}>
+              <i style={{ width: w }} /><span>{label}</span>
+            </button>
+          );
+        })}
+        {!visible && <span className="pg-out">{!start || !end ? 'Chưa đủ ngày để vẽ' : num(end) < view.at ? `‹ Hạn ${dmy(end)}` : `Bắt đầu ${dmy(start)} ›`}</span>}
       </div>
+    );
+  };
+  const isDragged = (r: Row, s: L.Step) => !!drag?.days && drag.project === r.id && drag.key === s.key;
+
+  const line = (r: Row) => {
+    const paused = r.stage === 'tamdung', closed = r.stage === 'xong', many = r.products.length > 0;
+    const expanded = many && shownProducts.includes(r.id);
+    const steps = r.steps.map(s => (!isDragged(r, s) || !drag ? s : { ...s, plan: L.addDays(s.plan, drag.days), from: s.from && L.addDays(s.from, drag.days) }));
+    const last = steps.filter(s => s.done || s.plan).map(s => extent(s).to).sort().at(-1);
+    const dues = steps.filter(s => L.kindOf(s) === 'han' && s.plan).sort((a, b) => a.plan.localeCompare(b.plan));
+    // Thu gọn: chỉ mốc chung, việc kế tiếp và hạn gần nhất chưa xong, để hợp đồng nhiều báo cáo vẫn đọc được.
+    const due = dues.find(s => s.state !== 'done') ?? dues.at(-1);
+    // Mỗi sản phẩm thêm mốc gấp nhất của nó, để hạn sắp tới không bị mốc trễ khác che.
+    const urgent = new Set(r.products.map(x => L.dueSteps(db, r, now, 14).find(s => s.product === x.id && L.kindOf(s) !== 'han')?.key));
+    const main = steps.filter(s => !s.product || (!expanded && (s.key === r.next?.key || urgent.has(s.key))));
+    const ready = r.products.filter(x => L.productDone(r, x.id)).length;
+    return (
+      <Fragment key={r.id}>
+        <div className="grow pg">
+          <div className="gname">
+            {many && <button type="button" className="expand" aria-expanded={expanded} aria-label={`Sản phẩm của ${r.company}`}
+              onClick={() => setShownProducts(expanded ? shownProducts.filter(x => x !== r.id) : [...shownProducts, r.id])}>{expanded ? '−' : '+'}</button>}
+            <div>
+              {open ? <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button> : <b>{r.company}</b>}
+              <div className="gmeta"><span className={'tag s-' + r.stage}>{L.STAGE[r.stage]}</span>{group !== 'tech' && <span>{name(r.tech)}</span>}{L.waited(r, now) !== null && r.waiting && <span className="tag wait">{L.WAITING[r.waiting]} {L.waited(r, now)} ngày</span>}{many && <span className="done-pill">{ready}/{r.products.length} sản phẩm</span>}</div>
+              {!closed && !paused && r.next && <div className={'pg-next' + (r.next.state === 'late' ? ' red' : '')}>{r.next.name}{r.next.plan ? `: ${leftText(r.next.plan, now).toLowerCase()}` : ': chưa đặt ngày'}</div>}
+            </div>
+          </div>
+          {track(r, main, expanded ? undefined : due, dues.at(-1)?.plan || last)}
+        </div>
+        {expanded && r.products.map(x => {
+          const own = steps.filter(s => s.product === x.id), han = own.find(s => L.kindOf(s) === 'han' && s.plan);
+          const plain = own.map(s => ({ ...s, name: r.milestones.find(m => m.key === s.key)?.name ?? 'Hạn', product: '' }));
+          return (
+            <div className="grow pg member" key={x.id}>
+              <div className="gname">{x.name}{L.productDone(r, x.id) && <small>Đã giao</small>}</div>
+              {track(r, plain, han && { ...han, name: 'Hạn', product: x.id }, han?.plan || own.map(s => extent(s).to).filter(Boolean).sort().at(-1))}
+            </div>
+          );
+        })}
+      </Fragment>
     );
   };
 
@@ -181,7 +210,7 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
       <div className="pg-tools">
         <p className="legend">
           <span><i className="pg-key" />Ký đến thời hạn</span><span><i className="pg-key over" />Quá hạn</span>
-          <span><i className="c-khaosat" />Khảo sát</span><span><i className="c-mem" />Gửi bản mềm</span><span><i className="c-cung" />Xuất bản cứng</span><span><i className="c-khac" />Mốc khác</span>
+          <span><i className="c-khaosat" />Khảo sát</span><span><i className="c-mem" />Gửi bản mềm</span><span><i className="c-cung" />Xuất bản cứng</span><span><i className="c-duyet" />Nộp, thẩm định, nghiệm thu</span><span><i className="c-khac" />Mốc khác</span>
           <span><i className="c-khac todo" />Chưa xong</span><span><i className="late" />Trễ</span>
         </p>
         <select aria-label="Nhóm theo" value={group} onChange={e => setGroup(e.target.value as Group)}>

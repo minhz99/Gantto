@@ -4,6 +4,7 @@ import type { Role, User } from './access';
 import { ApiError, CLOUD, type Account, type Backend } from './backend';
 import { TABLES, type Change, type Item, type Table } from './changes';
 import { blankProject } from './logic';
+import type { Notices } from './notices';
 import type { Db } from './types';
 
 const POLL_MS = 60_000; // phòng khi kênh báo thay đổi bị đứt mà không hay
@@ -48,7 +49,7 @@ async function self(): Promise<User | null> {
 }
 
 /** Hỏi một cột của file SQL mới nhất, để báo sớm nếu còn thiếu. */
-const installed = () => run(db.from('projects').select('helpers').limit(1));
+const installed = () => run(db.from('projects').select('waiting').limit(1));
 
 export const cloud: Backend = {
   async me() {
@@ -136,4 +137,10 @@ export const cloud: Backend = {
   createUser: u => manage({ username: u.username, name: u.name, role: u.role, person: u.person }),
   async updateUser(u) { await run(db.from('accounts').update({ name: u.name.trim(), role: u.role, person: u.person, active: u.active }).eq('id', u.id)); },
   resetPassword: id => manage({ reset: id }),
+  notices: () => run<Notices>(db.rpc('notices')),
+  async seen(upto) { await run(db.rpc('seen', { upto })); },
+  async openSignup() {
+    const r = await fetch(`${CLOUD?.url}/auth/v1/settings`, { headers: { apikey: CLOUD?.key ?? '' } });
+    return r.ok && (await r.json() as { disable_signup?: boolean }).disable_signup === false;
+  },
 };

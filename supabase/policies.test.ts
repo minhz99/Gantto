@@ -159,6 +159,68 @@ test('người hỗ trợ thấy mọi thông tin dự án nhưng không sửa �
   assert.notInclude((await pull('nhanvien')).rows.projects.map((x: { id: string }) => x.id), p.id, 'rút tên là hết thấy');
 });
 
+test('nhiều sản phẩm: người hỗ trợ xem được nhưng không sửa được, dữ liệu hỏng bị từ chối', async () => {
+  const p = seed.projects.find(x => x.products.length === 0)!;
+  const products = [{ id: 's1', name: 'KTNL', deadline: '2026-08-01', copies: 5 }, { id: 's2', name: 'KKKNK', deadline: '2027-03-31', copies: 4 }];
+  const full = { ...p, tech: '', sales: '', helpers: [me], status: 'duyet', products };
+  await save('dieuphoi', edit(p.id, full));
+  assert.deepEqual((await pull('nhanvien')).rows.projects.find((x: { id: string }) => x.id === p.id), full);
+  const change = (over: object): Change[] => [{ table: 'projects', id: p.id, before: { ...full }, after: { ...full, ...over } }];
+  assert.equal(await code(save('nhanvien', change({ products: [] }))), '42501');
+  assert.lengthOf(await as('nhanvien', "update public.projects set products = '[]' where id = $1 returning id", [p.id]), 0);
+  for (const bad of [{}, [{ id: 's1' }], [products[0], products[0]], [{ ...products[0], deadline: 'mai' }], [{ ...products[0], copies: -1 }], [{ ...products[0], copies: 1.5 }], [{ ...products[0], id: '' }]]) {
+    assert.equal(await code(save('admin', change({ products: bad }))), '23514', JSON.stringify(bad));
+  }
+});
+
+test('đang chờ ai và danh sách số liệu: chỉ nhận giá trị đúng', async () => {
+  const p = seed.projects[0], ok = { waiting: 'khach', waitingSince: '2026-12-01', data: [{ name: 'Sản lượng', state: 'thieu' }] };
+  await save('admin', edit(p.id, ok));
+  assert.deepEqual((await pull('admin')).rows.projects.find((x: { id: string }) => x.id === p.id).data, ok.data);
+  for (const bad of [{ waiting: 'ai đó' }, { waitingSince: 'mai' }, { data: {} }, { data: [{ name: 'x', state: 'khác' }] }, { data: [{ state: 'co' }] }]) assert.equal(await code(as('admin', `update public.projects set "${Object.keys(bad)[0]}" = $1 where id = $2`, [typeof Object.values(bad)[0] === 'string' ? Object.values(bad)[0] : JSON.stringify(Object.values(bad)[0]), p.id])), '23514', JSON.stringify(bad));
+});
+
+test('thông báo chỉ tới người phụ trách và người hỗ trợ, chỉ về dự án của họ', async () => {
+  const p = seed.projects.find(x => ![x.tech, x.sales, ...x.helpers].includes(me))!, other = seed.projects.find(x => x.id !== p.id && x.tech !== me && x.sales !== me && !x.helpers.includes(me))!;
+  const notices = async (who: Who) => (await as(who, 'select public.notices() as r'))[0].r as { seen: number; list: { seq: number; who: string; project: string; added: boolean; before: object | null; after: { deadline: string } | null }[] };
+  const step = async (who: Who, from: object, to: object) => { await save(who, [{ table: 'projects', id: p.id, before: { ...p, ...from }, after: { ...p, ...to } }]); };
+  const start = await notices('nhanvien'), old = new Set(start.list.map(n => n.seq));
+  const fresh = async () => (await notices('nhanvien')).list.filter(n => !old.has(n.seq));
+  await save('dieuphoi', edit(other.id, { deadline: '2030-01-01' }));
+  assert.deepEqual(await fresh(), [], 'dự án của người khác');
+
+  await step('dieuphoi', {}, { helpers: [me] });
+  assert.deepEqual((await fresh()).map(n => [n.project, n.who, n.added, n.before]), [[p.id, 'dieuphoi', true, null]]);
+  await step('dieuphoi', { helpers: [me] }, { helpers: [me], note: 'ghi chú kín' });
+  assert.lengthOf(await fresh(), 1, 'đổi ghi chú thì không báo');
+  await step('dieuphoi', { helpers: [me], note: 'ghi chú kín' }, { helpers: [me], note: 'ghi chú kín', deadline: '2030-02-02' });
+  const [last] = await fresh();
+  assert.deepEqual([last.added, last.after?.deadline], [false, '2030-02-02']);
+  assert.notInclude(JSON.stringify(await notices('nhanvien')), 'ghi chú kín', 'chỉ gửi ngày và mốc');
+  assert.deepEqual((await notices('xem')).list, [], 'tài khoản không gắn với ai');
+
+  await as('nhanvien', 'select public.seen($1)', [last.seq]);
+  assert.equal((await notices('nhanvien')).seen, last.seq);
+  await as('nhanvien', 'select public.seen(1)');
+  assert.equal((await notices('nhanvien')).seen, last.seq, 'không lùi lại');
+  await as('nhanvien', 'select public.seen(9223372036854775807)');
+  assert.isBelow((await notices('nhanvien')).seen, 1e9, 'không đánh dấu trước cho tương lai');
+  assert.equal((await notices('dieuphoi')).seen, 0, 'mỗi người đánh dấu riêng');
+
+  await step('dieuphoi', { helpers: [me], note: 'ghi chú kín', deadline: '2030-02-02' }, { note: 'ghi chú kín', deadline: '2030-02-02' });
+  assert.deepEqual(await fresh(), [], 'rút tên là hết thấy cả thông báo cũ');
+  for (const who of ['anon', 'khoa', 'la'] as const) for (const sql of ['select public.notices()', 'select public.seen(1)', 'select * from private.seen', 'select * from private.log']) assert.equal(await code(as(who, sql)), '42501', `${who}: ${sql}`);
+  assert.equal(await code(as('nhanvien', 'select * from private.log')), '42501');
+});
+
+test('không tự báo cho mình về việc mình làm', async () => {
+  const p = seed.projects.find(x => x.tech === me)!;
+  const count = async () => (await as('nhanvien', 'select public.notices() as r'))[0].r.list.length;
+  const n = await count();
+  await save('nhanvien', edit(p.id, { deadline: '2031-01-01' }));
+  assert.equal(await count(), n);
+});
+
 test('nhóm người xem chỉ quản lý đọc và sửa được', async () => {
   const g = { id: 'g1', name: 'Tổ một', members: [me] }, add = diff(seed, { ...seed, groups: [g] });
   assert.equal(await code(save('nhanvien', add)), '42501');
@@ -191,7 +253,7 @@ test('trang chỉ xem nhận đủ biểu đồ và lịch, không nhận thông
   const b = await board('dieuphoi');
   assert.lengthOf(b.projects, seed.projects.length);
   assert.lengthOf(b.assignments, seed.assignments.length);
-  assert.sameMembers(Object.keys(b.projects[0]), ['id', 'company', 'type', 'status', 'tech', 'sales', 'signed', 'deadline', 'milestones']);
+  assert.sameMembers(Object.keys(b.projects[0]), ['id', 'company', 'type', 'status', 'tech', 'sales', 'signed', 'deadline', 'milestones', 'products']);
   assert.notProperty(b, 'duties');
   const ids = (list: { id: string }[]) => list.map(p => p.id);
   assert.deepEqual(ids((await board('nhanvien')).projects), ids((await pull('nhanvien')).rows.projects));
@@ -254,4 +316,25 @@ test('mỗi lần lưu báo một lần, chỉ người đang hoạt động ngh
   await pg.exec('truncate realtime.messages');
   await save('admin', edit(seed.projects[0].id, { note: 'n' }));
   assert.deepEqual(await as('nhanvien', 'select event, topic, private from realtime.messages'), [{ event: 'db', topic: 'qlda', private: true }]);
+});
+
+test('mọi bảng và hàm mở ra API đều có khoá', async () => {
+  const names = async (sql: string) => (await pg.query<{ n: string }>(sql)).rows.map(r => r.n);
+  assert.deepEqual(await names("select relname as n from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity"), [], 'bảng thiếu RLS');
+  assert.deepEqual(await names("select relname as n from pg_class where relnamespace = 'public'::regnamespace and relkind in ('v', 'm')"), [], 'view bỏ qua RLS');
+  for (const p of ['select', 'insert', 'update', 'delete', 'truncate']) assert.deepEqual(await names(`select relname as n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and has_table_privilege('anon', oid, '${p}')`), [], `anon ${p}`);
+  assert.deepEqual(await names("select relname as n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and has_table_privilege('authenticated', oid, 'truncate')"), [], 'truncate không qua RLS');
+  assert.deepEqual(await names("select proname as n from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege('anon', oid, 'execute')"), [], 'anon gọi được hàm');
+  assert.deepEqual(await names("select proname as n from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace) and (proconfig is null or not proconfig @> array['search_path=\"\"'])"), [], 'hàm chưa khoá search_path');
+  assert.isFalse((await pg.query<{ b: boolean }>("select has_schema_privilege('anon', 'private', 'usage') as b")).rows[0].b);
+});
+
+test('không tự nâng quyền, không đọc tài khoản người khác, không tạo tài khoản qua bảng', async () => {
+  for (const who of ['nhanvien', 'dieuphoi', 'xem'] as const) {
+    const mine = uuid(ids[who]);
+    assert.lengthOf(await as(who, "update public.accounts set role = 'admin', person = 'kt2', active = true where id = $1 returning id", [mine]), 0, who);
+    assert.deepEqual((await as(who, 'select id from public.accounts')).map(r => r.id), [mine], who);
+    assert.equal(await code(as(who, "insert into public.accounts (id, username, name, role) values ($1, 'x', 'x', 'admin')", [uuid(ids.la)])), '42501', who);
+    assert.notEqual(await code(as(who, "insert into realtime.messages (extension, event, topic, private) values ('broadcast', 'db', 'qlda', true)")), '', 'không giả được thông báo');
+  }
 });

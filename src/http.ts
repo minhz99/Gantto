@@ -12,6 +12,10 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
 }
 
 export const http: Backend = {
+  openSignup: async () => false,
+  // Máy chủ tại chỗ chỉ nhắc hạn, không có phần thay đổi.
+  notices: async () => ({ seen: 0, list: [] }),
+  seen: async () => {},
   me: () => api('GET', '/api/me'),
   load: () => api('GET', '/api/db'),
   save: changes => api('POST', '/api/changes', { changes }),

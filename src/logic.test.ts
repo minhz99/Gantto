@@ -127,3 +127,82 @@ test('từ chối bản sao lưu hỏng', () => {
   e.projects[0].status = 'constructor' as Status;
   assert.ok(L.validate(e));
 });
+
+// ---------- Tình huống rút từ hồ sơ dự án thật, dùng dữ liệu giả ----------
+const full = (done: Record<string, string> = {}, over: Partial<Project> = {}) => project({ milestones: L.newMilestones().map(m => ({ ...m, done: done[m.key] ?? '' })), ...over });
+const alone = (p: Project): Db => ({ ...base(), projects: [p] });
+
+test('A. giao bản cứng rồi vẫn còn theo dõi thẩm định, nghiệm thu mới là xong', () => {
+  const now = '2026-11-25';
+  const p = full({ mem: '2026-09-01', cung: '2026-10-01', nop: '2026-10-05' }, { tech: 'a', deadline: '2026-10-15' });
+  p.milestones = p.milestones.map(m => (m.key === 'thamdinh' ? { ...m, from: now, plan: '2026-12-16' } : m));
+  assert.deepEqual([L.isOpen(p), L.isWorking(p), L.stageOf(alone(p), p, now)], [true, false, 'duyet']);
+  assert.equal(L.openCount(alone(p), 'a'), 0, 'mức 6 dự án chỉ tính tới bản cứng');
+  assert.equal(L.deadlineState(p, now), '', 'đã giao thì không báo quá hạn hợp đồng');
+  const next = L.nextStep(L.steps(alone(p), p, now));
+  assert.deepEqual([next?.key, next?.plan], ['thamdinh', '2026-12-16'], 'mốc phụ bỏ trống không chen vào');
+  const signed = { ...p, milestones: p.milestones.map(m => (m.key === 'nghiemthu' ? { ...m, done: '2027-01-10' } : m)) };
+  assert.equal(L.stageOf(alone(signed), signed, now), 'xong');
+});
+
+test('B. hai sản phẩm hai hạn, giao xong cái này thì hạn chuyển sang cái kia', () => {
+  let n = 0;
+  let p = L.addProduct(full({}, { deadline: '2026-08-01', copies: 5, milestones: L.newMilestones().map(m => (m.key === 'mem' ? { ...m, plan: '2026-07-15' } : m)) }), () => `s${++n}`);
+  assert.deepEqual(p.products.map(x => [x.id, x.name, x.deadline, x.copies]), [['s1', 'KTNL', '2026-08-01', 5], ['s2', '', '', 0]]);
+  assert.equal(p.milestones.find(m => m.key === 'mem@s1')?.plan, '2026-07-15', 'giữ ngày đã nhập');
+  p = { ...p, products: p.products.map(x => (x.id === 's2' ? { ...x, name: 'KKKNK', deadline: '2027-03-31' } : x)) };
+  assert.equal(L.validate({ ...base(), projects: [p] }), '');
+  assert.equal(L.dueOf(p), '2026-08-01');
+  const half = { ...p, milestones: p.milestones.map(m => (m.key === 'cung@s1' ? { ...m, done: '2026-07-30' } : m)) };
+  assert.deepEqual([L.dueOf(half), L.isWorking(half), L.deadlineState(half, '2026-09-01')], ['2027-03-31', true, '']);
+  assert.include(L.steps(alone(half), half, '2026-09-01').map(s => s.name), 'Gửi bản mềm KKKNK');
+  const back = L.removeProduct(p, 's2');
+  assert.deepEqual([back.products, back.deadline, back.copies, back.milestones.map(m => m.key)], [[], '2026-08-01', 5, L.STANDARD.map(s => s.kind)]);
+});
+
+test('tính hạn theo ngày, ngày làm việc và tháng', () => {
+  assert.equal(L.addSpan('2026-11-25', 15, 'lamviec'), '2026-12-16', 'tình huống A');
+  assert.equal(L.addSpan('2026-11-27', 1, 'lamviec'), '2026-11-30', 'thứ 6 sang thứ 2');
+  assert.equal(L.addSpan('2026-11-28', 1, 'lamviec'), '2026-11-30', 'bắt đầu từ thứ 7');
+  assert.equal(L.addSpan('2026-01-10', 75, 'ngay'), '2026-03-26');
+  assert.equal(L.addSpan('2027-01-31', 1, 'thang'), '2027-02-28');
+  assert.equal(L.addSpan('2026-11-15', 12, 'thang'), '2027-11-15');
+});
+
+test('sản phẩm lặp hằng năm', () => {
+  let n = 0;
+  let p = L.addProduct(full({ mem: '2026-12-20' }, { deadline: '2027-01-15' }), () => `s${++n}`);
+  p = L.repeatProduct(L.repeatProduct({ ...p, products: p.products.map((x, i) => (i ? x : { ...x, name: 'Báo cáo năm 2026' })) }, 's1', 's3'), 's3', 's4');
+  assert.deepEqual(p.products.map(x => [x.id, x.name, x.deadline]), [['s1', 'Báo cáo năm 2026', '2027-01-15'], ['s3', 'Báo cáo năm 2027', '2028-01-15'], ['s4', 'Báo cáo năm 2028', '2029-01-15'], ['s2', '', '']]);
+  assert.equal(L.validate({ ...base(), projects: [p] }), '');
+  assert.equal(p.milestones.find(m => m.key === 'mem@s3')?.done, '');
+});
+
+test('đếm ngày chờ, không tính dự án đã xong', () => {
+  const p = project({ waiting: 'khach', waitingSince: '2026-12-10' });
+  assert.deepEqual([L.waited(p, '2026-12-24'), L.waited({ ...p, status: 'xong' }, '2026-12-24'), L.waited(project(), '2026-12-24')], [14, null, null]);
+});
+
+test('B. hạn giải trình sắp tới không bị mốc chung trễ che mất', () => {
+  let n = 0;
+  let p = L.addProduct(full({}, { signed: '2026-05-01', deadline: '2026-08-01' }), () => `s${++n}`);
+  const at: Record<string, object> = { solieu: { plan: '2026-09-01' }, 'mem@s1': { done: '2026-07-01' }, 'cung@s1': { done: '2026-07-20' }, 'nop@s1': { done: '2026-07-25' }, 'thamdinh@s1': { from: '2026-12-01', plan: '2026-12-29' } };
+  p = { ...p, products: p.products.map(x => (x.id === 's2' ? { ...x, name: 'KKKNK', deadline: '2027-03-31' } : x)), milestones: p.milestones.map(m => ({ ...m, ...at[m.key] })) };
+  const due = (q: Project) => L.dueSteps(alone(q), q, '2026-12-24', 14).map(s => s.key);
+  assert.deepEqual(due(p), ['solieu', 'thamdinh@s1']);
+  assert.deepEqual(due({ ...p, status: 'tamdung' }), []);
+});
+
+test('C. gói 13 báo cáo', () => {
+  let n = 0, p = full();
+  for (let i = 0; i < 12; i++) p = L.addProduct(p, () => `s${++n}`);
+  p.products = p.products.map((x, i) => ({ ...x, name: `Báo cáo ${i + 1}`, deadline: `2027-${String((i % 12) + 1).padStart(2, '0')}-10` }));
+  assert.lengthOf(p.products, 13);
+  assert.equal(L.validate({ ...base(), projects: [p] }), '');
+  assert.equal(L.dueOf(p), '2027-01-10');
+});
+
+test('D. dự án cũ ba mốc giữ nguyên trạng thái', () => {
+  const at = (...done: string[]) => { const p = project({ tech: 'a', milestones: withDone(...done) }); return [L.stageOf(alone(p), p, '2026-05-10'), L.openCount(alone(p), 'a')]; };
+  assert.deepEqual([at(), at('khaosat', 'mem'), at('cung'), at('mem', 'cung')], [['sap', 1], ['viet', 1], ['sap', 1], ['xong', 0]]);
+});

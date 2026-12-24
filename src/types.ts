@@ -1,5 +1,6 @@
 export type Dept = 'KT' | 'KD';
-export type Stage = 'sap' | 'lam' | 'viet' | 'tamdung' | 'xong';
+/** 'duyet' là đã giao bản cứng, còn chờ thẩm định hoặc nghiệm thu. */
+export type Stage = 'sap' | 'lam' | 'viet' | 'duyet' | 'tamdung' | 'xong';
 /** 'auto' là để phần mềm tự suy ra giai đoạn từ mốc và lịch. */
 export type Status = 'auto' | Stage;
 export type Kind = 'khaosat' | 'hientruong' | 'nghi' | 'trong' | 'dichuyen' | 'baocao' | 'dihoc';
@@ -9,15 +10,22 @@ export type Shift = 'S' | 'C';
 
 export interface Person { id: string; name: string; short: string; dept: Dept; active: boolean }
 
-/** Mốc giữa ngày ký và thời hạn. `khaosat`, `mem`, `cung` là ba mốc có sẵn, còn lại do người dùng thêm.
-    Có `from` là một khoảng thời gian từ `from` đến `plan`, không có là một ngày. */
-export interface Milestone { key: string; name: string; from?: string; plan: string; done: string }
+/** Một mục số liệu xin khách hàng. `khong` là không áp dụng cho dự án này. */
+export interface DataItem { name: string; state: 'thieu' | 'co' | 'khong' }
+/** Có `from` là một khoảng thời gian từ `from` đến `plan`, không có là một ngày.
+    `product` là mốc riêng của một sản phẩm bàn giao, không có là mốc chung của dự án.
+    `key` của mốc chuẩn là loại mốc trong STANDARD (logic.ts), mốc của sản phẩm thêm "@" và id sản phẩm cho khỏi trùng. */
+export interface Milestone { key: string; name: string; product?: string; from?: string; plan: string; done: string }
+/** Một sản phẩm bàn giao có hạn và số quyển riêng. */
+export interface Product { id: string; name: string; deadline: string; copies: number }
 
 /** Ngày là chuỗi YYYY-MM-DD, chuỗi rỗng nghĩa là chưa có. */
 export interface Project {
   id: string; code: string; company: string; type: string; status: Status;
   tech: string; sales: string; signed: string; deadline: string;
   milestones: Milestone[];
+  /** Rỗng nghĩa là dự án chỉ có một sản phẩm, dùng `type`, `deadline` và `copies` của dự án. */
+  products: Product[];
   /** Người hỗ trợ xem được dự án, không sửa được. */
   helpers: string[];
   industry: string; address: string; contact: string; phone: string;
@@ -25,6 +33,10 @@ export interface Project {
   auditYear: string; auditBy: string; firstAudit: boolean;
   /** Số quyển báo cáo cần in. */
   copies: number;
+  /** Dự án đang phải chờ ai, từ ngày nào. */
+  waiting: '' | 'khach' | 'coquan'; waitingSince: string;
+  /** Rỗng là chưa lập danh sách. */
+  data: DataItem[];
   note: string;
   /** Không còn hiện trên giao diện, giữ lại để không mất dữ liệu đã nhập. Cả `code` ở trên cũng vậy. */
   toe: number; proposed: string; applied: string;

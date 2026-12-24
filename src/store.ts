@@ -157,6 +157,8 @@ export async function connect() {
 export async function logout() {
   await (await backend).logout();
   signedOut();
+  // Máy dùng chung: không để dữ liệu của người vừa thoát nằm lại trong bộ nhớ.
+  if (!queue.length) { base = EMPTY; seq = -1; owner = ''; set({ db: EMPTY, history: [] }); }
 }
 
 if (REMOTE) {

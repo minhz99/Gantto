@@ -65,7 +65,7 @@ function Setup() {
       <form onSubmit={submit}>
         <Field label="Họ tên"><input required autoComplete="name" value={name} onChange={e => setName(e.target.value)} /></Field>
         <Field label="Tên đăng nhập"><input required autoComplete="username" autoCapitalize="none" value={username} onChange={e => setUsername(e.target.value)} /></Field>
-        <Field label="Mật khẩu, ít nhất 8 ký tự"><input required type="password" minLength={8} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>
+        <Field label="Mật khẩu, ít nhất 10 ký tự"><input required type="password" minLength={10} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>
         <Field label="Nhập lại mật khẩu"><input required type="password" autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} /></Field>
         {error}
         <button className="primary" disabled={busy}>Tạo tài khoản</button>
@@ -106,7 +106,7 @@ export function PasswordForm({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={submit}>
       <Field label="Mật khẩu hiện tại"><input required type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} /></Field>
-      <Field label="Mật khẩu mới, ít nhất 8 ký tự"><input required type="password" minLength={8} autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} /></Field>
+      <Field label="Mật khẩu mới, ít nhất 10 ký tự"><input required type="password" minLength={10} autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} /></Field>
       <Field label="Nhập lại mật khẩu mới"><input required type="password" autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} /></Field>
       {error}
       <button className="primary" disabled={busy}>Đổi mật khẩu</button>

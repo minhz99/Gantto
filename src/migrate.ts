@@ -8,9 +8,9 @@ interface ProjectV1 extends Omit<Project, 'milestones' | 'status'> {
 }
 const STATUS: Record<string, Status> = { chuanbi: 'sap', hientruong: 'lam', baocao: 'viet', tamdung: 'tamdung', xong: 'xong' };
 
-const { shared, viewers, helpers, phone, auditYear, auditBy, firstAudit, copies } = blankProject();
+const { shared, viewers, helpers, phone, auditYear, auditBy, firstAudit, copies, products, waiting, waitingSince, data } = blankProject();
 /** Điền các trường thêm về sau mà dữ liệu cũ chưa có. Chưa có quyền xem thì coi là chưa cho ai xem thêm. */
-export const upgrade = <T extends object>(p: T) => ({ shared, viewers, helpers, phone, auditYear, auditBy, firstAudit, copies, ...p });
+export const upgrade = <T extends object>(p: T) => ({ shared, viewers, helpers, phone, auditYear, auditBy, firstAudit, copies, products, waiting, waitingSince, data, ...p });
 
 export function migrate(input: unknown): unknown {
   const db = input as { version?: number; projects?: ProjectV1[] } | null;

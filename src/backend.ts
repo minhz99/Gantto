@@ -1,6 +1,7 @@
 // Những gì store.ts cần từ nơi lưu dùng chung. Có hai bản: http.ts (máy chủ trong server/) và cloud.ts (Supabase).
 import type { User } from './access';
 import type { Change } from './changes';
+import type { Notices } from './notices';
 import type { Db } from './types';
 
 declare global {
@@ -33,6 +34,11 @@ export interface Backend {
   createUser(u: Account): Promise<string>;
   updateUser(u: Account): Promise<void>;
   resetPassword(id: string): Promise<string>;
+  /** Người khác vừa đổi gì ở dự án của mình, và đã xem tới đâu. */
+  notices(): Promise<Notices>;
+  seen(upto: number): Promise<void>;
+  /** Người lạ có tự đăng ký được không. */
+  openSignup(): Promise<boolean>;
 }
 
 /** status 0 nghĩa là không tới được nơi lưu. */

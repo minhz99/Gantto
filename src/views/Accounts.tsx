@@ -14,6 +14,8 @@ export function Accounts() {
   const [users, setUsers] = useState<Account[] | null>(null);
   const [edit, setEdit] = useState<Account | null>(null);
   const [error, setError] = useState('');
+  const [signup, setSignup] = useState(false);
+  useEffect(() => { void backend.then(b => b.openSignup()).then(setSignup, () => {}); }, []);
   const load = useCallback(async () => {
     try { setUsers(await (await backend).users()); setError(''); } catch (e) { setError((e as Error).message); }
   }, []);
@@ -22,6 +24,7 @@ export function Accounts() {
     <>
       <div className="tools"><button type="button" className="primary" onClick={() => setEdit(NEW)}>Thêm tài khoản</button></div>
       {error && <p className="warn" role="alert">{error}</p>}
+      {signup && <p className="warn" role="alert">Supabase đang cho người lạ tự đăng ký tài khoản. Tắt "Allow new users to sign up" trong Authentication.</p>}
       {users && (
         <div className="scroll" tabIndex={0} role="region" aria-label="Danh sách tài khoản">
           <table>

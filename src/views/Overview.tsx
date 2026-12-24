@@ -10,11 +10,12 @@ const REASON = {
   shift: 'Ghi hai nơi trong cùng một buổi',
 };
 
-const STAGE_ORDER: Stage[] = ['sap', 'lam', 'viet', 'tamdung', 'xong'];
+const STAGE_ORDER: Stage[] = ['sap', 'lam', 'viet', 'duyet', 'tamdung', 'xong'];
 const STAGE_COLOR: Record<Stage, string> = {
   sap: '#8fa3e8',
   lam: '#2f5ef0',
   viet: '#2ea872',
+  duyet: '#8d6fe0',
   tamdung: '#e5a317',
   xong: '#8f98b2',
 };
@@ -31,12 +32,11 @@ export function Overview() {
 
   const open = db.projects.filter(L.isOpen);
   const due = open.filter(p => L.deadlineState(p, now));
-  const soon = open.filter(p => p.status !== 'tamdung').flatMap(p => {
-    const step = L.nextStep(L.steps(db, p, now));
-    return step?.plan && L.diffDays(now, step.plan) <= 14 ? [{ ...p, step }] : [];
-  }).sort((a, b) => a.step.plan.localeCompare(b.step.plan));
-  const late = due.filter(p => p.deadline < now).length;
+  const soon = open.map(p => ({ ...p, steps: L.dueSteps(db, p, now, 14) })).filter(p => p.steps.length)
+    .sort((a, b) => a.steps[0].plan.localeCompare(b.steps[0].plan));
+  const late = due.filter(p => L.dueOf(p) < now).length;
   const dueSoon = due.length - late;
+  const waiting = open.flatMap(p => { const days = L.waited(p, now); return days === null || !p.waiting ? [] : [{ ...p, who: L.WAITING[p.waiting], days }]; }).sort((a, b) => b.days - a.days);
   const clashes = L.conflicts(db).filter(c => c.date >= weekStart);
 
   const load = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id))
@@ -227,15 +227,28 @@ export function Overview() {
           <section className="panel">
             <div className="panel-head">
               <h2>Mốc trễ hoặc đến trong 14 ngày</h2>
-              <span className={`count-pill${soon.some(p => p.step.state === 'late') ? ' bad' : ''}`}>{soon.length}</span>
+              <span className={`count-pill${soon.some(p => p.steps[0].state === 'late') ? ' bad' : ''}`}>{soon.reduce((n, p) => n + p.steps.length, 0)}</span>
             </div>
-            {soon.length ? <ul className="list">{soon.map(p => (
-              <li key={p.id}>
-                <div><b>{p.company}</b><small>{p.step.name}, {name(p.tech)}</small></div>
-                <span className={p.step.state === 'late' ? 'tag bad' : 'tag'}>{leftText(p.step.plan, now)}</span>
+            {soon.length ? <ul className="list" tabIndex={0} aria-label="Mốc trễ hoặc đến trong 14 ngày">{soon.map(p => (
+              <li key={p.id} className="soon">
+                <div><b>{p.company}</b> <small>{name(p.tech)}</small></div>
+                {p.steps.map(s => <div key={s.key} className="soon-step"><span>{s.name}</span><span className={s.state === 'late' ? 'tag bad' : 'tag'}>{leftText(s.plan, now)}</span></div>)}
               </li>
             ))}</ul> : <p className="empty-note">Không có</p>}
           </section>
+
+          {waiting.length > 0 && <section className="panel">
+            <div className="panel-head">
+              <h2>Đang chờ</h2>
+              <span className="count-pill">{waiting.length}</span>
+            </div>
+            <ul className="list">{waiting.map(p => (
+              <li key={p.id}>
+                <div><b>{p.company}</b><small>{p.who}, {name(p.tech)}{L.missingData(p) > 0 && `, thiếu ${L.missingData(p)} số liệu`}</small></div>
+                <span className="tag wait">{p.days} ngày</span>
+              </li>
+            ))}</ul>
+          </section>}
 
           <section className="panel">
             <div className="panel-head">

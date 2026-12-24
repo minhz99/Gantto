@@ -99,6 +99,7 @@ test('dữ liệu lưu trước khi có quyền xem và thông tin khách hàng 
   const cookie = await setup();
   await send(diff(EMPTY, seed), cookie);
   db.sql.exec("UPDATE records SET json = json_remove(json, '$.shared', '$.viewers', '$.helpers', '$.phone', '$.auditYear', '$.auditBy', '$.firstAudit', '$.copies') WHERE tbl = 'projects'");
+  db.sql.exec("UPDATE records SET json = json_remove(json, '$.products') WHERE tbl = 'projects' AND json_array_length(json, '$.products') = 0");
   const file = path.join(dir, 'cu.db');
   db.backup(file);
   const old = new Database(file);
