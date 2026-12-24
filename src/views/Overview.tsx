@@ -1,6 +1,6 @@
 import * as L from '../logic';
 import { useStore } from '../store';
-import { dm, wd } from '../ui';
+import { dm, leftText, wd } from '../ui';
 
 const REASON = {
   work: 'Có hai việc không làm cùng ngày được',
@@ -14,7 +14,11 @@ export function Overview() {
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? 'Chưa phân công';
   const company = (id: string) => db.projects.find(p => p.id === id)?.company ?? '';
   const open = db.projects.filter(L.isOpen);
-  const due = open.filter(p => L.deadlineState(p, now)).sort((a, b) => a.deadline.localeCompare(b.deadline));
+  const due = open.filter(p => L.deadlineState(p, now));
+  const soon = open.filter(p => p.status !== 'tamdung').flatMap(p => {
+    const step = L.nextStep(L.steps(db, p, now));
+    return step?.plan && L.diffDays(now, step.plan) <= 14 ? [{ ...p, step }] : [];
+  }).sort((a, b) => a.step.plan.localeCompare(b.step.plan));
   const late = due.filter(p => p.deadline < now).length;
   const clashes = L.conflicts(db).filter(c => c.date >= L.monday(now));
   const load = db.people.filter(p => p.dept === 'KT' && p.active)
@@ -25,8 +29,8 @@ export function Overview() {
     <>
       <div className="stats">
         <div><b>{open.length}</b><span>dự án chưa kết thúc</span></div>
-        <div className={late ? 'bad' : ''}><b>{late}</b><span>quá hạn</span></div>
-        <div><b>{due.length - late}</b><span>đến hạn trong 14 ngày</span></div>
+        <div className={late ? 'bad' : ''}><b>{late}</b><span>quá hạn hợp đồng</span></div>
+        <div><b>{due.length - late}</b><span>đến hạn hợp đồng trong 14 ngày</span></div>
         <div className={clashes.length ? 'bad' : ''}><b>{clashes.length}</b><span>lượt trùng lịch từ tuần này</span></div>
       </div>
       <div className="cols">
@@ -48,18 +52,15 @@ export function Overview() {
         </section>
         <div className="stack-col">
           <section>
-            <h2>Thời hạn cần chú ý</h2>
-            {due.length ? <ul className="list">{due.map(p => {
-              const left = L.diffDays(now, p.deadline);
+            <h2>Mốc trễ hoặc đến trong 14 ngày</h2>
+            {soon.length ? <ul className="list">{soon.map(p => {
               return (
                 <li key={p.id}>
-                  <div><b>{p.company}</b><small>{name(p.tech)}</small></div>
-                  <span className={left < 0 ? 'tag bad' : 'tag'}>
-                    {left < 0 ? `Quá ${-left} ngày` : left === 0 ? 'Hôm nay' : `Còn ${left} ngày`}
-                  </span>
+                  <div><b>{p.company}</b><small>{p.step.name}, {name(p.tech)}</small></div>
+                  <span className={p.step.state === 'late' ? 'tag bad' : 'tag'}>{leftText(p.step.plan, now)}</span>
                 </li>
               );
-            })}</ul> : <p>Không có dự án nào sắp đến hạn.</p>}
+            })}</ul> : <p>Không có mốc nào cần chú ý.</p>}
           </section>
           <section>
             <h2>Trùng lịch</h2>

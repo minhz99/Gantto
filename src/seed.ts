@@ -1,6 +1,6 @@
 // Dữ liệu giả để dùng thử. Người, công ty và lịch đều do máy đặt ra, ngày tính theo hôm nay.
 import * as L from './logic';
-import type { Assignment, Db, Dept, Duty, Kind, Person, Place, Project, Shift, Status } from './types';
+import type { Assignment, Db, Dept, Duty, Kind, Person, Place, Project, Shift, Stage } from './types';
 
 export function makeSeed(now: string): Db {
   const D = (n: number) => L.addDays(now, n);
@@ -13,39 +13,48 @@ export function makeSeed(now: string): Db {
       'Hà Kim Oanh'].map((n, i) => person(n, 'KD', i)),
   ];
   // công ty, loại, kỹ thuật, kinh doanh, tình trạng, ký cách đây, hạn còn, ngành
-  const rows: [string, string, number, number, Status, number, number, string][] = [
-    ['Nhà máy Gạch men Bình Minh', 'KTNL', 1, 1, 'baocao', 70, -6, 'Gạch ốp lát'],
-    ['Nhà máy Dệt Sông Xanh', 'KTNL', 1, 2, 'hientruong', 40, 9, 'Dệt nhuộm'],
-    ['Nhà máy Thép Đại Thành', 'KKKNK', 1, 3, 'baocao', 60, 4, 'Cán thép'],
-    ['Toà nhà Văn phòng Hướng Dương', 'KTNL', 1, 1, 'chuanbi', 12, 48, 'Toà nhà'],
-    ['Nhà máy Sữa Đồng Cỏ', 'KTNL+KKKNK', 1, 4, 'baocao', 82, 20, 'Chế biến sữa'],
+  const rows: [string, string, number, number, Stage, number, number, string][] = [
+    ['Nhà máy Gạch men Bình Minh', 'KTNL', 1, 1, 'viet', 70, -6, 'Gạch ốp lát'],
+    ['Nhà máy Dệt Sông Xanh', 'KTNL', 1, 2, 'lam', 40, 9, 'Dệt nhuộm'],
+    ['Nhà máy Thép Đại Thành', 'KKKNK', 1, 3, 'viet', 60, 4, 'Cán thép'],
+    ['Toà nhà Văn phòng Hướng Dương', 'KTNL', 1, 1, 'sap', 12, 48, 'Toà nhà'],
+    ['Nhà máy Sữa Đồng Cỏ', 'KTNL+KKKNK', 1, 4, 'viet', 82, 20, 'Chế biến sữa'],
     ['Nhà máy Giấy Tre Việt', 'KKKNK', 1, 5, 'tamdung', 120, -30, 'Giấy bao bì'],
-    ['Nhà máy Nhựa Tân Kỳ', 'KTNL', 1, 2, 'chuanbi', 5, 62, 'Ép nhựa'],
-    ['Nhà máy Xi măng Núi Đá', 'KTNL', 2, 3, 'hientruong', 33, 27, 'Xi măng'],
-    ['Bệnh viện Đa khoa Phương Đông', 'KTNL', 2, 6, 'baocao', 58, 12, 'Bệnh viện'],
-    ['Nhà máy Linh kiện Ánh Sao', 'KKKNK', 2, 1, 'baocao', 66, -2, 'Điện tử'],
-    ['Nhà máy Bia Mùa Vàng', 'KTNL', 3, 4, 'hientruong', 28, 34, 'Đồ uống'],
-    ['Nhà máy Thức ăn chăn nuôi Hoà Phú', 'KTNL', 3, 5, 'chuanbi', 9, 55, 'Thức ăn chăn nuôi'],
-    ['Khách sạn Biển Bạc', 'KTNL', 4, 7, 'baocao', 61, 7, 'Khách sạn'],
-    ['Nhà máy Cáp điện Trường Sơn', 'KTNL+KKKNK', 4, 2, 'hientruong', 30, 31, 'Dây và cáp điện'],
-    ['Nhà máy Cao su Đất Đỏ', 'KKKNK', 4, 3, 'chuanbi', 7, 58, 'Cao su'],
-    ['Nhà máy Ô tô Thăng Tiến', 'KTNL', 5, 1, 'baocao', 74, 16, 'Lắp ráp ô tô'],
-    ['Nhà máy May Cánh Diều', 'KKKNK', 5, 6, 'baocao', 52, 23, 'May mặc'],
-    ['Trung tâm Thương mại Quảng Trường', 'KTNL', 6, 7, 'hientruong', 25, 38, 'Toà nhà'],
-    ['Nhà máy Kính Pha Lê', 'KTNL', 7, 4, 'baocao', 69, 11, 'Kính xây dựng'],
-    ['Nhà máy Bánh kẹo Hương Quê', 'KKKNK', 7, 5, 'chuanbi', 10, 50, 'Thực phẩm'],
-    ['Nhà máy Phân bón Phù Sa', 'KTNL', 8, 2, 'baocao', 77, 18, 'Phân bón'],
-    ['Nhà máy Gỗ Rừng Thông', 'KKKNK', 9, 3, 'hientruong', 22, 41, 'Chế biến gỗ'],
-    ['Nhà máy Dược Thảo Mộc', 'KTNL', 10, 6, 'chuanbi', 6, 60, 'Dược phẩm'],
+    ['Nhà máy Nhựa Tân Kỳ', 'KTNL', 1, 2, 'sap', 5, 62, 'Ép nhựa'],
+    ['Nhà máy Xi măng Núi Đá', 'KTNL', 2, 3, 'lam', 33, 27, 'Xi măng'],
+    ['Bệnh viện Đa khoa Phương Đông', 'KTNL', 2, 6, 'viet', 58, 12, 'Bệnh viện'],
+    ['Nhà máy Linh kiện Ánh Sao', 'KKKNK', 2, 1, 'viet', 66, -2, 'Điện tử'],
+    ['Nhà máy Bia Mùa Vàng', 'KTNL', 3, 4, 'lam', 28, 34, 'Đồ uống'],
+    ['Nhà máy Thức ăn chăn nuôi Hoà Phú', 'KTNL', 3, 5, 'sap', 9, 55, 'Thức ăn chăn nuôi'],
+    ['Khách sạn Biển Bạc', 'KTNL', 4, 7, 'viet', 61, 7, 'Khách sạn'],
+    ['Nhà máy Cáp điện Trường Sơn', 'KTNL+KKKNK', 4, 2, 'lam', 30, 31, 'Dây và cáp điện'],
+    ['Nhà máy Cao su Đất Đỏ', 'KKKNK', 4, 3, 'sap', 7, 58, 'Cao su'],
+    ['Nhà máy Ô tô Thăng Tiến', 'KTNL', 5, 1, 'viet', 74, 16, 'Lắp ráp ô tô'],
+    ['Nhà máy May Cánh Diều', 'KKKNK', 5, 6, 'viet', 52, 23, 'May mặc'],
+    ['Trung tâm Thương mại Quảng Trường', 'KTNL', 6, 7, 'lam', 25, 38, 'Toà nhà'],
+    ['Nhà máy Kính Pha Lê', 'KTNL', 7, 4, 'viet', 69, 11, 'Kính xây dựng'],
+    ['Nhà máy Bánh kẹo Hương Quê', 'KKKNK', 7, 5, 'sap', 10, 50, 'Thực phẩm'],
+    ['Nhà máy Phân bón Phù Sa', 'KTNL', 8, 2, 'viet', 77, 18, 'Phân bón'],
+    ['Nhà máy Gỗ Rừng Thông', 'KKKNK', 9, 3, 'lam', 22, 41, 'Chế biến gỗ'],
+    ['Nhà máy Dược Thảo Mộc', 'KTNL', 10, 6, 'sap', 6, 60, 'Dược phẩm'],
     ['Nhà máy Hoá chất Bắc Hà', 'KTNL', 2, 1, 'xong', 160, -40, 'Hoá chất'],
     ['Nhà máy Pin Tia Chớp', 'KTNL', 3, 2, 'xong', 150, -35, 'Pin và ắc quy'],
     ['Nhà máy Thuỷ sản Cửa Biển', 'KKKNK', 5, 4, 'xong', 140, -28, 'Thuỷ sản'],
   ];
   const projects: Project[] = rows.map(([company, type, t, s, status, ago, left, industry], i) => ({
     id: 'p' + (i + 1), code: `${String(i + 1).padStart(2, '0')}/HĐ-MẪU`, company, type, tech: 'kt' + t, sales: 'kd' + s,
-    status, signed: D(-ago), deadline: D(left),
-    fileDate: status === 'xong' ? D(left - 6) : '', reportDate: status === 'xong' ? D(left - 4) : '',
-    printDate: status === 'xong' ? D(left - 1) : '', industry, toe: 900 + (i * 737) % 5200, address: '', contact: '',
+    // Giai đoạn đang làm để phần mềm tự suy ra từ mốc và lịch bên dưới.
+    status: status === 'tamdung' || status === 'xong' ? status : 'auto', signed: D(-ago), deadline: D(left),
+    milestones: [
+      // Dự án đang làm thì để trống, ngày khảo sát lấy từ lịch.
+      { key: 'khaosat', name: 'Khảo sát', plan: status === 'sap' ? D(6 + (i % 9)) : '', done: status === 'sap' || status === 'lam' ? '' : D(8 - ago) },
+      // Gần đến hạn thì bản mềm đã gửi, trừ một dự án để trễ làm ví dụ.
+      { key: 'mem', name: 'Gửi bản mềm', plan: D(left - 9),
+        done: status === 'xong' ? D(left - 8) : status === 'viet' && left <= 7 && left !== -2 ? D(left - 8) : '' },
+      ...(i === 4 ? [{ key: 'gopy', name: 'Khách góp ý', plan: D(left - 6), done: '' }] : []),
+      { key: 'cung', name: 'Xuất bản cứng', plan: D(left - 3), done: status === 'xong' ? D(left - 2) : '' },
+    ],
+    industry, toe: 900 + (i * 737) % 5200, address: '', contact: '',
     proposed: '', applied: '', note: status === 'tamdung' ? 'Chờ nhà máy bổ sung số liệu.' : '',
   }));
 
@@ -101,5 +110,5 @@ export function makeSeed(now: string): Db {
     add('CT', w * 3, ['S', 'C']); add('CT', w * 3 + 1, ['S', 'C']); add('VP1', w * 3 + 2, ['S', 'C']);
     add('VP1', w * 3 + 5, ['S']); add('VP2', w * 3 + 7, ['S', 'C']);
   }));
-  return { version: 1, people, projects, assignments, duties };
+  return { version: 2, people, projects, assignments, duties };
 }

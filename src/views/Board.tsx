@@ -1,0 +1,54 @@
+import * as L from '../logic';
+import { useStore } from '../store';
+import type { ReactNode } from 'react';
+import type { Stage } from '../types';
+import { leftText } from '../ui';
+import type { Row } from './Projects';
+
+const COLS: Stage[] = ['sap', 'lam', 'viet'];
+
+export function Board({ rows, person, filtered, open }: {
+  rows: Row[]; person: string; filtered: boolean; open: (id: string) => void;
+}) {
+  const { db } = useStore();
+  const now = L.today();
+  const joined = new Set(db.assignments.map(a => a.person + '|' + a.project));
+  const active = rows.filter(r => r.stage !== 'xong');
+  const people = db.people.filter(p => (person ? p.id === person : p.dept === 'KT' && p.active)).map(p => {
+    const leads = (r: Row) => r.tech === p.id || r.sales === p.id;
+    const mine = active.filter(r => leads(r) || joined.has(p.id + '|' + r.id)).map(r => ({ ...r, lead: leads(r) }));
+    return { ...p, mine, n: L.openCount(db, p.id) };
+  }).filter(p => p.mine.length || !filtered);
+  const orphans = person ? [] : active.filter(r => !r.tech);
+  const card = (r: Row & { lead: boolean }) => (
+    <button type="button" key={r.id} className={'card' + (r.next?.state === 'late' ? ' late' : '') + (r.lead ? '' : ' join')} onClick={() => open(r.id)}>
+      <b>{r.company}</b>
+      {r.next && <span>{r.next.name}{r.next.plan && <em>{leftText(r.next.plan, now)}</em>}</span>}
+      {!r.lead && <small>Tham gia</small>}
+    </button>
+  );
+  const line = (key: string, title: string, sub: ReactNode, mine: (Row & { lead: boolean })[]) => {
+    const paused = mine.filter(r => r.stage === 'tamdung');
+    return (
+      <div className="brow" key={key}>
+        <div className="bname"><b>{title}</b>{sub}
+          {paused.map(r => <small key={r.id}>Tạm dừng: <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button></small>)}</div>
+        {COLS.map(c => {
+          const list = mine.filter(r => r.stage === c).sort((a, b) => Number(b.lead) - Number(a.lead));
+          return <div key={c} className={list.length ? '' : 'none'}><h3>{L.STAGE[c]}</h3>{list.map(card)}</div>;
+        })}
+      </div>
+    );
+  };
+  return (
+    <>
+      <p className="hint">Dự án tự chuyển cột theo mốc và lịch. Thẻ ghi mốc kế tiếp, viền nét đứt là tham gia chứ không phụ trách.</p>
+      <div className="board">
+        <div className="brow bhead"><div>Người</div>{COLS.map(c => <div key={c}>{L.STAGE[c]}</div>)}</div>
+        {orphans.length > 0 && line('', 'Chưa có người phụ trách', null, orphans.map(r => ({ ...r, lead: true })))}
+        {people.map(p => line(p.id, p.name,
+          p.dept === 'KT' && <small className={p.n > L.LIMIT ? 'red' : ''}>Phụ trách {p.n}/{L.LIMIT} dự án</small>, p.mine))}
+      </div>
+    </>
+  );
+}

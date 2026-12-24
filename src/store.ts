@@ -2,6 +2,7 @@
 // Khi có máy chủ chung, chỉ thay file này; giao diện vẫn gọi update/undo/replace như cũ.
 import { useSyncExternalStore } from 'react';
 import { today, validate } from './logic';
+import { migrate } from './migrate';
 import { makeSeed } from './seed';
 import type { Db } from './types';
 
@@ -10,7 +11,7 @@ export interface State { db: Db; history: Db[]; persistent: boolean }
 
 function read(): Db | null {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    const v = migrate(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
     return v && !validate(v) ? (v as Db) : null;
   } catch { return null; }
 }

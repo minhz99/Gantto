@@ -3,7 +3,7 @@ import * as L from '../logic';
 import { useStore } from '../store';
 import type { Assignment, Project } from '../types';
 import { dm, dmy, wd } from '../ui';
-import { ProjectForm } from './Projects';
+import { ProjectForm } from './ProjectForm';
 import type { ViewProps } from './Schedule';
 
 export function ByProject({ start, weeks, open }: ViewProps) {
@@ -55,6 +55,8 @@ export function ByProject({ start, weeks, open }: ViewProps) {
           const to = p.deadline && p.deadline < last ? p.deadline : last;
           const bar = p.signed && p.deadline && from <= to;
           const state = L.deadlineState(p, now);
+          const marks = L.steps(db, p, now).filter(s => s.key !== 'ky' && s.key !== 'han')
+            .map(s => ({ ...s, at: s.done || s.plan })).filter(s => s.at >= start && s.at <= last);
           const team = db.people.filter(x => work.some(a => a.person === x.id));
           return (
             <Fragment key={p.id}>
@@ -69,6 +71,8 @@ export function ByProject({ start, weeks, open }: ViewProps) {
                   {bar && <i className={'gbar' + (state === 'qua' ? ' late' : '')} style={{ left: pct(L.diffDays(start, from)), width: pct(L.diffDays(from, to) + 1) }} />}
                   {nowLine}
                   {blocks(work, date => open({ people: [], from: date, to: date, project: p.id }))}
+                  {marks.map(s => <i key={s.key} className={'mark ' + s.state} style={{ left: pct(L.diffDays(start, s.at) + 0.5) }}
+                    role="img" aria-label={`${s.name} ${dmy(s.at)}`} title={`${s.name}: ${s.done ? 'xong' : 'dự kiến'} ${dmy(s.at)}`} />)}
                   {p.deadline >= start && p.deadline <= last && <i className={'due' + (state === 'qua' ? ' late' : '')} title={`Thời hạn ${dmy(p.deadline)}`} style={{ left: pct(L.diffDays(start, p.deadline) + 1) }} />}
                 </div>
               </div>

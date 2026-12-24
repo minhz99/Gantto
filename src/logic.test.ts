@@ -1,15 +1,22 @@
 import { assert, test } from 'vitest';
 import * as L from './logic';
+import { migrate } from './migrate';
 import { makeSeed } from './seed';
-import type { Assignment, Db, Duty, Kind, Place, Shift, Status } from './types';
+import type { Assignment, Db, Duty, Kind, Place, Project, Shift, Status } from './types';
 
 const base = (assignments: Assignment[] = [], duties: Duty[] = []): Db => ({
-  version: 1,
+  version: 2,
   people: [{ id: 'a', name: 'A', short: 'A', dept: 'KT', active: true }, { id: 'b', name: 'B', short: 'B', dept: 'KT', active: true }],
   projects: [], assignments, duties,
 });
 const work = (kind: Kind, project = '', person = 'a', date = '2026-05-02'): Assignment => ({ id: 'x', person, date, kind, project });
 const duty = (place: Place, shift: Shift, person = 'a', date = '2026-05-02'): Duty => ({ id: 'y', place, shift, person, date });
+
+const project = (over: Partial<Project> = {}): Project => ({
+  id: 'p1', code: '', company: 'X', type: 'KTNL', status: 'auto', tech: '', sales: '', signed: '2026-05-01', deadline: '2026-07-01',
+  milestones: L.defaultMilestones(), industry: '', toe: 0, address: '', contact: '', proposed: '', applied: '', note: '', ...over,
+});
+const withDone = (...keys: string[]) => L.defaultMilestones().map(m => ({ ...m, done: keys.includes(m.key) ? '2026-05-05' : '' }));
 
 test('ngày tháng', () => {
   assert.equal(L.addDays('2026-12-31', 1), '2027-01-01');
@@ -58,8 +65,37 @@ test('tải công việc theo tuần', () => {
   assert.deepEqual(L.weekLoad(db, 'b', '2026-05-04'), { used: 0, capacity: 5, free: 5, weekend: 0 });
 });
 
+test('giai đoạn tự suy ra từ mốc và lịch', () => {
+  const at = (p: Project, ...a: Assignment[]) => L.stageOf({ ...base(a), projects: [p] }, p, '2026-05-10');
+  const visit = (date: string) => work('hientruong', 'p1', 'a', date);
+  assert.equal(at(project()), 'sap');
+  assert.equal(at(project(), work('khaosat', 'p1', 'a', '2026-05-12')), 'sap');
+  assert.equal(at(project(), work('khaosat', 'p1', 'a', '2026-05-08')), 'lam', 'khảo sát lấy từ lịch');
+  assert.equal(at(project({ milestones: withDone('khaosat') }), visit('2026-05-09'), visit('2026-05-10')), 'lam');
+  assert.equal(at(project({ milestones: withDone('khaosat') }), visit('2026-05-09')), 'viet');
+  assert.equal(at(project({ milestones: withDone('khaosat', 'mem') })), 'viet');
+  assert.equal(at(project({ milestones: withDone('mem', 'cung') })), 'xong');
+  assert.equal(at(project({ status: 'tamdung' })), 'tamdung');
+});
+
+test('trạng thái mốc và mốc kế tiếp', () => {
+  const p = project({ milestones: withDone('khaosat').map(m => ({ ...m, plan: { khaosat: '2026-05-04', mem: '2026-05-08', cung: '2026-05-20' }[m.key] ?? '' })) });
+  const list = L.steps({ ...base(), projects: [p] }, p, '2026-05-10');
+  assert.deepEqual(list.map(s => s.state), ['done', 'done', 'late', 'todo', 'todo']);
+  assert.equal(L.nextStep(list)?.key, 'mem');
+});
+
+test('nâng cấp dữ liệu bản 1', () => {
+  const { milestones: _, ...old } = project();
+  const v1 = { ...base(), version: 1, projects: [{ ...old, status: 'baocao', fileDate: '2026-05-02', reportDate: '', printDate: '' }] };
+  const db = migrate(v1) as Db;
+  assert.equal(L.validate(db), '');
+  assert.equal(db.projects[0].status, 'viet');
+  assert.equal(db.projects[0].milestones.find(m => m.key === 'mem')?.done, '2026-05-02');
+});
+
 test('thời hạn', () => {
-  const s = (deadline: string, status: Status = 'baocao') => L.deadlineState({ deadline, status }, '2026-05-10');
+  const s = (deadline: string, status: Status = 'viet') => L.deadlineState(project({ deadline, status }), '2026-05-10');
   assert.equal(s('2026-05-09'), 'qua');
   assert.equal(s('2026-05-10'), 'sap');
   assert.equal(s('2026-05-24'), 'sap');
@@ -73,6 +109,8 @@ test('dữ liệu mẫu hợp lệ và có đủ tình huống cảnh báo', () 
     assert.equal(L.validate(db), '');
     assert.equal(db.people.length, 20);
     assert.ok(L.openCount(db, 'kt1') > L.LIMIT);
+    const stages = db.projects.map(p => L.stageOf(db, p, now));
+    assert.ok(['sap', 'lam', 'viet', 'tamdung', 'xong'].every(s => stages.includes(s as (typeof stages)[number])));
     assert.deepEqual(L.conflicts(db).filter(c => c.reason === 'work').map(c => c.person), ['kt12']);
   }
 });

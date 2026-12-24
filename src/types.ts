@@ -1,16 +1,21 @@
 export type Dept = 'KT' | 'KD';
-export type Status = 'chuanbi' | 'hientruong' | 'baocao' | 'tamdung' | 'xong';
+export type Stage = 'sap' | 'lam' | 'viet' | 'tamdung' | 'xong';
+/** 'auto' là để phần mềm tự suy ra giai đoạn từ mốc và lịch. */
+export type Status = 'auto' | Stage;
 export type Kind = 'khaosat' | 'hientruong' | 'nghi' | 'trong' | 'dichuyen' | 'baocao' | 'dihoc';
 export type Place = 'CT' | 'VP1' | 'VP2';
 export type Shift = 'S' | 'C';
 
 export interface Person { id: string; name: string; short: string; dept: Dept; active: boolean }
 
+/** Mốc giữa ngày ký và thời hạn. `khaosat`, `mem`, `cung` là ba mốc có sẵn, còn lại do người dùng thêm. */
+export interface Milestone { key: string; name: string; plan: string; done: string }
+
 /** Ngày là chuỗi YYYY-MM-DD, chuỗi rỗng nghĩa là chưa có. */
 export interface Project {
   id: string; code: string; company: string; type: string; status: Status;
   tech: string; sales: string; signed: string; deadline: string;
-  fileDate: string; reportDate: string; printDate: string;
+  milestones: Milestone[];
   industry: string; toe: number; address: string; contact: string;
   proposed: string; applied: string; note: string;
 }
@@ -18,6 +23,6 @@ export interface Project {
 export interface Assignment { id: string; person: string; date: string; kind: Kind; project: string }
 export interface Duty { id: string; person: string; date: string; place: Place; shift: Shift }
 export interface Db {
-  version: 1; people: Person[]; projects: Project[]; assignments: Assignment[]; duties: Duty[];
+  version: 2; people: Person[]; projects: Project[]; assignments: Assignment[]; duties: Duty[];
 }
 export interface Conflict { person: string; date: string; reason: 'work' | 'duty' | 'shift' }

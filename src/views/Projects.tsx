@@ -1,139 +1,81 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import * as L from '../logic';
-import { newId, update, useStore } from '../store';
-import type { Project, Status } from '../types';
-import { dmy, Field, Modal } from '../ui';
+import { useStore } from '../store';
+import type { Project, Stage } from '../types';
+import { dmy } from '../ui';
+import { Board } from './Board';
+import { Milestones } from './Milestones';
+import { blankProject, ProjectForm } from './ProjectForm';
 
-const STATUSES = Object.entries(L.STATUS) as [Status, string][];
-const blank = (): Project => ({
-  id: '', code: '', company: '', type: L.TYPES[0], status: 'chuanbi', tech: '', sales: '', signed: L.today(), deadline: '',
-  fileDate: '', reportDate: '', printDate: '', industry: '', toe: 0, address: '', contact: '', proposed: '', applied: '', note: '',
-});
+type View = 'steps' | 'board' | 'table';
+const VIEWS: [View, string][] = [['steps', 'Mốc tiến độ'], ['board', 'Việc từng người'], ['table', 'Bảng']];
+/** Dự án kèm những gì suy ra từ mốc và lịch, để các góc nhìn không phải tính lại. */
+export interface Row extends Project { stage: Stage; steps: L.Step[]; next?: L.Step }
 
 export function Projects() {
   const { db } = useStore();
+  const [view, setView] = useState<View>('steps');
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState<'' | 'open' | Status>('open');
+  const [stage, setStage] = useState<'' | 'open' | Stage>('open');
   const [person, setPerson] = useState('');
   const [edit, setEdit] = useState<Project | null>(null);
   const now = L.today();
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
   const words = q.trim().toLowerCase();
+  // Gấp nhất ở trên: xếp theo mốc kế tiếp, dự án tạm dừng và đã xong xuống cuối.
+  const key = (r: Row) => (r.stage === 'xong' ? '3' : r.stage === 'tamdung' ? '2' : r.next?.plan ? '0' + r.next.plan : '1');
   const rows = db.projects
-    .filter(p => (status === '' || (status === 'open' ? L.isOpen(p) : p.status === status))
-      && (!person || p.tech === person || p.sales === person)
+    .map((p): Row => {
+      const steps = L.steps(db, p, now);
+      return { ...p, steps, next: L.nextStep(steps), stage: L.stageOf(db, p, now) };
+    })
+    .filter(p => (stage === '' || (stage === 'open' ? p.stage !== 'xong' : p.stage === stage))
+      && (!person || p.tech === person || p.sales === person || db.assignments.some(a => a.project === p.id && a.person === person))
       && (!words || `${p.company} ${p.code} ${p.industry}`.toLowerCase().includes(words)))
-    .sort((a, b) => (a.deadline || '9').localeCompare(b.deadline || '9'));
+    .sort((a, b) => key(a).localeCompare(key(b)));
+  const open = (id: string) => setEdit(db.projects.find(p => p.id === id) ?? null);
   return (
     <>
+      <div className="seg" role="group" aria-label="Góc nhìn">
+        {VIEWS.map(([k, label]) => <button type="button" key={k} aria-pressed={k === view} onClick={() => setView(k)}>{label}</button>)}
+      </div>
       <div className="tools">
         <input type="search" aria-label="Tìm dự án" placeholder="Tìm công ty, số hợp đồng, ngành" value={q} onChange={e => setQ(e.target.value)} />
-        <select aria-label="Tình trạng" value={status} onChange={e => setStatus(e.target.value as typeof status)}>
+        <select aria-label="Giai đoạn" value={stage} onChange={e => setStage(e.target.value as typeof stage)}>
           <option value="open">Chưa kết thúc</option>
-          <option value="">Tất cả tình trạng</option>
-          {STATUSES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          <option value="">Tất cả giai đoạn</option>
+          {(Object.entries(L.STAGE) as [Stage, string][]).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <select aria-label="Người phụ trách" value={person} onChange={e => setPerson(e.target.value)}>
-          <option value="">Mọi người phụ trách</option>
+        <select aria-label="Người tham gia" value={person} onChange={e => setPerson(e.target.value)}>
+          <option value="">Mọi người</option>
           {db.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <button type="button" className="primary" onClick={() => setEdit(blank())}>Thêm dự án</button>
+        <button type="button" className="primary" onClick={() => setEdit(blankProject())}>Thêm dự án</button>
       </div>
-      <p className="hint">{rows.length} dự án, xếp theo thời hạn. Bấm tên để xem và sửa.</p>
-      <div className="scroll">
-        <table>
-          <thead><tr><th>Công ty</th><th>Loại</th><th>Tình trạng</th><th>Kỹ thuật</th><th>Kinh doanh</th><th>Ký ngày</th><th>Thời hạn</th></tr></thead>
-          <tbody>
-            {rows.map(p => {
+      {view === 'steps' && <Milestones rows={rows} open={open} />}
+      {view === 'board' && <Board rows={rows} person={person} filtered={!!words || stage !== 'open'} open={open} />}
+      {view === 'table' && (
+        <div className="scroll">
+          <table>
+            <thead><tr><th>Công ty</th><th>Loại</th><th>Giai đoạn</th><th>Kỹ thuật</th><th>Kinh doanh</th><th>Ký ngày</th><th>Thời hạn</th></tr></thead>
+            <tbody>{rows.map(p => {
               const s = L.deadlineState(p, now);
               return (
                 <tr key={p.id}>
-                  <td className="name"><button type="button" className="link" onClick={() => setEdit(p)}>{p.company}</button><small>{p.code}</small></td>
+                  <td className="name"><button type="button" className="link" onClick={() => open(p.id)}>{p.company}</button><small>{p.code}</small></td>
                   <td>{p.type}</td>
-                  <td><span className={'tag s-' + p.status}>{L.STATUS[p.status]}</span></td>
+                  <td><span className={'tag s-' + p.stage}>{L.STAGE[p.stage]}</span></td>
                   <td>{name(p.tech)}</td><td>{name(p.sales)}</td>
                   <td>{dmy(p.signed)}</td>
                   <td>{dmy(p.deadline)}{s && <small className={s === 'qua' ? 'red' : ''}>{s === 'qua' ? 'Quá hạn' : 'Sắp đến hạn'}</small>}</td>
                 </tr>
               );
-            })}
-          </tbody>
-        </table>
-      </div>
+            })}</tbody>
+          </table>
+        </div>
+      )}
       {!rows.length && <p>Không có dự án nào khớp bộ lọc.</p>}
       {edit && <ProjectForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}
     </>
-  );
-}
-
-export function ProjectForm({ initial, onClose }: { initial: Project; onClose: () => void }) {
-  const { db } = useStore();
-  const [p, setP] = useState(initial);
-  const set = <K extends keyof Project>(k: K, v: Project[K]) => setP(old => ({ ...old, [k]: v }));
-  const text = (k: 'code' | 'company' | 'industry' | 'address') =>
-    <input value={p[k]} required={k === 'company'} onChange={e => set(k, e.target.value)} />;
-  const date = (k: 'signed' | 'deadline' | 'fileDate' | 'reportDate' | 'printDate') =>
-    <input type="date" value={p[k]} onChange={e => set(k, e.target.value)} />;
-  const area = (k: 'contact' | 'proposed' | 'applied' | 'note') =>
-    <textarea rows={2} value={p[k]} onChange={e => set(k, e.target.value)} />;
-  const who = (k: 'tech' | 'sales', dept: 'KT' | 'KD') => (
-    <select value={p[k]} onChange={e => set(k, e.target.value)}>
-      <option value="">Chưa phân công</option>
-      {db.people.filter(x => x.dept === dept && (x.active || x.id === p[k])).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
-    </select>
-  );
-  const load = p.tech ? db.projects.filter(x => x.id !== p.id && L.isOpen(x) && x.tech === p.tech).length + (L.isOpen(p) ? 1 : 0) : 0;
-  const lateSign = p.signed && p.deadline && p.deadline < p.signed;
-  const days = db.people
-    .map(x => ({ name: x.name, n: new Set(db.assignments.filter(a => a.project === p.id && a.person === x.id).map(a => a.date)).size }))
-    .filter(x => p.id && x.n);
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    const next = { ...p, company: p.company.trim() };
-    if (!next.company || lateSign) return;
-    update(d => ({
-      ...d,
-      projects: next.id ? d.projects.map(x => (x.id === next.id ? next : x)) : [...d.projects, { ...next, id: newId('p') }],
-    }));
-    onClose();
-  };
-  const remove = () => {
-    update(d => ({ ...d, projects: d.projects.filter(x => x.id !== p.id), assignments: d.assignments.filter(a => a.project !== p.id) }));
-    onClose();
-  };
-  return (
-    <Modal title={p.id ? 'Sửa dự án' : 'Thêm dự án'} onClose={onClose}>
-      <form onSubmit={save}>
-        <div className="body grid">
-          <Field label="Công ty" wide>{text('company')}</Field>
-          <Field label="Số hợp đồng">{text('code')}</Field>
-          <Field label="Loại dự án"><select value={p.type} onChange={e => set('type', e.target.value)}>{L.TYPES.map(t => <option key={t}>{t}</option>)}</select></Field>
-          <Field label="Tình trạng"><select value={p.status} onChange={e => set('status', e.target.value as Status)}>{STATUSES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-          <Field label="Kỹ thuật phụ trách">{who('tech', 'KT')}</Field>
-          <Field label="Kinh doanh phụ trách">{who('sales', 'KD')}</Field>
-          <Field label="Ngày ký">{date('signed')}</Field>
-          <Field label="Thời hạn">{date('deadline')}</Field>
-          {load > L.LIMIT && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {L.LIMIT}. Vẫn lưu được, nhưng nên san bớt.</p>}
-          {lateSign && <p className="warn wide">Thời hạn đang sớm hơn ngày ký.</p>}
-          <h3 className="wide">Bàn giao</h3>
-          <Field label="File mềm">{date('fileDate')}</Field>
-          <Field label="Báo cáo">{date('reportDate')}</Field>
-          <Field label="In file cứng">{date('printDate')}</Field>
-          <h3 className="wide">Khách hàng</h3>
-          <Field label="Ngành nghề">{text('industry')}</Field>
-          <Field label="TOE"><input type="number" min={0} value={p.toe || ''} onChange={e => set('toe', Number(e.target.value))} /></Field>
-          <Field label="Địa chỉ" wide>{text('address')}</Field>
-          <Field label="Liên hệ" wide>{area('contact')}</Field>
-          <Field label="Giải pháp đề xuất" wide>{area('proposed')}</Field>
-          <Field label="Giải pháp đã áp dụng" wide>{area('applied')}</Field>
-          <Field label="Ghi chú" wide>{area('note')}</Field>
-          {days.length > 0 && <p className="wide hint">Số ngày trong lịch: {days.map(x => `${x.name} ${x.n}`).join(', ')}.</p>}
-        </div>
-        <footer>
-          {p.id && <button type="button" className="danger" onClick={remove}>Xoá dự án và lịch của dự án</button>}
-          <button className="primary">Lưu</button>
-        </footer>
-      </form>
-    </Modal>
   );
 }

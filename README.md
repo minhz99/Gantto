@@ -7,7 +7,7 @@ Web quản lý dự án và điều phối nhân lực cho công ty khoảng 20 
 ## Chức năng
 
 - **Tổng quan:** dự án quá hạn và sắp đến hạn, số dự án mỗi kỹ thuật phụ trách, trùng lịch, ai đi đâu hôm nay.
-- **Dự án:** hợp đồng, thời hạn, người phụ trách, bàn giao, thông tin khách hàng.
+- **Dự án:** hợp đồng, các mốc, người phụ trách, thông tin khách hàng. Xem theo mốc tiến độ, theo việc của từng người hoặc dạng bảng.
 - **Điều phối:** lịch người theo ngày, phân công cả nhóm, cảnh báo trùng trước khi lưu. Ba góc nhìn trên cùng dữ liệu: theo người, theo dự án (thanh thời gian) và tải công việc theo tuần.
 - **Trực thứ 7:** xếp ca sáng/chiều theo nơi trực và tính công.
 - **Nhân sự:** danh sách người của hai khối.
@@ -28,6 +28,8 @@ npm run build    # kiểm tra kiểu và dựng ra thư mục dist/
 Nằm trong `src/logic.ts`:
 
 - Mỗi kỹ thuật nên phụ trách tối đa 6 dự án chưa kết thúc. Vượt mức thì cảnh báo, không chặn.
+- Mốc có ngày dự kiến và ngày xong. Quá ngày dự kiến mà chưa xong là trễ. Ngày khảo sát để trống thì lấy từ lịch điều phối.
+- Giai đoạn tự suy ra: chưa khảo sát là sắp làm, đã khảo sát là đang làm, hết lịch hiện trường hoặc đã gửi bản mềm là đang viết báo cáo, xong mọi mốc là hoàn thành. Có thể chọn tay để thay thế.
 - Trùng lịch: hai dự án phải đi trong cùng ngày, có việc trong ngày nghỉ, trực văn phòng khi đang đi công tác, hoặc trực hai nơi trong một ca. Viết báo cáo làm kèm việc khác được.
 - Công trực thứ 7: mỗi ca công tác 1 công, mỗi ca văn phòng 0,5 công. Đủ công khi đạt ít nhất một nửa số thứ 7 trong tháng.
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { today, validate } from '../logic';
+import { migrate } from '../migrate';
 import { makeSeed } from '../seed';
 import { replaceAll, useStore } from '../store';
 import type { Db } from '../types';
@@ -21,7 +22,7 @@ export function Backup({ onClose }: { onClose: () => void }) {
   };
   const restore = () => {
     let data: unknown;
-    try { data = JSON.parse(text); } catch { setMsg('Nội dung không phải bản sao lưu hợp lệ.'); return; }
+    try { data = migrate(JSON.parse(text)); } catch { setMsg('Nội dung không phải bản sao lưu hợp lệ.'); return; }
     const error = validate(data);
     if (error) { setMsg(error); return; }
     replaceAll(data as Db);
