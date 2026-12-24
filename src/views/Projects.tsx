@@ -66,7 +66,7 @@ export function Projects() {
   );
 }
 
-function ProjectForm({ initial, onClose }: { initial: Project; onClose: () => void }) {
+export function ProjectForm({ initial, onClose }: { initial: Project; onClose: () => void }) {
   const { db } = useStore();
   const [p, setP] = useState(initial);
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setP(old => ({ ...old, [k]: v }));

@@ -103,6 +103,19 @@ export function dutyScore(db: Db, month: string) {
   });
 }
 
+// Mức bận của một người trong tuần bắt đầu từ thứ 2 `monday`.
+// Chỉ so trên thứ 2 đến thứ 6; ngày nghỉ được trừ khỏi số ngày có thể làm. Việc cuối tuần đếm riêng.
+export function weekLoad(db: Db, person: string, monday: string) {
+  const end = addDays(monday, 6);
+  const mine = db.assignments.filter(a => a.person === person && a.date >= monday && a.date <= end);
+  const off = new Set(mine.filter(a => a.kind === 'nghi').map(a => a.date));
+  const busy = new Set(mine.filter(a => a.kind !== 'nghi' && a.kind !== 'trong').map(a => a.date));
+  const workdays = range(monday, addDays(monday, 4)).filter(d => !off.has(d));
+  const used = workdays.filter(d => busy.has(d)).length;
+  const weekend = [addDays(monday, 5), end].filter(d => busy.has(d)).length;
+  return { used, capacity: workdays.length, free: workdays.length - used, weekend };
+}
+
 // Kiểm tra bản sao lưu trước khi ghi đè dữ liệu đang có.
 export function validate(input: unknown): string {
   // Dữ liệu từ bên ngoài, chưa biết hình dạng nên kiểm tra từng phần.

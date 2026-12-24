@@ -48,6 +48,16 @@ test('công trực: công tác 1, văn phòng 0,5, cần nửa số thứ 7', ()
   assert.deepEqual([b.score, b.ok], [0.5, false]);
 });
 
+test('tải công việc theo tuần', () => {
+  const db = base([
+    work('hientruong', 'p1', 'a', '2026-05-04'), work('baocao', 'p2', 'a', '2026-05-04'),
+    work('nghi', '', 'a', '2026-05-05'), work('trong', '', 'a', '2026-05-06'),
+    work('hientruong', 'p1', 'a', '2026-05-09'), work('hientruong', 'p1', 'a', '2026-05-11'),
+  ]);
+  assert.deepEqual(L.weekLoad(db, 'a', '2026-05-04'), { used: 1, capacity: 4, free: 3, weekend: 1 });
+  assert.deepEqual(L.weekLoad(db, 'b', '2026-05-04'), { used: 0, capacity: 5, free: 5, weekend: 0 });
+});
+
 test('thời hạn', () => {
   const s = (deadline: string, status: Status = 'baocao') => L.deadlineState({ deadline, status }, '2026-05-10');
   assert.equal(s('2026-05-09'), 'qua');
@@ -63,7 +73,7 @@ test('dữ liệu mẫu hợp lệ và có đủ tình huống cảnh báo', () 
     assert.equal(L.validate(db), '');
     assert.equal(db.people.length, 20);
     assert.ok(L.openCount(db, 'kt1') > L.LIMIT);
-    assert.ok(L.conflicts(db).some(c => c.reason === 'work'));
+    assert.deepEqual(L.conflicts(db).filter(c => c.reason === 'work').map(c => c.person), ['kt12']);
   }
 });
 

@@ -69,6 +69,28 @@ export function makeSeed(now: string): Db {
   put('', [13], 'dihoc', [0, 1]);
   put('', [6], 'nghi', [0]);
   put('', [11], 'nghi', [8]);
+  // Các tuần trước và sau, để góc nhìn theo quý có dữ liệu.
+  put('p1', [1, 3], 'hientruong', [-35, -34, -33]);
+  put('p10', [2, 12], 'hientruong', [-35, -34]);
+  put('p16', [5, 10], 'hientruong', [-35, -34, -33]);
+  put('p3', [1, 9], 'hientruong', [-28, -27]);
+  put('p9', [2, 11], 'hientruong', [-28, -27, -26]);
+  put('p19', [7, 6], 'hientruong', [-28, -27, -26]);
+  put('p5', [1, 2], 'hientruong', [-21, -20, -19]);
+  put('p13', [4, 8], 'hientruong', [-21, -20]);
+  put('p11', [3], 'khaosat', [-21]);
+  put('p17', [5, 13], 'hientruong', [-14, -13]);
+  put('p21', [8, 3], 'hientruong', [-14, -13, -12]);
+  [['p2', 1], ['p8', 2], ['p14', 4], ['p18', 6], ['p22', 9]].forEach(([p, t]) => put(String(p), [Number(t)], 'khaosat', [-14]));
+  put('p4', [1], 'khaosat', [14]);
+  put('p8', [2, 11], 'hientruong', [14, 15]);
+  put('p11', [3], 'baocao', [14, 15, 16]);
+  put('p15', [4], 'khaosat', [15]);
+  put('p18', [6, 7], 'hientruong', [16, 17]);
+  put('p12', [3, 11], 'hientruong', [21, 22, 23]);
+  put('p23', [10, 12], 'hientruong', [21, 22, 23]);
+  put('p7', [1, 9], 'hientruong', [22, 23, 24]);
+  put('p20', [7, 13], 'hientruong', [28, 29]);
   // Một ca trùng cố ý, để thấy cảnh báo.
   put('p12', [12], 'khaosat', [8]);
 

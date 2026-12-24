@@ -63,6 +63,24 @@ thead th { background: var(--zone); font-size: 14px; font-weight: 600; white-spa
 .pill { min-height: 36px; padding: 4px 10px; margin: 0 6px 6px 0; background: var(--zone); border-color: transparent; font-size: 14px } .pill.bad { background: var(--redbg); color: var(--red) }
 .scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 28px } .scores li { display: grid; grid-template-columns: 1fr auto; padding: 8px 0; border-bottom: 1px solid var(--line) } .scores small { grid-column: 1/-1 } .scores .short b, .scores .short small { color: var(--red) }
 
+.seg { display: flex; flex-wrap: wrap; gap: 4px; background: var(--zone); padding: 4px; border-radius: 8px; justify-self: start } .seg button { border: 0; background: none } .seg [aria-pressed=true] { background: var(--brand); color: #fff; font-weight: 600 }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px } .legend span { display: flex; gap: 6px; align-items: center } .legend i { width: 14px; height: 14px; border-radius: 3px }
+.dense td, .dense thead th:not(.name) { min-width: 20px; padding: 1px } .dense .chip { max-width: none; height: 16px; padding: 0 } .dense thead th:not(.name) { height: auto; text-align: left; padding: 6px }
+.heat td { text-align: center; font-variant-numeric: tabular-nums } .heat td button { text-align: center; border-radius: 4px; min-height: 40px }
+.heat .h1, .heat .h1:hover { background: light-dark(#dbe4ff, #1b2a63) } .heat .h2, .heat .h2:hover { background: light-dark(#a9bdff, #2745a8) } .heat .h3, .heat .h3:hover { background: #4a6cf0; color: #fff } .heat .h4, .heat .h4:hover { background: light-dark(#0b2ba6, #7f9bff); color: light-dark(#fff, #0a0d18) } .heat button small { color: inherit }
+
+.grow { display: grid; grid-template-columns: 270px minmax(0, 1fr); border-bottom: 1px solid var(--line) } .gantt > .grow:last-child { border-bottom: 0 }
+.gname { position: sticky; left: 0; z-index: 2; background: var(--bg); border-right: 1px solid var(--line); padding: 6px 12px 6px 8px; display: flex; gap: 8px; align-items: center; font-size: 15px; line-height: 1.35 } .gname .link { min-height: 0 }
+.expand { flex: none; width: 32px; min-height: 32px; padding: 0; font-size: 18px; line-height: 1 }
+.ghead { background: var(--zone); font-size: 14px; font-weight: 600 } .ghead .gname { background: var(--zone); padding-left: 12px } .ghead .gtrack { min-height: 38px } .ghead span { position: absolute; top: 9px; padding-left: 4px; white-space: nowrap; font-size: 13px }
+.gtrack { position: relative; min-height: 50px } .gtrack[style] { background-image: linear-gradient(90deg, var(--line) 1px, transparent 1px) }
+.gbar { position: absolute; top: 9px; bottom: 9px; background: light-dark(#dfe6fb, #202a4d); border-radius: 4px } .gbar.late { background: var(--redbg) }
+.due { position: absolute; top: 4px; bottom: 4px; width: 4px; margin-left: -4px; background: var(--ink); border-radius: 2px } .due.late { background: var(--red) }
+.nowline { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--link); opacity: .6 }
+.block { position: absolute; top: 13px; bottom: 13px; min-height: 0; padding: 0; border: 1px solid var(--bg); border-radius: 3px; font-size: 13px; font-weight: 600; display: grid; place-items: center } .block.clash { border: 2px solid var(--red) }
+.gantt .k-khaosat, .dense .k-khaosat, .legend .k-khaosat { background: light-dark(#f0a800, #d99a10) } .gantt .k-hientruong, .dense .k-hientruong, .legend .k-hientruong { background: light-dark(#5b7cf5, #6d8cff) } .gantt .k-dichuyen, .dense .k-dichuyen, .legend .k-dichuyen { background: light-dark(#9aa3bb, #8089a5) } .gantt .k-baocao, .dense .k-baocao, .legend .k-baocao { background: light-dark(#3db57c, #37a872) } .dense .k-dihoc, .legend .k-dihoc { background: #b56fd3 } .dense .k-nghi, .legend .k-nghi { background: #e8795a } .dense .k-trong, .legend .k-trong { background: light-dark(#e3c9b4, #7a5f4c) } .block { color: #10131f }
+.member .gname { padding-left: 48px; font-size: 14px } .member .gname small { margin-left: auto } .member .gtrack { min-height: 40px } .member .block { top: 9px; bottom: 9px }
+
 dialog { width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 10px; background: var(--bg); color: var(--ink); overflow-y: auto } dialog::backdrop { background: #050816a6 }
 dialog header, dialog footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px; background: var(--zone); position: sticky; z-index: 1 }
 dialog header { top: 0 } dialog footer { bottom: 0; flex-wrap: wrap } footer .primary { margin-left: auto } .ghost { background: none }
@@ -74,4 +92,4 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 .warn { background: var(--redbg); color: var(--red); padding: 10px 12px; border-radius: 6px; font-size: 15px }
 
 @media (max-width: 800px) { .cols { grid-template-columns: minmax(0, 1fr) } .stats { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-@media (max-width: 520px) { .grid { grid-template-columns: minmax(0, 1fr) } .bar, nav, main { padding-inline: 14px } .load li { grid-template-columns: 116px 1fr 20px; font-size: 14px } .plan .name, .duty .name { min-width: 104px; max-width: 104px; font-size: 13px; padding: 6px 8px } td.name { min-width: 180px } .tools > select { flex: 1 1 100% } }
+@media (max-width: 520px) { .grow { grid-template-columns: 150px minmax(0, 1fr) } .gname { font-size: 13px; padding: 6px } .member .gname { padding-left: 14px } .grid { grid-template-columns: minmax(0, 1fr) } .bar, nav, main { padding-inline: 14px } .load li { grid-template-columns: 116px 1fr 20px; font-size: 14px } .plan .name, .duty .name { min-width: 104px; max-width: 104px; font-size: 13px; padding: 6px 8px } td.name { min-width: 180px } .tools > select { flex: 1 1 100% } }

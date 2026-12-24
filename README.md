@@ -8,7 +8,7 @@ Web quản lý dự án và điều phối nhân lực cho công ty khoảng 20 
 
 - **Tổng quan:** dự án quá hạn và sắp đến hạn, số dự án mỗi kỹ thuật phụ trách, trùng lịch, ai đi đâu hôm nay.
 - **Dự án:** hợp đồng, thời hạn, người phụ trách, bàn giao, thông tin khách hàng.
-- **Điều phối:** lịch người theo ngày, phân công cả nhóm, cảnh báo trùng trước khi lưu.
+- **Điều phối:** lịch người theo ngày, phân công cả nhóm, cảnh báo trùng trước khi lưu. Ba góc nhìn trên cùng dữ liệu: theo người, theo dự án (thanh thời gian) và tải công việc theo tuần.
 - **Trực thứ 7:** xếp ca sáng/chiều theo nơi trực và tính công.
 - **Nhân sự:** danh sách người của hai khối.
 

@@ -1,0 +1,52 @@
+import * as L from '../logic';
+import { useStore } from '../store';
+import type { Assignment } from '../types';
+import { dm, wd } from '../ui';
+import type { ViewProps } from './Schedule';
+
+export function ByPerson({ start, weeks, open }: ViewProps) {
+  const { db } = useStore();
+  const now = L.today();
+  const days = L.range(start, L.addDays(start, weeks * 7 - 1));
+  const last = days[days.length - 1];
+  const dense = weeks > 4; // quá 4 tuần thì chỉ còn chỗ cho màu
+  const people = db.people.filter(p => p.dept === 'KT'
+    && (p.active || db.assignments.some(a => a.person === p.id && a.date >= start && a.date <= last)));
+  const bad = new Set(L.conflicts(db).map(c => c.person + c.date));
+  const cells = new Map<string, Assignment[]>();
+  db.assignments.forEach(a => {
+    if (a.date < start || a.date > last) return;
+    cells.set(a.person + a.date, [...(cells.get(a.person + a.date) ?? []), a]);
+  });
+  const company = (id: string) => db.projects.find(p => p.id === id)?.company ?? '';
+  const brief = (id: string) => company(id).replace(/^(Nhà máy|Công ty TNHH|Công ty CP|Công ty|Toà nhà|Bệnh viện|Khách sạn|Trung tâm)\s+/i, '');
+  return (
+    <div className="scroll">
+      <table className={dense ? 'plan dense' : 'plan'}>
+        <thead><tr><th className="name">Kỹ thuật</th>
+          {dense
+            ? days.filter(d => L.weekday(d) === 1).map(d => <th key={d} colSpan={7}>{dm(d)}</th>)
+            : days.map(d => <th key={d} className={(d === now ? 'now ' : '') + (L.weekday(d) === 0 ? 'sun' : '')}>{wd(d)}<small>{dm(d)}</small></th>)}
+        </tr></thead>
+        <tbody>{people.map(p => (
+          <tr key={p.id}>
+            <th className="name" scope="row">{p.name}</th>
+            {days.map(d => {
+              const items = cells.get(p.id + d) ?? [];
+              const isBad = bad.has(p.id + d);
+              const said = items.map(a => `${L.KINDS[a.kind].label} ${company(a.project)}`).join(', ') || 'trống';
+              return (
+                <td key={d} className={(L.weekday(d) === 0 ? 'sun ' : '') + (isBad ? 'clash' : '')}>
+                  <button type="button" title={`${wd(d)} ${dm(d)}: ${said}`} aria-label={`${p.name} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`}
+                    onClick={() => open({ people: [p.id], from: d, to: d })}>
+                    {items.map(a => <span key={a.id} className={'chip k-' + a.kind}>{!dense && <><b>{L.KINDS[a.kind].short}</b>{brief(a.project)}</>}</span>)}
+                  </button>
+                </td>
+              );
+            })}
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}

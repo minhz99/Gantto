@@ -1,0 +1,92 @@
+import { Fragment, useState } from 'react';
+import * as L from '../logic';
+import { useStore } from '../store';
+import type { Assignment, Project } from '../types';
+import { dm, dmy, wd } from '../ui';
+import { ProjectForm } from './Projects';
+import type { ViewProps } from './Schedule';
+
+export function ByProject({ start, weeks, open }: ViewProps) {
+  const { db } = useStore();
+  const [shown, setShown] = useState<string[]>([]);
+  const [edit, setEdit] = useState<Project | null>(null);
+  const now = L.today();
+  const n = weeks * 7;
+  const last = L.addDays(start, n - 1);
+  const pct = (days: number) => `${(days / n) * 100}%`;
+  const person = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
+  const bad = new Set(L.conflicts(db).map(c => c.person + c.date));
+  const inRange = db.assignments.filter(a => a.project && a.date >= start && a.date <= last);
+  const rows = db.projects
+    .filter(p => L.isOpen(p) || inRange.some(a => a.project === p.id))
+    .sort((a, b) => (a.deadline || '9').localeCompare(b.deadline || '9'));
+  const ticks = L.range(start, last).filter(d => weeks <= 2 || L.weekday(d) === 1);
+
+  // Gộp theo ngày: mỗi ngày một ô, ghi số người.
+  const blocks = (list: Assignment[], click: (date: string, items: Assignment[]) => void) =>
+    [...new Set(list.map(a => a.date))].map(date => {
+      const items = list.filter(a => a.date === date);
+      const people = new Set(items.map(a => a.person));
+      const clash = items.some(a => bad.has(a.person + date));
+      const said = `${wd(date)} ${dm(date)}: ${items.map(a => `${person(a.person)} (${L.KINDS[a.kind].label.toLowerCase()})`).join(', ')}${clash ? '. Trùng lịch' : ''}`;
+      return (
+        <button type="button" key={date} className={`block k-${items[0].kind}${clash ? ' clash' : ''}`} title={said} aria-label={said}
+          style={{ left: pct(L.diffDays(start, date)), width: pct(1) }} onClick={() => click(date, items)}>
+          {weeks <= 4 && people.size}
+        </button>
+      );
+    });
+  const nowLine = now >= start && now <= last && <i className="nowline" style={{ left: pct(L.diffDays(start, now) + 0.5) }} />;
+  const grid = { backgroundSize: `${pct(weeks <= 2 ? 1 : 7)} 100%` };
+
+  return (
+    <div className="scroll">
+      <div className="gantt" style={{ minWidth: weeks > 4 ? 1000 : weeks > 2 ? 860 : 720 }}>
+        <div className="grow ghead">
+          <div className="gname">Dự án</div>
+          <div className="gtrack">
+            {ticks.map(d => <span key={d} style={{ left: pct(L.diffDays(start, d)) }}>{weeks <= 2 ? `${wd(d)} ${d.slice(8)}` : dm(d)}</span>)}
+          </div>
+        </div>
+        {rows.map(p => {
+          const work = inRange.filter(a => a.project === p.id);
+          const isShown = shown.includes(p.id);
+          const from = p.signed && p.signed > start ? p.signed : start;
+          const to = p.deadline && p.deadline < last ? p.deadline : last;
+          const bar = p.signed && p.deadline && from <= to;
+          const state = L.deadlineState(p, now);
+          const team = db.people.filter(x => work.some(a => a.person === x.id));
+          return (
+            <Fragment key={p.id}>
+              <div className="grow">
+                <div className="gname">
+                  <button type="button" className="expand" aria-expanded={isShown} aria-label={`Thành viên của ${p.company}`}
+                    onClick={() => setShown(isShown ? shown.filter(x => x !== p.id) : [...shown, p.id])}>{isShown ? '−' : '+'}</button>
+                  <div><button type="button" className="link" onClick={() => setEdit(p)}>{p.company}</button>
+                    <small className={state === 'qua' ? 'red' : ''}>{p.status === 'tamdung' && 'Tạm dừng. '}{p.deadline ? `${state === 'qua' ? 'Quá hạn' : 'Hạn'} ${dmy(p.deadline)}` : 'Chưa có thời hạn'}</small></div>
+                </div>
+                <div className="gtrack" style={grid}>
+                  {bar && <i className={'gbar' + (state === 'qua' ? ' late' : '')} style={{ left: pct(L.diffDays(start, from)), width: pct(L.diffDays(from, to) + 1) }} />}
+                  {nowLine}
+                  {blocks(work, date => open({ people: [], from: date, to: date, project: p.id }))}
+                  {p.deadline >= start && p.deadline <= last && <i className={'due' + (state === 'qua' ? ' late' : '')} title={`Thời hạn ${dmy(p.deadline)}`} style={{ left: pct(L.diffDays(start, p.deadline) + 1) }} />}
+                </div>
+              </div>
+              {isShown && team.map(x => (
+                <div className="grow member" key={x.id}>
+                  <div className="gname">{x.name}{x.id === p.tech && <small>Phụ trách</small>}</div>
+                  <div className="gtrack" style={grid}>
+                    {nowLine}
+                    {blocks(work.filter(a => a.person === x.id), date => open({ people: [x.id], from: date, to: date }))}
+                  </div>
+                </div>
+              ))}
+              {isShown && !team.length && <div className="grow member"><div className="gname">Chưa có ai trong khoảng này</div><div className="gtrack" style={grid} /></div>}
+            </Fragment>
+          );
+        })}
+      </div>
+      {edit && <ProjectForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}
+    </div>
+  );
+}
