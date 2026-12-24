@@ -69,6 +69,9 @@ export function makeSeed(now: string): Db {
   two.milestones = two.milestones.map(m => (m.product !== 's2' ? m : { ...m, plan: L.kindOf(m) === 'mem' ? D(75) : L.kindOf(m) === 'cung' ? D(90) : '' }));
   projects[4] = two;
 
+  Object.assign(projects[7], { waiting: 'khach', waitingSince: D(-12), data: L.DATA_ITEMS.map((name, i) => ({ name, state: i < 8 ? 'co' : i === 9 ? 'khong' : 'thieu' })) });
+  Object.assign(waiting, { waiting: 'coquan', waitingSince: D(-5) });
+
   const assignments: Assignment[] = [], duties: Duty[] = [];
   const m = L.monday(now);
   const put = (project: string, team: number[], kind: Kind, offsets: number[]) => offsets.forEach(o => team.forEach(t =>

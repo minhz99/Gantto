@@ -74,7 +74,7 @@ export function entries(list: Notice[]): Entry[] {
 export function dueFor(db: Db, person: string, now: string) {
   if (!person) return [];
   return db.projects
-    .filter(p => (p.tech === person || p.sales === person || p.helpers.includes(person)) && L.isOpen(p) && p.status !== 'tamdung')
-    .flatMap(p => L.steps(db, p, now).filter(s => s.key !== 'ky' && s.state !== 'done' && s.plan && L.diffDays(now, s.plan) <= AHEAD).map(step => ({ project: p, step })))
+    .filter(p => p.tech === person || p.sales === person || p.helpers.includes(person))
+    .flatMap(p => L.dueSteps(db, p, now, AHEAD).map(step => ({ project: p, step })))
     .sort((a, b) => a.step.plan.localeCompare(b.step.plan));
 }

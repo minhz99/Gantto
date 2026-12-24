@@ -10,6 +10,8 @@ export type Shift = 'S' | 'C';
 
 export interface Person { id: string; name: string; short: string; dept: Dept; active: boolean }
 
+/** Một mục số liệu xin khách hàng. `khong` là không áp dụng cho dự án này. */
+export interface DataItem { name: string; state: 'thieu' | 'co' | 'khong' }
 /** Có `from` là một khoảng thời gian từ `from` đến `plan`, không có là một ngày.
     `product` là mốc riêng của một sản phẩm bàn giao, không có là mốc chung của dự án.
     `key` của mốc chuẩn là loại mốc trong STANDARD (logic.ts), mốc của sản phẩm thêm "@" và id sản phẩm cho khỏi trùng. */
@@ -31,6 +33,10 @@ export interface Project {
   auditYear: string; auditBy: string; firstAudit: boolean;
   /** Số quyển báo cáo cần in. */
   copies: number;
+  /** Dự án đang phải chờ ai, từ ngày nào. */
+  waiting: '' | 'khach' | 'coquan'; waitingSince: string;
+  /** Rỗng là chưa lập danh sách. */
+  data: DataItem[];
   note: string;
   /** Không còn hiện trên giao diện, giữ lại để không mất dữ liệu đã nhập. Cả `code` ở trên cũng vậy. */
   toe: number; proposed: string; applied: string;

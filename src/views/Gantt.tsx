@@ -172,7 +172,9 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
     const dues = steps.filter(s => L.kindOf(s) === 'han' && s.plan).sort((a, b) => a.plan.localeCompare(b.plan));
     // Thu gọn: chỉ mốc chung, việc kế tiếp và hạn gần nhất chưa xong, để hợp đồng nhiều báo cáo vẫn đọc được.
     const due = dues.find(s => s.state !== 'done') ?? dues.at(-1);
-    const main = steps.filter(s => !s.product || (!expanded && s.key === r.next?.key));
+    // Mỗi sản phẩm thêm mốc gấp nhất của nó, để hạn sắp tới không bị mốc trễ khác che.
+    const urgent = new Set(r.products.map(x => L.dueSteps(db, r, now, 14).find(s => s.product === x.id && L.kindOf(s) !== 'han')?.key));
+    const main = steps.filter(s => !s.product || (!expanded && (s.key === r.next?.key || urgent.has(s.key))));
     const ready = r.products.filter(x => L.productDone(r, x.id)).length;
     return (
       <Fragment key={r.id}>
@@ -182,7 +184,7 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
               onClick={() => setShownProducts(expanded ? shownProducts.filter(x => x !== r.id) : [...shownProducts, r.id])}>{expanded ? '−' : '+'}</button>}
             <div>
               {open ? <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button> : <b>{r.company}</b>}
-              <div className="gmeta"><span className={'tag s-' + r.stage}>{L.STAGE[r.stage]}</span>{group !== 'tech' && <span>{name(r.tech)}</span>}{many && <span className="done-pill">{ready}/{r.products.length} sản phẩm</span>}</div>
+              <div className="gmeta"><span className={'tag s-' + r.stage}>{L.STAGE[r.stage]}</span>{group !== 'tech' && <span>{name(r.tech)}</span>}{L.waited(r, now) !== null && r.waiting && <span className="tag wait">{L.WAITING[r.waiting]} {L.waited(r, now)} ngày</span>}{many && <span className="done-pill">{ready}/{r.products.length} sản phẩm</span>}</div>
               {!closed && !paused && r.next && <div className={'pg-next' + (r.next.state === 'late' ? ' red' : '')}>{r.next.name}{r.next.plan ? `: ${leftText(r.next.plan, now).toLowerCase()}` : ': chưa đặt ngày'}</div>}
             </div>
           </div>

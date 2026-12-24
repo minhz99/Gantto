@@ -173,6 +173,13 @@ test('nhiều sản phẩm: người hỗ trợ xem được nhưng không sửa
   }
 });
 
+test('đang chờ ai và danh sách số liệu: chỉ nhận giá trị đúng', async () => {
+  const p = seed.projects[0], ok = { waiting: 'khach', waitingSince: '2026-12-01', data: [{ name: 'Sản lượng', state: 'thieu' }] };
+  await save('admin', edit(p.id, ok));
+  assert.deepEqual((await pull('admin')).rows.projects.find((x: { id: string }) => x.id === p.id).data, ok.data);
+  for (const bad of [{ waiting: 'ai đó' }, { waitingSince: 'mai' }, { data: {} }, { data: [{ name: 'x', state: 'khác' }] }, { data: [{ state: 'co' }] }]) assert.equal(await code(as('admin', `update public.projects set "${Object.keys(bad)[0]}" = $1 where id = $2`, [typeof Object.values(bad)[0] === 'string' ? Object.values(bad)[0] : JSON.stringify(Object.values(bad)[0]), p.id])), '23514', JSON.stringify(bad));
+});
+
 test('thông báo chỉ tới người phụ trách và người hỗ trợ, chỉ về dự án của họ', async () => {
   const p = seed.projects.find(x => ![x.tech, x.sales, ...x.helpers].includes(me))!, other = seed.projects.find(x => x.id !== p.id && x.tech !== me && x.sales !== me && !x.helpers.includes(me))!;
   const notices = async (who: Who) => (await as(who, 'select public.notices() as r'))[0].r as { seen: number; list: { seq: number; who: string; project: string; added: boolean; before: object | null; after: { deadline: string } | null }[] };

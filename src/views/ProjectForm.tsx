@@ -6,6 +6,8 @@ import type { Milestone, Product, Project, Status } from '../types';
 import { Field, Modal } from '../ui';
 import { GroupsForm } from './GroupsForm';
 import { PeoplePicker } from './PeoplePicker';
+import { DataList } from './DataList';
+import { SpanCalc } from './SpanCalc';
 import { cleanStep, openStep, StepDates } from './StepForm';
 
 const STATUSES = Object.entries(L.STATUS) as [Status, string][];
@@ -24,7 +26,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   const many = p.products.length > 0;
   const text = (k: 'company' | 'industry' | 'address' | 'contact' | 'phone' | 'auditBy') =>
     <input value={p[k].replace(/\n+/g, ', ')} required={k === 'company'} type={k === 'phone' ? 'tel' : 'text'} onChange={e => set(k, e.target.value)} />;
-  const date = (k: 'signed' | 'deadline') =>
+  const date = (k: 'signed' | 'deadline' | 'waitingSince') =>
     <input type="date" value={p[k]} onChange={e => set(k, e.target.value)} />;
   const who = (k: 'tech' | 'sales', dept: 'KT' | 'KD') => (
     <select disabled={!access.edit} value={p[k]} onChange={e => set(k, e.target.value)}>
@@ -111,11 +113,19 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
                     <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>
                   </div>
                   <details open={p.products.length <= 3 || !x.name}><summary>Các mốc</summary>{steps(x.id)}</details>
+                  {can && x.deadline && <div><button type="button" onClick={() => setP(L.repeatProduct(p, x.id, newId('s')))}>Thêm bản năm sau</button></div>}
                 </section>
               ))}
               <datalist id="san-pham">{L.TYPES.filter(t => t !== 'Khác').map(t => <option key={t} value={t} />)}</datalist>
               {can && <div><button type="button" onClick={() => setP(old => { const next = L.addProduct(old, () => newId('s')); return { ...next, milestones: next.milestones.map(openStep) }; })}>Thêm sản phẩm</button></div>}
             </div>
+            {can && <SpanCalc project={p} onChange={setP} />}
+            <Field label="Đang chờ"><select value={p.waiting} onChange={e => { const waiting = e.target.value as Project['waiting']; setP({ ...p, waiting, waitingSince: waiting ? p.waitingSince || L.today() : '' }); }}>
+              <option value="">Không chờ ai</option>{Object.entries(L.WAITING).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select></Field>
+            {p.waiting ? <Field label="Chờ từ ngày">{date('waitingSince')}</Field> : <span className="gap" />}
+            <h3 className="wide">Số liệu cần xin{p.data.length > 0 && ` (có ${p.data.filter(x => x.state === 'co').length}/${p.data.filter(x => x.state !== 'khong').length})`}</h3>
+            <div className="wide product-list"><DataList value={p.data} can={can} onChange={v => set('data', v)} /></div>
             {CLOUD && <>
               <h3 className="wide">Ai được xem</h3>
               <Field label="Quyền xem" wide><select disabled={!access.edit} value={p.shared ? 'all' : 'some'} onChange={e => set('shared', e.target.value === 'all')}>

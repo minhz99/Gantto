@@ -46,6 +46,7 @@ export const blankProject = (): Project => ({
   id: '', code: '', company: '', type: TYPES[0], status: 'auto', tech: '', sales: '', helpers: [], signed: '', deadline: '',
   milestones: defaultMilestones(), products: [], industry: '', address: '', contact: '', phone: '', auditYear: '', auditBy: '', firstAudit: false,
   copies: 0, note: '', toe: 0, proposed: '', applied: '', shared: false, viewers: [],
+  waiting: '', waitingSince: '', data: [],
 });
 /** Khoảng thời gian thiếu ngày cuối, hoặc ngày cuối sớm hơn ngày đầu. */
 export const badRange = (m: Milestone) => !!m.from && m.from > m.plan;
@@ -65,6 +66,19 @@ export const KINDS: Record<Kind, { label: string; short: string; away?: boolean;
 const toUTC = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
 export const addDays = (d: string, n: number) => new Date(toUTC(d) + n * 864e5).toISOString().slice(0, 10);
 export const diffDays = (a: string, b: string) => Math.round((toUTC(b) - toUTC(a)) / 864e5);
+/** Cộng một thời hạn ghi trong hợp đồng, tính từ ngày hôm sau. Ngày làm việc bỏ thứ 7 và Chủ nhật, chưa trừ ngày lễ. */
+export type Unit = 'ngay' | 'lamviec' | 'thang';
+export const UNITS: Record<Unit, string> = { ngay: 'ngày', lamviec: 'ngày làm việc', thang: 'tháng' };
+export function addSpan(from: string, n: number, unit: Unit): string {
+  if (unit === 'ngay') return addDays(from, n);
+  if (unit === 'thang') { // 31/01 cộng 1 tháng là ngày cuối tháng 2
+    const [y, m, d] = from.split('-').map(Number), last = new Date(Date.UTC(y, m - 1 + n + 1, 0));
+    return new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth(), Math.min(d, last.getUTCDate()))).toISOString().slice(0, 10);
+  }
+  let day = from;
+  for (let left = n; left > 0;) { day = addDays(day, 1); if (weekday(day) % 6) left--; }
+  return day;
+}
 export const weekday = (d: string) => new Date(toUTC(d)).getUTCDay(); // 0 = Chủ nhật
 export const monday = (d: string) => addDays(d, -((weekday(d) + 6) % 7));
 export const today = (n = new Date()) =>
@@ -130,6 +144,25 @@ export function addProduct(p: Project, id: () => string): Project {
   const steps = STANDARD.filter(s => s.each && (used.size ? used.has(s.kind) : true)).map(s => newStep(s, next));
   return { ...p, deadline: '', copies: 0, products: [...products, { id: next, name: '', deadline: '', copies: 0 }], milestones: [...milestones, ...steps] };
 }
+/** Sản phẩm phải làm lại hằng năm: thêm bản của năm sau, ngay sau bản này, chưa xong mốc nào. */
+export function repeatProduct(p: Project, id: string, next: string): Project {
+  const i = p.products.findIndex(x => x.id === id), old = p.products[i];
+  if (!old) return p;
+  const year = (d: string) => d && addSpan(d, 12, 'thang');
+  const name = /20\d\d(?!.*20\d\d)/.test(old.name) ? old.name.replace(/20\d\d(?!.*20\d\d)/, y => String(Number(y) + 1)) : `${old.name} ${(year(old.deadline) || '').slice(0, 4)}`.trim();
+  const steps = p.milestones.filter(m => m.product === id).map(m => ({ ...m, key: m.key.includes('@') ? `${kindOf(m)}@${next}` : `${m.key}@${next}`, product: next, ...(m.from ? { from: year(m.from) } : {}), plan: year(m.plan), done: '' }));
+  return { ...p, products: [...p.products.slice(0, i + 1), { ...old, id: next, name, deadline: year(old.deadline) }, ...p.products.slice(i + 1)], milestones: [...p.milestones, ...steps] };
+}
+
+export const WAITING = { khach: 'Chờ khách hàng', coquan: 'Chờ cơ quan quản lý' };
+/** Số ngày đã chờ, null là không chờ ai. Thiếu ngày bắt đầu thì tính là 0. */
+export const waited = (p: Project, now: string) => (p.waiting && isOpen(p) ? Math.max(0, p.waitingSince ? diffDays(p.waitingSince, now) : 0) : null);
+
+/** Số liệu thường phải xin khi kiểm toán năng lượng và kiểm kê khí nhà kính. */
+export const DATA_ITEMS = ['Thông tin chung', 'Sản lượng', 'Điện lưới', 'Điện mặt trời', 'Nhiên liệu', 'Nước', 'Thiết bị', 'Môi chất lạnh, chữa cháy', 'Nước thải',
+  'Cây xanh', 'Đo đếm, giải pháp kỳ trước', 'Biện pháp giảm nhẹ', 'Hồ sơ minh chứng', 'Hồ sơ nền'];
+export const missingData = (p: Project) => p.data.filter(x => x.state === 'thieu').length;
+
 /** Bỏ một sản phẩm. Chỉ còn một thì trở lại dự án một sản phẩm. */
 export function removeProduct(p: Project, id: string): Project {
   const products = p.products.filter(x => x.id !== id), milestones = p.milestones.filter(m => m.product !== id);
@@ -173,6 +206,9 @@ export function steps(db: Db, p: Project, now: string): Step[] {
     ...(p.products.length && !p.deadline ? [] : [step('han', 'Thời hạn hợp đồng', p.deadline, isWorking(p) ? '' : p.deadline)]),
   ];
 }
+/** Mọi mốc và hạn đã trễ hoặc đến trong `days` ngày, không để một mốc trễ che mất hạn khác. Dự án tạm dừng hoặc đã xong thì không có. */
+export const dueSteps = (db: Db, p: Project, now: string, days: number) => (!isOpen(p) || p.status === 'tamdung' ? []
+  : steps(db, p, now).filter(s => s.key !== 'ky' && s.state !== 'done' && s.plan && diffDays(now, s.plan) <= days).sort((a, b) => a.plan.localeCompare(b.plan)));
 /** Mốc cần làm kế tiếp: chưa xong và có ngày dự kiến sớm nhất. */
 export function nextStep(list: Step[]): Step | undefined {
   const left = list.filter(s => s.state !== 'done');
@@ -286,6 +322,8 @@ export function validate(input: unknown): string {
     && p.milestones.every(m => m && str(m.key) && str(m.name) && optDay(m.plan) && optDay(m.done) && optDay(m.from) && !badRange(m))
     && Array.isArray(p.products) && new Set(p.products.map(x => x?.id)).size === p.products.length
     && p.products.every(x => x && str(x.id) && x.id && str(x.name) && optDay(x.deadline) && Number.isInteger(x.copies) && x.copies >= 0)
+    && ['', 'khach', 'coquan'].includes(p.waiting) && optDay(p.waitingSince)
+    && Array.isArray(p.data) && p.data.every(x => x && str(x.name) && ['thieu', 'co', 'khong'].includes(x.state))
     && p.milestones.every(m => m.product === undefined || p.products.some(x => x.id === m.product))
     && [p.tech, p.sales].every(x => !x || people.has(x)))) return 'Danh sách dự án không hợp lệ.';
   if (!db.assignments.every(a => a && str(a.id) && str(a.project) && day(a.date) && Object.hasOwn(KINDS, a.kind)

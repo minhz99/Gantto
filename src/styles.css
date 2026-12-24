@@ -131,7 +131,19 @@ section.panel, .panel { background: var(--card); border: 1px solid var(--line); 
 .list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line) }
 .list li:last-child { border-bottom: 0; padding-bottom: 2px }
 .list b { font-weight: 600 }
+.list li.soon { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; align-items: stretch; gap: 4px }
+.list:has(.soon) { max-height: 640px; overflow-y: auto; padding-right: 10px }
+.list .soon small { display: inline }
+.soon-step { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px }
 .tag { flex: none; font-size: 12.5px; font-weight: 600; background: var(--zone); border-radius: 5px; padding: 3px 8px; white-space: nowrap }
+.tag.wait { background: var(--amberbg); color: var(--ink) }
+.calc { display: grid; grid-template-columns: minmax(0, 2fr) 90px minmax(0, 1.2fr) minmax(0, 1.3fr) auto; gap: 8px; align-items: end; margin-top: 8px }
+.data-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 18px }
+.data-list li { display: grid; grid-template-columns: minmax(0, 1fr) 136px 40px; gap: 6px; align-items: center }
+.data-list input, .data-list select { min-height: 38px; padding-inline: 8px; font-size: 14.5px }
+.data-list .danger { min-height: 38px; padding: 0 }
+.data-list .thieu { background: var(--amberbg) }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px }
 .tag.bad { background: var(--redbg); color: var(--red) }
 
 /* Toolbar, Tables & Scroll Containers */
@@ -369,7 +381,8 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .steps > li > .field:first-child { grid-column: 1/-1 }
   .steps .head, .steps .gap { display: none !important }
   .steps .field > span { position: static; clip-path: none; width: auto; height: auto }
-  .product-head { grid-template-columns: 1fr 1fr }
+  .product-head, .calc { grid-template-columns: 1fr 1fr }
+  .calc > .field:first-child { grid-column: 1/-1 }
   .product-head > .field:first-child { grid-column: 1/-1 }
   .bar, nav, main { padding-inline: 14px }
   .chart-axis, .load li { grid-template-columns: 112px 1fr 56px; gap: 8px }

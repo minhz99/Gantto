@@ -49,7 +49,7 @@ async function self(): Promise<User | null> {
 }
 
 /** Hỏi một cột của file SQL mới nhất, để báo sớm nếu còn thiếu. */
-const installed = () => run(db.from('projects').select('products').limit(1));
+const installed = () => run(db.from('projects').select('waiting').limit(1));
 
 export const cloud: Backend = {
   async me() {
