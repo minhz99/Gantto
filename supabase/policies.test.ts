@@ -255,3 +255,24 @@ test('mỗi lần lưu báo một lần, chỉ người đang hoạt động ngh
   await save('admin', edit(seed.projects[0].id, { note: 'n' }));
   assert.deepEqual(await as('nhanvien', 'select event, topic, private from realtime.messages'), [{ event: 'db', topic: 'qlda', private: true }]);
 });
+
+test('mọi bảng và hàm mở ra API đều có khoá', async () => {
+  const names = async (sql: string) => (await pg.query<{ n: string }>(sql)).rows.map(r => r.n);
+  assert.deepEqual(await names("select relname as n from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity"), [], 'bảng thiếu RLS');
+  assert.deepEqual(await names("select relname as n from pg_class where relnamespace = 'public'::regnamespace and relkind in ('v', 'm')"), [], 'view bỏ qua RLS');
+  for (const p of ['select', 'insert', 'update', 'delete', 'truncate']) assert.deepEqual(await names(`select relname as n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and has_table_privilege('anon', oid, '${p}')`), [], `anon ${p}`);
+  assert.deepEqual(await names("select relname as n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and has_table_privilege('authenticated', oid, 'truncate')"), [], 'truncate không qua RLS');
+  assert.deepEqual(await names("select proname as n from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege('anon', oid, 'execute')"), [], 'anon gọi được hàm');
+  assert.deepEqual(await names("select proname as n from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace) and (proconfig is null or not proconfig @> array['search_path=\"\"'])"), [], 'hàm chưa khoá search_path');
+  assert.isFalse((await pg.query<{ b: boolean }>("select has_schema_privilege('anon', 'private', 'usage') as b")).rows[0].b);
+});
+
+test('không tự nâng quyền, không đọc tài khoản người khác, không tạo tài khoản qua bảng', async () => {
+  for (const who of ['nhanvien', 'dieuphoi', 'xem'] as const) {
+    const mine = uuid(ids[who]);
+    assert.lengthOf(await as(who, "update public.accounts set role = 'admin', person = 'kt2', active = true where id = $1 returning id", [mine]), 0, who);
+    assert.deepEqual((await as(who, 'select id from public.accounts')).map(r => r.id), [mine], who);
+    assert.equal(await code(as(who, "insert into public.accounts (id, username, name, role) values ($1, 'x', 'x', 'admin')", [uuid(ids.la)])), '42501', who);
+    assert.notEqual(await code(as(who, "insert into realtime.messages (extension, event, topic, private) values ('broadcast', 'db', 'qlda', true)")), '', 'không giả được thông báo');
+  }
+});

@@ -98,7 +98,7 @@ export function createApp({ db, dist, trustProxy = false }: Options) {
     return s;
   };
   const password = (v: unknown) => {
-    if (typeof v !== 'string' || v.length < 8 || v.length > 200) throw new HttpError(422, 'Mật khẩu cần ít nhất 8 ký tự.');
+    if (typeof v !== 'string' || v.length < 10 || v.length > 200) throw new HttpError(422, 'Mật khẩu cần ít nhất 10 ký tự.');
     return v;
   };
   const role = (v: unknown): Role => {
@@ -233,7 +233,7 @@ export function createApp({ db, dist, trustProxy = false }: Options) {
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
     try {
       const url = new URL(req.url ?? '/', 'http://x');
       if (url.pathname.startsWith('/api/')) return await api(req, res, url);

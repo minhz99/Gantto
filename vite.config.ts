@@ -12,7 +12,14 @@ function cloud(mode: string) {
 }
 
 // base tương đối để bản dựng chạy được ở bất kỳ đường dẫn nào.
+/** Trang web chung nằm ở nơi chứa web tĩnh, nên tự mang theo luật chỉ được nối tới đúng một Supabase. Bản .exe đặt luật này trong tauri.conf.json. */
+const guard = (url: string) => ({
+  name: 'csp',
+  transformIndexHtml: () => [{ tag: 'meta', injectTo: 'head-prepend' as const, attrs: { 'http-equiv': 'Content-Security-Policy',
+    content: `default-src 'self'; img-src 'self' data:; connect-src 'self' ${url} ${url.replace(/^http/, 'ws')}; object-src 'none'; base-uri 'none'; form-action 'none'` } }],
+});
+
 export default defineConfig(({ mode }) => {
   const c = cloud(mode);
-  return { base: './', plugins: [react()], define: { __CLOUD__: JSON.stringify(c) }, build: c ? { outDir: `dist-${mode}` } : {} };
+  return { base: './', plugins: [react(), ...(c?.target === 'web' && c.url ? [guard(c.url)] : [])], define: { __CLOUD__: JSON.stringify(c) }, build: { assetsInlineLimit: 0, ...(c ? { outDir: `dist-${mode}` } : {}) } };
 });

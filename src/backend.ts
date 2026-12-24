@@ -33,6 +33,8 @@ export interface Backend {
   createUser(u: Account): Promise<string>;
   updateUser(u: Account): Promise<void>;
   resetPassword(id: string): Promise<string>;
+  /** Người lạ có tự đăng ký được không. */
+  openSignup(): Promise<boolean>;
 }
 
 /** status 0 nghĩa là không tới được nơi lưu. */

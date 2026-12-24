@@ -136,4 +136,8 @@ export const cloud: Backend = {
   createUser: u => manage({ username: u.username, name: u.name, role: u.role, person: u.person }),
   async updateUser(u) { await run(db.from('accounts').update({ name: u.name.trim(), role: u.role, person: u.person, active: u.active }).eq('id', u.id)); },
   resetPassword: id => manage({ reset: id }),
+  async openSignup() {
+    const r = await fetch(`${CLOUD?.url}/auth/v1/settings`, { headers: { apikey: CLOUD?.key ?? '' } });
+    return r.ok && (await r.json() as { disable_signup?: boolean }).disable_signup === false;
+  },
 };

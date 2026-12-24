@@ -12,6 +12,7 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
 }
 
 export const http: Backend = {
+  openSignup: async () => false,
   me: () => api('GET', '/api/me'),
   load: () => api('GET', '/api/db'),
   save: changes => api('POST', '/api/changes', { changes }),
