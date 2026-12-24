@@ -4,7 +4,7 @@ import { same, type Change, type Item } from './changes';
 export type Role = 'admin' | 'dieuphoi' | 'nhanvien';
 export const ROLES: Record<Role, { name: string; hint: string }> = {
   admin: { name: 'Quản trị', hint: 'Sửa mọi thứ, tạo tài khoản, khôi phục dữ liệu.' },
-  dieuphoi: { name: 'Điều phối', hint: 'Sửa dự án, lịch, trực thứ 7 và nhân sự.' },
+  dieuphoi: { name: 'Điều phối', hint: 'Sửa dự án, lịch, chấm công và nhân sự.' },
   nhanvien: { name: 'Nhân viên', hint: 'Xem mọi thứ. Chỉ ghi ngày các mốc ở dự án mình phụ trách.' },
 };
 export interface User { id: string; username: string; name: string; role: Role; person: string; mustChange: boolean }

@@ -1,16 +1,15 @@
-import { useState } from 'react';
 import * as L from '../logic';
-import { newId, update, useStore } from '../store';
+import { newId, update, useAccess, useStore } from '../store';
 import type { Duty, Place, Shift } from '../types';
-import { dm, Stepper } from '../ui';
+import { dm } from '../ui';
 
-const PLACES = Object.entries(L.PLACES) as [Place, string][];
+const PLACES = (['CT', 'VP1', 'VP2'] as Place[]).map(p => [p, L.PLACES[p]] as const);
 const SHIFTS: [Shift, string][] = [['S', 'Sáng'], ['C', 'Chiều']];
 const num = (n: number) => String(n).replace('.', ',');
 
-export function Saturday() {
+export function Saturday({ month }: { month: string }) {
   const { db } = useStore();
-  const [month, setMonth] = useState(L.today().slice(0, 7));
+  const { edit } = useAccess();
   const dates = L.saturdays(month);
   const bad = new Set(L.conflicts(db).map(c => c.person + c.date));
   const person = (id: string) => db.people.find(p => p.id === id);
@@ -20,11 +19,7 @@ export function Saturday() {
   const remove = (id: string) => update(d => ({ ...d, duties: d.duties.filter(x => x.id !== id) }));
   return (
     <>
-      <div className="tools">
-        <Stepper label={`Tháng ${Number(month.slice(5))}/${month.slice(0, 4)}`} now="Tháng này"
-          onPrev={() => setMonth(L.addMonths(month, -1))} onNext={() => setMonth(L.addMonths(month, 1))} onNow={() => setMonth(L.today().slice(0, 7))} />
-      </div>
-      <p className="hint">Chọn tên để thêm người trực, bấm vào tên để bỏ. Tên màu đỏ là đang vướng lịch khác.</p>
+      {edit && <p className="hint">Chọn tên để thêm người trực, bấm vào tên để bỏ. Tên màu đỏ là đang vướng lịch khác.</p>}
       <div className="scroll" tabIndex={0} role="region" aria-label="Bảng phân công trực thứ 7">
         <table className="duty">
           <thead><tr><th className="name">Nơi trực</th>{dates.map(d => <th key={d}>Thứ 7, {dm(d)}</th>)}</tr></thead>
@@ -37,13 +32,13 @@ export function Saturday() {
                   <td key={date}>
                     {here.map(d => (
                       <button type="button" key={d.id} className={bad.has(d.person + date) ? 'pill bad' : 'pill'}
-                        aria-label={`Bỏ ${person(d.person)?.name} khỏi ca này`} onClick={() => remove(d.id)}>{person(d.person)?.short} ×</button>
+                        aria-label={`Bỏ ${person(d.person)?.name} khỏi ca này`} disabled={!edit} onClick={() => remove(d.id)}>{person(d.person)?.short}{edit && ' ×'}</button>
                     ))}
-                    <select aria-label={`Thêm người, ${label}, ${shiftLabel}, ${dm(date)}`} value=""
+                    {edit && <select aria-label={`Thêm người, ${label}, ${shiftLabel}, ${dm(date)}`} value=""
                       onChange={e => add({ date, place, shift, person: e.target.value })}>
                       <option value="">Thêm</option>
                       {staff.filter(p => !here.some(d => d.person === p.id)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                    </select>
+                    </select>}
                   </td>
                 );
               })}

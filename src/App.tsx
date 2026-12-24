@@ -2,19 +2,19 @@ import { useEffect, useState } from 'react';
 import { dismiss, logout, REMOTE, undo, useAccess, useStore } from './store';
 import { Modal } from './ui';
 import { Accounts } from './views/Accounts';
+import { Attendance } from './views/Attendance';
 import { Backup } from './views/Backup';
 import { PasswordForm } from './views/Gate';
 import { Overview } from './views/Overview';
 import { People } from './views/People';
 import { Projects } from './views/Projects';
-import { Saturday } from './views/Saturday';
 import { Schedule } from './views/Schedule';
 
 const TABS = [
   ['tong-quan', 'Tổng quan', Overview],
   ['du-an', 'Dự án', Projects],
   ['dieu-phoi', 'Điều phối', Schedule],
-  ['truc-thu-7', 'Trực thứ 7', Saturday],
+  ['cham-cong', 'Chấm công', Attendance],
   ['nhan-su', 'Nhân sự', People],
   ['tai-khoan', 'Tài khoản', Accounts],
 ] as const;

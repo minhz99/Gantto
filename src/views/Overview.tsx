@@ -6,8 +6,8 @@ import { dm, leftText, wd } from '../ui';
 
 const REASON = {
   work: 'Có hai việc không làm cùng ngày được',
-  duty: 'Trực thứ 7 vướng lịch khác',
-  shift: 'Trực hai nơi trong cùng một ca',
+  duty: 'Chấm công hoặc trực thứ 7 không khớp lịch',
+  shift: 'Ghi hai nơi trong cùng một buổi',
 };
 
 const STAGE_ORDER: Stage[] = ['sap', 'lam', 'viet', 'tamdung', 'xong'];
@@ -252,7 +252,7 @@ export function Overview() {
                 <span className="tag bad">{wd(c.date)} {dm(c.date)}</span>
               </li>
             ))}</ul> : <p className="empty-note">Không có ai bị trùng lịch.</p>}
-            {clashes.length > 8 && <p className="hint">Còn {clashes.length - 8} lượt khác, xem ở phần Điều phối và Trực thứ 7.</p>}
+            {clashes.length > 8 && <p className="hint">Còn {clashes.length - 8} lượt khác, xem ở phần Điều phối và Chấm công.</p>}
           </section>
 
           <section className="panel">

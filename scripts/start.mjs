@@ -173,11 +173,15 @@ async function ensureBuild() {
   say('[3/4] Kiểm tra và build: đang chạy...');
   fs.rmSync(STAMP, { force: true });
   const vite = 'vite/bin/vite.js';
-  const [test, ...builds] = await Promise.all([
-    tool('vitest/vitest.mjs', 'run'), tool('typescript/bin/tsc', '--noEmit'),
-    tool(vite, 'build'), tool(vite, 'build', '--ssr', 'server/index.ts', '--outDir', 'dist-server'),
+  // Vite không cho hai lần build chạy cùng lúc trong một dự án, nên hai lần này phải nối tiếp.
+  const bundle = async () => {
+    const web = await tool(vite, 'build');
+    return web.ok ? tool(vite, 'build', '--ssr', 'server/index.ts', '--outDir', 'dist-server') : web;
+  };
+  const [test, types, bundled] = await Promise.all([
+    tool('vitest/vitest.mjs', 'run'), tool('typescript/bin/tsc', '--noEmit'), bundle(),
   ]);
-  const build = builds.find((b) => !b.ok) ?? { ok: true, out: '' };
+  const build = types.ok ? bundled : types;
   if (!build.ok) throw new StartError(`Mã nguồn có lỗi, không build được.\n${tail(build.out)}`);
   // Quy tắc tính toán và chuyển đổi dữ liệu sai thì có thể làm hỏng dữ liệu đã lưu, nên không mở.
   if (!test.ok) throw new StartError(`Kiểm thử không đạt nên chưa mở phần mềm.\n${tail(test.out)}`);

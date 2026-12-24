@@ -13,7 +13,7 @@ export const defaultMilestones = (): Milestone[] => [
   { key: 'mem', name: 'Gửi bản mềm', plan: '', done: '' },
   { key: 'cung', name: 'Xuất bản cứng', plan: '', done: '' },
 ];
-export const PLACES: Record<Place, string> = { CT: 'Công tác', VP1: 'Văn phòng 1', VP2: 'Văn phòng 2' };
+export const PLACES: Record<Place, string> = { CT: 'Công tác', VP1: 'Văn phòng 1', VP2: 'Văn phòng 2', VP: 'Văn phòng', NP: 'Nghỉ phép' };
 // Giữ thứ tự mã 1.1 đến 7.7 của sheet "Lịch CT".
 export const KINDS: Record<Kind, { label: string; short: string; away?: boolean; project?: boolean }> = {
   khaosat: { label: 'Khảo sát', short: 'KS', away: true, project: true },
@@ -44,6 +44,16 @@ export const monthDays = (m: string) => {
 };
 export const addMonths = (m: string, n: number) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)).toISOString().slice(0, 7);
 export const saturdays = (m: string) => monthDays(m).filter(d => weekday(d) === 6);
+
+// Map.groupBy chưa có ở các trình duyệt cũ.
+export function groupBy<T>(list: T[], key: (x: T) => string): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const x of list) {
+    const k = key(x), group = out.get(k);
+    if (group) group.push(x); else out.set(k, [x]);
+  }
+  return out;
+}
 
 // Khảo sát có thể chỉ nằm trên lịch, nên không bắt buộc phải nhập ngày xong mới tính là hoàn thành.
 const allDone = (p: Project) => p.milestones.every(m => m.done || m.key === 'khaosat');
@@ -102,6 +112,12 @@ export const clash = (a: Assignment, b: Assignment) => {
 // Trực văn phòng thì không thể đang đi công tác; trực "Công tác" thì chỉ vướng ngày nghỉ hoặc đi học.
 export const dutyClash = (duty: Duty, a: Assignment) =>
   a.kind === 'nghi' || a.kind === 'dihoc' || (duty.place !== 'CT' && !!KINDS[a.kind].away);
+// Chấm công ngày khác: lịch chỉ ghi theo ngày, nên nửa ngày văn phòng nửa ngày công tác vẫn là khớp.
+const markClash = (marks: Duty[], a: Assignment) => {
+  if (a.kind === 'nghi') return marks.some(d => d.place !== 'NP');
+  if (!KINDS[a.kind].away) return false;
+  return a.kind === 'dihoc' ? marks.every(d => d.place === 'NP') : !marks.some(d => d.place === 'CT');
+};
 
 export function conflicts(db: Db): Conflict[] {
   interface Slot { person: string; date: string; work: Assignment[]; duty: Duty[] }
@@ -117,7 +133,7 @@ export function conflicts(db: Db): Conflict[] {
   const out: Conflict[] = [];
   for (const s of by.values()) {
     const work = s.work.some((a, i) => s.work.slice(i + 1).some(b => clash(a, b)));
-    const duty = s.duty.some(d => s.work.some(a => dutyClash(d, a)));
+    const duty = s.duty.length > 0 && s.work.some(a => (weekday(s.date) === 6 ? s.duty.some(d => dutyClash(d, a)) : markClash(s.duty, a)));
     const shift = s.duty.some((d, i) => s.duty.slice(i + 1).some(e => e.shift === d.shift));
     if (work || duty || shift) out.push({ person: s.person, date: s.date, reason: work ? 'work' : duty ? 'duty' : 'shift' });
   }
@@ -140,7 +156,7 @@ export function dutyScore(db: Db, month: string) {
   const need = saturdays(month).length / 2;
   return db.people.filter(p => p.active && p.dept === 'KT').map(p => {
     const score = db.duties
-      .filter(d => d.person === p.id && d.date.startsWith(month))
+      .filter(d => d.person === p.id && d.date.startsWith(month) && weekday(d.date) === 6)
       .reduce((s, d) => s + (d.place === 'CT' ? 1 : 0.5), 0);
     return { person: p.id, score, need, ok: score >= need };
   });
@@ -180,6 +196,6 @@ export function validate(input: unknown): string {
   if (!db.assignments.every(a => a && str(a.id) && str(a.project) && day(a.date) && Object.hasOwn(KINDS, a.kind)
     && people.has(a.person) && (!a.project || projects.has(a.project)))) return 'Lịch phân công không hợp lệ.';
   if (!db.duties.every(d => d && str(d.id) && day(d.date) && people.has(d.person)
-    && ['CT', 'VP1', 'VP2'].includes(d.place) && ['S', 'C'].includes(d.shift))) return 'Lịch trực thứ 7 không hợp lệ.';
+    && Object.hasOwn(PLACES, d.place) && ['S', 'C'].includes(d.shift))) return 'Bảng chấm công không hợp lệ.';
   return '';
 }

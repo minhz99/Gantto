@@ -2,15 +2,16 @@
 
 Web quản lý dự án và điều phối nhân lực cho công ty khoảng 20 người, thay cho hai file Excel quản lý dự án và lịch trực thứ 7.
 
-**Trạng thái: bản mẫu.** Dữ liệu là giả và chỉ lưu trong trình duyệt của từng người. Chưa có đăng nhập, phân quyền hay dữ liệu dùng chung.
+Có máy chủ, đăng nhập, phân quyền và dữ liệu dùng chung. Mặc định chỉ mở được trên chính máy đang chạy.
 
 ## Chức năng
 
 - **Tổng quan:** dự án quá hạn và sắp đến hạn, số dự án mỗi kỹ thuật phụ trách, trùng lịch, ai đi đâu hôm nay.
 - **Dự án:** hợp đồng, các mốc, người phụ trách, thông tin khách hàng. Xem theo biểu đồ Gantt (kéo mốc để đổi ngày dự kiến), mốc tiến độ, việc của từng người hoặc dạng bảng.
 - **Điều phối:** lịch người theo ngày, phân công cả nhóm, cảnh báo trùng trước khi lưu. Ba góc nhìn trên cùng dữ liệu: theo người, theo dự án (thanh thời gian) và tải công việc theo tuần.
-- **Trực thứ 7:** xếp ca sáng/chiều theo nơi trực và tính công.
+- **Chấm công:** bảng cả tháng cho mọi ngày trong tuần, ghi theo ngày hoặc nửa ngày, điền nhanh từ lịch điều phối. Bộ lọc Thứ 7 xếp ca trực theo nơi trực và tính công trực.
 - **Nhân sự:** danh sách người của hai khối.
+- **Tài khoản:** quản trị tạo tài khoản, cấp mật khẩu tạm, khoá tài khoản.
 
 ## Chạy trên Windows bằng nhấp đúp
 
@@ -18,7 +19,19 @@ Nhấp đúp `START.cmd`. File này tự chuẩn bị Node.js, thư viện và b
 
 - Máy chưa có Node.js phù hợp thì tải bản riêng vào `.start/node`, không cài vào Windows.
 - Nhật ký 5 lần chạy gần nhất nằm trong `.start/logs`. Xóa thư mục `.start` không ảnh hưởng dữ liệu.
-- Dữ liệu gắn với địa chỉ `localhost:5173`, nên khi cổng này bận, file báo lỗi chứ không tự đổi cổng.
+- Khi cổng 5173 bận, file báo lỗi chứ không tự đổi cổng, vì dữ liệu của bản cũ trong trình duyệt gắn với địa chỉ này.
+
+## Tài khoản và quyền
+
+Lần chạy đầu, mở phần mềm ngay trên máy chạy nó để tạo tài khoản quản trị, rồi chọn dữ liệu ban đầu. Nếu trình duyệt còn dữ liệu nhập ở bản trước, phần mềm hỏi có đưa vào không. Dữ liệu trong trình duyệt không bị xoá.
+
+- **Quản trị:** sửa mọi thứ, tạo tài khoản, khôi phục dữ liệu.
+- **Điều phối:** sửa dự án, lịch, chấm công và nhân sự.
+- **Nhân viên:** xem mọi thứ, chỉ ghi ngày các mốc ở dự án mình phụ trách.
+
+## Dữ liệu và sao lưu
+
+Mọi dữ liệu nằm trong `data/qlda.db`, không đưa lên Git. Mỗi ngày phần mềm tự sao một bản vào `data/backups`, giữ 14 bản. Để khôi phục: dừng phần mềm, xoá `qlda.db-wal` và `qlda.db-shm` nếu có, rồi chép bản sao đè lên `data/qlda.db`. Các bản này nằm cùng máy, nên cần chép thêm ra nơi khác.
 
 ## Chạy bằng lệnh
 
@@ -26,24 +39,28 @@ Cần Node.js 22 trở lên.
 
 ```sh
 npm install
-npm run dev      # mở địa chỉ hiện trong cửa sổ lệnh
+npm run dev      # bản thử giao diện, dữ liệu giả lưu trong trình duyệt
 npm test         # kiểm thử quy tắc nghiệp vụ
-npm run build    # kiểm tra kiểu và dựng ra thư mục dist/
+npm run build    # kiểm tra kiểu, dựng dist/ và dist-server/
+npm run server   # build rồi chạy máy chủ
 ```
+
+Máy chủ đọc biến môi trường `PORT` (5173), `HOST` (localhost), `DATA_DIR` (data) và `TRUST_PROXY=1` khi đứng sau proxy HTTPS. Muốn máy khác truy cập thì phải đi qua HTTPS, vì mật khẩu gửi qua HTTP có thể bị đọc trộm trong mạng.
 
 ## Quy tắc nghiệp vụ
 
-Nằm trong `src/logic.ts`:
+Nằm trong `src/logic.ts`, riêng mức công nằm trong `src/attendance.ts`:
 
 - Mỗi kỹ thuật nên phụ trách tối đa 6 dự án chưa kết thúc. Vượt mức thì cảnh báo, không chặn.
 - Mốc có ngày dự kiến và ngày xong. Quá ngày dự kiến mà chưa xong là trễ. Ngày khảo sát để trống thì lấy từ lịch điều phối.
 - Giai đoạn tự suy ra: chưa khảo sát là sắp làm, đã khảo sát là đang làm, hết lịch hiện trường hoặc đã gửi bản mềm là đang viết báo cáo, xong mọi mốc là hoàn thành. Có thể chọn tay để thay thế.
 - Trùng lịch: hai dự án phải đi trong cùng ngày, có việc trong ngày nghỉ, trực văn phòng khi đang đi công tác, hoặc trực hai nơi trong một ca. Viết báo cáo làm kèm việc khác được.
+- Công ngày thường: văn phòng 1 công, công tác 1,1 công, nửa ngày tính một nửa. Nghỉ phép đếm riêng, không cộng vào công. Chủ nhật tính như ngày thường.
 - Công trực thứ 7: mỗi ca công tác 1 công, mỗi ca văn phòng 0,5 công. Đủ công khi đạt ít nhất một nửa số thứ 7 trong tháng.
 
 ## Mã nguồn
 
-TypeScript và React, dựng bằng Vite. `src/store.ts` là nơi duy nhất đọc và ghi dữ liệu, sẽ được thay bằng lời gọi máy chủ khi làm bản dùng chung.
+TypeScript toàn bộ. Giao diện dùng React và Vite, máy chủ trong `server/` chỉ dùng thư viện có sẵn của Node.js và SQLite. `src/store.ts` là nơi duy nhất giao diện đọc và ghi dữ liệu. `src/access.ts` (quyền) và `src/changes.ts` (ghép thay đổi của nhiều người) dùng chung cho cả hai bên.
 
 ## Dữ liệu thật
 
