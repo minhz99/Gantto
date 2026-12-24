@@ -8,7 +8,7 @@ import { useSubmit } from './Gate';
 const NAME = CLOUD ? 'Email' : 'Tên đăng nhập';
 // Tài khoản chỉ xem cần board() của Supabase để không gửi thông tin khách hàng ra TV.
 const CHOICES = (Object.keys(ROLES) as Role[]).filter(r => CLOUD || r !== 'xem');
-const SCOPE: Partial<Record<Role, string>> = { nhanvien: CLOUD ? ' Chỉ thấy dự án mình phụ trách hoặc có tên trong lịch.' : ' Xem được mọi thứ.' };
+const SCOPE: Partial<Record<Role, string>> = { nhanvien: CLOUD ? ' Thấy dự án của mình, dự án công khai và dự án được cho xem.' : ' Xem được mọi thứ.' };
 const hint = (r: Role) => ROLES[r].hint + (SCOPE[r] ?? '');
 const NEW: Account = { id: '', username: '', name: '', role: 'nhanvien', person: '', active: true, mustChange: true };
 

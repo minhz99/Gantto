@@ -58,7 +58,7 @@ export function App() {
           <span aria-hidden="true" className="notice-dot" />
           {REMOTE
             ? !online ? `Mất kết nối máy chủ, đang thử lại.${unsaved ? ` Còn ${unsaved} thay đổi chưa lưu, đừng đóng trang.` : ''}`
-              : unsaved ? 'Đang lưu...' : access.partial ? 'Đã lưu. Bạn thấy dự án mình phụ trách hoặc có tên trong lịch.' : 'Đã lưu trên máy chủ. Mọi người thấy cùng một dữ liệu.'
+              : unsaved ? 'Đang lưu...' : access.partial ? 'Đã lưu. Bạn thấy dự án của mình, dự án công khai và dự án được cho xem.' : 'Đã lưu trên máy chủ. Mọi người thấy cùng một dữ liệu.'
             : persistent
             ? 'Bản mẫu với dữ liệu giả. Thay đổi chỉ lưu trong trình duyệt này, người khác không thấy.'
             : 'Trình duyệt không cho lưu. Thay đổi sẽ mất khi bạn đóng trang.'}

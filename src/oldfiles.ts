@@ -248,7 +248,7 @@ export function importOld(db: Db, old: OldData, from: number, choice: Record<str
       status: p.hard && !p.soft ? 'xong' : 'auto',
       tech: id(p.tech), sales: id(p.sales), signed: p.signed, deadline: p.deadline,
       milestones: defaultMilestones().map(m => ({ ...m, done: done[m.key] ?? '' })),
-      industry: p.industry, toe: p.toe, address: p.address, contact: p.contact, proposed: p.proposed, applied: p.applied, note: p.note,
+      industry: p.industry, toe: p.toe, address: p.address, contact: p.contact, proposed: p.proposed, applied: p.applied, note: p.note, shared: false, viewers: [],
     } satisfies Project);
   }
   const valid = new Set(projects.map(p => p.id));

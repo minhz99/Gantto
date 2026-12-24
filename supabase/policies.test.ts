@@ -48,7 +48,8 @@ const byId = <T extends { id: string }>(list: T[]) => [...list].sort((a, b) => (
 beforeAll(async () => {
   pg = new PGlite();
   await pg.exec(STUBS);
-  await pg.exec(fs.readFileSync(new URL('./migrations/20261224160000_khoi_tao.sql', import.meta.url), 'utf8'));
+  const dir = new URL('./migrations/', import.meta.url);
+  for (const f of fs.readdirSync(dir).sort()) await pg.exec(fs.readFileSync(new URL(f, dir), 'utf8'));
   for (const [k, n] of Object.entries(ids)) await pg.query('insert into auth.users values ($1, $2)', [uuid(n), `${k}@vi-du.test`]);
   await pg.query("select private.make_admin('admin@vi-du.test')");
   for (const [k, role, person] of [['dieuphoi', 'dieuphoi', ''], ['nhanvien', 'nhanvien', me], ['xem', 'xem', ''], ['khoa', 'admin', '']] as const) {
@@ -117,6 +118,24 @@ test('có tên trong lịch thì xem được dự án nhưng không sửa đư�
   await save('dieuphoi', diff(seed, { ...seed, assignments: [...seed.assignments, a] }));
   assert.include((await pull('nhanvien')).rows.projects.map((x: { id: string }) => x.id), p.id);
   assert.equal(await code(save('nhanvien', edit(p.id, { note: 'x' }))), '42501');
+});
+
+test('quản lý đặt quyền xem từng dự án: công khai hoặc chọn người', async () => {
+  const [p, q] = seed.projects.filter(x => x.tech !== me && x.sales !== me && !seed.assignments.some(a => a.person === me && a.project === x.id)
+    && seed.assignments.some(a => a.project === x.id));
+  const seen = async () => { const { rows } = await pull('nhanvien'); return [p, q].map(x => [rows.projects.some((r: { id: string }) => r.id === x.id), rows.assignments.some((a: { project: string }) => a.project === x.id)]); };
+  assert.deepEqual(await seen(), [[false, false], [false, false]]);
+  await save('dieuphoi', edit(p.id, { shared: true }));
+  await save('dieuphoi', edit(q.id, { viewers: [me] }));
+  assert.deepEqual(await seen(), [[true, true], [true, true]], 'thấy cả lịch của dự án');
+  assert.equal(await code(save('nhanvien', edit(p.id, { note: 'x' }))), '42501', 'xem được nhưng không sửa được');
+  await save('dieuphoi', [{ table: 'projects', id: p.id, before: { ...p, shared: true }, after: { ...p } }]);
+  await save('dieuphoi', [{ table: 'projects', id: q.id, before: { ...q, viewers: [me] }, after: { ...q, viewers: ['nguoi-khac'] } }]);
+  assert.deepEqual(await seen(), [[false, false], [false, false]], 'rút quyền có hiệu lực ngay');
+  const own = seed.projects.find(x => x.tech === me)!;
+  for (const over of [{ shared: true }, { viewers: ['kt2'] }]) assert.equal(await code(save('nhanvien', edit(own.id, over))), '42501', 'nhân viên không tự đổi quyền xem');
+  assert.equal(await code(as('nhanvien', 'update public.projects set shared = true where id = $1', [own.id])), '42501');
+  assert.equal(await code(save('admin', edit(own.id, { viewers: 'kt2' }))), '23514');
 });
 
 test('tài khoản chỉ xem nhận đủ Gantt và lịch, không nhận thông tin khách hàng', async () => {

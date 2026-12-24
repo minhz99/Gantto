@@ -19,3 +19,4 @@
 .names { max-height: 300px }
 .names td { padding: 6px 10px }
 .names small { display: block }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); column-gap: 14px; max-height: 220px; overflow-y: auto }

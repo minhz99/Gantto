@@ -47,7 +47,7 @@ async function self(): Promise<User | null> {
 
 const BLANK: Omit<Project, 'id'> = {
   code: '', company: '', type: '', status: 'auto', tech: '', sales: '', signed: '', deadline: '', milestones: [],
-  industry: '', toe: 0, address: '', contact: '', proposed: '', applied: '', note: '',
+  industry: '', toe: 0, address: '', contact: '', proposed: '', applied: '', note: '', shared: false, viewers: [],
 };
 
 export const cloud: Backend = {

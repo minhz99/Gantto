@@ -190,6 +190,7 @@ export function validate(input: unknown): string {
   if (!db.people.every(p => p && str(p.id) && str(p.name) && str(p.short) && typeof p.active === 'boolean' && ['KT', 'KD'].includes(p.dept))) return 'Danh sách nhân sự không hợp lệ.';
   if (!db.projects.every(p => p && typeof p.toe === 'number' && TEXT.every(k => str(p[k])) && Object.hasOwn(STATUS, p.status)
     && optDay(p.signed) && optDay(p.deadline)
+    && typeof p.shared === 'boolean' && Array.isArray(p.viewers) && p.viewers.every(str)
     && Array.isArray(p.milestones) && new Set(p.milestones.map(m => m?.key)).size === p.milestones.length
     && p.milestones.every(m => m && str(m.key) && str(m.name) && optDay(m.plan) && optDay(m.done))
     && [p.tech, p.sales].every(x => !x || people.has(x)))) return 'Danh sách dự án không hợp lệ.';

@@ -5,7 +5,7 @@ export type Role = 'admin' | 'dieuphoi' | 'nhanvien' | 'xem';
 export const ROLES: Record<Role, { name: string; hint: string }> = {
   admin: { name: 'Quản trị', hint: 'Sửa mọi thứ, tạo tài khoản, khôi phục dữ liệu.' },
   dieuphoi: { name: 'Điều phối', hint: 'Sửa dự án, lịch, chấm công và nhân sự.' },
-  nhanvien: { name: 'Nhân viên', hint: 'Sửa dự án mình phụ trách, trừ việc đổi người phụ trách.' },
+  nhanvien: { name: 'Nhân viên', hint: 'Sửa dự án mình phụ trách, trừ người phụ trách và quyền xem.' },
   xem: { name: 'Chỉ xem', hint: 'Chỉ xem Gantt và lịch, dùng cho TV.' },
 };
 export interface User { id: string; username: string; name: string; role: Role; person: string; mustChange: boolean }
@@ -19,5 +19,5 @@ export function mayChange(u: Pick<User, 'role' | 'person'>, c: Change, current: 
   if (canEdit(u)) return true;
   if (u.role !== 'nhanvien' || c.table !== 'projects' || !current || !c.before || !c.after || !leads(u, current)) return false;
   const { before, after } = c;
-  return ['id', 'tech', 'sales'].every(k => same(before[k], after[k]));
+  return ['id', 'tech', 'sales', 'shared', 'viewers'].every(k => same(before[k], after[k]));
 }
