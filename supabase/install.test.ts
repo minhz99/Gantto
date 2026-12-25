@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { assert, test } from 'vitest';
 import { codeOf, linkOf, savedLink } from '../src/connection';
-import { apiCall, InstallError, setUp, upgrade, type Sources } from '../src/install';
+import { apiCall, findCompanies, InstallError, setUp, upgrade, type Call, type Sources } from '../src/install';
 import { STUBS } from './stubs';
 
 const dir = new URL('./migrations/', import.meta.url);
@@ -57,6 +57,23 @@ test('cài mới từ đầu đến cuối, chạy lại không làm gì thêm',
   assert.isFalse(s.calls.some(c => /reveal/.test(c)));
   await setUp({ target: { ref: REF }, admin: { ...admin, email: 'khac@vi-du.vn' } }, tools, () => {});
   assert.lengthOf(await s.rows('select 1 from public.accounts'), 1, 'đã có quản trị thì không tạo thêm');
+  await s.pg.close();
+}, 60_000);
+
+test('quên mã công ty: tìm đúng dự án đã cài, bỏ qua dự án khác', async () => {
+  const s = await supabase(), other = 'z'.repeat(20);
+  await setUp({ target: { ref: REF }, admin }, { call: s.call, sources, send: s.send, on: () => {}, wait: fast }, () => {});
+  const list = (projects: object[]) => (async (m, p, b) => {
+    if (p === '/v1/projects') return projects;
+    if (p.includes(other)) return [{ there: false }];
+    return s.call(m, p, b);
+  }) as Call;
+  const mine = { ref: REF, name: 'Công ty A', status: 'ACTIVE_HEALTHY' }, foreign = { ref: other, name: 'Khác', status: 'ACTIVE_HEALTHY' };
+  assert.deepEqual(await findCompanies(list([foreign, mine])), [{ name: 'Công ty A', link: { url: `https://${REF}.supabase.co`, key: KEY } }]);
+  const message = (p: object[]) => findCompanies(list(p)).then(() => '', (e: InstallError) => e.message);
+  assert.match(await message([foreign]), /chưa có công ty nào/);
+  assert.match(await message([{ ...mine, status: 'INACTIVE' }]), /"Công ty A" đang tạm dừng/);
+  assert.match(await findCompanies(apiCall('sbp_sai', s.send)).then(() => '', (e: InstallError) => e.message), /không đúng hoặc đã hết hạn/);
   await s.pg.close();
 }, 60_000);
 

@@ -1,7 +1,7 @@
 // Lần đầu mở ứng dụng: vào công ty đã có, hoặc cài cho một công ty mới. Và nâng cấp database khi ứng dụng mới hơn.
 import { useState } from 'react';
 import { CLOUD } from '../backend';
-import { linkOf, refOf, saveLink } from '../connection';
+import { linkOf, refOf, saveLink, type Link } from '../connection';
 import { caller } from '../external';
 import * as I from '../install';
 import { backend, connect, logout, useStore } from '../store';
@@ -10,8 +10,9 @@ import { Panel, useSubmit } from './Gate';
 import { NewCompany, TokenField, TokenGuide } from './NewCompany';
 
 export function Start() {
-  const [mode, setMode] = useState<'' | 'join' | 'new'>('');
-  if (mode === 'join') return <Join onBack={() => setMode('')} />;
+  const [mode, setMode] = useState<'' | 'join' | 'new' | 'forgot'>('');
+  if (mode === 'join') return <Join onBack={() => setMode('')} onForgot={() => setMode('forgot')} />;
+  if (mode === 'forgot') return <Forgot onBack={() => setMode('join')} />;
   if (mode === 'new') return <NewCompany onBack={() => setMode('')} onDone={() => location.reload()} />;
   return (
     <Panel title="Quản lý dự án">
@@ -22,9 +23,38 @@ export function Start() {
     </Panel>
   );
 }
+const enter = (link: Link) => { saveLink(link); location.reload(); };
 const Back = ({ onBack }: { onBack: () => void }) => <button type="button" className="link" onClick={onBack}>Quay lại</button>;
 
-function Join({ onBack }: { onBack: () => void }) {
+/** Không còn máy nào đăng nhập để xem mã công ty: tìm lại bằng tài khoản Supabase đã dùng lúc cài. */
+function Forgot({ onBack }: { onBack: () => void }) {
+  const [token, setToken] = useState('');
+  const [found, setFound] = useState<{ name: string; link: Link }[]>([]);
+  const { submit, busy, error } = useSubmit(async () => {
+    const list = await I.findCompanies(await caller(token));
+    if (list.length === 1) enter(list[0].link); else setFound(list);
+  });
+  if (found.length) return (
+    <Panel title="Chọn công ty">
+      <div className="choices">{found.map(x => <button key={x.link.url} type="button" onClick={() => enter(x.link)}>{x.name}</button>)}</div>
+      <Back onBack={onBack} />
+    </Panel>
+  );
+  return (
+    <Panel wide title="Tìm lại công ty">
+      <p>Dùng tài khoản Supabase đã tạo lúc cài đặt. Phần mềm không lưu mã truy cập này.</p>
+      <form onSubmit={submit}>
+        <TokenGuide />
+        <TokenField value={token} onChange={setToken} />
+        {error}
+        <button className="primary" disabled={busy}>{busy ? 'Đang tìm' : 'Tìm công ty'}</button>
+      </form>
+      <Back onBack={onBack} />
+    </Panel>
+  );
+}
+
+function Join({ onBack, onForgot }: { onBack: () => void; onForgot: () => void }) {
   const [code, setCode] = useState('');
   const { submit, busy, error } = useSubmit(async () => {
     const link = linkOf(code);
@@ -32,8 +62,7 @@ function Join({ onBack }: { onBack: () => void }) {
     const r = await fetch(`${link.url}/auth/v1/settings`, { headers: { apikey: link.key } }).catch(() => null);
     if (!r) throw new Error('Không kết nối được. Kiểm tra mạng rồi thử lại.');
     if (!r.ok) throw new Error('Mã công ty không còn dùng được.');
-    saveLink(link);
-    location.reload();
+    enter(link);
   });
   return (
     <Panel title="Vào công ty đã có">
@@ -42,6 +71,7 @@ function Join({ onBack }: { onBack: () => void }) {
         {error}
         <button className="primary" disabled={busy}>Tiếp tục</button>
       </form>
+      <button type="button" className="link" onClick={onForgot}>Quên mã công ty</button>
       <Back onBack={onBack} />
     </Panel>
   );
