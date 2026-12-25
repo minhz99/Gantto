@@ -8,7 +8,7 @@ import { DateInput, Field, Modal } from '../ui';
 import { GroupsForm } from './GroupsForm';
 import { PeoplePicker } from './PeoplePicker';
 import { DataList } from './DataList';
-import { AfterSigned, cleanStep, openStep, StepDates } from './StepForm';
+import { cleanStep, openStep, StepDates } from './StepForm';
 
 const STATUSES = Object.entries(L.STATUS) as [Status, string][];
 
@@ -79,7 +79,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
           {list.map(m => (
             <li key={m.key}>
               <Field label="Tên mốc"><input required value={m.name} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
-              <StepDates value={m} signed={p.signed} onChange={v => setStep(m, v)} />
+              <StepDates value={m} onChange={v => setStep(m, v)} />
               <button type="button" className="danger" aria-label={`Xoá mốc ${m.name}`} title="Xoá mốc" onClick={() => set('milestones', p.milestones.filter(x => x !== m))}>✕</button>
             </li>
           ))}
@@ -101,9 +101,9 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
             <div className="wide"><PeoplePicker label="Người hỗ trợ" disabled={!can} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></div>
             {isOver(s, load) && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {s.max}.</p>}
             <h3 className="wide">Các mốc</h3>
-            <p className="wide hint">Chọn Từ ngày, hoặc gõ số ngày, tuần, tháng ở ô Sau ngày ký để tự tính (cần có Ngày ký). Đến ngày tự theo Từ ngày, tức mốc 1 ngày; sửa Đến ngày khác đi thì mốc thành nhiều ngày. Mốc làm xong thì bấm vào mốc trên timeline, chọn Xong hôm nay.</p>
+            <p className="wide hint">Chọn Từ ngày. Đến ngày tự theo Từ ngày, tức mốc 1 ngày; sửa Đến ngày khác đi thì mốc thành nhiều ngày. Mốc làm xong thì bấm vào mốc trên timeline, chọn Xong hôm nay.</p>
             <Field label="Ngày ký">{date('signed')}</Field>
-            {many ? <span className="gap" /> : <div className="due-pair"><Field label="Thời hạn">{date('deadline')}</Field><AfterSigned signed={p.signed} off={!access.edit} value={p.deadline} onChange={v => set('deadline', v)} /></div>}
+            {many ? <span className="gap" /> : <Field label="Thời hạn">{date('deadline')}</Field>}
             {lateSign && <p className="warn wide">Thời hạn đang sớm hơn ngày ký.</p>}
             <div className="wide product-list">{steps()}</div>
             <h3 className="wide">Sản phẩm bàn giao</h3>
@@ -113,7 +113,6 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
                   <div className="product-head">
                     <Field label="Tên sản phẩm"><input required value={x.name} onChange={e => setProduct(x.id, { name: e.target.value })} /></Field>
                     <Field label="Thời hạn"><DateInput value={x.deadline} disabled={!access.edit} onChange={deadline => setProduct(x.id, { deadline })} /></Field>
-                    <AfterSigned signed={p.signed} off={!access.edit} value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} />
                     <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>
                   </div>
                   <details open={p.products.length <= 3 || !x.name}><summary>Các mốc</summary>{steps(x.id)}</details>
