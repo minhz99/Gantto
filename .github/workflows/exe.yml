@@ -5,8 +5,9 @@ on:
   push:
     branches: [main]
     paths: ['src-tauri/tauri.conf.json'] # tăng phiên bản là phát hành
+  # Tăng phiên bản không dựng thử ở đây nữa, vì lần phát hành đã dựng đúng thứ đó. Chỉ dựng thử khi đổi phần vỏ Windows.
   pull_request:
-    paths: ['src-tauri/**', '.github/workflows/exe.yml', 'supabase/project.json']
+    paths: ['src-tauri/src/**', 'src-tauri/capabilities/**', 'src-tauri/build.rs', '.github/workflows/exe.yml']
 permissions:
   contents: read
 jobs:
@@ -18,7 +19,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm test
       # Ký thử trước, để sai khoá thì biết ngay chứ không phải chờ dựng xong.
       - run: |
           npx --yes @tauri-apps/cli@2.13.1 signer sign README.md
@@ -27,6 +27,21 @@ jobs:
         env: # chỉ hai bước cần ký mới được thấy khoá
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+      # Thư viện Rust gần như không đổi giữa các bản nên giữ lại. Khoá bỏ qua số phiên bản của chính ứng dụng.
+      - id: rust
+        shell: bash
+        run: echo "key=rust-$( (rustc -Vv; sed '/^name = "quan-ly-du-an"/,/^version/d' src-tauri/Cargo.lock; sed '/^version = /d' src-tauri/Cargo.toml) | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          key: ${{ steps.rust.outputs.key }}
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            src-tauri/target/release/.fingerprint
+            src-tauri/target/release/build
+            src-tauri/target/release/deps
+      # Phần của chính ứng dụng luôn dựng lại từ đầu, để không bao giờ gói nhầm giao diện cũ.
+      - run: cargo clean --release -p quan-ly-du-an --manifest-path src-tauri/Cargo.toml
       - run: npx --yes @tauri-apps/cli@2.13.1 build
         env:
           QLDA_BUILT_IN: ${{ github.event_name == 'pull_request' && '1' || '' }} # bản thử nội bộ giữ địa chỉ cũ, bản phát hành thì không
@@ -46,9 +61,11 @@ jobs:
       - if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with: { name: phat-hanh, path: phat-hanh, if-no-files-found: error }
+  kiem-thu:
+    uses: ./.github/workflows/test.yml
   # Để bản đã ký ở nhánh phat-hanh của repo này, xem lại rồi mới đưa sang kho công khai.
   phat-hanh:
-    needs: exe
+    needs: [exe, kiem-thu]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
