@@ -1,24 +1,35 @@
 // Lần đầu mở ứng dụng: vào công ty đã có, hoặc cài cho một công ty mới. Và nâng cấp database khi ứng dụng mới hơn.
 import { useState } from 'react';
 import { CLOUD } from '../backend';
+import type { Restored } from '../backup';
 import { linkOf, refOf, saveLink, type Link } from '../connection';
 import { caller } from '../external';
 import * as I from '../install';
 import { backend, connect, logout, useStore } from '../store';
 import { Field } from '../ui';
+import { OpenFile } from './Backup';
 import { Panel, useSubmit } from './Gate';
 import { NewCompany, TokenField, TokenGuide } from './NewCompany';
 
 export function Start() {
-  const [mode, setMode] = useState<'' | 'join' | 'new' | 'forgot'>('');
+  const [mode, setMode] = useState<'' | 'join' | 'new' | 'forgot' | 'rescue'>('');
+  const [from, setFrom] = useState<Restored | null>(null);
   if (mode === 'join') return <Join onBack={() => setMode('')} onForgot={() => setMode('forgot')} />;
   if (mode === 'forgot') return <Forgot onBack={() => setMode('join')} />;
+  if (mode === 'rescue' && !from) return (
+    <Panel wide title="Dựng lại công ty từ file sao lưu">
+      <OpenFile settings={[]} label="Tiếp tục" onOpen={setFrom} />
+      <Back onBack={() => setMode('')} />
+    </Panel>
+  );
+  if (mode === 'rescue' && from) return <NewCompany from={from} onBack={() => setFrom(null)} onDone={() => location.reload()} />;
   if (mode === 'new') return <NewCompany onBack={() => setMode('')} onDone={() => location.reload()} />;
   return (
     <Panel title="Quản lý dự án">
       <div className="choices">
         <button type="button" className="primary" onClick={() => setMode('join')}>Vào công ty đã có</button>
         <button type="button" onClick={() => setMode('new')}>Cài đặt cho công ty mới</button>
+        <button type="button" onClick={() => setMode('rescue')}>Dựng lại công ty từ file sao lưu</button>
       </div>
     </Panel>
   );

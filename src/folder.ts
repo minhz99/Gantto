@@ -1,0 +1,52 @@
+// Tự lưu file sao lưu đã mã hoá vào một thư mục trên máy, ví dụ thư mục của OneDrive. Chỉ có trong ứng dụng .exe.
+// Ứng dụng chỉ đụng được tới đúng thư mục người dùng đã chọn, Tauri chặn mọi chỗ khác.
+import { packed } from './backup';
+import { DESKTOP, type Backend } from './backend';
+import { today } from './logic';
+import type { Db } from './types';
+import { seal } from './vault';
+
+const KEY = 'quan-ly-du-an/thu-muc-sao-luu', KEEP = 30, EVERY = 3 * 3_600_000;
+export interface Folder { dir: string; /** Lần lưu gần nhất, dạng ISO. */ at: string; error: string }
+
+export function folder(): Folder | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Folder | null;
+    return DESKTOP && v && typeof v.dir === 'string' && v.dir ? { dir: v.dir, at: String(v.at ?? ''), error: String(v.error ?? '') } : null;
+  } catch { return null; }
+}
+const remember = (f: Folder | null) => { if (f) localStorage.setItem(KEY, JSON.stringify(f)); else localStorage.removeItem(KEY); return f; };
+export const forgetFolder = () => remember(null);
+
+/** Trả về null khi người dùng bấm huỷ. */
+export async function pickFolder(): Promise<Folder | null> {
+  const dir = await (await import('@tauri-apps/plugin-dialog')).open({ directory: true, title: 'Thư mục lưu bản sao' });
+  return typeof dir === 'string' ? remember({ dir, at: '', error: '' }) : null;
+}
+
+export const fileName = (day = today()) => `sao-luu-${day}.qlda`;
+/** Giữ 30 ngày gần nhất. Chỉ xoá file do chính phần mềm đặt tên. */
+export const extra = (names: string[]) => names.filter(n => /^sao-luu-\d{4}-\d{2}-\d{2}\.qlda$/.test(n)).sort().reverse().slice(KEEP);
+
+export async function sealNow(backend: Backend, db: Db) {
+  const key = await backend.backupKey();
+  if (!key) throw new Error('Chưa có khoá khôi phục.');
+  return seal(packed(db, await backend.backupStaff()), key);
+}
+
+export async function saveToFolder(backend: Backend, db: Db): Promise<Folder | null> {
+  const f = folder();
+  if (!f) return null;
+  try {
+    const bytes = await sealNow(backend, db), at = (name: string) => `${f.dir}${f.dir.includes('\\') ? '\\' : '/'}${name}`;
+    const fs = await import('@tauri-apps/plugin-fs');
+    // Ghi xong hẳn rồi mới đổi tên, để mất điện giữa chừng không làm hỏng bản đang có.
+    await fs.writeFile(at('sao-luu-dang-ghi.tmp'), bytes);
+    await fs.rename(at('sao-luu-dang-ghi.tmp'), at(fileName()));
+    for (const old of extra((await fs.readDir(f.dir)).filter(x => x.isFile).map(x => x.name))) await fs.remove(at(old));
+    return remember({ ...f, at: new Date().toISOString(), error: '' });
+  } catch (e) {
+    return remember({ ...f, error: e instanceof Error ? e.message : String(e) });
+  }
+}
+export const isDue = (f: Folder | null, now = Date.now()) => !!f && (!f.at || now - Date.parse(f.at) >= EVERY);

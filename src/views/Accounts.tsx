@@ -1,22 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ROLES, type Role } from '../access';
 import { CLOUD, type Account } from '../backend';
-import { backend, useStore } from '../store';
+import { backend, connect, useStore } from '../store';
 import { codeOf } from '../connection';
-import { DOWNLOAD } from '../external';
+import { invite } from '../invite';
 import { Copy, Field, Modal } from '../ui';
 import { useSubmit } from './Gate';
+import { CodeField } from './SecondStep';
 
-const CHOICES = Object.keys(ROLES) as Role[];
+const CHOICES = (Object.keys(ROLES) as Role[]).filter(r => r !== 'admin'); // quản trị chỉ có một, đổi người bằng nút Chuyển quyền
 const NEW: Account = { id: '', username: '', name: '', role: 'nhanvien', person: '', active: true, mustChange: true };
 
 const MANAGER: Account = { ...NEW, role: 'dieuphoi' };
-
-const invite = (u: Account, password: string, code: string) => `Chào ${u.name}, đây là tài khoản phần mềm Quản lý dự án của bạn.
-1. Tải và cài phần mềm: ${DOWNLOAD}
-2. Mở phần mềm, bấm "Vào công ty đã có", dán mã công ty: ${code}
-3. Đăng nhập bằng email ${u.username.trim().toLowerCase()}, mật khẩu tạm ${password}
-4. Đặt mật khẩu mới khi được hỏi. Mật khẩu tạm chỉ dùng được trong 7 ngày.`;
 
 export function Accounts() {
   const { db, user } = useStore();
@@ -25,6 +20,8 @@ export function Accounts() {
   const [error, setError] = useState('');
   const [signup, setSignup] = useState(false);
   const [code, setCode] = useState(false);
+  const [giving, setGiving] = useState(false);
+  const bosses = users?.filter(u => u.role === 'admin' && u.active).length ?? 0;
   useEffect(() => { void backend.then(b => b.openSignup()).then(setSignup, () => {}); }, []);
   const load = useCallback(async () => {
     try { setUsers(await (await backend).users()); setError(''); } catch (e) { setError((e as Error).message); }
@@ -32,7 +29,9 @@ export function Accounts() {
   useEffect(() => { void load(); }, [load]);
   return (
     <>
-      <div className="tools"><button type="button" className="primary" onClick={() => setEdit(NEW)}>Thêm tài khoản</button>{CLOUD && <button type="button" onClick={() => setCode(true)}>Mã công ty</button>}</div>
+      <div className="tools"><button type="button" className="primary" onClick={() => setEdit(NEW)}>Thêm tài khoản</button>{CLOUD && <button type="button" onClick={() => setCode(true)}>Mã công ty</button>}{users && <button type="button" onClick={() => setGiving(true)}>Chuyển quyền quản trị</button>}</div>
+      {giving && users && <HandOver users={users} onClose={() => setGiving(false)} />}
+      {bosses > 1 && <p className="warn" role="alert">Công ty đang có {bosses} tài khoản quản trị. Hãy đổi quyền để chỉ còn một.</p>}
       {code && CLOUD && <Modal title="Mã công ty" onClose={() => setCode(false)}><div className="body"><p className="issued code">{codeOf(CLOUD)}</p><div><Copy text={codeOf(CLOUD)} /></div></div></Modal>}
       {error && <p className="warn" role="alert">{error}</p>}
       {signup && <p className="warn" role="alert">Supabase đang cho người lạ tự đăng ký tài khoản. Tắt "Allow new users to sign up" trong Authentication.</p>}
@@ -55,12 +54,42 @@ export function Accounts() {
           </table>
         </div>
       )}
-      {edit && <AccountForm key={edit.id} initial={edit} onClose={() => { setEdit(null); void load(); }} />}
+      {edit && <AccountForm key={edit.id} initial={edit} only={edit.role === 'admin' && edit.active && bosses === 1} onClose={() => { setEdit(null); void load(); }} />}
     </>
   );
 }
 
-function AccountForm({ initial, onClose }: { initial: Account; onClose: () => void }) {
+function HandOver({ users, onClose }: { users: Account[]; onClose: () => void }) {
+  const { user } = useStore();
+  const heirs = users.filter(u => u.id !== user?.id && u.active && !u.mustChange && u.role !== 'admin');
+  const [to, setTo] = useState('');
+  const [code, setCode] = useState('');
+  const { submit, busy, error } = useSubmit(async () => {
+    await (await backend).handOver(to, code);
+    onClose();
+    await connect();
+  });
+  return (
+    <Modal title="Chuyển quyền quản trị" onClose={onClose}>
+      <form onSubmit={submit}>
+        <div className="body">
+          {heirs.length ? <>
+            <Field label="Quản trị mới"><select required value={to} onChange={e => setTo(e.target.value)}>
+              <option value="">Chọn tài khoản</option>
+              {heirs.map(u => <option key={u.id} value={u.id}>{u.name} ({u.username})</option>)}
+            </select></Field>
+            {CLOUD && <CodeField value={code} onChange={setCode} />}
+            <p className="warn">Bạn sẽ mất quyền quản trị ngay và trở thành quản lý dự án.</p>
+          </> : <p>Chưa có tài khoản nào nhận được. Người nhận phải đăng nhập và đổi mật khẩu tạm trước.</p>}
+          {error}
+        </div>
+        <footer><button className="solid danger" disabled={busy || !to}>Chuyển quyền</button></footer>
+      </form>
+    </Modal>
+  );
+}
+
+function AccountForm({ initial, only, onClose }: { initial: Account; /** Quản trị duy nhất, chỉ đổi được bằng cách chuyển quyền. */ only: boolean; onClose: () => void }) {
   const { db, user } = useStore();
   const [u, setU] = useState(initial);
   const [issued, setIssued] = useState('');
@@ -91,10 +120,10 @@ function AccountForm({ initial, onClose }: { initial: Account; onClose: () => vo
           </select></Field>
           <Field label="Họ tên"><input required value={u.name} onChange={e => setU({ ...u, name: e.target.value })} /></Field>
           <Field label="Email"><input required type="email" disabled={!!u.id} autoCapitalize="none" value={u.username} onChange={e => setU({ ...u, username: e.target.value })} /></Field>
-          <Field label="Quyền" wide><select value={u.role} onChange={e => setU({ ...u, role: e.target.value as Role })}>
-            {CHOICES.map(r => <option key={r} value={r}>{ROLES[r].name}</option>)}
+          <Field label="Quyền" wide><select value={u.role} disabled={only} onChange={e => setU({ ...u, role: e.target.value as Role })}>
+            {[...(initial.role === 'admin' ? ['admin' as const] : []), ...CHOICES].map(r => <option key={r} value={r}>{ROLES[r].name}</option>)}
           </select></Field>
-          {u.id && <label className="check wide"><input type="checkbox" checked={u.active} onChange={e => setU({ ...u, active: e.target.checked })} />Được phép đăng nhập</label>}
+          {u.id && !only && <label className="check wide"><input type="checkbox" checked={u.active} onChange={e => setU({ ...u, active: e.target.checked })} />Được phép đăng nhập</label>}
           {save.error}{reset.error}
         </div>
         <footer>

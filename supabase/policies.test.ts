@@ -7,6 +7,8 @@ import { diff, type Change } from '../src/changes';
 import { ACCOUNTS, demoData, noticesFor, visible } from '../src/demo';
 import { mayChange } from '../src/access';
 import { makeSeed } from '../src/seed';
+import { revive } from '../src/revive';
+import { newKey } from '../src/vault';
 import type { Db } from '../src/types';
 import { STUBS } from './stubs';
 
@@ -17,13 +19,15 @@ type Who = keyof typeof ids | 'anon';
 const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const TABLES = ['people', 'projects', 'assignments', 'duties', 'groups', 'settings'] as const;
 
+const SESSION = '00000000-0000-4000-9000-000000000001';
+
 let pg: PGlite;
 let before: object[], installed: object[]; // cài đặt ngay sau khi nâng cấp, và ngay sau khi cài mới
 const me = seed.projects.find(p => p.tech)!.tech;
 /** Chạy một câu lệnh dưới quyền của một người, như khi gọi qua API. */
-async function as<T = any>(who: Who, sql: string, args: unknown[] = []): Promise<T[]> {
+async function as<T = any>(who: Who, sql: string, args: unknown[] = [], jwt: object = { aal: 'aal2', session_id: SESSION }): Promise<T[]> {
   return pg.transaction(async tx => {
-    await tx.query("select set_config('test.uid', $1, true), set_config('test.topic', 'qlda', true)", [who === 'anon' ? '' : uuid(ids[who])]);
+    await tx.query("select set_config('test.uid', $1, true), set_config('test.topic', 'qlda', true), set_config('test.jwt', $2, true)", [who === 'anon' ? '' : uuid(ids[who]), JSON.stringify(jwt)]);
     await tx.exec(`set local role ${who === 'anon' ? 'anon' : 'authenticated'}`);
     return (await tx.query<T>(sql, args)).rows;
   });
@@ -58,6 +62,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(() => pg.close());
 beforeEach(async () => {
+  await pg.query('insert into auth.sessions values ($1, $2) on conflict do nothing', [SESSION, uuid(ids.admin)]);
   await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.groups, public.settings, private.log restart identity cascade');
   await save('admin', diff(EMPTY, seed));
 });
@@ -379,7 +384,7 @@ test('mật khẩu tạm chưa đổi hoặc quá hạn thì không vào đượ
   };
   await pg.query('insert into auth.sessions (user_id) values ($1), ($2)', [id, uuid(ids.admin)]);
   await issue('tam-1');
-  assert.deepEqual((await pg.query('select user_id from auth.sessions')).rows, [{ user_id: uuid(ids.admin) }], 'phiên cũ của người này bị đóng');
+  assert.deepEqual((await pg.query('select distinct user_id from auth.sessions')).rows, [{ user_id: uuid(ids.admin) }], 'phiên cũ của người này bị đóng');
   await blocked();
   assert.equal(await code(as('nhanvien', 'select public.password_changed()')), '42501', 'chưa đổi thật');
   assert.equal(await code(as('nhanvien', 'update public.accounts set must_change = false')), '42501');
@@ -481,4 +486,89 @@ test('bản xem thử báo cho đúng người', () => {
   const db = demoData('2026-12-24'), p = db.projects.find(x => x.id === 'p14')!, at = '';
   const log = [{ seq: 1, at, who: 'quan-ly', before: { ...p, helpers: [] }, after: p }, { seq: 2, at, who: 'quan-ly', before: p, after: { ...p, note: 'x' } }];
   assert.deepEqual(ACCOUNTS.map(a => noticesFor(log, db, a.user).map(n => n.added)), [[], [], [true]]);
+});
+
+test('khoá khôi phục: quản trị đặt, người quản lý dự án dùng để mã hoá, nhân viên không thấy', async () => {
+  const { stored } = await newKey(), get = async (who: Who) => (await as(who, 'select public.backup_key() as r'))[0].r;
+  assert.isNull(await get('admin'));
+  assert.equal(await code(as('dieuphoi', 'select public.set_backup_key($1, $2)', [stored.pub, stored.wrapped])), '42501');
+  await as('admin', 'select public.set_backup_key($1, $2)', [stored.pub, stored.wrapped]);
+  assert.deepEqual(await get('dieuphoi'), stored);
+  for (const who of ['nhanvien', 'khoa', 'la', 'anon'] as const) {
+    assert.equal(await code(get(who)), '42501', who);
+    assert.equal(await code(as(who, 'select public.backup_accounts()')), '42501', who);
+    assert.equal(await code(as(who, 'select * from private.backup_key')), '42501', who);
+  }
+  const staff = (await as('dieuphoi', 'select public.backup_accounts() as r'))[0].r as { username: string }[];
+  assert.notInclude(staff.map(x => x.username), 'khoa', 'không kèm tài khoản đã khoá');
+  assert.sameMembers(Object.keys(staff[0]), ['username', 'name', 'role', 'person']);
+  await pg.exec('delete from private.backup_key');
+});
+
+test('dựng lại công ty từ file: đủ dữ liệu, chạy lại lần hai không nhân đôi', async () => {
+  await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.groups, public.settings, private.log restart identity cascade');
+  const { stored } = await newKey(), asked: Record<string, string>[] = [];
+  let broken = true;
+  const send = (async (url: string, init: { body?: string }) => {
+    const path = url.replace('https://x', ''), body = JSON.parse(init.body ?? '{}');
+    if (path.startsWith('/auth/v1/token')) return Response.json({ access_token: 't' });
+    if (path.endsWith('/rpc/pull')) return Response.json(await pull('admin'));
+    if (path.endsWith('/rpc/save')) return Response.json(await save('admin', body.changes));
+    if (path.endsWith('/rpc/set_backup_key')) { await as('admin', 'select public.set_backup_key($1, $2)', [body.pub, body.wrapped]); return Response.json(null); }
+    if (path.startsWith('/rest/v1/accounts')) return Response.json([{ id: 'cu', username: 'da-co@vi-du.test', role: 'nhanvien' }]);
+    if (broken) { broken = false; return Response.json({ message: 'chưa sẵn sàng' }, { status: 404 }); }
+    asked.push(body);
+    return body.username === 'loi@vi-du.test' ? Response.json({ error: 'Email không hợp lệ.' }, { status: 422 }) : Response.json({ password: 'tam' });
+  }) as unknown as typeof fetch;
+  const person = (username: string, role: 'admin' | 'nhanvien' = 'nhanvien') => ({ username, name: username, role, person: '' });
+  const from = { db: seed, key: stored, staff: [person('sep@vi-du.test', 'admin'), person('da-co@vi-du.test'), person('moi@vi-du.test'), person('loi@vi-du.test')] };
+  const go = () => revive({ url: 'https://x', key: 'k' }, { email: 'admin@vi-du.test', password: 'p' }, from, send, () => {}, async () => {});
+  const out = await go();
+  assert.deepEqual(out.map(x => [x.staff.username, x.password, x.error]), [['da-co@vi-du.test', 'tam', ''], ['moi@vi-du.test', 'tam', ''], ['loi@vi-du.test', '', 'Email không hợp lệ.']]);
+  assert.deepEqual(asked[0], { reset: 'cu' });
+  const check = async () => { const { rows } = await pull('admin'); for (const t of TABLES) assert.deepEqual(rows[t], byId<{ id: string }>(seed[t]), t); };
+  await check();
+  await go();
+  await check();
+  await pg.exec('delete from private.backup_key');
+});
+
+test('quản trị chưa qua bước xác thực thứ hai thì không có quyền gì, người khác không bị ảnh hưởng', async () => {
+  const weak = { aal: 'aal1' };
+  assert.isNull((await as('admin', 'select public.my_role() as r', [], weak))[0].r);
+  for (const t of TABLES) assert.lengthOf(await as('admin', `select * from public.${t}`, [], weak), 0, t);
+  for (const sql of ['select public.pull(null)', 'select public.snapshots()', 'select public.take_snapshot()', 'select public.backup_key()', 'select public.backup_accounts()', `select public.hand_over('${uuid(ids.dieuphoi)}')`]) assert.equal(await code(as('admin', sql, [], weak)), '42501', sql);
+  assert.lengthOf(await as('admin', 'select * from public.accounts', [], weak), 1, 'chỉ thấy dòng của mình');
+  assert.lengthOf(await as('admin', "update public.accounts set role = 'admin' where role = 'nhanvien' returning id", [], weak), 0);
+  assert.isNull((await as('admin', 'select public.my_role() as r', [], { aal: 'aal2', session_id: uuid(9) }))[0].r, 'phiên đã đóng thì token cũ hết quyền');
+  assert.equal((await as('nhanvien', 'select public.my_role() as r', [], weak))[0].r, 'nhanvien');
+  assert.equal(await code(as('admin', "insert into private.opening values (true, now() + interval '1 day')")), '42501', 'không tự mở được');
+  await pg.exec("insert into private.opening values (true, now() + interval '1 minute')");
+  assert.equal((await as('admin', 'select public.my_role() as r', [], weak))[0].r, 'admin');
+  await pg.exec("update private.opening set until = now() - interval '1 second'");
+  assert.isNull((await as('admin', 'select public.my_role() as r', [], weak))[0].r, 'tự hết hạn');
+  await pg.exec('delete from private.opening');
+});
+
+test('chỉ một quản trị, chuyển quyền được, cấp mật khẩu tạm thì gỡ điện thoại', async () => {
+  const jwt = (age: number) => ({ aal: 'aal2', session_id: SESSION, amr: [{ method: 'password', timestamp: Date.now() / 1000 }, { method: 'totp', timestamp: Math.round(Date.now() / 1000) - age }] });
+  const roles = async () => (await pg.query<{ id: string }>("select id from public.accounts where role = 'admin' and active")).rows.map(r => r.id);
+  const give = (who: Who, to: Who, age = 10) => code(as(who, 'select public.hand_over($1)', [uuid(ids[to as 'admin'])], jwt(age)));
+  assert.equal(await code(as('admin', "update public.accounts set role = 'admin' where id = $1", [uuid(ids.dieuphoi)])), '23514');
+  assert.equal(await code(as('admin', 'update public.accounts set active = true where id = $1', [uuid(ids.khoa)])), '23514', 'mở khoá quản trị cũ cũng là thêm người');
+  assert.equal(await code(pg.query("insert into public.accounts (id, username, name, role) values ($1, 'x', 'x', 'admin')", [uuid(ids.la)])), '23514');
+  assert.equal(await give('admin', 'dieuphoi', 400), '42501', 'mã nhập đã lâu');
+  for (const to of ['admin', 'khoa', 'la'] as const) assert.equal(await give('admin', to), '23514', to);
+  for (const who of ['dieuphoi', 'nhanvien', 'la'] as const) assert.equal(await give(who, 'nhanvien'), '42501', who);
+  assert.equal(await give('admin', 'dieuphoi'), '');
+  assert.deepEqual(await roles(), [uuid(ids.dieuphoi)]);
+  assert.equal((await as('admin', 'select public.my_role() as r'))[0].r, 'dieuphoi');
+  assert.equal(await give('dieuphoi', 'admin'), '');
+  assert.deepEqual(await roles(), [uuid(ids.admin)]);
+  await pg.query("insert into auth.mfa_factors (user_id, status) values ($1, 'verified'), ($2, 'verified')", [uuid(ids.nhanvien), uuid(ids.admin)]);
+  await as('admin', "update public.accounts set name = name");
+  assert.lengthOf((await pg.query('select from auth.mfa_factors')).rows, 2);
+  await pg.query('update public.accounts set must_change = true where id = $1', [uuid(ids.nhanvien)]);
+  assert.deepEqual((await pg.query('select user_id from auth.mfa_factors')).rows, [{ user_id: uuid(ids.admin) }]);
+  await pg.exec('update public.accounts set must_change = false, temp_until = null; delete from private.temporary; delete from auth.mfa_factors');
 });

@@ -1,10 +1,13 @@
 // Cài đặt cho công ty mới, viết cho người chưa từng biết Supabase: mỗi màn hình một việc.
 import { useEffect, useState, type ReactNode } from 'react';
 import '../setup.css';
-import { codeOf, saveLink, type Link } from '../connection';
+import type { Restored } from '../backup';
+import { codeOf, refOf, saveLink, type Link } from '../connection';
 import { browse, caller, SIGN_UP, TOKENS } from '../external';
 import * as I from '../install';
 import { fakeCall, quickWait, SAMPLE_TOKEN } from '../preview';
+import { invite } from '../invite';
+import { revive, type Invited } from '../revive';
 import { Copy, Field } from '../ui';
 import { useSubmit } from './Gate';
 import { CopyShot, DeleteShot, GenerateShot, LegacyShot, NewTokenShot, SignUpShot } from './Shots';
@@ -37,18 +40,37 @@ export function TokenGuide() {
   );
 }
 
+function Invites({ list, code }: { list: Invited[]; code: string }) {
+  if (!list.length) return <p>File sao lưu này không kèm danh sách tài khoản. Vào trang <b>Tài khoản</b> để thêm từng người.</p>;
+  const good = list.filter(x => x.password);
+  return (
+    <>
+      <div className="scroll"><table>
+        <thead><tr><th>Họ tên</th><th>Email</th><th>Mật khẩu tạm</th><th /></tr></thead>
+        <tbody>{list.map(({ staff: s, password, error }) => (
+          <tr key={s.username}><td className="name">{s.name}</td><td>{s.username}</td><td>{password || <span className="red">{error}</span>}</td><td>{password && <Copy label="Chép" text={invite(s, password, code)} />}</td></tr>
+        ))}</tbody>
+      </table></div>
+      {good.length > 1 && <Copy label="Chép tất cả lời mời" text={good.map(x => invite(x.staff, x.password, code)).join('\n\n')} />}
+    </>
+  );
+}
+
 export function TokenField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return <Field label="Dán mã vào đây (Ctrl+V)"><input required type="password" autoComplete="off" placeholder="sbp_..." value={value} onChange={e => onChange(e.target.value)} /></Field>;
 }
 
-export function NewCompany({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
+/** `from`: dựng lại công ty từ file sao lưu, cài xong thì đưa dữ liệu và tài khoản vào luôn. */
+export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: () => void; onDone: () => void }) {
+  const boss = from?.staff.find(x => x.role === 'admin');
   const [page, setPage] = useState(0);
   const [token, setToken] = useState('');
   const [found, setFound] = useState<{ projects: I.Remote[]; orgs: { slug: string; name: string }[] }>({ projects: [], orgs: [] });
   const [target, setTarget] = useState(''); // rỗng là tạo mới
   const [org, setOrg] = useState('');
   const [company, setCompany] = useState('');
-  const [admin, setAdmin] = useState<I.Admin>({ name: '', email: '', password: '' });
+  const [admin, setAdmin] = useState<I.Admin>({ name: boss?.name ?? '', email: boss?.username ?? '', password: '' });
+  const [invited, setInvited] = useState<Invited[]>([]);
   const [again, setAgain] = useState('');
   const [step, setStep] = useState<I.StepName | null>(null);
   const [link, setLink] = useState<Link | null>(null);
@@ -69,24 +91,33 @@ export function NewCompany({ onBack, onDone }: { onBack: () => void; onDone: () 
       const done = await I.setUp({ target: target ? { ref: target } : { name: company.trim(), organization: org }, admin },
         { call: await connectTo(), sources: __PREVIEW__ ? { migrations: [], accounts: '' } : await I.sources(), send: (...a) => fetch(...a), on: setStep, ...(__PREVIEW__ ? { wait: quickWait } : {}) },
         ref => { setTarget(ref); setFound(f => ({ ...f, projects: [...f.projects, { ref, name: company.trim(), status: '' }] })); });
+      if (from) {
+        const call = await connectTo(), ref = refOf(done.url);
+        await I.openDoor(call, ref);
+        try { setInvited(await revive(done, admin, from, (...a) => fetch(...a), setStep)); } finally { await I.closeDoor(call, ref).catch(() => {}); } // không đóng được thì tự hết hạn
+      }
       if (!__PREVIEW__) saveLink(done);
       setToken('');
       setLink(done);
     } catch (e) { setStep(null); throw e; }
   });
 
+  const enter = <li><div><b>Đăng nhập</b> bằng email <b>{admin.email.trim().toLowerCase()}</b> và mật khẩu bạn vừa đặt.<button type="button" className="primary" onClick={onDone}>Đăng nhập</button></div></li>;
   if (link) return (
     <Page at={4} title="Đã cài xong">
       <ol className="how">
-        <li><div><b>Đăng nhập</b> bằng email <b>{admin.email.trim().toLowerCase()}</b> và mật khẩu bạn vừa đặt.<button type="button" className="primary" onClick={onDone}>Đăng nhập</button></div></li>
-        <li><div><b>Mời nhân viên.</b> Vào trang <b>Tài khoản</b>, bấm <b>Thêm tài khoản</b> cho từng người, rồi bấm <b>Chép lời mời</b> và gửi qua Zalo hoặc email. Lời mời có sẵn mã công ty:<p className="issued code">{codeOf(link)}</p><Copy text={codeOf(link)} /></div></li>
+        {!from && enter}
+        {from ? <li><div><b>Gửi lời mời mới cho nhân viên.</b> Dữ liệu đã vào đủ: {from.db.projects.length} dự án, {from.db.people.length} người. Mật khẩu cũ không còn dùng được, mỗi người cần mật khẩu tạm dưới đây, chỉ hiện ở màn hình này.
+          <Invites list={invited} code={codeOf(link)} /></div></li>
+          : <li><div><b>Mời nhân viên.</b> Vào trang <b>Tài khoản</b>, bấm <b>Thêm tài khoản</b> cho từng người, rồi bấm <b>Chép lời mời</b> và gửi qua Zalo hoặc email. Lời mời có sẵn mã công ty:<p className="issued code">{codeOf(link)}</p><Copy text={codeOf(link)} /></div></li>}
         <li><div><b>Xoá mã truy cập</b> cho an toàn. Bấm nút ba chấm ở dòng <b>cai dat</b>, chọn <b>Delete token</b>. Nếu quên, mã cũng tự hết hạn sau 24 giờ.<Open url={TOKENS}>Mở trang mã truy cập</Open></div><DeleteShot /></li>
+        {from && enter}
       </ol>
       <p className="aside">Gói miễn phí của Supabase tạm dừng khi gần như không ai dùng trong 7 ngày. Dữ liệu vẫn còn, chỉ cần vào trang Supabase, chọn dự án rồi bấm <b>Resume project</b>.</p>
     </Page>
   );
   if (step) {
-    const names = (Object.keys(I.STEPS) as I.StepName[]).filter(s => s !== 'project' || !target || step === 'project');
+    const names = (Object.keys(I.STEPS) as I.StepName[]).filter(s => (s !== 'project' || !target || step === 'project') && (from || (s !== 'data' && s !== 'staff')));
     return (
       <Page at={3} title="Đang cài đặt">
         <p>Thường mất vài phút. Đừng tắt phần mềm.</p>

@@ -11,7 +11,7 @@ export interface Sources { migrations: { name: string; sql: string }[]; accounts
 export interface Admin { name: string; email: string; password: string }
 export interface Remote { ref: string; name: string; status: string }
 
-export const STEPS = { project: 'Tạo dự án Supabase', health: 'Chờ Supabase sẵn sàng', tables: 'Tạo bảng và phân quyền', accounts: 'Cài phần quản lý tài khoản', admin: 'Tạo tài khoản quản trị', lock: 'Khoá đăng ký tự do' };
+export const STEPS = { project: 'Tạo dự án Supabase', health: 'Chờ Supabase sẵn sàng', tables: 'Tạo bảng và phân quyền', accounts: 'Cài phần quản lý tài khoản', admin: 'Tạo tài khoản quản trị', lock: 'Khoá đăng ký tự do', data: 'Đưa dữ liệu vào', staff: 'Tạo lại tài khoản nhân viên' };
 export type StepName = keyof typeof STEPS;
 
 export function apiCall(token: string, send: typeof fetch): Call {
@@ -41,6 +41,14 @@ export const organizations = async (call: Call): Promise<{ slug: string; name: s
 async function newOrganization(call: Call, name: string): Promise<string> {
   const o = await call('POST', '/v1/organizations', { name });
   return o.slug ?? o.id;
+}
+
+/** Mật khẩu tạm, bỏ các ký tự dễ nhầm như 0/O, 1/l. */
+export function temporary(): string {
+  const letters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  while (out.length < 14) for (const b of crypto.getRandomValues(new Uint8Array(32))) if (b < 220 && out.length < 14) out += letters[b % 55];
+  return out;
 }
 
 const query = (call: Call, ref: string, sql: string): Promise<any[]> => call('POST', `/v1/projects/${ref}/database/query`, { query: sql });
@@ -92,7 +100,21 @@ export async function publicLink(call: Call, ref: string): Promise<Link> {
   return { url: `https://${ref}.supabase.co`, key };
 }
 
-const lock = (call: Call, ref: string) => call('PATCH', `/v1/projects/${ref}/config/auth`, { disable_signup: true, mailer_autoconfirm: false, password_min_length: 10 });
+const TOTP = { mfa_totp_enroll_enabled: true, mfa_totp_verify_enabled: true };
+const lock = (call: Call, ref: string) => call('PATCH', `/v1/projects/${ref}/config/auth`, { disable_signup: true, mailer_autoconfirm: false, password_min_length: 10, ...TOTP });
+
+/** Cho quản trị ghi dữ liệu khi chưa ghép điện thoại, chỉ trong lúc dựng lại công ty từ file sao lưu. */
+export const openDoor = (call: Call, ref: string) => query(call, ref, "insert into private.opening (until) values (now() + interval '30 minutes') on conflict (one) do update set until = excluded.until");
+export const closeDoor = (call: Call, ref: string) => query(call, ref, 'delete from private.opening');
+
+/** Quản trị quên mật khẩu hoặc mất điện thoại: đặt mật khẩu tạm và gỡ điện thoại đã ghép. Trả về email của quản trị. */
+export async function recover(call: Call, ref: string, password: string): Promise<string> {
+  const [row] = await query(call, ref, "select a.id, a.username from public.accounts a where a.role = 'admin' and a.active order by a.id limit 1");
+  if (!row) throw new InstallError(404, 'Công ty này chưa có quản trị.');
+  await query(call, ref, `update auth.users set encrypted_password = extensions.crypt(${quote(password)}, extensions.gen_salt('bf', 10)) where id = ${quote(row.id)};
+update public.accounts set must_change = true where id = ${quote(row.id)};`);
+  return row.username;
+}
 
 export interface Plan {
   /** Dự án có sẵn, hoặc tên và tổ chức để tạo mới. Tài khoản Supabase vừa đăng ký chưa có tổ chức nào thì để rỗng. */
@@ -177,6 +199,7 @@ export async function setUp(plan: Plan, { call, sources, send, on, wait = ms => 
 
 /** Bản ứng dụng mới cần thêm bảng hoặc cột: chạy phần còn thiếu và cài lại hàm. */
 export async function upgrade(call: Call, ref: string, sources: Sources): Promise<number> {
+  await call('PATCH', `/v1/projects/${ref}/config/auth`, TOTP); // quản trị sẽ cần ngay sau khi nâng cấp
   const n = await migrate(call, ref, sources.migrations);
   await deployAccounts(call, ref, sources.accounts);
   return n;

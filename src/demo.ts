@@ -1,5 +1,6 @@
 // Nơi lưu giả cho bản xem thử theo tài khoản (npm run build:vai): cùng một bộ dữ liệu, đăng nhập bằng ai thì thấy và sửa
 // đúng như người đó trên Supabase. Dữ liệu nằm trong bộ nhớ, tải lại trang là về như đầu.
+import type { BackupKey } from './vault';
 import { leads, mayChange, type User } from './access';
 import { ApiError, type Account, type Backend, type Snapshot } from './backend';
 import { apply, ConflictError, merge, same, type Change, type Item } from './changes';
@@ -68,6 +69,7 @@ export const signIn = (id: string) => { me = accounts.find(a => a.id === id && a
 const who = () => { if (!me) throw new ApiError(401, 'Chưa đăng nhập.'); return me; };
 const admin = () => { if (who().role !== 'admin') throw new ApiError(403, 'Chỉ quản trị mới làm được việc này.'); };
 const TEMPORARY = 'mat-khau-mau';
+let key: BackupKey | null = null;
 const off = () => Promise.reject(new ApiError(405, 'Bản xem thử không có phần này.'));
 
 export const demo: Backend = {
@@ -94,6 +96,14 @@ export const demo: Backend = {
   notices: async () => ({ seen: seen[who().id] ?? 0, list: noticesFor(log, db, who()) }),
   seen: async upto => { seen[who().id] = upto; },
   password: off,
+  pair: off,
+  verify: off,
+  async handOver(to) {
+    admin();
+    if (!accounts.some(a => a.id === to && a.active && !a.mustChange)) throw new ApiError(409, 'Chỉ chuyển được cho người đang dùng tài khoản và đã đổi mật khẩu tạm.');
+    accounts = accounts.map(a => (a.id === to ? { ...a, role: 'admin' } : a.role === 'admin' ? { ...a, role: 'dieuphoi' } : a));
+    me = accounts.find(a => a.id === me?.id) ?? null;
+  },
   users: async () => { admin(); return accounts; },
   async createUser(u) {
     admin();
@@ -104,7 +114,7 @@ export const demo: Backend = {
   async updateUser(u) {
     admin();
     const next = accounts.map(a => (a.id === u.id ? u : a));
-    if (!next.some(a => a.role === 'admin' && a.active)) throw new ApiError(409, 'Phải còn ít nhất một quản trị.');
+    if (next.filter(a => a.role === 'admin' && a.active).length !== 1) throw new ApiError(409, 'Công ty phải có đúng một quản trị.');
     accounts = next;
   },
   resetPassword: async () => { admin(); return TEMPORARY; },
@@ -114,5 +124,8 @@ export const demo: Backend = {
     copies.push({ db, info: { id: copies.length + 1, at: new Date().toISOString(), kind: before ? 'before' : 'manual', projects: db.projects.length, people: db.people.length } });
   },
   readSnapshot: async id => { admin(); return copies.find(c => c.info.id === id)?.db; },
+  backupKey: async () => key,
+  setBackupKey: async k => { admin(); key = k; },
+  backupStaff: async () => accounts.filter(a => a.active).map(({ username, name, role, person }) => ({ username, name, role, person })),
   openSignup: async () => false,
 };
