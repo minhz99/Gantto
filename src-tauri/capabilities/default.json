@@ -1,10 +1,15 @@
 {
   "identifier": "default",
-  "description": "Giao diện chỉ được cài bản cập nhật có chữ ký, gọi API quản lý của Supabase và mở trang Supabase. Không được đụng tới file hay chương trình khác trên máy.",
+  "description": "Giao diện chỉ được cài bản cập nhật có chữ ký, gọi API quản lý của Supabase, mở trang Supabase, hiện thông báo, ẩn hiện cửa sổ của chính nó ở khay và mở cùng Windows. Không được đụng tới file hay chương trình khác trên máy.",
   "windows": ["main"],
   "permissions": [
     "updater:allow-check",
     "updater:allow-download-and-install",
+    "notification:allow-notify", "notification:allow-is-permission-granted", "notification:allow-register-listener", "notification:allow-remove-listener",
+    "autostart:allow-enable", "autostart:allow-disable", "autostart:allow-is-enabled",
+    "core:window:allow-show", "core:window:allow-hide", "core:window:allow-unminimize", "core:window:allow-set-focus", "core:window:allow-destroy",
+    "core:tray:allow-new", "core:tray:allow-remove-by-id", "core:menu:allow-new", "core:app:allow-default-window-icon",
+    "core:event:allow-listen", "core:event:allow-unlisten",
     { "identifier": "http:default", "allow": [{ "url": "https://api.supabase.com/v1/*" }] },
     { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://supabase.com/dashboard/*" }, { "url": "https://github.com/minhz99/quan-ly-du-an-cai-dat" }] }
   ]

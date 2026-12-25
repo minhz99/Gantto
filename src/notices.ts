@@ -1,5 +1,6 @@
 // Thông báo cho người phụ trách và người hỗ trợ. Phần "ai đổi gì" lấy từ lịch sử trên máy chủ, phần "sắp đến hạn" tính tại chỗ.
 import * as L from './logic';
+import { DEFAULTS, type Prefs } from './reminders';
 import type { Db, Milestone, Project } from './types';
 import { dmy } from './ui';
 
@@ -10,9 +11,6 @@ export interface Notice {
   added: boolean; before: Dates | null; after: Dates | null;
 }
 export interface Notices { seen: number; list: Notice[] }
-
-/** Báo trước hạn bấy nhiêu ngày. */
-const AHEAD = 7;
 
 const date = (d: string) => dmy(d) || 'chưa đặt';
 const span = (m: Milestone) => (m.from && m.plan ? `${dmy(m.from)} – ${dmy(m.plan)}` : date(m.plan));
@@ -70,11 +68,12 @@ export function entries(list: Notice[]): Entry[] {
   return out.filter(e => e.lines.length).sort((a, b) => b.seq - a.seq);
 }
 
-/** Mốc và thời hạn đã trễ hoặc sắp tới của dự án người này phụ trách hoặc hỗ trợ. */
-export function dueFor(db: Db, person: string, now: string) {
+export interface Due { project: Project; step: L.Step }
+/** Mốc và thời hạn đã trễ hoặc sắp tới của dự án người này phụ trách hoặc hỗ trợ, hoặc của mọi dự án nếu họ chọn vậy. */
+export function dueFor(db: Db, person: string, now: string, { days, late, all }: Pick<Prefs, 'days' | 'late' | 'all'> = DEFAULTS): Due[] {
   if (!person) return [];
   return db.projects
-    .filter(p => p.tech === person || p.sales === person || p.helpers.includes(person))
-    .flatMap(p => L.dueSteps(db, p, now, AHEAD).map(step => ({ project: p, step })))
+    .filter(p => all || p.tech === person || p.sales === person || p.helpers.includes(person))
+    .flatMap(p => L.dueSteps(db, p, now, days).filter(s => late || s.plan >= now).map(step => ({ project: p, step })))
     .sort((a, b) => a.step.plan.localeCompare(b.step.plan));
 }
