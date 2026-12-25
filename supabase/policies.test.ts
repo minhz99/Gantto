@@ -460,7 +460,7 @@ test('bản xem thử theo tài khoản thấy và sửa được đúng như da
   await pg.query('update public.accounts set person = $1 where id = $2', [me, uuid(ids.nhanvien)]);
 });
 test('bản xem thử báo cho đúng người', () => {
-  const db = demoData('2026-12-24'), p = db.projects.find(x => x.id === 'p9')!, at = '';
+  const db = demoData('2026-12-24'), p = db.projects.find(x => x.id === 'p14')!, at = '';
   const log = [{ seq: 1, at, who: 'quan-ly', before: { ...p, helpers: [] }, after: p }, { seq: 2, at, who: 'quan-ly', before: p, after: { ...p, note: 'x' } }];
-  assert.deepEqual(ACCOUNTS.map(a => noticesFor(log, db, a.user).map(n => n.added)), [[], [], [], [true]]);
+  assert.deepEqual(ACCOUNTS.map(a => noticesFor(log, db, a.user).map(n => n.added)), [[], [], [true]]);
 });

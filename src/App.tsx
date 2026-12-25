@@ -21,8 +21,8 @@ const TABS = [
   ['du-an', 'Dự án', Projects],
   ['dieu-phoi', 'Điều phối', Schedule],
   ['cham-cong', 'Chấm công', Attendance],
-  ['nhan-su', 'Nhân sự', People],
   ['tai-khoan', 'Tài khoản', Accounts],
+  ['nhan-su', 'Nhân sự', People],
   ['cai-dat', 'Cài đặt', Settings],
 ] as const;
 const current = () => TABS.find(t => t[0] === location.hash.slice(1).split('/')[0]) ?? TABS[0];
@@ -47,9 +47,9 @@ export function App() {
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
   }, []);
-  const accounts = REMOTE && access.admin;
-  const tabs = TABS.filter(t => (t[0] === 'tai-khoan' ? accounts : t[0] === 'cai-dat' ? access.edit : true));
-  const shown = tabs.find(t => t === tab) ?? TABS[0];
+  const allowed: Partial<Record<(typeof TABS)[number][0], boolean>> = { 'tai-khoan': REMOTE && access.admin, 'nhan-su': true, 'cai-dat': access.admin || access.edit };
+  const tabs = TABS.filter(t => allowed[t[0]] ?? access.projects);
+  const shown = tabs.find(t => t === tab) ?? tabs[0];
   const View = shown[2];
   // Chỗ không có menu riêng: theo dự án hoặc người ở chỗ bấm, không có thì menu chung. Ô nhập và chữ đang bôi đen giữ menu sẵn có để cắt, chép, dán.
   useEffect(() => {
@@ -77,7 +77,7 @@ export function App() {
           <div className="actions">
             {user && <span className="whoami">{user.name}</span>}
             {DESKTOP && user && <UpdateButton admin={access.admin} unsaved={unsaved > 0} />}
-            {user?.person && <Bell user={user} />}
+            {user?.person && access.projects && <Bell user={user} />}
             <button type="button" onClick={undo} disabled={!history.length}>Hoàn tác</button>
             {access.admin && <button type="button" onClick={() => setBackup(true)}>Sao lưu</button>}
             {user && <button type="button" onClick={() => setPassword(true)}>Đổi mật khẩu</button>}

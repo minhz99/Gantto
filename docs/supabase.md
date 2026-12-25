@@ -14,7 +14,7 @@ Hình minh hoạ trong ứng dụng (`src/views/Shots.tsx`) vẽ theo mã nguồ
 
 ## Máy của nhân viên
 
-Quản trị vào **Tài khoản**, thêm tài khoản rồi bấm **Chép lời mời** và gửi. Lời mời có đường dẫn tải, mã công ty, email và mật khẩu tạm. Nhân viên mở ứng dụng, chọn **Vào công ty đã có**, dán mã rồi đăng nhập. Mã chỉ chứa địa chỉ và khoá công khai. Không còn máy nào đăng nhập thì ở màn hình nhập mã, bấm **Quên mã công ty** và dán mã truy cập Supabase.
+Quản trị không có phần dự án, nên việc đầu tiên là bấm **Tạo tài khoản quản lý dự án** ở trang **Tài khoản**, bằng email khác email quản trị. Với nhân viên cũng ở trang đó, thêm tài khoản rồi bấm **Chép lời mời** và gửi. Lời mời có đường dẫn tải, mã công ty, email và mật khẩu tạm. Nhân viên mở ứng dụng, chọn **Vào công ty đã có**, dán mã rồi đăng nhập. Mã chỉ chứa địa chỉ và khoá công khai. Không còn máy nào đăng nhập thì ở màn hình nhập mã, bấm **Quên mã công ty** và dán mã truy cập Supabase.
 
 ## Nâng cấp
 

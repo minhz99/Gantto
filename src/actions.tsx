@@ -142,11 +142,11 @@ export function workMenu(db: Db, access: Access, p: Project, date: string, list:
 export function personMenu(db: Db, access: Access, p: Person): Entry[] {
   const now = L.today(), leads = db.projects.filter(x => L.isOpen(x) && (x.tech === p.id || x.sales === p.id));
   return [
-    access.edit && { label: 'Sửa thông tin', run: () => editPerson(p) },
+    access.people && { label: 'Sửa thông tin', run: () => editPerson(p) },
     access.edit && p.dept === 'KT' && p.active && { label: 'Phân công', run: () => assign({ people: [p.id], from: now, to: now }) },
-    { label: 'Dự án đang phụ trách', items: leads.map(x => ({ label: x.company, run: () => editProject(x) })) },
+    access.projects && { label: 'Dự án đang phụ trách', items: leads.map(x => ({ label: x.company, run: () => editProject(x) })) },
     { label: 'Sao chép tên', run: () => copy(p.name) },
     '-',
-    access.edit && { label: p.active ? 'Chuyển sang đã nghỉ việc' : 'Chuyển sang đang làm', run: () => update(d => ({ ...d, people: d.people.map(x => (x.id === p.id ? { ...x, active: !x.active } : x)) })) },
+    access.people && { label: p.active ? 'Chuyển sang đã nghỉ việc' : 'Chuyển sang đang làm', run: () => update(d => ({ ...d, people: d.people.map(x => (x.id === p.id ? { ...x, active: !x.active } : x)) })) },
   ];
 }

@@ -36,7 +36,7 @@ export function Gate() {
     <Panel title="Đặt mật khẩu mới"><PasswordForm onDone={() => void connect()} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
   );
   if (VIEW_ONLY) return <Tv />;
-  if (!started && !db.people.length && !db.projects.length) {
+  if (!started && user.role !== 'dieuphoi' && !db.people.length && !db.projects.length) {
     return user.role === 'admin' ? <FirstData onStart={() => setStarted(true)} />
       : <Panel title="Chưa có dữ liệu" />;
   }

@@ -10,6 +10,8 @@ import { useSubmit } from './Gate';
 const CHOICES = Object.keys(ROLES) as Role[];
 const NEW: Account = { id: '', username: '', name: '', role: 'nhanvien', person: '', active: true, mustChange: true };
 
+const MANAGER: Account = { ...NEW, role: 'dieuphoi' };
+
 const invite = (u: Account, password: string, code: string) => `Chào ${u.name}, đây là tài khoản phần mềm Quản lý dự án của bạn.
 1. Tải và cài phần mềm: ${DOWNLOAD}
 2. Mở phần mềm, bấm "Vào công ty đã có", dán mã công ty: ${code}
@@ -34,6 +36,10 @@ export function Accounts() {
       {code && CLOUD && <Modal title="Mã công ty" onClose={() => setCode(false)}><div className="body"><p className="issued code">{codeOf(CLOUD)}</p><div><Copy text={codeOf(CLOUD)} /></div></div></Modal>}
       {error && <p className="warn" role="alert">{error}</p>}
       {signup && <p className="warn" role="alert">Supabase đang cho người lạ tự đăng ký tài khoản. Tắt "Allow new users to sign up" trong Authentication.</p>}
+      {users && !users.some(u => u.role === 'dieuphoi' && u.active) && <div className="warn no-manager" role="alert">
+        <span>Công ty chưa có tài khoản quản lý dự án.</span>
+        <button type="button" className="primary" onClick={() => setEdit(MANAGER)}>Tạo tài khoản quản lý dự án</button>
+      </div>}
       {users && (
         <div className="scroll" tabIndex={0} role="region" aria-label="Danh sách tài khoản">
           <table>

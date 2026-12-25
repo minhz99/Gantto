@@ -12,14 +12,13 @@ const account = (id: string, name: string, role: User['role'], person: string): 
 export const ACCOUNTS = [
   { label: 'Quản trị', user: account('quan-tri', 'Quản trị hệ thống', 'admin', '') },
   { label: 'Quản lý dự án', user: account('quan-ly', 'Trịnh Thu Trang', 'dieuphoi', 'kd1') },
-  { label: 'Phụ trách dự án', user: account('phu-trach', 'Lê Hữu Phúc', 'nhanvien', 'kt2') },
-  { label: 'Nhân viên', user: account('nhan-vien', 'Tạ Đình Phong', 'nhanvien', 'kt12') },
+  { label: 'Nhân viên', user: account('nhan-vien', 'Lê Hữu Phúc', 'nhanvien', 'kt2') },
 ];
 
 export function demoData(now: string): Db {
   const db = makeSeed(now);
   // Mỗi cách được xem dự án đều có ví dụ: hỗ trợ, được chọn cho xem, và dự án công khai.
-  const over: Record<string, Partial<Project>> = { p9: { helpers: ['kt12'] }, p21: { viewers: ['kt12'] }, p18: { shared: true } };
+  const over: Record<string, Partial<Project>> = { p14: { helpers: ['kt2'] }, p21: { viewers: ['kt2'] }, p18: { shared: true } };
   return { ...db, projects: db.projects.map(p => ({ ...p, ...over[p.id] })) };
 }
 
@@ -61,8 +60,8 @@ const record = (who: string, before: Project | null, after: Project, at = new Da
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
 const get = (id: string) => db.projects.find(p => p.id === id)!;
 record('quan-ly', { ...get('p8'), deadline: addDays(get('p8').deadline, -7) }, get('p8'), ago(26));
-record('phu-trach', { ...get('p10'), milestones: get('p10').milestones.map(m => (m.key === 'cung' ? { ...m, plan: addDays(m.plan, -4) } : m)) }, get('p10'), ago(5));
-record('quan-ly', { ...get('p9'), helpers: [] }, get('p9'), ago(2));
+record('quan-ly', { ...get('p10'), milestones: get('p10').milestones.map(m => (m.key === 'cung' ? { ...m, plan: addDays(m.plan, -4) } : m)) }, get('p10'), ago(5));
+record('quan-ly', { ...get('p14'), helpers: [] }, get('p14'), ago(2));
 
 /** Đăng nhập bằng tài khoản khác. Gọi connect() sau đó để tải lại. */
 export const signIn = (id: string) => { me = accounts.find(a => a.id === id && a.active) ?? null; };
