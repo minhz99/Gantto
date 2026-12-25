@@ -206,6 +206,9 @@ export function steps(db: Db, p: Project, now: string): Step[] {
     ...(p.products.length && !p.deadline ? [] : [step('han', 'Thời hạn hợp đồng', p.deadline, isWorking(p) ? '' : p.deadline)]),
   ];
 }
+/** Mọi ngày có ghi của một dự án: mốc, hạn, và những ngày có người làm. */
+export const datesOf = (db: Db, p: Project): string[] => [
+  p.deadline, ...p.products.map(x => x.deadline), ...p.milestones.flatMap(m => [m.from ?? '', m.plan, m.done]), ...db.assignments.filter(a => a.project === p.id).map(a => a.date)];
 /** Mọi mốc và hạn đã trễ hoặc đến trong `days` ngày, không để một mốc trễ che mất hạn khác. Dự án tạm dừng hoặc đã xong thì không có. */
 export const dueSteps = (db: Db, p: Project, now: string, days: number) => (!isOpen(p) || p.status === 'tamdung' ? []
   : steps(db, p, now).filter(s => s.key !== 'ky' && s.state !== 'done' && s.plan && diffDays(now, s.plan) <= days).sort((a, b) => a.plan.localeCompare(b.plan)));
@@ -272,16 +275,15 @@ export function newConflicts(db: Db, added: Assignment[]) {
 export const sameWork = (a: Assignment, b: Assignment) =>
   a.person === b.person && a.date === b.date && a.kind === b.kind && (a.project || '') === (b.project || '');
 
-// Mức bận của một người trong tuần bắt đầu từ thứ 2 `monday`.
+// Mức bận của một người từ ngày `start` đến ngày `end`.
 // Chỉ so trên thứ 2 đến thứ 6; ngày nghỉ được trừ khỏi số ngày có thể làm. Việc cuối tuần đếm riêng.
-export function weekLoad(db: Db, person: string, monday: string) {
-  const end = addDays(monday, 6);
-  const mine = db.assignments.filter(a => a.person === person && a.date >= monday && a.date <= end);
+export function loadIn(db: Db, person: string, start: string, end: string) {
+  const mine = db.assignments.filter(a => a.person === person && a.date >= start && a.date <= end);
   const off = new Set(mine.filter(a => a.kind === 'nghi').map(a => a.date));
   const busy = new Set(mine.filter(a => a.kind !== 'nghi' && a.kind !== 'trong').map(a => a.date));
-  const workdays = range(monday, addDays(monday, 4)).filter(d => !off.has(d));
+  const days = range(start, end), workdays = days.filter(d => weekday(d) % 6 && !off.has(d));
   const used = workdays.filter(d => busy.has(d)).length;
-  const weekend = [addDays(monday, 5), end].filter(d => busy.has(d)).length;
+  const weekend = days.filter(d => weekday(d) % 6 === 0 && busy.has(d)).length;
   return { used, capacity: workdays.length, free: workdays.length - used, weekend };
 }
 
@@ -320,3 +322,4 @@ export function validate(input: unknown): string {
   if (!db.groups.every(g => g && str(g.id) && str(g.name) && ids(g.members))) return 'Danh sách nhóm không hợp lệ.';
   return '';
 }
+export const weekLoad = (db: Db, person: string, monday: string) => loadIn(db, person, monday, addDays(monday, 6));

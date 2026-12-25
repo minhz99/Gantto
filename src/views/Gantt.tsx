@@ -3,6 +3,7 @@ import '../gantt.css';
 import * as L from '../logic';
 import { editProject, movable, projectMenu, shiftStep, stepMenu } from '../actions';
 import { openMenu } from '../menu';
+import type { Span } from '../period';
 import { newSteps, settingsOf } from '../settings';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, lanes, num, ticks, zoom, type View } from '../timeline';
@@ -31,12 +32,16 @@ const extent = (s: L.Step) => {
 };
 
 /** Không có `open` là chỉ xem: không bấm được gì trong biểu đồ. */
-export function Gantt({ rows, open, fresh = 0 }: { rows: Row[]; open?: (id: string) => void; fresh?: number }) {
+export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; open?: (id: string) => void; fresh?: number; span?: Span | null }) {
   const { db } = useStore();
   const access = useAccess();
   const now = L.today(), today = num(now);
-  const home: View = { at: today - 30, days: 120 };
+  // Chọn tháng, quý, năm thì khung nhảy tới đó. Sau đó vẫn kéo và co giãn tự do.
+  const spanView: View | null = span && { at: num(span.start), days: num(span.end) + 1 - num(span.start) };
+  const home: View = spanView ?? { at: today - 30, days: 120 };
   const [chosen, setChosen] = useState<View | null>(null);
+  const spanKey = span ? span.start + span.end : '', [shownSpan, setShownSpan] = useState(spanKey);
+  if (shownSpan !== spanKey) { setShownSpan(spanKey); setChosen(null); }
   const [group, setGroup] = useState<Group>('none');
   const [edit, setEdit] = useState<{ project: string; step: L.Step } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
