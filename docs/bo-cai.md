@@ -12,7 +12,7 @@ Link trên báo lỗi thì [tải file .zip]({zip}), giải nén rồi chạy `{
 
 1. Chạy file vừa tải. Nếu Windows hiện bảng xanh "Windows protected your PC", bấm **More info** rồi **Run anyway**. Bảng này hiện vì bộ cài chưa mua chứng chỉ của Microsoft.
 2. Mở phần mềm rồi chọn:
-   - **Vào công ty đã có:** dán mã công ty do quản trị gửi, đăng nhập bằng email và mật khẩu tạm.
+   - **Vào công ty đã có:** dán nguyên lời mời quản trị gửi, rồi đặt mật khẩu mới.
    - **Cài đặt cho công ty mới:** làm theo hướng dẫn từng bước trên màn hình.
 
 ## Cập nhật

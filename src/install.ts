@@ -70,7 +70,25 @@ export async function applied(call: Call, ref: string, names: string[]): Promise
   return new Set(names.filter((_, i) => i < TRACES.length && found[`t${i}`]));
 }
 
-/** Chạy phần còn thiếu, mỗi file là một lần được cả hoặc không gì cả. */
+/** Chụp lại mọi dòng đang có, trong cùng một lượt với các file nâng cấp. */
+const REMEMBER = `create temp table qlda_truoc (tbl text, id text, row jsonb) on commit drop;
+do $qlda$ declare t text; begin
+  if to_regprocedure('private.snapshot(text)') is not null then perform private.snapshot('before'); end if;
+  foreach t in array array['people', 'projects', 'assignments', 'duties', 'groups', 'settings', 'accounts'] loop
+    if to_regclass('public.' || t) is not null then execute format('insert into qlda_truoc select %L, x.id::text, to_jsonb(x) from public.%I x', t, t); end if;
+  end loop;
+end $qlda$;`;
+/** Mất một dòng hoặc đổi một giá trị cũ là huỷ cả lượt nâng cấp. Vai "Chỉ xem" đã bỏ từ bản 0.3.0 nên được phép đổi. */
+const COMPARE = `do $qlda$ declare t text; n int; bad int := 0; begin
+  for t in select distinct tbl from qlda_truoc loop
+    execute format('select count(*) from qlda_truoc o left join public.%I x on x.id::text = o.id where o.tbl = %L and (x.id is null or exists (select from jsonb_each(o.row) e where to_jsonb(x) -> e.key is distinct from e.value))
+      and o.row ->> ''role'' is distinct from ''xem''', t, t) into n;
+    bad := bad + n;
+  end loop;
+  if bad > 0 then raise exception 'Đã dừng nâng cấp vì sẽ làm đổi % dòng dữ liệu đang có. Dữ liệu vẫn nguyên như trước.', bad; end if;
+end $qlda$;`;
+
+/** Chạy phần còn thiếu trong một lượt: được cả, hoặc database trở lại nguyên như trước. */
 export async function migrate(call: Call, ref: string, all: Sources['migrations']): Promise<number> {
   const have = await applied(call, ref, all.map(m => m.name));
   if (!have.size) {
@@ -78,11 +96,10 @@ export async function migrate(call: Call, ref: string, all: Sources['migrations'
     if (taken) throw new InstallError(409, 'Dự án Supabase này đang chứa dữ liệu của phần mềm khác. Hãy chọn hoặc tạo dự án khác.');
   }
   const missing = all.filter(m => !have.has(m.name));
-  for (const m of missing) {
-    // Sổ ghi ra đời ở file thứ bảy và tự kể các file trước nó.
-    const note = all.indexOf(m) >= TRACES.length ? `\ninsert into private.migrations (name) values (${quote(m.name)});` : '';
-    await query(call, ref, `${m.sql}${note}\nnotify pgrst, 'reload schema';`);
-  }
+  // Sổ ghi ra đời ở file thứ bảy và tự kể các file trước nó.
+  const parts = missing.map(m => `${m.sql}${all.indexOf(m) >= TRACES.length ? `\ninsert into private.migrations (name) values (${quote(m.name)});` : ''}`);
+  if (!have.size) for (const p of parts) await query(call, ref, `${p}\nnotify pgrst, 'reload schema';`); // cài mới, hỏng thì chạy tiếp
+  else if (parts.length) await query(call, ref, [REMEMBER, ...parts, COMPARE, "notify pgrst, 'reload schema';"].join('\n'));
   return missing.length;
 }
 
@@ -100,8 +117,10 @@ export async function publicLink(call: Call, ref: string): Promise<Link> {
   return { url: `https://${ref}.supabase.co`, key };
 }
 
-const TOTP = { mfa_totp_enroll_enabled: true, mfa_totp_verify_enabled: true };
-const lock = (call: Call, ref: string) => call('PATCH', `/v1/projects/${ref}/config/auth`, { disable_signup: true, mailer_autoconfirm: false, password_min_length: 10, ...TOTP });
+/** Quản trị còn có thêm mã trên điện thoại. */
+export const MIN_PASSWORD = 6;
+const PASSWORDS = { password_min_length: MIN_PASSWORD, mfa_totp_enroll_enabled: true, mfa_totp_verify_enabled: true };
+const lock = (call: Call, ref: string) => call('PATCH', `/v1/projects/${ref}/config/auth`, { disable_signup: true, mailer_autoconfirm: false, ...PASSWORDS });
 
 /** Cho quản trị ghi dữ liệu khi chưa ghép điện thoại, chỉ trong lúc dựng lại công ty từ file sao lưu. */
 export const openDoor = (call: Call, ref: string) => query(call, ref, "insert into private.opening (until) values (now() + interval '30 minutes') on conflict (one) do update set until = excluded.until");
@@ -199,7 +218,7 @@ export async function setUp(plan: Plan, { call, sources, send, on, wait = ms => 
 
 /** Bản ứng dụng mới cần thêm bảng hoặc cột: chạy phần còn thiếu và cài lại hàm. */
 export async function upgrade(call: Call, ref: string, sources: Sources): Promise<number> {
-  await call('PATCH', `/v1/projects/${ref}/config/auth`, TOTP); // quản trị sẽ cần ngay sau khi nâng cấp
+  await call('PATCH', `/v1/projects/${ref}/config/auth`, PASSWORDS); // quản trị cần ghép điện thoại ngay sau khi nâng cấp
   const n = await migrate(call, ref, sources.migrations);
   await deployAccounts(call, ref, sources.accounts);
   return n;
