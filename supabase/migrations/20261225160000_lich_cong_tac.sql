@@ -33,8 +33,7 @@ create index trips_project on public.trips (project);
 alter table public.trips enable row level security;
 revoke all on public.trips from public, anon, authenticated;
 grant select, insert, update, delete on public.trips to authenticated;
--- Ai cũng xem được lịch công tác, như ô khảo sát trên trang Điều phối. Chỉ người quản lý xếp lịch.
-create policy "đọc" on public.trips for select to authenticated using ((select private.role()) is not null);
+-- Chỉ người quản lý xếp lịch. Quyền đọc đặt sau my_projects() ở dưới.
 create policy "thêm" on public.trips for insert to authenticated with check ((select private.manages()));
 create policy "sửa" on public.trips for update to authenticated using ((select private.manages())) with check ((select private.manages()));
 create policy "xoá" on public.trips for delete to authenticated using ((select private.manages()));
@@ -63,6 +62,21 @@ language sql stable security definer set search_path = '' as $$
   select project from public.trips where project <> '' and private.person() is not null and people @> jsonb_build_array(jsonb_build_object('person', private.person()))
 $$;
 
+-- Nhân viên đọc trọn chuyến không thuộc dự án nào và chuyến của dự án mình xem được.
+create policy "đọc" on public.trips for select to authenticated using ((select private.manages())
+  or ((select private.role()) = 'nhanvien' and (project = '' or project in (select private.my_projects()))));
+
+/* Chuyến của dự án bị hạn chế người xem: chỉ có tên dự án, người đi, ngày, như ô khảo sát trong surveys(). */
+create function private.hidden_trips() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(to_jsonb(t) || jsonb_build_object('title', p.company, 'place', '', 'works', '[]'::jsonb,
+      'people', (select coalesce(jsonb_agg(jsonb_build_object('person', x.v ->> 'person', 'role', '') order by x.n), '[]') from jsonb_array_elements(t.people) with ordinality x(v, n))) order by t.id), '[]')
+  from public.trips t join public.projects p on p.id = t.project
+  where private.role() = 'nhanvien' and t.project not in (select private.my_projects())
+$$;
+revoke all on function private.hidden_trips() from public, anon;
+grant execute on function private.hidden_trips() to authenticated;
+
 -- ---------- Các hàm ứng dụng gọi: thêm bảng trips ----------
 
 create or replace function public.pull(since bigint default null) returns jsonb
@@ -82,6 +96,7 @@ begin
       execute format('select coalesce(jsonb_agg(to_jsonb(x) order by x.id), ''[]'') from public.%I x where x.id in (select c.id from private.changed($1) c where c.tbl = $2)', t)
         into list using since, t;
     end if;
+    if t = 'trips' then list := list || private.hidden_trips(); end if;
     out := out || jsonb_build_object(t, list);
   end loop;
   return jsonb_build_object('seq', v, 'whole', whole, 'rows', out, 'touched', case when whole then '[]' else
@@ -152,7 +167,8 @@ begin
       from public.projects p where everything or p.id in (select private.my_projects())),
     'assignments', (select coalesce(jsonb_agg(to_jsonb(a) order by a.id), '[]') from public.assignments a
       where everything or a.person = private.person() or a.project in (select private.my_projects())),
-    'trips', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]') from public.trips t));
+    'trips', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]') from public.trips t
+      where everything or t.project = '' or t.project in (select private.my_projects())) || private.hidden_trips());
 end $$;
 
 create or replace function private.snapshot(wanted text) returns bigint

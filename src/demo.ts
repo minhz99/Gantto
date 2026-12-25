@@ -35,6 +35,12 @@ export function visible(db: Db, u: User): Db {
     projects: db.projects.filter(p => mine.has(p.id)),
     assignments: db.assignments.filter(a => a.person === u.person || mine.has(a.project)),
     duties: db.duties.filter(d => d.person === u.person),
+    // Chuyến của dự án không được xem thì chỉ có tên dự án, người đi, ngày, như hàm hidden_trips().
+    trips: db.trips.flatMap(t => {
+      if (!t.project || mine.has(t.project)) return [t];
+      const p = db.projects.find(x => x.id === t.project);
+      return p ? [{ ...t, title: p.company, place: '', works: [], people: t.people.map(c => ({ ...c, role: '' })) }] : [];
+    }),
   };
 }
 

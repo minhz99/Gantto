@@ -123,8 +123,11 @@ test('nhân viên sửa dự án mình phụ trách, không sửa được gì k
 });
 
 test('lịch công tác: ai cũng xem, chỉ người quản lý xếp, có tên trong chuyến thì xem được dự án', async () => {
-  assert.deepEqual((await pull('nhanvien')).rows.trips, byId(seed.trips));
-  assert.deepEqual((await as('nhanvien', 'select public.board() as r'))[0].r.trips, byId(seed.trips));
+  const expected = byId(visible(seed, { role: 'nhanvien', person: me } as Parameters<typeof visible>[1]).trips);
+  assert.lengthOf(expected, seed.trips.length);
+  assert.deepEqual(byId((await pull('nhanvien')).rows.trips), expected);
+  assert.deepEqual(byId((await as('nhanvien', 'select public.board() as r'))[0].r.trips), expected);
+  assert.deepEqual((await pull('dieuphoi')).rows.trips, byId(seed.trips));
   const hidden = seed.projects.find(x => ![x.tech, x.sales, ...x.helpers].includes(me) && !seed.assignments.some(a => a.person === me && a.project === x.id) && !seed.trips.some(t => t.project === x.id && t.people.some(c => c.person === me)))!;
   const trip = { ...seed.trips[0], id: 'c-moi', project: hidden.id, title: hidden.company, people: [{ person: me, role: 'Trưởng nhóm' }] };
   const add = diff(seed, { ...seed, trips: [...seed.trips, trip] });
@@ -142,6 +145,19 @@ test('lịch công tác: ai cũng xem, chỉ người quản lý xếp, có tên
   const free = seed.projects.find(p => seed.trips.some(t => t.project === p.id))!;
   await save('dieuphoi', diff({ ...seed, trips: [] }, { ...seed, trips: [], projects: seed.projects.filter(p => p !== free), assignments: seed.assignments.filter(a => a.project !== free.id) }));
   assert.isNotEmpty((await pull('nhanvien')).rows.trips);
+});
+
+test('chuyến của dự án bị hạn chế: người ngoài chỉ thấy tên dự án, người đi, ngày', async () => {
+  const p = seed.projects.find(x => ![x.tech, x.sales, ...x.helpers].includes(me) && !seed.assignments.some(a => a.person === me && a.project === x.id) && !seed.trips.some(t => t.project === x.id))!;
+  const trip = { ...seed.trips[0], id: 'c-kin', project: p.id, survey: false, title: 'BÍ MẬT', place: 'BÍ MẬT', works: ['BÍ MẬT'], people: [{ person: 'kt9', role: 'BÍ MẬT' }] };
+  await save('dieuphoi', diff(seed, { ...seed, trips: [...seed.trips, trip] }));
+  const board = async () => (await as('nhanvien', 'select public.board() as r'))[0].r;
+  const seen = async () => [(await pull('nhanvien')).rows, await board()].map(r => r.trips.find((t: { id: string }) => t.id === trip.id));
+  for (const t of await seen()) assert.deepEqual(t, { ...trip, title: p.company, place: '', works: [], people: [{ person: 'kt9', role: '' }] });
+  assert.lengthOf(await as('nhanvien', 'select from public.trips where id = $1', [trip.id]), 0, 'đọc thẳng vào bảng');
+  await save('dieuphoi', edit(p.id, { shared: true }));
+  for (const t of await seen()) assert.deepEqual(t, trip);
+  for (const who of ['khoa', 'la'] as const) assert.deepEqual((await as(who, 'select private.hidden_trips() as r'))[0].r, [], who);
 });
 
 test('nhân viên tự chấm công của mình, không đụng được công của người khác', async () => {
@@ -506,7 +522,7 @@ test('bản xem thử theo tài khoản thấy và sửa được đúng như da
     const who = user.role;
     await pg.query('update public.accounts set person = $1 where id = $2', [user.person, uuid(ids[who])]);
     const rows = (await pull(who)).rows, mine = visible(db, user);
-    for (const t of TABLES) assert.deepEqual(rows[t], byId<{ id: string }>(mine[t]), `${user.id} ${t}`);
+    for (const t of TABLES) assert.deepEqual(byId(rows[t]), byId<{ id: string }>(mine[t]), `${user.id} ${t}`);
     for (const p of mine.projects) for (const over of [{ note: 'x' }, { tech: 'kt5' }, { company: 'Tên khác' }, { helpers: ['kt6'] }, { shared: !p.shared }]) {
       const [c] = edit(p.id, over, db);
       if (!c) continue;
