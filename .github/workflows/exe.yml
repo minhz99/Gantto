@@ -16,10 +16,20 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
+      # Ký thử trước, để sai khoá thì biết ngay chứ không phải chờ dựng xong.
+      - run: |
+          npx --yes @tauri-apps/cli@2.13.1 signer sign README.md
+          node scripts/check-signature.mjs README.md
+        shell: bash
+        env: # chỉ hai bước cần ký mới được thấy khoá
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
       - run: npx --yes @tauri-apps/cli@2.13.1 build
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+      - run: node scripts/check-signature.mjs src-tauri/target/release/bundle/nsis/*-setup.exe
+        shell: bash
       - uses: actions/upload-artifact@v4
         with:
           name: quan-ly-du-an-setup
