@@ -31,7 +31,7 @@ test('không xoá mục người khác vừa sửa, không sửa mục đã bị
   assert.equal(merge(null, { table: 'people', id: 'x', before: a, after: null }), null);
 });
 
-test('nhân viên sửa được dự án mình phụ trách, trừ người phụ trách', () => {
+test('nhân viên sửa được dự án mình phụ trách, trừ tên và người phụ trách', () => {
   const p = db.projects[0], as = (c: Change, person = p.tech) => mayChange({ role: 'nhanvien', person }, c, p as unknown as Item);
   const done = diff(db, edit({ milestones: p.milestones.map(m => ({ ...m, done: '2026-12-24' })) }))[0];
   const handed = diff(db, edit({ tech: 'kt9' }))[0];
@@ -39,6 +39,8 @@ test('nhân viên sửa được dự án mình phụ trách, trừ người ph�
   assert.isFalse(as(done, 'kt9'));
   assert.isFalse(as(done, ''));
   assert.isFalse(as(handed));
+  assert.isFalse(as(diff(db, edit({ company: 'Tên khác' }))[0]), 'đổi tên');
+  assert.isTrue(as(diff(db, edit({ helpers: ['kt9'] }))[0]), 'người hỗ trợ');
   assert.isFalse(as({ ...done, after: null }), 'xoá dự án');
   assert.isTrue(as(diff(db, edit({ deadline: '2027-09-09' }))[0]));
   assert.isFalse(as({ ...done, before: { ...done.before!, tech: 'kt9' } }), 'khai sai bản cũ không qua mặt được');

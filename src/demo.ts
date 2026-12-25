@@ -1,7 +1,7 @@
 // Nơi lưu giả cho bản xem thử theo tài khoản (npm run build:vai): cùng một bộ dữ liệu, đăng nhập bằng ai thì thấy và sửa
 // đúng như người đó trên Supabase. Dữ liệu nằm trong bộ nhớ, tải lại trang là về như đầu.
 import { leads, mayChange, type User } from './access';
-import { ApiError, type Backend } from './backend';
+import { ApiError, type Account, type Backend, type Snapshot } from './backend';
 import { apply, ConflictError, merge, same, type Change, type Item } from './changes';
 import { addDays, today } from './logic';
 import type { Dates, Notice } from './notices';
@@ -10,7 +10,8 @@ import type { Db, Project } from './types';
 
 const account = (id: string, name: string, role: User['role'], person: string): User => ({ id, name, role, person, username: `${id}@vi-du.vn`, mustChange: false });
 export const ACCOUNTS = [
-  { label: 'Quản lý', user: account('quan-ly', 'Trịnh Thu Trang', 'dieuphoi', 'kd1') },
+  { label: 'Quản trị', user: account('quan-tri', 'Quản trị hệ thống', 'admin', '') },
+  { label: 'Quản lý dự án', user: account('quan-ly', 'Trịnh Thu Trang', 'dieuphoi', 'kd1') },
   { label: 'Phụ trách dự án', user: account('phu-trach', 'Lê Hữu Phúc', 'nhanvien', 'kt2') },
   { label: 'Nhân viên', user: account('nhan-vien', 'Tạ Đình Phong', 'nhanvien', 'kt12') },
 ];
@@ -50,11 +51,13 @@ export function noticesFor(log: Log[], db: Db, u: User): Notice[] {
   }).reverse();
 }
 
-let db = demoData(today()), seq = 1, me: User | null = ACCOUNTS[0].user;
+let accounts: Account[] = ACCOUNTS.map(a => ({ ...a.user, active: true }));
+const copies: { info: Snapshot; db: Db }[] = [];
+let db = demoData(today()), seq = 1, me: User | null = ACCOUNTS[1].user;
 const log: Log[] = [], seen: Record<string, number> = {};
 const record = (who: string, before: Project | null, after: Project, at = new Date()) => log.push({ seq: ++seq, at: at.toISOString(), who, before, after });
 
-// Vài thay đổi có sẵn để chuông thông báo của cả ba tài khoản đều có mục.
+// Vài thay đổi có sẵn để chuông thông báo đều có mục.
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
 const get = (id: string) => db.projects.find(p => p.id === id)!;
 record('quan-ly', { ...get('p8'), deadline: addDays(get('p8').deadline, -7) }, get('p8'), ago(26));
@@ -62,8 +65,10 @@ record('phu-trach', { ...get('p10'), milestones: get('p10').milestones.map(m => 
 record('quan-ly', { ...get('p9'), helpers: [] }, get('p9'), ago(2));
 
 /** Đăng nhập bằng tài khoản khác. Gọi connect() sau đó để tải lại. */
-export const signIn = (id: string) => { me = ACCOUNTS.find(a => a.user.id === id)?.user ?? null; };
+export const signIn = (id: string) => { me = accounts.find(a => a.id === id && a.active) ?? null; };
 const who = () => { if (!me) throw new ApiError(401, 'Chưa đăng nhập.'); return me; };
+const admin = () => { if (who().role !== 'admin') throw new ApiError(403, 'Chỉ quản trị mới làm được việc này.'); };
+const TEMPORARY = 'mat-khau-mau';
 const off = () => Promise.reject(new ApiError(405, 'Bản xem thử không có phần này.'));
 
 export const demo: Backend = {
@@ -89,6 +94,26 @@ export const demo: Backend = {
   logout: async () => { me = null; },
   notices: async () => ({ seen: seen[who().id] ?? 0, list: noticesFor(log, db, who()) }),
   seen: async upto => { seen[who().id] = upto; },
-  password: off, users: off, createUser: off, updateUser: off, resetPassword: off, snapshots: off, takeSnapshot: off, readSnapshot: off,
+  password: off,
+  users: async () => { admin(); return accounts; },
+  async createUser(u) {
+    admin();
+    if (accounts.some(a => a.username === u.username.trim().toLowerCase())) throw new ApiError(409, 'Email này đã có tài khoản.');
+    accounts = [...accounts, { ...u, id: `tk-${accounts.length + 1}`, username: u.username.trim().toLowerCase(), mustChange: true }];
+    return TEMPORARY;
+  },
+  async updateUser(u) {
+    admin();
+    const next = accounts.map(a => (a.id === u.id ? u : a));
+    if (!next.some(a => a.role === 'admin' && a.active)) throw new ApiError(409, 'Phải còn ít nhất một quản trị.');
+    accounts = next;
+  },
+  resetPassword: async () => { admin(); return TEMPORARY; },
+  snapshots: async () => { admin(); return copies.map(c => c.info).reverse(); },
+  async takeSnapshot(before) {
+    admin();
+    copies.push({ db, info: { id: copies.length + 1, at: new Date().toISOString(), kind: before ? 'before' : 'manual', projects: db.projects.length, people: db.people.length } });
+  },
+  readSnapshot: async id => { admin(); return copies.find(c => c.info.id === id)?.db; },
   openSignup: async () => false,
 };

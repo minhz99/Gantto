@@ -219,7 +219,7 @@ export function useAccess() {
   return {
     edit,
     admin: !REMOTE || user?.role === 'admin',
-    /** Sửa được dự án này, trừ người phụ trách. */
+    /** Sửa được dự án này. Không có `edit` thì trừ tên, người phụ trách và quyền xem. */
     own: (p: Project) => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && leads(user, p)),
     /** Có đủ dữ liệu của người này không. Trên Supabase, nhân viên chỉ tải được lịch của mình,
         nên không hiện dòng trống của người khác để khỏi tưởng họ rảnh. */

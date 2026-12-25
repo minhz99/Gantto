@@ -66,14 +66,14 @@ export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { d
       ...(Object.entries(L.WAITING) as [keyof typeof L.WAITING, string][]).map(([k, label]) => ({ label, checked: p.waiting === k, run: () => setProject(p.id, x => ({ ...x, waiting: k, waitingSince: x.waiting === k ? x.waitingSince : L.today() })) })),
       { label: 'Không chờ ai', checked: !p.waiting, run: () => setProject(p.id, x => ({ ...x, waiting: '', waitingSince: '' })) }] },
     access.edit && { label: 'Người phụ trách', items: staff('KT', 'tech') },
+    own && { label: 'Người hỗ trợ', items: db.people.filter(x => (x.active || p.helpers.includes(x.id)) && x.id !== p.tech && x.id !== p.sales).map((x): Entry => ({
+      label: x.name, checked: p.helpers.includes(x.id), run: () => setProject(p.id, y => ({ ...y, helpers: y.helpers.includes(x.id) ? y.helpers.filter(h => h !== x.id) : [...y.helpers, x.id] })) })) },
     '-',
     { label: 'Sao chép', items: [
       { label: 'Tên công ty', run: () => copy(p.company) },
       p.address && { label: 'Địa chỉ', run: () => copy(p.address) },
       (p.contact || p.phone) && { label: 'Người liên hệ', run: () => copy([p.contact, p.phone].filter(Boolean).join(', ')) }] },
     access.edit && { label: 'Tạo dự án giống thế này', run: () => editProject(copyOf(p)) },
-    access.edit && askFirst('Xoá dự án', `Xoá ${p.company} và lịch của dự án?`, () =>
-      update(d => ({ ...d, projects: d.projects.filter(x => x.id !== p.id), assignments: d.assignments.filter(a => a.project !== p.id) }))),
   ];
 }
 

@@ -4,7 +4,7 @@ import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { isOver, settingsOf } from '../settings';
 import type { Milestone, OwnField, Product, Project, Status } from '../types';
-import { DateInput, DeleteButton, Field, Modal } from '../ui';
+import { DateInput, Field, Modal } from '../ui';
 import { GroupsForm } from './GroupsForm';
 import { PeoplePicker } from './PeoplePicker';
 import { DataList } from './DataList';
@@ -38,7 +38,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   const setProduct = (id: string, v: Partial<Product>) => set('products', p.products.map(x => (x.id === id ? { ...x, ...v } : x)));
   const many = p.products.length > 0;
   const text = (k: 'company' | 'industry' | 'address' | 'contact' | 'phone') =>
-    <input value={p[k].replace(/\n+/g, ', ')} required={k === 'company'} data-first={k === 'company' && !initial.id ? true : undefined} type={k === 'phone' ? 'tel' : 'text'} onChange={e => set(k, e.target.value)} />;
+    <input value={p[k].replace(/\n+/g, ', ')} required={k === 'company'} disabled={k === 'company' && !access.edit} data-first={k === 'company' && !initial.id ? true : undefined} type={k === 'phone' ? 'tel' : 'text'} onChange={e => set(k, e.target.value)} />;
   const date = (k: 'signed' | 'deadline' | 'waitingSince') =>
     <DateInput value={p[k]} onChange={d => set(k, d)} />;
   const who = (k: 'tech' | 'sales', dept: 'KT' | 'KD') => (
@@ -55,16 +55,12 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
     .filter(x => p.id && x.n);
   const save = (e: FormEvent) => {
     e.preventDefault();
-    const next = { ...p, company: p.company.trim(), milestones: p.milestones.map(cleanStep), helpers: p.helpers.filter(x => x !== p.tech && x !== p.sales) };
+    const next = { ...p, company: access.edit ? p.company.trim() : p.company, milestones: p.milestones.map(cleanStep), helpers: p.helpers.filter(x => x !== p.tech && x !== p.sales) };
     if (!next.company || next.products.some(x => !x.name.trim()) || lateSign || p.milestones.some(L.badRange)) return;
     update(d => ({
       ...d,
       projects: next.id ? d.projects.map(x => (x.id === next.id ? next : x)) : [...d.projects, { ...next, id: newId('p') }],
     }));
-    onClose();
-  };
-  const remove = () => {
-    update(d => ({ ...d, projects: d.projects.filter(x => x.id !== p.id), assignments: d.assignments.filter(a => a.project !== p.id) }));
     onClose();
   };
   /** Các mốc chung của dự án, hoặc mốc riêng của một sản phẩm. */
@@ -97,7 +93,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
             <Field label="Giai đoạn"><select value={p.status} onChange={e => set('status', e.target.value as Status)}>{STATUSES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
             <Field label={`${s.tech} phụ trách`}>{who('tech', 'KT')}</Field>
             <Field label={`${s.sales} phụ trách`}>{who('sales', 'KD')}</Field>
-            <div className="wide"><PeoplePicker label="Người hỗ trợ" disabled={!access.edit} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></div>
+            <div className="wide"><PeoplePicker label="Người hỗ trợ" disabled={!can} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></div>
             {isOver(s, load) && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {s.max}.</p>}
             <h3 className="wide">Các mốc</h3>
             <Field label="Ngày ký">{date('signed')}</Field>
@@ -157,7 +153,6 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
             {days.length > 0 && <p className="wide hint">Số ngày trong lịch: {days.map(x => `${x.name} ${x.n}`).join(', ')}</p>}
           </div></fieldset>
           {can && <footer>
-            {p.id && access.edit && <DeleteButton label="Xoá dự án" sure="Xoá cả lịch của dự án" onDelete={remove} />}
             <button className="primary">Lưu</button>
           </footer>}
         </form>

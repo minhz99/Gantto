@@ -48,7 +48,7 @@ export function App() {
     return () => removeEventListener('keydown', f);
   }, []);
   const accounts = REMOTE && access.admin;
-  const tabs = TABS.filter(t => (t[0] === 'tai-khoan' ? accounts : t[0] === 'cai-dat' ? access.admin : true));
+  const tabs = TABS.filter(t => (t[0] === 'tai-khoan' ? accounts : t[0] === 'cai-dat' ? access.edit : true));
   const shown = tabs.find(t => t === tab) ?? TABS[0];
   const View = shown[2];
   // Chỗ không có menu riêng: theo dự án hoặc người ở chỗ bấm, không có thì menu chung. Ô nhập và chữ đang bôi đen giữ menu sẵn có để cắt, chép, dán.
