@@ -13,15 +13,15 @@
 .tl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
 .tl-head strong { margin-right: auto; font-variant-numeric: tabular-nums }
 .tl-head button { min-height: 34px; padding: 4px 12px; font-size: 14px }
-.tl-bar { position: relative; height: 40px; border-radius: 7px; background: var(--zone); overflow: hidden; cursor: grab; touch-action: none; user-select: none }
+.tl-bar { position: relative; height: 30px; border-radius: 7px; background: var(--zone); overflow: hidden; cursor: grab; touch-action: none; user-select: none }
 .tl-bar.on, .tl-bar.on .tl-view { cursor: grabbing }
-.tl-bar > span { position: absolute; top: 0; bottom: 0; padding: 10px 0 0 6px; border-left: 1px solid var(--line); font-size: 12.5px; color: var(--mute); white-space: nowrap; pointer-events: none }
+.tl-bar > span { position: absolute; top: 0; bottom: 0; padding: 6px 0 0 6px; border-left: 1px solid var(--line); font-size: 12px; color: var(--mute); white-space: nowrap; pointer-events: none }
 .tl-now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); pointer-events: none }
 .tl-view { position: absolute; top: 0; bottom: 0; min-width: 28px; border: 2px solid var(--link); border-radius: 7px; background: color-mix(in srgb, var(--link) 16%, transparent); cursor: grab; transition: background-color .15s ease }
 .tl-view:hover, .tl-bar.on .tl-view { background: color-mix(in srgb, var(--link) 30%, transparent) }
 .tl-view:focus-visible { outline-offset: -4px }
 .tl-view i { position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize }
-.tl-view i::after { content: ""; position: absolute; top: 10px; bottom: 10px; left: 4px; width: 2px; border-radius: 1px; background: var(--link) }
+.tl-view i::after { content: ""; position: absolute; top: 7px; bottom: 7px; left: 4px; width: 2px; border-radius: 1px; background: var(--link) }
 .tl-view i:first-child { left: 0 } .tl-view i:last-child { right: 0 }
 
 .pg-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px }
@@ -32,13 +32,29 @@
 .pg-tools .legend .pg-key { background: light-dark(#d9e0f0, #333d61) }
 .pg-tools .legend .pg-key.over { background: repeating-linear-gradient(135deg, var(--red) 0 3px, var(--redbg) 3px 6px) }
 
+.tl-head select { width: auto; min-height: 34px; padding-block: 3px; font-size: 14px }
+.tl-head .seg { padding: 2px; box-shadow: none }
+.tl-head .seg button { min-height: 28px; padding: 2px 10px }
+.tl-head .period-at { box-shadow: none } .tl-head .period-at button { border-radius: 0 }
+
+/* Kiểu gọn: mỗi dự án hai dòng chữ, các mốc chung một hàng ngay dưới thanh. */
+.gantt.dense { --gname: 330px }
+.dense .pg .gname { padding-block: 4px; align-items: center }
+.dense .pg .gname > div { flex: 1; display: grid; gap: 1px }
+.pg-top, .pg-sub { display: flex; align-items: center; gap: 8px; white-space: nowrap }
+.pg-top .link, .pg-top > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35 }
+.pg-top small { margin-left: auto; flex: none }
+.pg-sub .tag { flex: none }
+.pg-sub .pg-next { margin: 0; overflow: hidden; text-overflow: ellipsis }
+@media (max-width: 960px) { .gantt.dense { --gname: 260px } }
+@media (max-width: 520px) { .gantt.dense { --gname: 170px } .pg-sub .tag, .pg-top small { display: none } }
+
 .pg .gname .tag { padding: 1px 6px; font-size: 12px }
 .pg-next { font-size: 12.5px; color: var(--mute); margin-top: 2px }
 .pg .gtrack { min-height: 0; overflow: hidden }
 .gantt.pan { position: relative }
 /* Một lớp vạch chung cho cả biểu đồ: nằm trên nền dòng, dưới thanh và mốc. */
-.pg-grid { position: absolute; top: 0; bottom: 0; left: 280px; right: 0; pointer-events: none }
-@media (max-width: 520px) { .pg-grid { left: 160px } }
+.pg-grid { position: absolute; top: 0; bottom: 0; left: var(--gname); right: 0; pointer-events: none }
 .pg-grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: light-dark(#c3cce2, #465078) }
 .pg-grid .week { background: color-mix(in srgb, var(--line) 70%, transparent) }
 .pg-bar, .pg-over { position: absolute; top: 6px; height: 16px; border-radius: 4px }

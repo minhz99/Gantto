@@ -10,7 +10,7 @@ Cài cho công ty mới, thêm máy nhân viên, nâng cấp và sao lưu: [docs
 
 ## Chức năng
 
-- **Tổng quan:** dự án quá hạn và sắp đến hạn, số dự án mỗi người phụ trách, dự án đang chờ bên khác, trùng lịch, ai đi đâu hôm nay.
+- **Tổng quan:** việc trễ, hôm nay, 7 ngày tới và 8 đến 14 ngày, đánh dấu xong ngay trong danh sách; hôm nay ai làm gì, ai đang trống; dự án đang chờ, trùng lịch và các biểu đồ.
 - **Dự án:** ngày ký, thời hạn, mốc có sẵn và mốc thêm tay, sản phẩm bàn giao có hạn riêng, số liệu cần xin, người phụ trách và hỗ trợ, khách hàng, thông tin thêm do công ty tự đặt. Xem theo Tiến độ dự án (dòng thời gian kéo không giới hạn), theo việc của từng người hoặc dạng bảng.
 - **Điều phối:** lịch công tác theo chuyến đi, xem dạng lịch 6 tuần, theo người hoặc danh sách; kéo để dời ngày, đổi người; báo trùng lịch. Chuyến có thể là dự kiến, chính thức hoặc chưa có ngày. Mốc khảo sát của dự án tự thành chuyến. Vẫn có phân công theo ngày, xem theo dự án và tải công việc.
 - **Chấm công:** bảng cả tháng, ghi theo ngày hoặc nửa ngày, điền nhanh từ lịch điều phối, lọc theo ngày trong tuần.
@@ -28,7 +28,7 @@ Cài cho công ty mới, thêm máy nhân viên, nâng cấp và sao lưu: [docs
 | Quản lý dự án | Tạo và sửa mọi dự án, lịch, chấm công, nhân sự. Xoá dự án trong Cài đặt nguy hiểm |
 | Nhân viên | Sửa dự án mình phụ trách, kể cả giai đoạn và người hỗ trợ. Không xoá, đổi tên, đổi người phụ trách hay quyền xem |
 
-Nhân viên thấy dự án mình phụ trách, đang hỗ trợ, có tên trong lịch, được quản lý cho xem, hoặc dự án công khai. Người hỗ trợ thấy mọi thông tin của dự án nhưng không sửa được. Quyền của nhân viên và người quản lý dự án được chặn trong database bằng RLS. Riêng quản trị vẫn ghi được dự án ở tầng database, vì khôi phục bản sao lưu và nhập Excel cần quyền này.
+Nhân viên thấy dự án mình phụ trách, đang hỗ trợ, có tên trong lịch, được quản lý cho xem, hoặc dự án công khai. Dự án mới mặc định công khai, dự án đặc biệt thì chọn người xem. Lịch công tác ai cũng xem; chuyến của dự án không được xem chỉ hiện tên dự án, người đi, ngày. Người hỗ trợ thấy mọi thông tin của dự án nhưng không sửa được. Quyền của nhân viên và người quản lý dự án được chặn trong database bằng RLS. Riêng quản trị vẫn ghi được dự án ở tầng database, vì khôi phục bản sao lưu và nhập Excel cần quyền này.
 
 ## Phát triển
 

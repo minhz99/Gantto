@@ -1,5 +1,5 @@
 // Quy tắc nghiệp vụ. Không đụng tới giao diện hay nơi lưu dữ liệu, nên kiểm thử được bằng máy.
-import { DEFAULTS, settingsError } from './settings';
+import { DEFAULTS, newSteps, settingsError } from './settings';
 import type { Assignment, Conflict, Db, Duty, Kind, Milestone, Place, Project, Settings, Site, Stage, Status, Trip } from './types';
 
 export const STAGE: Record<Stage, string> = {
@@ -40,6 +40,8 @@ export const blankProject = (): Project => ({
   copies: 0, note: '', extra: {}, toe: 0, proposed: '', applied: '', shared: false, viewers: [],
   waiting: '', waitingSince: '', data: [],
 });
+/** Dự án thêm mới thì mọi nhân viên xem được, dự án đặc biệt mới hạn chế. Dữ liệu cũ thiếu quyền xem vẫn coi là hạn chế, xem blankProject. */
+export const newProject = (s: Settings, signed: string): Project => ({ ...blankProject(), shared: true, milestones: newSteps(s), signed });
 /** Khoảng thời gian thiếu ngày cuối, hoặc ngày cuối sớm hơn ngày đầu. */
 export const badRange = (m: Milestone) => !!m.from && m.from > m.plan;
 export const PLACES: Record<Place, string> = { CT: 'Công tác', VP1: 'Văn phòng 1', VP2: 'Văn phòng 2', VP: 'Văn phòng', NP: 'Nghỉ phép' };
