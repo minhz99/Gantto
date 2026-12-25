@@ -23,7 +23,21 @@ for (let i = 0; i < 40 && !page; i++) {
 if (!page) { const code = app.exitCode; app.kill(); throw new Error(`HỎNG không vào được ứng dụng (${code === null ? 'ứng dụng vẫn chạy' : `đã thoát, mã ${code}`})`); }
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
-const answer = new Promise(ok => { ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id === 1) ok(m.result); }; });
+const waiting = new Map();
+ws.onmessage = e => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m.result ?? m.error); };
+const evaluate = (expression, ms) => new Promise(ok => {
+  const id = waiting.size + 1;
+  waiting.set(id, ok); setTimeout(() => ok(null), ms);
+  ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+});
+// Cổng mở trước khi giao diện tải xong, nên phải đợi tới lúc gọi được phần vỏ.
+const READY = `location.hostname === 'tauri.localhost' && document.readyState === 'complete' && !!window.__TAURI_INTERNALS__?.invoke`;
+let ready = false;
+for (let i = 0; i < 30 && !ready; i++) {
+  ready = (await evaluate(READY, 2000))?.result?.value === true;
+  if (!ready) await new Promise(r => setTimeout(r, 1000));
+}
+if (!ready) { app.kill(); throw new Error('HỎNG giao diện không tải xong'); }
 
 async function inside(outside) {
   const call = window.__TAURI_INTERNALS__.invoke, out = [];
@@ -70,10 +84,9 @@ async function inside(outside) {
   ok('dùng địa chỉ mạng nội bộ thật, không qua tên .local', found.length && found.every(c => !c.includes('.local')), found.join(' | '));
   return out;
 }
-ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: `(${inside})(${JSON.stringify(outside)})`, awaitPromise: true, returnByValue: true } }));
-const said = await Promise.race([answer, new Promise(r => setTimeout(() => r(null), 60_000))]);
+const said = await evaluate(`(${inside})(${JSON.stringify(outside)})`, 60_000);
 app.kill();
-if (!said?.result?.value) { console.log(JSON.stringify(said)); throw new Error('HỎNG không chạy được phép thử'); }
+if (!Array.isArray(said?.result?.value)) { console.log(JSON.stringify(said)); throw new Error('HỎNG không chạy được phép thử'); }
 let bad = 0;
 for (const [yes, what, more] of said.result.value) { console.log(yes ? 'OK  ' : 'HỎNG', what, yes ? '' : more); if (!yes) bad++; }
 process.exit(bad ? 1 : 0);
