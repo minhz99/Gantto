@@ -1,7 +1,7 @@
 // Thay đổi theo từng bản ghi. Trình duyệt và máy chủ dùng chung, để nhiều người sửa cùng lúc không đè nhau.
 import type { Db } from './types';
 
-export const TABLES = ['people', 'projects', 'assignments', 'duties', 'groups'] as const;
+export const TABLES = ['people', 'projects', 'assignments', 'duties', 'groups', 'settings'] as const;
 export type Table = (typeof TABLES)[number];
 export type Item = { id: string } & Record<string, unknown>;
 /** `before` là bản người dùng nhìn thấy lúc sửa, null là thêm mới. `after` null là xoá. */

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import * as L from '../logic';
 import { useAccess, useStore } from '../store';
+import { newSteps, settingsOf } from '../settings';
 import type { Db, Project, Stage } from '../types';
 import { dmy } from '../ui';
 import { Board } from './Board';
@@ -59,14 +60,14 @@ export function Projects() {
           {db.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         <button type="button" onClick={() => setFresh(fresh + 1)}>Làm mới</button>
-        {access.edit && <button type="button" className="primary" onClick={() => setEdit({ ...L.blankProject(), signed: now })}>Thêm dự án</button>}
+        {access.edit && <button type="button" className="primary" onClick={() => setEdit({ ...L.blankProject(), milestones: newSteps(settingsOf(db)), signed: now })}>Thêm dự án</button>}
       </div>
       {view === 'gantt' && <Gantt rows={rows} open={open} fresh={fresh} />}
       {view === 'board' && <Board rows={rows} person={person} filtered={!!words || stage !== 'open'} open={open} />}
       {view === 'table' && (
         <div className="scroll" tabIndex={0} role="region" aria-label="Bảng danh sách dự án">
           <table>
-            <thead><tr><th>Công ty</th><th>Loại</th><th>Giai đoạn</th><th>Kỹ thuật</th><th>Kinh doanh</th><th>Ký ngày</th><th>Thời hạn</th></tr></thead>
+            <thead><tr><th>Công ty</th><th>Loại</th><th>Giai đoạn</th><th>{settingsOf(db).tech}</th><th>{settingsOf(db).sales}</th><th>Ký ngày</th><th>Thời hạn</th></tr></thead>
             <tbody>{rows.map(p => {
               const s = L.deadlineState(p, now);
               return (

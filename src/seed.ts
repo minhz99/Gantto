@@ -1,5 +1,6 @@
 // Dữ liệu giả để dùng thử. Người, công ty và lịch đều do máy đặt ra, ngày tính theo hôm nay.
 import * as L from './logic';
+import { DEFAULTS } from './settings';
 import type { Assignment, Db, Dept, Duty, Kind, Person, Place, Project, Shift, Stage } from './types';
 
 export function makeSeed(now: string): Db {
@@ -124,5 +125,5 @@ export function makeSeed(now: string): Db {
     add('CT', w * 3, ['S', 'C']); add('CT', w * 3 + 1, ['S', 'C']); add('VP1', w * 3 + 2, ['S', 'C']);
     add('VP1', w * 3 + 5, ['S']); add('VP2', w * 3 + 7, ['S', 'C']);
   }));
-  return { version: 2, people, projects, assignments, duties, groups: [] };
+  return { version: 2, people, projects, assignments, duties, groups: [], settings: [{ ...DEFAULTS, max: 6 }] };
 }

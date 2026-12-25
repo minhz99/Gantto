@@ -3,7 +3,8 @@ import '../attendance.css';
 import * as A from '../attendance';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
-import type { Duty, Shift } from '../types';
+import { settingsOf } from '../settings';
+import type { Dept, Duty, Shift } from '../types';
 import { dm, Stepper, wd } from '../ui';
 import { Saturday } from './Saturday';
 
@@ -11,7 +12,6 @@ const num = (n: number) => String(n).replace('.', ',');
 const CODE = { VP: 'VP', VP1: 'VP', VP2: 'VP', CT: 'CT', NP: 'P' } as const;
 const SHIFT_NAME: Record<Shift, string> = { S: 'sáng', C: 'chiều' };
 const HALVES = { ngay: ['Cả ngày', ['S', 'C']], sang: ['Buổi sáng', ['S']], chieu: ['Buổi chiều', ['C']] } as const;
-const DEPTS = { '': 'Mọi khối', KT: 'Khối kỹ thuật', KD: 'Khối kinh doanh' } as const;
 
 export function Attendance() {
   const [month, setMonth] = useState(L.today().slice(0, 7));
@@ -33,10 +33,11 @@ export function Attendance() {
 
 function Month({ month, openSaturday }: { month: string; openSaturday: () => void }) {
   const { db } = useStore();
+  const s = settingsOf(db);
   const { edit, sees } = useAccess();
   const [mark, setMark] = useState<A.Mark | ''>('VP');
   const [half, setHalf] = useState<keyof typeof HALVES>('ngay');
-  const [dept, setDept] = useState<keyof typeof DEPTS>('');
+  const [dept, setDept] = useState<'' | Dept>('');
   const now = L.today();
   const days = L.monthDays(month);
   const totals = useMemo(() => A.totals(db, month), [db, month]);
@@ -62,8 +63,8 @@ function Month({ month, openSaturday }: { month: string; openSaturday: () => voi
         </div>
       )}
       <div className="tools">
-        <select aria-label="Lọc khối" value={dept} onChange={e => setDept(e.target.value as keyof typeof DEPTS)}>
-          {Object.entries(DEPTS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        <select aria-label="Lọc khối" value={dept} onChange={e => setDept(e.target.value as '' | Dept)}>
+          <option value="">Mọi khối</option><option value="KT">{s.tech}</option><option value="KD">{s.sales}</option>
         </select>
         <ul className="att-key">
           <li><i className="att-VP">VP</i>Văn phòng</li><li><i className="att-CT">CT</i>Công tác</li><li><i className="att-NP">P</i>Nghỉ phép</li>

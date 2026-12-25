@@ -1,12 +1,15 @@
-// Quy tắc chấm công. Muốn đổi mức công thì chỉ sửa ở đây.
+// Quy tắc chấm công. Mức công của từng công ty nằm trong Cài đặt.
 import { groupBy, KINDS, monthDays, weekday } from './logic';
-import type { Db, Duty, Place, Shift } from './types';
+import { settingsOf } from './settings';
+import type { Db, Duty, Settings, Shift } from './types';
 
-/** Số công của mỗi buổi. Thứ 7 giữ cách tính của file trực thứ 7 cũ. */
-const WEEKDAY: Partial<Record<Place, number>> = { VP: 0.5, CT: 0.55, NP: 0 };
-const SATURDAY: Partial<Record<Place, number>> = { CT: 1, VP1: 0.5, VP2: 0.5 };
 export const isSaturday = (date: string) => weekday(date) === 6;
-export const credit = (d: Duty) => (isSaturday(d.date) ? SATURDAY : WEEKDAY)[d.place] ?? 0;
+/** Số công của một buổi. Ngày thường, mỗi buổi là nửa ngày. */
+export function credit(d: Duty, s: Settings): number {
+  if (d.place === 'NP') return 0;
+  const trip = d.place === 'CT';
+  return isSaturday(d.date) ? (trip ? s.satTrip : s.satOffice) : (trip ? s.trip : s.office) / 2;
+}
 
 export const SHIFTS: Shift[] = ['S', 'C'];
 /** Loại công chấm được ngoài thứ 7. */
@@ -16,12 +19,12 @@ export type Mark = keyof typeof MARKS;
 export interface Total { person: string; score: number; away: number; leave: number }
 /** Tổng tháng của từng người. `away` và `leave` tính bằng ngày, mỗi buổi là nửa ngày. */
 export function totals(db: Db, month: string): Map<string, Total> {
-  const out = new Map<string, Total>();
+  const out = new Map<string, Total>(), s = settingsOf(db);
   for (const d of db.duties) {
     if (!d.date.startsWith(month)) continue;
     let t = out.get(d.person);
     if (!t) out.set(d.person, (t = { person: d.person, score: 0, away: 0, leave: 0 }));
-    t.score = Math.round((t.score + credit(d)) * 100) / 100;
+    t.score = Math.round((t.score + credit(d, s)) * 1000) / 1000;
     if (d.place === 'CT') t.away += 0.5;
     if (d.place === 'NP') t.leave += 0.5;
   }

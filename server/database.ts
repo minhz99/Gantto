@@ -4,6 +4,7 @@ import type { Role, User } from '../src/access';
 import { apply, TABLES, type Change, type Item } from '../src/changes';
 import { validate } from '../src/logic';
 import { upgrade } from '../src/migrate';
+import { EARLIER } from '../src/settings';
 import type { Db } from '../src/types';
 
 const SESSION_DAYS = 30;
@@ -59,7 +60,7 @@ export class Database {
   }
 
   #load(): Db {
-    const db: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [] };
+    const db: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [], settings: [] };
     for (const r of this.sql.prepare('SELECT tbl, json FROM records ORDER BY rowid').all()) {
       const table = TABLES.find(t => t === r.tbl);
       if (table) {
@@ -67,6 +68,7 @@ export class Database {
         (db[table] as unknown[]).push(table === 'projects' ? upgrade(x) : x);
       }
     }
+    if (db.projects.length && !db.settings.length) db.settings.push(EARLIER); // máy chủ này chỉ có công ty dùng từ trước
     return db;
   }
 

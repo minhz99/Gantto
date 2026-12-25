@@ -296,7 +296,7 @@ export function importOld(db: Db, old: OldData, from: number, choice: Record<str
     newDuties.set(did, { id: did, person, date: x.date, place: x.place, shift: x.shift });
   }
   duties.push(...newDuties.values());
-  const next: Db = { version: 2, people, projects, assignments, duties, groups: db.groups };
+  const next: Db = { version: 2, people, projects, assignments, duties, groups: db.groups, settings: db.settings };
   return {
     db: next, skipped,
     added: {

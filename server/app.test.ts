@@ -10,7 +10,7 @@ import type { Db } from '../src/types';
 import { createApp, SERVER_META } from './app';
 import { Database } from './database';
 
-const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [] };
+const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [], settings: [] };
 const seed = makeSeed('2026-12-24');
 let dir: string, db: Database, app: ReturnType<typeof createApp>, port: number;
 
