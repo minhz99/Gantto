@@ -7,7 +7,7 @@ on:
     paths: ['src-tauri/tauri.conf.json'] # tăng phiên bản là phát hành
   # Tăng phiên bản không dựng thử ở đây nữa, vì lần phát hành đã dựng đúng thứ đó. Chỉ dựng thử khi đổi phần vỏ Windows.
   pull_request:
-    paths: ['src-tauri/src/**', 'src-tauri/capabilities/**', 'src-tauri/build.rs', 'src-tauri/nsis/**', 'scripts/try-installer.ps1', '.github/workflows/exe.yml']
+    paths: ['src-tauri/src/**', 'src-tauri/capabilities/**', 'src-tauri/build.rs', 'src-tauri/nsis/**', 'scripts/try-installer.ps1', 'scripts/try-files.mjs', '.github/workflows/exe.yml']
 permissions:
   contents: read
 jobs:
@@ -53,6 +53,10 @@ jobs:
       - run: scripts/try-installer.ps1 (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe).FullName
         shell: pwsh
         timeout-minutes: 8
+      # Quyền đọc ghi file và đường nối giữa hai máy, thử ngay trong ứng dụng vừa cài.
+      - run: node scripts/try-files.mjs "$env:LOCALAPPDATA\Projanto\quan-ly-du-an.exe"
+        shell: pwsh
+        timeout-minutes: 3
       - uses: actions/upload-artifact@v4
         with:
           name: quan-ly-du-an-setup

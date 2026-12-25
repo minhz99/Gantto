@@ -7,6 +7,7 @@ import { TABLES, type Change, type Item, type Table } from './changes';
 import { blankProject } from './logic';
 import type { Notices } from './notices';
 import { sessionStore } from './personal';
+import type { Call, Docs } from './transfer';
 import type { Db, Site } from './types';
 import type { BackupKey } from './vault';
 
@@ -114,6 +115,7 @@ export const cloud: Backend = {
     const channel = db.channel('qlda', { config: { private: true } })
       .on('broadcast', { event: 'db' }, () => void ask())
       .on('broadcast', { event: 'accounts' }, () => void self().then(u => { if (JSON.stringify(u) !== mine) on.account(''); }, () => on.down()));
+    for (const event of ['goi', 'ho-so'] as const) channel.on('broadcast', { event }, () => on.files(event));
     let mine = '';
     void self().then(u => { mine = JSON.stringify(u); }, () => {});
     void db.realtime.setAuth().then(() => channel.subscribe());
@@ -169,6 +171,16 @@ export const cloud: Backend = {
   backupKey: () => run<BackupKey | null>(db.rpc('backup_key')),
   async setBackupKey(k) { await run(db.rpc('set_backup_key', k)); },
   backupStaff: () => run<Staff[]>(db.rpc('backup_accounts')),
+  docs: () => run<Docs>(db.rpc('files')),
+  offerFile: (project, name, size) => run<string>(db.rpc('offer_file', { project, name, size })),
+  async linkFile(device, project, name, size, path) { await run(db.rpc('link_file', { device, project, name, size, path })); },
+  async dropFile(file) { await run(db.rpc('drop_file', { file })); },
+  async setHub(device, name) { await run(db.rpc('set_hub', { device, name })); },
+  callHub: (file, op, offer) => run<string>(db.rpc('call_hub', { file, op, offer })),
+  callAnswer: call => run<string | null>(db.rpc('call_answer', { call })),
+  hubCalls: device => run<Call[] | null>(db.rpc('hub_calls', { device })),
+  async answerCall(device, call, answer) { await run(db.rpc('answer_call', { device, call, answer })); },
+  async fileDone(device, file, path) { await run(db.rpc('file_done', { device, file, path })); },
   async openSignup() {
     const r = await fetch(`${CLOUD?.url}/auth/v1/settings`, { headers: { apikey: CLOUD?.key ?? '' } });
     return r.ok && (await r.json() as { disable_signup?: boolean }).disable_signup === false;

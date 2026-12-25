@@ -5,6 +5,7 @@ import type { Staff } from './backup';
 import { savedLink } from './connection';
 import type { BackupKey } from './vault';
 import type { Notices } from './notices';
+import type { DocsApi } from './transfer';
 import type { Db, Site } from './types';
 
 declare global {
@@ -32,9 +33,11 @@ interface Listener {
   version(seq: number): void;
   /** Quyền của tài khoản này vừa đổi. Chuỗi rỗng là không rõ của ai. */
   account(id: string): void;
+  /** Có máy gọi máy lưu hồ sơ hoặc có câu trả lời, hoặc danh sách hồ sơ vừa đổi. */
+  files(kind: 'goi' | 'ho-so'): void;
   down(): void;
 }
-export interface Backend {
+export interface Backend extends DocsApi {
   me(): Promise<{ user: User | null; upgrade: boolean }>;
   /** `since` và `base` là bản đang có, để chỉ phải tải phần mới. */
   load(since: number, base: Db): Promise<{ seq: number; db: Db }>;

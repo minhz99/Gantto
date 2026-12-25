@@ -14,6 +14,7 @@ Cài cho công ty mới, thêm máy nhân viên, nâng cấp và sao lưu: [docs
 - **Dự án:** ngày ký, thời hạn, mốc có sẵn và mốc thêm tay, sản phẩm bàn giao có hạn riêng, số liệu cần xin, người phụ trách và hỗ trợ, khách hàng, thông tin thêm do công ty tự đặt. Xem theo Tiến độ dự án (dòng thời gian kéo không giới hạn), theo việc của từng người hoặc dạng bảng.
 - **Điều phối:** phân công cả nhóm theo ngày, cảnh báo trùng trước khi lưu. Xem theo người, theo dự án hoặc tải công việc theo tuần.
 - **Chấm công:** bảng cả tháng, ghi theo ngày hoặc nửa ngày, điền nhanh từ lịch điều phối, lọc theo ngày trong tuần.
+- **Hồ sơ:** người phụ trách nộp thư mục hoặc file của dự án, phần mềm tự nén và gửi thẳng sang máy lưu hồ sơ của quản trị. Quản trị gắn tài liệu cũ có sẵn trên máy đó vào dự án để nhân viên tải.
 - **Thông báo:** người phụ trách và người hỗ trợ được báo khi có thay đổi, khi một mốc trễ hoặc còn 7 ngày.
 - **Nhân sự, Tài khoản, Cài đặt công ty, Sao lưu:** quản trị làm hết trong ứng dụng.
 - **Cài đặt:** mỗi người tự chỉnh trên máy mình: màn hình, khởi động cùng Windows, thông báo, đăng nhập và tự khóa, cập nhật, chép thông tin lỗi.
@@ -55,6 +56,7 @@ TypeScript toàn bộ, giao diện dùng React và Vite.
 - `src/backend.ts`: những gì giao diện cần từ nơi lưu, `src/cloud.ts` nối với Supabase.
 - `src/install.ts`: cài cho công ty mới và nâng cấp database từ trong ứng dụng.
 - `supabase/migrations`: bảng, quyền, hàm. File mới đặt tên theo ngày giờ, ứng dụng tự nhận và mời quản trị nâng cấp. Quyền kiểm thử ở `supabase/policies.test.ts` trên Postgres nhúng.
+- `src/transfer.ts`: nộp và tải hồ sơ, hàng chờ, phần chạy trên máy lưu hồ sơ. `src/peer.ts` nối thẳng hai máy, `src/zipper.ts` nén, `src/disk.ts` đọc ghi file.
 - `src-tauri`: vỏ Windows, giữ ở mức tối thiểu.
 
 Giao diện không có câu giải thích hay gợi ý cách dùng, trừ phần hướng dẫn tạo công ty mới. Chỉ giữ nhãn, chú giải màu, trạng thái lỗi và cảnh báo.
@@ -86,6 +88,14 @@ Script không cài thử, vì `scripts/try-installer.ps1` gỡ ứng dụng đan
 - Giai đoạn tự suy ra: chưa khảo sát là sắp làm, đã khảo sát là đang làm, hết lịch hiện trường hoặc đã gửi báo cáo là đang viết báo cáo, xong mọi mốc là hoàn thành. Có thể chọn tay để thay thế.
 - Trùng lịch: hai dự án phải đi trong cùng ngày, có việc trong ngày nghỉ, chấm công không khớp lịch, hoặc một buổi chấm hai lần. Viết báo cáo làm kèm việc khác được.
 - Công tính theo mức trong Cài đặt công ty, nửa ngày tính một nửa, thứ 7 có mức riêng cho từng buổi. Nghỉ phép đếm riêng. Chủ nhật tính như ngày thường.
+
+## Hồ sơ gửi giữa hai máy
+
+- File đi thẳng giữa hai máy qua WebRTC, luôn được mã hoá, không nằm trên Supabase. Database chỉ giữ danh sách file, xét quyền và chuyển địa chỉ để hai máy tìm thấy nhau.
+- Mỗi công ty có một máy lưu hồ sơ, là máy đang đăng nhập tài khoản quản trị. Máy phải bật và Projanto phải đang chạy, kể cả ở khay. Máy đó tắt thì việc nộp và tải tự chờ, bật lại thì tự làm tiếp từ chỗ dở.
+- Hai máy khác mạng thì hỏi địa chỉ của mình ở máy chủ STUN của Cloudflare và Google. Các máy chủ này không nhận nội dung nào. Không có máy chủ trung chuyển, nên có mạng (một số 4G, khách sạn) không nối được. Khi đó file chờ tới lúc đổi mạng.
+- Ai xem được dự án thì tải được hồ sơ của dự án. Người phụ trách và người quản lý dự án nộp được. Gỡ khỏi dự án không xoá file trên máy.
+- File sao lưu của phần mềm không gồm hồ sơ và danh sách hồ sơ. Thư mục hồ sơ cần được sao lưu riêng.
 
 ## Nhập file Excel cũ
 

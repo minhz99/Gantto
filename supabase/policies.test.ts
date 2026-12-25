@@ -574,3 +574,63 @@ test('chỉ một quản trị, chuyển quyền được khi vừa nhập lại
   assert.equal(await give('dieuphoi', 'admin'), '');
   assert.deepEqual(await roles(), [uuid(ids.admin)]);
 });
+
+test('hồ sơ: ai được nộp, tải, gắn; chỉ đúng máy lưu hồ sơ mới trả lời', async () => {
+  const own = seed.projects.find(p => p.tech === me)!, other = seed.projects.find(p => p.tech !== me && p.sales !== me && !p.shared && !p.viewers.includes(me) && !p.helpers.includes(me) && !seed.assignments.some(a => a.person === me && a.project === p.id))!;
+  const A = 'may-a-0000000000', B = 'may-b-0000000000';
+  const rpc = async (who: Who, name: string, ...args: unknown[]) => (await as(who, `select public.${name}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args))[0].r;
+  const no = (who: Who, name: string, ...args: unknown[]) => code(rpc(who, name, ...args));
+  const names = async (who: Who) => (await rpc(who, 'files')).list.map((f: { name: string }) => f.name).sort();
+
+  // Người ngoài không làm được gì, không ai đọc thẳng được bảng.
+  for (const who of ['anon', 'khoa', 'la'] as const) {
+    for (const [f, ...a] of [['files'], ['offer_file', own.id, 'a', 1], ['drop_file', uuid(1)], ['call_hub', uuid(1), 'tai', 'x'], ['call_answer', uuid(1)], ['set_hub', A, 'x'], ['hub_calls', A]] as [string, ...unknown[]][]) assert.equal(await no(who, f, ...a), '42501', `${who} ${f}`);
+  }
+  for (const t of ['files', 'hub', 'calls']) for (const who of ['admin', 'nhanvien'] as const) assert.equal(await code(as(who, `select * from private.${t}`)), '42501');
+
+  for (const who of ['dieuphoi', 'nhanvien'] as const) assert.equal(await no(who, 'set_hub', A, 'x'), '42501');
+  assert.isNull((await rpc('nhanvien', 'files')).hub);
+  await rpc('admin', 'set_hub', A, 'Máy A');
+  assert.deepEqual((await rpc('nhanvien', 'files')).hub, { name: 'Máy A', on: true, device: '' }, 'nhân viên không thấy mã máy');
+
+  // Nộp: chỉ dự án mình phụ trách.
+  assert.equal(await no('nhanvien', 'offer_file', other.id, 'a.zip', 5), '42501');
+  assert.equal(await no('nhanvien', 'offer_file', 'khong-co', 'a.zip', 5), '42501');
+  const mine = await rpc('nhanvien', 'offer_file', own.id, 'nop.zip', 5);
+  assert.deepEqual([await names('nhanvien'), await names('dieuphoi')], [['nop.zip'], ['nop.zip']]);
+  assert.equal(await no('dieuphoi', 'call_hub', mine, 'gui', 'x'), '42501', 'không gửi thay người khác');
+  assert.equal(await no('nhanvien', 'call_hub', mine, 'tai', 'x'), '22023', 'chưa gửi xong thì chưa tải được');
+  const call = await rpc('nhanvien', 'call_hub', mine, 'gui', 'loi-chao');
+  for (const who of ['dieuphoi', 'nhanvien'] as const) for (const [f, ...a] of [['hub_calls', A], ['answer_call', A, call, 'x'], ['file_done', A, mine, 'x'], ['link_file', A, own.id, 'x', 1, 'x']] as [string, ...unknown[]][]) assert.equal(await no(who, f, ...a), '42501', `${who} ${f}`);
+  assert.isNull(await rpc('admin', 'hub_calls', B), 'máy khác của quản trị');
+  assert.equal(await no('admin', 'answer_call', B, call, 'x'), '42501');
+  const [got] = await rpc('admin', 'hub_calls', A);
+  assert.deepInclude(got, { id: call, op: 'gui', offer: 'loi-chao', file: mine, name: 'nop.zip', size: 5, company: own.company });
+  await rpc('admin', 'answer_call', A, call, 'tra-loi');
+  assert.lengthOf(await rpc('admin', 'hub_calls', A), 0);
+  assert.equal(await rpc('nhanvien', 'call_answer', call), 'tra-loi');
+  assert.isNull(await rpc('dieuphoi', 'call_answer', call), 'chỉ người gọi đọc được câu trả lời');
+  await rpc('admin', 'file_done', A, mine, 'D:\\ho-so\\nop.zip');
+  assert.equal(await no('nhanvien', 'drop_file', mine), '42501', 'đã nộp thì người nộp không tự gỡ');
+
+  // Tài liệu cũ: chỉ ai xem được dự án mới thấy và tải, không ai thấy đường dẫn trừ quản trị.
+  const old = await rpc('admin', 'link_file', A, other.id, 'cu.pdf', 9, 'D:\\bi-mat\\cu.pdf'), seen = await rpc('admin', 'link_file', A, own.id, 'cu2.pdf', 9, 'D:\\bi-mat\\cu2.pdf');
+  assert.deepEqual([await names('nhanvien'), (await names('dieuphoi')).length], [['cu2.pdf', 'nop.zip'], 3]);
+  for (const who of ['nhanvien', 'dieuphoi'] as const) assert.notInclude(JSON.stringify(await rpc(who, 'files')), 'bi-mat');
+  assert.equal(await no('nhanvien', 'call_hub', old, 'tai', 'x'), '42501');
+  await rpc('nhanvien', 'call_hub', seen, 'tai', 'x');
+  await rpc('nhanvien', 'call_hub', seen, 'tai', 'y');
+  const calls = await rpc('admin', 'hub_calls', A);
+  assert.deepEqual(calls.map((c: { offer: string; path: string; here: boolean }) => [c.offer, c.path, c.here]), [['y', 'D:\\bi-mat\\cu2.pdf', true]], 'gọi lại thì bỏ cuộc gọi trước');
+
+  // Đổi máy: máy cũ hết quyền ngay, file cũ được báo là không nằm ở máy mới.
+  await rpc('admin', 'set_hub', B, 'Máy B');
+  assert.isNull(await rpc('admin', 'hub_calls', A));
+  assert.isFalse((await rpc('admin', 'hub_calls', B))[0].here);
+  await pg.exec("update private.hub set seen = now() - interval '4 minutes'");
+  assert.isFalse((await rpc('nhanvien', 'files')).hub.on);
+  await rpc('admin', 'hub_calls', B);
+  assert.isTrue((await rpc('nhanvien', 'files')).hub.on);
+  await rpc('dieuphoi', 'drop_file', old);
+  await pg.exec('delete from private.files; delete from private.hub');
+});
