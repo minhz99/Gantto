@@ -97,7 +97,12 @@ test('nhân viên chỉ thấy dự án của mình và lịch liên quan', asyn
 
 test('nhân viên sửa dự án mình phụ trách, không sửa được gì khác', async () => {
   const own = seed.projects.find(p => p.tech === me)!, other = seed.projects.find(p => p.tech !== me && p.sales !== me)!;
-  await save('nhanvien', edit(own.id, { note: 'mới', deadline: '2027-05-01' }));
+  await save('nhanvien', edit(own.id, { note: 'mới' }));
+  assert.equal(await code(save('nhanvien', edit(own.id, { deadline: '2027-05-01' }))), '42501', 'thời hạn');
+  assert.equal(await code(save('nhanvien', edit(own.id, { signed: '2025-05-01' }))), '42501', 'ngày ký');
+  const s1 = { id: 's1', name: 'KTNL', deadline: own.deadline, copies: 0 }, withOne = { ...own, note: 'mới', products: [s1] };
+  await save('nhanvien', [{ table: 'projects', id: own.id, before: { ...own, note: 'mới' }, after: withOne }]);
+  assert.equal(await code(save('nhanvien', [{ table: 'projects', id: own.id, before: withOne, after: { ...withOne, products: [{ ...s1, deadline: '2029-01-01' }] } }])), '42501', 'hạn của sản phẩm');
   assert.equal((await pull('admin')).rows.projects.find((p: { id: string }) => p.id === own.id).note, 'mới');
   assert.equal(await code(save('nhanvien', edit(own.id, { sales: '' }))), '42501', 'đổi người phụ trách');
   assert.notEqual(await code(save('nhanvien', edit(other.id, { note: 'x' }))), '', 'dự án của người khác');
@@ -270,7 +275,7 @@ test('không tự báo cho mình về việc mình làm', async () => {
   const p = seed.projects.find(x => x.tech === me)!;
   const count = async () => (await as('nhanvien', 'select public.notices() as r'))[0].r.list.length;
   const n = await count();
-  await save('nhanvien', edit(p.id, { deadline: '2031-01-01' }));
+  await save('nhanvien', edit(p.id, { milestones: p.milestones.map((m, i) => (i ? m : { ...m, plan: '2031-01-01' })) }));
   assert.equal(await count(), n);
 });
 
