@@ -53,9 +53,15 @@ jobs:
       - run: scripts/try-installer.ps1 (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe).FullName
         shell: pwsh
         timeout-minutes: 8
-      # Quyền đọc ghi file và đường nối giữa hai máy, thử ngay trong ứng dụng vừa cài.
-      - run: node scripts/try-files.mjs "$env:LOCALAPPDATA\Projanto\quan-ly-du-an.exe"
-        shell: pwsh
+      # Quyền đọc ghi file và đường nối giữa hai máy, thử ngay trong ứng dụng.
+      # Máy của GitHub chạy bằng quyền quản trị nên WebView2 bỏ qua biến môi trường, cổng điều khiển phải nằm trong cấu hình.
+      # Vì vậy dựng riêng một bản để thử, không đóng gói, không tải lên. Bản phát hành không đi qua bước này.
+      - if: github.event_name == 'pull_request'
+        run: |
+          node scripts/try-files.mjs --config thu.json
+          npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config thu.json
+      - if: github.event_name == 'pull_request'
+        run: node scripts/try-files.mjs src-tauri/target/release/quan-ly-du-an.exe
         timeout-minutes: 3
       - uses: actions/upload-artifact@v4
         with:

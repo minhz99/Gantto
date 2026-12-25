@@ -1,10 +1,17 @@
 // Chạy trên máy Windows của GitHub: mở ứng dụng vừa cài, thử quyền đọc ghi file và WebRTC ngay bên trong nó.
-// node scripts/try-files.mjs <đường dẫn .exe>
+// node scripts/try-files.mjs --config <file>   ghi cấu hình của bản để thử: như bản thật, thêm cổng điều khiển
+// node scripts/try-files.mjs <đường dẫn .exe>   mở bản đó và thử
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const PORT = 9333, app = spawn(process.argv[2], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` } });
+const PORT = 9333;
+if (process.argv[2] === '--config') {
+  const [w] = JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json', 'utf8')).app.windows;
+  fs.writeFileSync(process.argv[3], JSON.stringify({ app: { windows: [{ ...w, additionalBrowserArgs: `${w.additionalBrowserArgs} --remote-debugging-port=${PORT}` }] } }));
+  process.exit(0);
+}
+const app = spawn(path.resolve(process.argv[2]));
 const outside = path.join(process.env.USERPROFILE, 'ngoai-quyen.txt');
 fs.writeFileSync(outside, 'bí mật');
 
@@ -13,7 +20,7 @@ for (let i = 0; i < 40 && !page; i++) {
   await new Promise(r => setTimeout(r, 1000));
   page = (await fetch(`http://127.0.0.1:${PORT}/json`).then(r => r.json(), () => [])).find(x => x.type === 'page');
 }
-if (!page) { app.kill(); throw new Error('HỎNG không vào được ứng dụng'); }
+if (!page) { const code = app.exitCode; app.kill(); throw new Error(`HỎNG không vào được ứng dụng (${code === null ? 'ứng dụng vẫn chạy' : `đã thoát, mã ${code}`})`); }
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
 const answer = new Promise(ok => { ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id === 1) ok(m.result); }; });
