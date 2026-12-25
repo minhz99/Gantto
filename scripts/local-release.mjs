@@ -53,7 +53,7 @@ fs.rmSync(path.dirname(probe), { recursive: true });
 // Hai việc này không phụ thuộc nhau nên chạy cùng lúc.
 await Promise.all([step('Dựng bản web', 'npm run build'), step('Kiểm thử', 'npm test')]);
 // Thư viện Rust giữ lại, phần của chính ứng dụng luôn dựng lại từ đầu.
-await step('Xoá phần đệm của ứng dụng', 'cargo clean --release -p quan-ly-du-an --manifest-path src-tauri/Cargo.toml');
+await step('Xoá phần đệm của ứng dụng', 'cargo clean --release -p gantto --manifest-path src-tauri/Cargo.toml');
 fs.rmSync(nsis, { recursive: true, force: true });
 fs.rmSync(out, { recursive: true, force: true });
 await step('Dựng bộ cài', `${TAURI} build`, { TAURI_SIGNING_PRIVATE_KEY: key, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '' });

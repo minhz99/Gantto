@@ -34,6 +34,7 @@ test('cập nhật phải có chữ ký, giao diện không có quyền nào kh�
 test('đổi tên phần mềm không đụng tới chỗ lưu trên máy đang dùng', () => {
   const conf = read('./tauri.conf.json');
   assert.equal(conf.identifier, 'vn.quanlyduan.app', 'đổi là mất đăng nhập và mã công ty');
+  assert.equal(conf.mainBinaryName, 'quan-ly-du-an', 'biểu tượng đã ghim và mục mở cùng máy trỏ tới file này');
   assert.include(fs.readFileSync(new URL('./src/main.rs', import.meta.url), 'utf8'), '.app_name("Quan ly du an")');
   assert.include(fs.readFileSync(new URL(`./${conf.bundle.windows.nsis.installerHooks}`, import.meta.url), 'utf8'), '!insertmacro TakeOver "Quan ly du an"');
   assert.include(fs.readFileSync(new URL(`./${conf.bundle.windows.nsis.installerHooks}`, import.meta.url), 'utf8'), '!insertmacro TakeOver "Projanto"');

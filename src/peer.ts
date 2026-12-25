@@ -38,7 +38,7 @@ export function inbox(silence = SILENCE) {
 
 interface Note { at?: number; size?: number; crc?: number; got?: number; ok?: boolean; error?: string }
 const tell = (p: Pipe, n: Note) => p.send(JSON.stringify(n));
-export async function hear(p: Pipe): Promise<Note> {
+async function hear(p: Pipe): Promise<Note> {
   const m = await p.next();
   if (typeof m !== 'string') throw new LinkError('Máy kia gửi sai thứ tự.');
   const n = JSON.parse(m) as Note;
