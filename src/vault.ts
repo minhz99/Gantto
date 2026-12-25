@@ -26,8 +26,6 @@ export interface BackupKey { pub: string; wrapped: string }
 /** Bảng chữ không có I, L, O, U để chép tay không nhầm. */
 const LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', LENGTH = 32;
 const clean = (typed: string) => typed.toUpperCase().replace(/[\s-]/g, '').replaceAll('O', '0').replace(/[IL]/g, '1');
-/** Đủ 32 ký tự hợp lệ, tức 160 bit ngẫu nhiên. */
-export const looksLikeKey = (typed: string) => { const k = clean(typed); return k.length === LENGTH && [...k].every(c => LETTERS.includes(c)); };
 
 async function derive(secret: BufferSource, salt: Bytes, info: string, use: KeyUsage) {
   const raw = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);

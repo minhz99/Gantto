@@ -2,7 +2,7 @@ import { assert, test } from 'vitest';
 import { openBackup, packed } from './backup';
 import { extra } from './folder';
 import { makeSeed } from './seed';
-import { keyId, looksLikeKey, newKey, seal, unseal } from './vault';
+import { keyId, newKey, seal, unseal } from './vault';
 
 const db = makeSeed('2026-12-25');
 const fails = (b: ArrayBuffer, p: string) => unseal(b, p).then(() => '', (e: Error) => e.message);
@@ -10,7 +10,7 @@ const fails = (b: ArrayBuffer, p: string) => unseal(b, p).then(() => '', (e: Err
 test('chỉ khoá khôi phục mở được file, gõ thường hay thiếu gạch vẫn được', async () => {
   const { key, stored } = await newKey(), file = await seal(db, stored);
   assert.match(key, /^([0-9A-Z]{4}-){7}[0-9A-Z]{4}$/);
-  assert.isTrue(looksLikeKey(key));
+  assert.match(key.replace(/[\s-]/g, ''), /^[0-9A-HJKMNP-TV-Z]{32}$/, '160 bit, không có I, L, O, U');
   assert.deepEqual(await unseal(file.buffer, key), { data: db, key: stored });
   assert.deepEqual((await unseal(file.buffer, ` ${key.toLowerCase().replaceAll('-', ' ')}`)).data, db);
   const raw = new TextDecoder().decode(file);
