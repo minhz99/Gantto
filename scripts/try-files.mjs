@@ -42,7 +42,7 @@ if (!ready) { app.kill(); throw new Error('HỎNG giao diện không tải xong'
 async function inside(outside) {
   const call = window.__TAURI_INTERNALS__.invoke, out = [];
   const ok = (what, yes, more = '') => out.push([!!yes, what, String(more)]);
-  const refused = async (what, p) => p.then(() => ok(what, false, 'lại được phép'), e => ok(what, /forbidden|not allowed/i.test(String(e)), e));
+  const refused = async (what, p) => p.then(() => ok(what, false, 'lại được phép'), e => ok(what, /forbidden|not allowed|cannot traverse directory/i.test(String(e)), e));
   const write = (p, data, options) => call('plugin:fs|write_file', data, { headers: { path: encodeURIComponent(p), options: JSON.stringify(options) } });
   // BaseDirectory: 7 là Tải xuống, 15 là AppLocalData.
   const downloads = await call('plugin:path|resolve_directory', { directory: 7 }), local = await call('plugin:path|resolve_directory', { directory: 15 });
