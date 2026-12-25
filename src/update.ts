@@ -7,14 +7,20 @@ export interface Release { version: string; date: string; schema: string }
     Quản trị thì thấy ngay, vì phải cài trước mới nâng cấp được. */
 export const offered = (r: Release | null, admin: boolean, schema: string) => (r && (admin || schema >= r.schema) ? r : null);
 
-const BUSY = /status: 5\d\d|valid release/i, NETWORK = new RegExp(`${BUSY.source}|sending request|response body|timed? ?out`, 'i');
+const BUSY = /status: [45]\d\d|valid release/i, NETWORK = new RegExp(`${BUSY.source}|sending request|response body|timed? ?out`, 'i');
 /** Máy chủ tải của GitHub đôi khi quá tải trong chốc lát (lỗi 503), nên thử lại vài lần trước khi báo hỏng. Lỗi khác, như sai chữ ký hay máy chặn bộ cài, thì thử lại vô ích. */
-export async function retry<T>(job: () => Promise<T>, waits = [2000, 5000, 10_000]): Promise<T> {
-  for (const wait of waits) {
-    try { return await job(); } catch (e) { if (!NETWORK.test(reason(e))) throw e; }
-    await new Promise(r => setTimeout(r, wait));
+export async function retry<T>(job: () => Promise<T>, waits = [2000, 5000, 10_000], spare?: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await job(); } catch (e) {
+      if (!NETWORK.test(reason(e))) throw e;
+      if (i === waits.length) {
+        if (!spare) throw e;
+        // Nơi dự phòng cũng hỏng thì báo lỗi của nơi chính.
+        return spare().catch(x => { throw /signature|signed/i.test(reason(x)) ? x : e; });
+      }
+    }
+    await new Promise(r => setTimeout(r, waits[i]));
   }
-  return job();
 }
 /** Lỗi từ phần Rust là chuỗi. */
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));

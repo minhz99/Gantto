@@ -15,23 +15,21 @@ import { Start, Upgrade } from './Start';
 import { Tv } from './Tv';
 import { UpdateButton } from './Update';
 
-/** Quyết định hiện gì trước khi vào phần mềm: tạo quản trị, đăng nhập, đổi mật khẩu, chọn dữ liệu ban đầu. */
+/** Quyết định hiện gì trước khi vào phần mềm: chọn công ty, đăng nhập, đổi mật khẩu, chọn dữ liệu ban đầu. */
 export function Gate() {
   const { phase, user, db, unsaved } = useStore();
   const [started, setStarted] = useState(false);
   if (!REMOTE) return __PREVIEW__ ? <Preview /> : <App />;
-  if (CLOUD && !CLOUD.url) return <Start />;
+  if (!CLOUD?.url) return <Start />;
   if (phase === 'loading') return <Panel title="Đang mở..." />;
   if (phase === 'unreachable') return (
     <Panel title="Không kết nối được máy chủ">
       <p>Kiểm tra mạng rồi thử lại.</p>
-      {CLOUD && <p>Mạng vẫn tốt thì có thể Supabase đã tạm dừng vì lâu không ai dùng. Người quản trị mở trang Supabase, chọn dự án rồi bấm <b>Resume project</b>. Dữ liệu vẫn còn.</p>}
+      <p>Mạng vẫn tốt thì có thể Supabase đã tạm dừng vì lâu không ai dùng. Người quản trị mở trang Supabase, chọn dự án rồi bấm <b>Resume project</b>. Dữ liệu vẫn còn.</p>
       <button type="button" className="primary" onClick={() => location.reload()}>Thử lại</button>
-      {CLOUD && <button type="button" onClick={() => void browse(DASHBOARD)}>Mở trang Supabase</button>}
+      <button type="button" onClick={() => void browse(DASHBOARD)}>Mở trang Supabase</button>
     </Panel>
   );
-  if (phase === 'setup-elsewhere') return <Panel title="Phần mềm chưa có tài khoản" />;
-  if (phase === 'setup') return <Setup />;
   if (phase === 'upgrade') return <Upgrade />;
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
   if (user.mustChange) return (
@@ -67,30 +65,6 @@ export function useSubmit(send: () => Promise<void>) {
   return { submit, busy, error: error && <p className="warn wide" role="alert">{error}</p>, setError };
 }
 
-function Setup() {
-  const [name, setName] = useState('');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [again, setAgain] = useState('');
-  const { submit, busy, error } = useSubmit(async () => {
-    if (password !== again) throw new Error('Hai lần nhập mật khẩu không giống nhau.');
-    await (await backend).setup(name, username, password);
-    await connect();
-  });
-  return (
-    <Panel title="Tạo tài khoản quản trị">
-      <form onSubmit={submit}>
-        <Field label="Họ tên"><input required autoComplete="name" value={name} onChange={e => setName(e.target.value)} /></Field>
-        <Field label="Tên đăng nhập"><input required autoComplete="username" autoCapitalize="none" value={username} onChange={e => setUsername(e.target.value)} /></Field>
-        <Field label="Mật khẩu, ít nhất 10 ký tự"><input required type="password" minLength={10} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>
-        <Field label="Nhập lại mật khẩu"><input required type="password" autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} /></Field>
-        {error}
-        <button className="primary" disabled={busy}>Tạo tài khoản</button>
-      </form>
-    </Panel>
-  );
-}
-
 function Login({ unsaved }: { unsaved: number }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -102,7 +76,7 @@ function Login({ unsaved }: { unsaved: number }) {
     <Panel title="Quản lý dự án">
       {unsaved > 0 && <p className="warn">Còn {unsaved} thay đổi chưa lưu. Đăng nhập lại đúng tài khoản cũ để lưu tiếp.</p>}
       <form onSubmit={submit}>
-        <Field label={CLOUD ? 'Email' : 'Tên đăng nhập'}><input required autoFocus type={CLOUD ? 'email' : 'text'} autoComplete="username" autoCapitalize="none" value={username} onChange={e => setUsername(e.target.value)} /></Field>
+        <Field label="Email"><input required autoFocus type="email" autoComplete="username" autoCapitalize="none" value={username} onChange={e => setUsername(e.target.value)} /></Field>
         <Field label="Mật khẩu"><input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>
         {error}
         <button className="primary" disabled={busy}>Đăng nhập</button>

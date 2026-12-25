@@ -43,7 +43,6 @@ npm test         # toàn bộ kiểm thử
 | `npm run build:app` | `dist-app/`, giao diện của .exe |
 | `npm run build:web` | `dist-web/`, trang web chung (`#tv` để chiếu lên TV) |
 | `npm run build:xemthu` | `dist-xemthu/`, bản xem thử |
-| `npm run build` | `dist/` và `dist-server/`, bản máy chủ tại chỗ |
 
 ### Mã nguồn
 
@@ -51,7 +50,7 @@ TypeScript toàn bộ, giao diện dùng React và Vite.
 
 - `src/logic.ts`: quy tắc nghiệp vụ. `src/settings.ts`: những gì mỗi công ty đặt khác nhau và giá trị mặc định.
 - `src/store.ts`: nơi duy nhất giao diện đọc và ghi dữ liệu. `src/changes.ts` ghép thay đổi của nhiều người, `src/access.ts` là quyền phía giao diện.
-- `src/backend.ts`: phần nối với nơi lưu, có `src/cloud.ts` (Supabase) và `src/http.ts` (máy chủ tại chỗ).
+- `src/backend.ts`: những gì giao diện cần từ nơi lưu, `src/cloud.ts` nối với Supabase.
 - `src/install.ts`: cài cho công ty mới và nâng cấp database từ trong ứng dụng.
 - `supabase/migrations`: bảng, quyền, hàm. File mới đặt tên theo ngày giờ, ứng dụng tự nhận và mời quản trị nâng cấp. Quyền kiểm thử ở `supabase/policies.test.ts` trên Postgres nhúng.
 - `src-tauri`: vỏ Windows, giữ ở mức tối thiểu.
@@ -64,7 +63,7 @@ Giao diện không có câu giải thích hay gợi ý cách dùng, trừ phần
 2. Chạy `scripts/publish.sh <phiên bản> <thư mục kho bộ cài>`. Script kiểm chữ ký, đưa bản mới lên kho công khai, xoá bộ cài cũ, rồi tải lại để so khớp. README của kho đó lấy từ `docs/bo-cai.md`.
 3. Các máy thấy bản mới trên nút **Cập nhật** trong vòng một giờ hoặc khi mở lại ứng dụng. Bản cần nâng cấp database thì quản trị thấy trước, nhân viên thấy sau khi quản trị nâng cấp xong.
 
-Ứng dụng từ chối bộ cài không đúng chữ ký. Khoá ký nằm trong secret `TAURI_SIGNING_PRIVATE_KEY`, khoá công khai nằm trong `src-tauri/tauri.conf.json`. Mất khoá bí mật thì mọi máy phải cài tay một bản mang khoá mới. `scripts/release.mjs` dừng lại nếu bộ cài mang theo địa chỉ hoặc khoá của một công ty.
+Ứng dụng tải từ `raw.githubusercontent.com`, hỏng thì lấy ở GitHub Pages của kho bộ cài (bật ở **Settings**, **Pages**, nhánh `main`). Cả hai nơi đều phải qua kiểm chữ ký: ứng dụng từ chối bộ cài không đúng chữ ký. Khoá ký nằm trong secret `TAURI_SIGNING_PRIVATE_KEY`, khoá công khai nằm trong `src-tauri/tauri.conf.json`. Mất khoá bí mật thì mọi máy phải cài tay một bản mang khoá mới. `scripts/release.mjs` dừng lại nếu bộ cài mang theo địa chỉ hoặc khoá của một công ty.
 
 ## Quy tắc nghiệp vụ
 
@@ -77,14 +76,6 @@ Giao diện không có câu giải thích hay gợi ý cách dùng, trừ phần
 ## Nhập file Excel cũ
 
 Quản trị chọn ở lần chạy đầu, hoặc vào **Sao lưu**, **Nhập từ file Excel cũ**. Tệp được đọc ngay trên máy, có bản xem trước và bảng ghép tên viết tắt. Chỉ thêm những gì chưa có, nhập lại không nhân đôi. Không lấy số giấy tờ, ngày sinh, điện thoại nhân viên.
-
-## Bản máy chủ tại chỗ
-
-Bản cũ hơn, chạy bằng `START.cmd` trên một máy Windows, dữ liệu trong `data/qlda.db`. Không cần Supabase nhưng chỉ dùng trong mạng nội bộ.
-
-- `START.cmd` tự chuẩn bị Node.js và thư viện, rồi mở <http://localhost:5173/>. Nhật ký nằm trong `.start/logs`.
-- Mỗi ngày tự sao một bản vào `data/backups`, giữ 14 bản. Khôi phục: dừng phần mềm, xoá `qlda.db-wal` và `qlda.db-shm` nếu có, rồi chép bản sao đè lên `data/qlda.db`.
-- Biến môi trường: `PORT` (5173), `HOST` (localhost), `DATA_DIR` (data), `TRUST_PROXY=1` khi đứng sau proxy HTTPS. Máy khác truy cập thì phải đi qua HTTPS.
 
 ## Dữ liệu thật
 

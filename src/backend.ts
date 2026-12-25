@@ -1,4 +1,4 @@
-// Những gì store.ts cần từ nơi lưu dùng chung. Có hai bản: http.ts (máy chủ trong server/) và cloud.ts (Supabase).
+// Những gì store.ts cần từ nơi lưu dùng chung. Bản đang dùng là cloud.ts (Supabase).
 import type { User } from './access';
 import type { Change } from './changes';
 import { savedLink } from './connection';
@@ -31,13 +31,12 @@ interface Listener {
   down(): void;
 }
 export interface Backend {
-  me(): Promise<{ user: User | null; setup: '' | 'here' | 'elsewhere' | 'upgrade' }>;
+  me(): Promise<{ user: User | null; upgrade: boolean }>;
   /** `since` và `base` là bản đang có, để chỉ phải tải phần mới. */
   load(since: number, base: Db): Promise<{ seq: number; db: Db }>;
   save(changes: Change[]): Promise<{ from: number; seq: number; saved: Change[] }>;
   /** Trả về hàm ngừng nghe. */
   listen(on: Listener): () => void;
-  setup(name: string, username: string, password: string): Promise<void>;
   login(username: string, password: string): Promise<void>;
   logout(): Promise<void>;
   password(current: string, next: string): Promise<void>;

@@ -51,11 +51,18 @@ export function UpdateButton({ admin, unsaved, signedIn = true }: { admin: boole
     let total = 0, got = 0;
     try {
       const update = found.current;
-      await retry(() => update.downloadAndInstall(e => {
+      const { check } = await import('@tauri-apps/plugin-updater');
+      const install = (from: Update) => from.downloadAndInstall(e => {
         if (e.event === 'Started') { total = e.data.contentLength ?? 0; got = 0; setPart(0); }
         else if (e.event === 'Progress') { got += e.data.chunkLength; setPart(total ? got / total : 0); }
         else setPart(1);
-      }));
+      });
+      // Nơi chính hỏng hẳn thì lấy cùng bản đó ở nơi dự phòng. Chữ ký vẫn được kiểm như nhau.
+      await retry(() => install(update), [2000, 5000], async () => {
+        const spare = await check({ timeout: 20_000, target: 'du-phong' });
+        if (spare?.version !== update.version) throw new Error('Không có bản này ở nơi dự phòng.');
+        await install(spare);
+      });
     } catch (e) { setPart(null); setError(`Không cài được bản mới. ${explain(e)}`); }
     busy.current = false;
   };

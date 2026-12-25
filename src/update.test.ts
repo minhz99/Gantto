@@ -20,3 +20,13 @@ test('mạng lỗi thì thử lại, sai chữ ký thì dừng ngay', async () =
   assert.match(explain(error), /chữ ký/);
   assert.match(explain('Download request failed with status: 503 Service Unavailable'), /quá tải/);
 });
+
+test('nơi chính hỏng hẳn thì dùng nơi dự phòng, cả hai hỏng thì báo lỗi nơi chính', async () => {
+  const busy = async () => { throw 'Download request failed with status: 503 Service Unavailable'; };
+  assert.equal(await retry<string>(busy, [0], async () => 'dự phòng'), 'dự phòng');
+  let error: unknown;
+  await retry<string>(busy, [0], async () => { throw new Error('không có'); }).catch(e => { error = e; });
+  assert.match(String(error), /503/);
+  await retry<string>(async () => { throw 'The signature verification failed'; }, [0], async () => 'dự phòng').catch(e => { error = e; });
+  assert.match(String(error), /signature/);
+});

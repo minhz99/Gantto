@@ -7,7 +7,6 @@ import { DOWNLOAD } from '../external';
 import { Copy, Field, Modal } from '../ui';
 import { useSubmit } from './Gate';
 
-const NAME = CLOUD ? 'Email' : 'Tên đăng nhập';
 const CHOICES = Object.keys(ROLES) as Role[];
 const NEW: Account = { id: '', username: '', name: '', role: 'nhanvien', person: '', active: true, mustChange: true };
 
@@ -38,7 +37,7 @@ export function Accounts() {
       {users && (
         <div className="scroll" tabIndex={0} role="region" aria-label="Danh sách tài khoản">
           <table>
-            <thead><tr><th>Họ tên</th><th>{NAME}</th><th>Quyền</th><th>Là ai trong Nhân sự</th><th>Tình trạng</th></tr></thead>
+            <thead><tr><th>Họ tên</th><th>Email</th><th>Quyền</th><th>Là ai trong Nhân sự</th><th>Tình trạng</th></tr></thead>
             <tbody>{users.map(u => (
               <tr key={u.id}>
                 <td className="name"><button type="button" className="link" onClick={() => setEdit(u)}>{u.name}</button>{u.id === user?.id && <small>Bạn</small>}</td>
@@ -66,10 +65,10 @@ function AccountForm({ initial, onClose }: { initial: Account; onClose: () => vo
   if (issued) return (
     <Modal title="Mật khẩu tạm" onClose={onClose}>
       <div className="body">
-        <p>Gửi cho {u.name}: {NAME.toLowerCase()} <b>{u.username.trim().toLowerCase()}</b>, mật khẩu tạm</p>
+        <p>Gửi cho {u.name}: email <b>{u.username.trim().toLowerCase()}</b>, mật khẩu tạm</p>
         <p className="issued">{issued}</p>
         {CLOUD && <><p>Mã công ty</p><p className="issued code">{codeOf(CLOUD)}</p></>}
-        <div><Copy label="Chép lời mời" text={CLOUD ? invite(u, issued, codeOf(CLOUD)) : `${NAME}: ${u.username.trim().toLowerCase()}\nMật khẩu tạm: ${issued}`} /></div>
+        <div><Copy label="Chép lời mời" text={CLOUD ? invite(u, issued, codeOf(CLOUD)) : `Email: ${u.username.trim().toLowerCase()}\nMật khẩu tạm: ${issued}`} /></div>
       </div>
     </Modal>
   );
@@ -85,7 +84,7 @@ function AccountForm({ initial, onClose }: { initial: Account; onClose: () => vo
             {db.people.filter(p => p.active || p.id === u.person).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select></Field>
           <Field label="Họ tên"><input required value={u.name} onChange={e => setU({ ...u, name: e.target.value })} /></Field>
-          <Field label={NAME}><input required type={CLOUD ? 'email' : 'text'} disabled={!!u.id} autoCapitalize="none" value={u.username} onChange={e => setU({ ...u, username: e.target.value })} /></Field>
+          <Field label="Email"><input required type="email" disabled={!!u.id} autoCapitalize="none" value={u.username} onChange={e => setU({ ...u, username: e.target.value })} /></Field>
           <Field label="Quyền" wide><select value={u.role} onChange={e => setU({ ...u, role: e.target.value as Role })}>
             {CHOICES.map(r => <option key={r} value={r}>{ROLES[r].name}</option>)}
           </select></Field>

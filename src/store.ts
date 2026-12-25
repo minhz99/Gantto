@@ -1,21 +1,20 @@
 // Nơi lưu dữ liệu, có hai chế độ:
-// - Dùng chung: Supabase hoặc máy chủ trong server/. Sửa thì hiện ngay, rồi gửi lên theo từng nhóm thay đổi.
+// - Dùng chung: Supabase. Sửa thì hiện ngay, rồi gửi lên theo từng nhóm thay đổi.
 // - Trình duyệt: bản bấm thử và "npm run dev", lưu trong localStorage.
 // Giao diện chỉ gọi update/undo/replaceAll và useStore, không cần biết đang ở chế độ nào.
 import { useSyncExternalStore } from 'react';
 import { canEdit, leads, mayChange, type User } from './access';
 import { ApiError, CLOUD, type Backend } from './backend';
 import { apply, ConflictError, diff, invert, type Change, type Item } from './changes';
-import { http } from './http';
 import { today, validate } from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
 import type { Db, Project } from './types';
 
 const KEY = 'quan-ly-du-an/v1';
-export const REMOTE = !!CLOUD || !!document.querySelector('meta[name="qlda-server"]');
-/** Thư viện Supabase chỉ được tải ở bản dựng cho Supabase. */
-export const backend: Promise<Backend> = __CLOUD__ ? import('./cloud').then(m => m.cloud) : Promise.resolve(http);
+export const REMOTE = !!CLOUD;
+/** Thư viện Supabase chỉ được tải ở bản dựng cho Supabase. Chế độ trình duyệt không bao giờ gọi tới. */
+export const backend: Promise<Backend> = __CLOUD__ ? import('./cloud').then(m => m.cloud) : new Promise<never>(() => {});
 const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [], settings: [] };
 
 export interface State {
@@ -23,7 +22,7 @@ export interface State {
   /** Chế độ trình duyệt: có lưu được không. */
   persistent: boolean;
   /** Chế độ dùng chung. */
-  phase: 'loading' | 'setup' | 'setup-elsewhere' | 'upgrade' | 'login' | 'ready' | 'unreachable';
+  phase: 'loading' | 'upgrade' | 'login' | 'ready' | 'unreachable';
   user: User | null; online: boolean; unsaved: number; notice: string;
 }
 
@@ -139,9 +138,8 @@ async function listen() {
 /** Hỏi máy chủ xem đang là ai, rồi tải dữ liệu. Gọi lúc mở trang và sau khi đăng nhập. */
 export async function connect() {
   try {
-    const { user, setup } = await (await backend).me();
-    if (setup === 'upgrade') return set({ phase: 'upgrade', user });
-    if (setup) return set({ phase: setup === 'here' ? 'setup' : 'setup-elsewhere', user: null });
+    const { user, upgrade } = await (await backend).me();
+    if (upgrade) return set({ phase: 'upgrade', user });
     if (!user) return signedOut();
     if (owner && owner !== user.id) { queue = []; base = EMPTY; seq = -1; set({ db: EMPTY, history: [], unsaved: 0 }); }
     owner = user.id;
@@ -162,7 +160,7 @@ export async function logout() {
   if (!queue.length) { base = EMPTY; seq = -1; owner = ''; set({ db: EMPTY, history: [] }); }
 }
 
-if (REMOTE && (!CLOUD || CLOUD.url)) {
+if (CLOUD?.url) {
   void connect();
   addEventListener('beforeunload', e => { if (queue.length) e.preventDefault(); });
 }
