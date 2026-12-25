@@ -1,6 +1,6 @@
 {
   "name": "quan-ly-du-an",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "description": "Quản lý dự án và điều phối nhân lực",
