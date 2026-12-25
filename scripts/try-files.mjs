@@ -23,7 +23,7 @@ async function inside(outside) {
   const ok = (what, yes, more = '') => out.push([!!yes, what, String(more)]);
   const refused = async (what, p) => p.then(() => ok(what, false, 'lại được phép'), e => ok(what, /forbidden|not allowed/i.test(String(e)), e));
   const write = (p, data, options) => call('plugin:fs|write_file', data, { headers: { path: encodeURIComponent(p), options: JSON.stringify(options) } });
-  // BaseDirectory: 8 là Tải xuống, 15 là AppLocalData.
+  // BaseDirectory: 7 là Tải xuống, 15 là AppLocalData.
   const downloads = await call('plugin:path|resolve_directory', { directory: 7 }), local = await call('plugin:path|resolve_directory', { directory: 15 });
   ok('biết thư mục Tải xuống và ngăn của ứng dụng', /Downloads$/i.test(downloads) && /vn\.quanlyduan\.app$/i.test(local), `${downloads} | ${local}`);
   for (const dir of [`${downloads}\\Projanto\\Công ty Thử`, `${local}\\cho-gui`]) {
