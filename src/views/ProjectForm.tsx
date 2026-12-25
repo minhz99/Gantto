@@ -79,7 +79,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
           {list.map(m => (
             <li key={m.key}>
               <Field label="Tên mốc"><input required value={m.name} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
-              <StepDates value={m} signed={p.signed} onChange={v => setStep(m, v)} />
+              <StepDates value={m} onChange={v => setStep(m, v)} />
               <button type="button" className="danger" aria-label={`Xoá mốc ${m.name}`} title="Xoá mốc" onClick={() => set('milestones', p.milestones.filter(x => x !== m))}>✕</button>
             </li>
           ))}
@@ -101,8 +101,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
             <div className="wide"><PeoplePicker label="Người hỗ trợ" disabled={!can} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></div>
             {isOver(s, load) && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {s.max}.</p>}
             <h3 className="wide">Các mốc</h3>
-            <p className="wide hint">Chọn Từ ngày, hoặc gõ số ngày, tuần, tháng ở ô Sau ngày ký để tự tính (cần có Ngày ký). Đến ngày tự theo Từ ngày, tức mốc 1 ngày; sửa Đến ngày khác đi thì mốc thành nhiều ngày. Mốc làm xong thì bấm vào mốc trên timeline, chọn Xong hôm nay.</p>
-            <Field label="Ngày ký">{date('signed')}</Field>
+            <Field label="Ngày ký hợp đồng">{date('signed')}</Field>
             {many ? <span className="gap" /> : <div className="due-pair"><Field label="Thời hạn">{date('deadline')}</Field><AfterSigned signed={p.signed} off={!access.edit} value={p.deadline} onChange={v => set('deadline', v)} /></div>}
             {lateSign && <p className="warn wide">Thời hạn đang sớm hơn ngày ký.</p>}
             <div className="wide product-list">{steps()}</div>

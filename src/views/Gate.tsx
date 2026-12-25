@@ -12,7 +12,7 @@ import type { Db } from '../types';
 import { Field } from '../ui';
 import { ImportOld } from './ImportOld';
 import { Preview } from './Preview';
-import { Recover, SecondStep } from './SecondStep';
+import { Recover } from './Recover';
 import { Start, Upgrade } from './Start';
 import { Tv } from './Tv';
 import { UpdateButton } from './Update';
@@ -38,7 +38,6 @@ export function Gate() {
   );
   if (phase === 'upgrade') return <Upgrade />;
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
-  if (user.second) return <SecondStep key={user.second} kind={user.second} />;
   if (user.mustChange) return (
     <Panel title="Đặt mật khẩu mới"><PasswordForm known={temporary} onDone={() => { temporary = ''; void connect(); }} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
   );

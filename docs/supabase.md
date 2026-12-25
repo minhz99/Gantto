@@ -18,7 +18,7 @@ Quản trị không có phần dự án, nên việc đầu tiên là bấm **T�
 
 ## Tài khoản quản trị
 
-Mỗi công ty có đúng một quản trị, database chặn việc thêm người thứ hai. Quản trị phải ghép điện thoại (Google Authenticator hoặc ứng dụng tương tự), chưa nhập mã thì database không cho đọc hay ghi gì. Đổi người bằng **Chuyển quyền quản trị** ở trang **Tài khoản**. Quên mật khẩu hoặc mất điện thoại: bấm **Quản trị quên mật khẩu** ở màn hình đăng nhập và dán mã truy cập Supabase.
+Mỗi công ty có đúng một quản trị, database chặn việc thêm người thứ hai. Đổi người bằng **Chuyển quyền quản trị** ở trang **Tài khoản**, phải nhập lại mật khẩu. Quên mật khẩu: bấm **Quản trị quên mật khẩu** ở màn hình đăng nhập và dán mã truy cập Supabase.
 
 ## Nâng cấp
 

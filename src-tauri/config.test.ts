@@ -13,7 +13,7 @@ test('ứng dụng .exe chỉ nối được tới Supabase, và repo chỉ có 
 
 test('cập nhật phải có chữ ký, giao diện không có quyền nào khác trên máy', () => {
   const conf = read('./tauri.conf.json'), { pubkey, endpoints } = conf.plugins.updater;
-  assert.deepEqual(endpoints, ['https://raw.githubusercontent.com/minhz99/quan-ly-du-an-cai-dat/main/latest.json', 'https://minhz99.github.io/quan-ly-du-an-cai-dat/latest.json']);
+  assert.deepEqual(endpoints, ['https://raw.githubusercontent.com/minhz99/setup-qlda/main/latest.json', 'https://minhz99.github.io/setup-qlda/latest.json']);
   assert.match(Buffer.from(pubkey, 'base64').toString(), /^untrusted comment: minisign public key/);
   assert.isTrue(conf.bundle.createUpdaterArtifacts);
   assert.deepEqual(read('./capabilities/default.json').permissions, ['updater:allow-check', 'updater:allow-download-and-install',
@@ -24,6 +24,6 @@ test('cập nhật phải có chữ ký, giao diện không có quyền nào kh�
     'dialog:allow-open', 'fs:allow-write-file', 'fs:allow-rename', 'fs:allow-read-dir', 'fs:allow-remove', // không kèm đường dẫn nào, chỉ thư mục người dùng chọn
     'core:event:allow-listen', 'core:event:allow-unlisten',
     { identifier: 'http:default', allow: [{ url: 'https://api.supabase.com/v1/*' }] },
-    { identifier: 'opener:allow-open-url', allow: [{ url: 'https://supabase.com/dashboard/*' }, { url: 'https://github.com/minhz99/quan-ly-du-an-cai-dat' }] }]);
+    { identifier: 'opener:allow-open-url', allow: [{ url: 'https://supabase.com/dashboard/*' }, { url: 'https://github.com/minhz99/setup-qlda' }] }]);
   assert.equal(conf.version, read('../package.json').version);
 });

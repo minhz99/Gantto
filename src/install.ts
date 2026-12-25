@@ -117,16 +117,11 @@ export async function publicLink(call: Call, ref: string): Promise<Link> {
   return { url: `https://${ref}.supabase.co`, key };
 }
 
-/** Quản trị còn có thêm mã trên điện thoại. */
 export const MIN_PASSWORD = 6;
-const PASSWORDS = { password_min_length: MIN_PASSWORD, mfa_totp_enroll_enabled: true, mfa_totp_verify_enabled: true };
+const PASSWORDS = { password_min_length: MIN_PASSWORD };
 const lock = (call: Call, ref: string) => call('PATCH', `/v1/projects/${ref}/config/auth`, { disable_signup: true, mailer_autoconfirm: false, ...PASSWORDS });
 
-/** Cho quản trị ghi dữ liệu khi chưa ghép điện thoại, chỉ trong lúc dựng lại công ty từ file sao lưu. */
-export const openDoor = (call: Call, ref: string) => query(call, ref, "insert into private.opening (until) values (now() + interval '30 minutes') on conflict (one) do update set until = excluded.until");
-export const closeDoor = (call: Call, ref: string) => query(call, ref, 'delete from private.opening');
-
-/** Quản trị quên mật khẩu hoặc mất điện thoại: đặt mật khẩu tạm và gỡ điện thoại đã ghép. Trả về email của quản trị. */
+/** Quản trị quên mật khẩu: đặt mật khẩu tạm, đóng mọi phiên cũ. Trả về email của quản trị. */
 export async function recover(call: Call, ref: string, password: string): Promise<string> {
   const [row] = await query(call, ref, "select a.id, a.username from public.accounts a where a.role = 'admin' and a.active order by a.id limit 1");
   if (!row) throw new InstallError(404, 'Công ty này chưa có quản trị.');
@@ -218,7 +213,7 @@ export async function setUp(plan: Plan, { call, sources, send, on, wait = ms => 
 
 /** Bản ứng dụng mới cần thêm bảng hoặc cột: chạy phần còn thiếu và cài lại hàm. */
 export async function upgrade(call: Call, ref: string, sources: Sources): Promise<number> {
-  await call('PATCH', `/v1/projects/${ref}/config/auth`, PASSWORDS); // quản trị cần ghép điện thoại ngay sau khi nâng cấp
+  await call('PATCH', `/v1/projects/${ref}/config/auth`, PASSWORDS);
   const n = await migrate(call, ref, sources.migrations);
   await deployAccounts(call, ref, sources.accounts);
   return n;

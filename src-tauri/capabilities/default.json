@@ -12,6 +12,6 @@
     "dialog:allow-open", "fs:allow-write-file", "fs:allow-rename", "fs:allow-read-dir", "fs:allow-remove",
     "core:event:allow-listen", "core:event:allow-unlisten",
     { "identifier": "http:default", "allow": [{ "url": "https://api.supabase.com/v1/*" }] },
-    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://supabase.com/dashboard/*" }, { "url": "https://github.com/minhz99/quan-ly-du-an-cai-dat" }] }
+    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://supabase.com/dashboard/*" }, { "url": "https://github.com/minhz99/setup-qlda" }] }
   ]
 }

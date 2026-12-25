@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const [from, web, out] = process.argv.slice(2);
-const HOME = 'https://raw.githubusercontent.com/minhz99/quan-ly-du-an-cai-dat/main';
+const HOME = 'https://raw.githubusercontent.com/minhz99/setup-qlda/main';
 // Nơi chứa thứ hai, là GitHub Pages của cùng kho đó.
-const SPARE = 'https://minhz99.github.io/quan-ly-du-an-cai-dat';
+const SPARE = 'https://minhz99.github.io/setup-qlda';
 const stop = text => { console.error(`::error::${text}`); process.exit(1); };
 const root = new URL('../', import.meta.url);
 const read = f => fs.readFileSync(new URL(f, root), 'utf8');
@@ -34,6 +34,6 @@ const latest = {
   platforms: { 'windows-x86_64': { signature, url: `${HOME}/${name}` }, 'du-phong': { signature, url: `${SPARE}/${name}` } }, // tên 'du-phong' dùng trong src/views/Update.tsx
 };
 fs.writeFileSync(path.join(out, 'latest.json'), `${JSON.stringify(latest, null, 2)}\n`);
-const readme = { version, name, url: `${HOME}/${name}`, zip: 'https://github.com/minhz99/quan-ly-du-an-cai-dat/archive/refs/heads/main.zip' };
+const readme = { version, name, url: `${HOME}/${name}`, zip: 'https://github.com/minhz99/setup-qlda/archive/refs/heads/main.zip' };
 fs.writeFileSync(path.join(out, 'README.md'), read('docs/bo-cai.md').replaceAll('\r\n', '\n').replace(/\{(\w+)\}/g, (_, k) => readme[k]));
 console.log(`Đã chuẩn bị bản ${version}, cần database ${schema}.`);

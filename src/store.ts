@@ -143,7 +143,7 @@ export async function connect() {
     if (!user) return signedOut();
     if (owner && owner !== user.id) { queue = []; base = EMPTY; seq = -1; set({ db: EMPTY, history: [], unsaved: 0 }); }
     owner = user.id;
-    if (user.mustChange || user.second) return set({ user, phase: 'ready' });
+    if (user.mustChange) return set({ user, phase: 'ready' });
     await pull();
     set({ user, phase: 'ready', online: true });
     await listen();

@@ -5,7 +5,7 @@ import { assert, test } from 'vitest';
 import { codeOf, inviteIn, linkOf, savedLink } from '../src/connection';
 import { invite } from '../src/invite';
 import { makeSeed } from '../src/seed';
-import { apiCall, closeDoor, findCompanies, InstallError, openDoor, recover, setUp, temporary, upgrade, type Call, type Sources } from '../src/install';
+import { apiCall, findCompanies, InstallError, recover, setUp, temporary, upgrade, type Call, type Sources } from '../src/install';
 import { STUBS } from './stubs';
 
 const dir = new URL('./migrations/', import.meta.url);
@@ -55,7 +55,7 @@ test('cài mới từ đầu đến cuối, chạy lại không làm gì thêm',
   assert.deepEqual(seen, ['project', 'health', 'tables', 'accounts', 'admin', 'lock']);
   assert.deepEqual(await s.rows('select username, name, role, active from public.accounts'), [{ username: 'sep@vi-du.vn', name: "Người 'Quản' Trị", role: 'admin', active: true }]);
   assert.deepEqual((await s.rows('select name from private.migrations order by name')).map(r => r.name), sources.migrations.map(m => m.name));
-  assert.deepEqual(s.auth, { disable_signup: true, mailer_autoconfirm: false, password_min_length: 6, mfa_totp_enroll_enabled: true, mfa_totp_verify_enabled: true });
+  assert.deepEqual(s.auth, { disable_signup: true, mailer_autoconfirm: false, password_min_length: 6 });
   assert.isFalse(s.calls.some(c => /reveal/.test(c)));
   await setUp({ target: { ref: REF }, admin: { ...admin, email: 'khac@vi-du.vn' } }, tools, () => {});
   assert.lengthOf(await s.rows('select 1 from public.accounts'), 1, 'đã có quản trị thì không tạo thêm');
@@ -92,22 +92,17 @@ test('tài khoản Supabase vừa đăng ký chưa có tổ chức thì tự t�
   assert.deepEqual(asked.map(([p, b]) => [p, b.name, b.organization_slug]), [['/v1/organizations', 'Công ty A', undefined], ['/v1/projects', 'Công ty A', 'moi']]);
 });
 
-test('quản trị mất mật khẩu và điện thoại: lấy lại bằng tài khoản Supabase', async () => {
+test('quản trị mất mật khẩu: lấy lại bằng tài khoản Supabase', async () => {
   const s = await supabase();
   await setUp({ target: { ref: REF }, admin }, { call: s.call, sources, send: s.send, on: () => {}, wait: fast }, () => {});
   const [{ id }] = await s.rows('select id from auth.users');
-  await s.pg.query("insert into auth.mfa_factors (user_id, status) values ($1, 'verified')", [id]);
   await s.pg.query('insert into auth.sessions (user_id) values ($1)', [id]);
   await s.pg.exec("create schema if not exists extensions; create function extensions.gen_salt(text, int) returns text language sql as $$ select 'muoi' $$; create function extensions.crypt(text, text) returns text language sql as $$ select md5($1 || $2) $$");
   const password = temporary();
   assert.match(password, /^[a-zA-Z2-9]{14}$/);
   assert.equal(await recover(s.call, REF, password), 'sep@vi-du.vn');
-  assert.deepEqual(await s.rows(`select encrypted_password = md5('${password}muoi') as moi, must_change, temp_until > now() as han, (select count(*)::int from auth.mfa_factors) as may, (select count(*)::int from auth.sessions) as phien
-    from auth.users join public.accounts using (id)`), [{ moi: true, must_change: true, han: true, may: 0, phien: 0 }]);
-  await openDoor(s.call, REF); await openDoor(s.call, REF);
-  assert.lengthOf(await s.rows("select from private.opening where until < now() + interval '31 minutes'"), 1);
-  await closeDoor(s.call, REF);
-  assert.lengthOf(await s.rows('select from private.opening'), 0);
+  assert.deepEqual(await s.rows(`select encrypted_password = md5('${password}muoi') as moi, must_change, temp_until > now() as han, (select count(*)::int from auth.sessions) as phien
+    from auth.users join public.accounts using (id)`), [{ moi: true, must_change: true, han: true, phien: 0 }]);
   await s.pg.close();
 }, 60_000);
 
@@ -147,13 +142,14 @@ test('nâng cấp công ty đang dùng 0.16.0: không đổi một dòng nào, t
   assert.lengthOf(await s.rows('select from private.snapshots'), 2, 'không còn gì để nâng cấp thì không sao lưu thêm');
   const as = async (name: string, sql: string, args: unknown[] = []) => s.pg.transaction(async tx => {
     const [{ id }] = (await tx.query<{ id: string }>('select id from auth.users where email = $1', [`${name}@vi-du.vn`])).rows;
-    await tx.query("select set_config('test.uid', $1, true), set_config('test.jwt', '{\"aal\":\"aal1\"}', true)", [id]);
+    await tx.query("select set_config('test.uid', $1::text, true), set_config('test.jwt', jsonb_build_object('session_id', (select id from auth.sessions where user_id::text = $1::text))::text, true)", [id]);
     await tx.exec('set local role authenticated');
     return (await tx.query<Record<string, any>>(sql, args)).rows;
   });
   assert.lengthOf((await as('quanly', 'select public.pull(null) as r'))[0].r.rows.projects, s.db.projects.length);
   assert.isNotEmpty((await as('kythuat', 'select public.pull(null) as r'))[0].r.rows.projects);
-  assert.equal((await as('sep', 'select role from public.accounts'))[0].role, 'admin', 'quản trị vẫn thấy tài khoản mình để đi ghép điện thoại');
+  assert.lengthOf((await as('sep', 'select public.pull(null) as r'))[0].r.rows.projects, s.db.projects.length, 'quản trị vào ngay bằng phiên đang có');
+  assert.lengthOf(await as('sep', 'select * from public.accounts'), 5);
   // Máy còn chạy bản cũ gửi dòng thiếu cột mới.
   const { extra: _, ...old } = { ...s.db.projects[0], id: 'tu-may-cu' };
   await as('quanly', 'select public.save($1::jsonb)', [JSON.stringify([{ table: 'projects', id: old.id, before: null, after: old }])]);

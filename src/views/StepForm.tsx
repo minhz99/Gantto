@@ -11,7 +11,7 @@ export const cleanStep = ({ from, ...m }: Milestone): Milestone => (from && from
 /** Loại mốc thường kéo dài mà chưa có ngày thì để trống sẵn ngày bắt đầu. */
 export const openStep = (m: Milestone, s: Settings): Milestone => (L.isRanged(m, s) && !m.plan && !m.done ? { from: '', ...m } : m);
 
-/** Đặt ngày bằng cách đếm từ ngày ký, như cách hợp đồng hay ghi. Sửa ngày trực tiếp thì con số tự đổi theo. */
+/** Đặt thời hạn bằng cách đếm từ ngày ký, như cách hợp đồng hay ghi. Sửa ngày trực tiếp thì con số tự đổi theo. */
 export function AfterSigned({ signed, value, off, onChange }: { signed: string; value: string; off?: boolean; onChange: (d: string) => void }) {
   const [unit, setUnit] = useState<L.Unit>('ngay');
   const [typed, setTyped] = useState('');
@@ -29,7 +29,7 @@ export function AfterSigned({ signed, value, off, onChange }: { signed: string; 
 }
 
 /** Đến ngày đi theo Từ ngày cho tới khi người dùng sửa nó khác đi. Mốc đã xong thì ngày xong theo ngày cuối. */
-export function StepDates({ value: m, signed, onChange }: { value: Milestone; signed: string; onChange: (m: Milestone) => void }) {
+export function StepDates({ value: m, onChange }: { value: Milestone; onChange: (m: Milestone) => void }) {
   const [many, setMany] = useState(() => !!m.from && m.from !== m.plan);
   const start = m.from || m.plan;
   const put = (part: { from?: string; plan: string }) => onChange({ ...m, ...part, ...(m.done && part.plan ? { done: part.plan } : {}) });
@@ -37,7 +37,6 @@ export function StepDates({ value: m, signed, onChange }: { value: Milestone; si
   return (
     <>
       <Field label="Từ ngày"><DateInput value={start} onChange={setStart} /></Field>
-      <AfterSigned signed={signed} value={start} onChange={setStart} />
       <Field label="Đến ngày"><DateInput value={m.plan} onChange={plan => { setMany(true); put({ plan }); }} /></Field>
       {L.badRange(m) && <p className="warn wide">Ngày cuối phải từ ngày đầu trở đi.</p>}
     </>
@@ -64,7 +63,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); save(m); }}>
         <fieldset className="locked" disabled={!can}><div className="body grid">
           <p className="wide">{p?.company}</p>
-          <StepDates value={m} signed={p?.signed ?? ''} onChange={setM} />
+          <StepDates value={m} onChange={setM} />
         </div></fieldset>
         {can && <footer>
           {!m.done && <button type="button" onClick={() => save({ ...m, done: L.today() })}>Xong hôm nay</button>}
@@ -92,7 +91,7 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
         <div className="body grid">
           <p className="wide">{p?.company}</p>
           <Field label="Tên mốc" wide><input required data-first value={m.name} onChange={e => setM({ ...m, name: e.target.value })} /></Field>
-          <StepDates value={m} signed={p?.signed ?? ''} onChange={setM} />
+          <StepDates value={m} onChange={setM} />
         </div>
         <footer><button className="primary">Lưu</button></footer>
       </form>

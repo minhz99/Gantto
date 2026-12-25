@@ -53,7 +53,7 @@ export function Projects() {
       && (!words || `${p.company} ${p.industry}`.toLowerCase().includes(words)));
   // Bảng: bấm tên cột để xếp, bấm lần nữa để đảo chiều. Ô trống luôn nằm cuối.
   const cols: [string, (r: Row) => string][] = [['Công ty', r => r.company], ['Loại', r => r.type], ['Giai đoạn', r => String(Object.keys(L.STAGE).indexOf(r.stage))],
-    [settingsOf(db).tech, r => name(r.tech)], [settingsOf(db).sales, r => name(r.sales)], ['Ký ngày', r => r.signed], ['Thời hạn', r => L.dueOf(r)]];
+    [settingsOf(db).tech, r => name(r.tech)], [settingsOf(db).sales, r => name(r.sales)], ['Ngày ký hợp đồng', r => r.signed], ['Thời hạn', r => L.dueOf(r)]];
   const sorted = !sort ? rows : [...rows].sort((a, b) => {
     const x = cols[sort.by][1](a), y = cols[sort.by][1](b);
     return !x || !y ? Number(!x) - Number(!y) : x.localeCompare(y, 'vi') * (sort.down ? -1 : 1);

@@ -8,8 +8,7 @@ export const ROLES: Record<Role, { name: string }> = {
   dieuphoi: { name: 'Quản lý dự án' },
   nhanvien: { name: 'Nhân viên' },
 };
-export interface User { id: string; username: string; name: string; role: Role; person: string; mustChange: boolean;
-  /** Còn thiếu bước xác thực thứ hai: `pair` là chưa ghép điện thoại, `code` là chờ nhập mã. */ second?: 'pair' | 'code' }
+export interface User { id: string; username: string; name: string; role: Role; person: string; mustChange: boolean; }
 
 /** Database cho cả hai vai ghi dự án, vì quản trị phải khôi phục và nhập được dữ liệu. Trên giao diện, chỉ người quản lý dự án sửa dự án, xem useAccess. */
 export const canEdit = (u: Pick<User, 'role'>) => u.role === 'admin' || u.role === 'dieuphoi';

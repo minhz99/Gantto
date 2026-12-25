@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import '../setup.css';
 import type { Restored } from '../backup';
-import { codeOf, refOf, saveLink, type Link } from '../connection';
+import { codeOf, saveLink, type Link } from '../connection';
 import { browse, caller, SIGN_UP, TOKENS } from '../external';
 import * as I from '../install';
 import { fakeCall, quickWait, SAMPLE_TOKEN } from '../preview';
@@ -91,11 +91,7 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
       const done = await I.setUp({ target: target ? { ref: target } : { name: company.trim(), organization: org }, admin },
         { call: await connectTo(), sources: __PREVIEW__ ? { migrations: [], accounts: '' } : await I.sources(), send: (...a) => fetch(...a), on: setStep, ...(__PREVIEW__ ? { wait: quickWait } : {}) },
         ref => { setTarget(ref); setFound(f => ({ ...f, projects: [...f.projects, { ref, name: company.trim(), status: '' }] })); });
-      if (from) {
-        const call = await connectTo(), ref = refOf(done.url);
-        await I.openDoor(call, ref);
-        try { setInvited(await revive(done, admin, from, (...a) => fetch(...a), setStep)); } finally { await I.closeDoor(call, ref).catch(() => {}); } // không đóng được thì tự hết hạn
-      }
+      if (from) setInvited(await revive(done, admin, from, (...a) => fetch(...a), setStep));
       if (!__PREVIEW__) saveLink(done);
       setToken('');
       setLink(done);
