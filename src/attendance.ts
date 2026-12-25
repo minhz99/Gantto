@@ -3,7 +3,7 @@ import { groupBy, KINDS, monthDays, weekday } from './logic';
 import { settingsOf } from './settings';
 import type { Db, Duty, Settings, Shift } from './types';
 
-export const isSaturday = (date: string) => weekday(date) === 6;
+const isSaturday = (date: string) => weekday(date) === 6;
 /** Số công của một buổi. Ngày thường, mỗi buổi là nửa ngày. */
 export function credit(d: Duty, s: Settings): number {
   if (d.place === 'NP') return 0;

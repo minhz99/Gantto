@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Update } from '@tauri-apps/plugin-updater';
-import { offered, type Release } from '../update';
+import { browse, DOWNLOAD } from '../external';
+import { explain, offered, retry, type Release } from '../update';
 import { dmy, Modal } from '../ui';
 
 const CHECK_MS = 3_600_000;
 
-export function UpdateButton({ admin, unsaved }: { admin: boolean; unsaved: boolean }) {
+/** `signedIn` sai ở các màn hình trước khi vào phần mềm: chưa hỏi được database nên ai cũng được mời cập nhật. */
+export function UpdateButton({ admin, unsaved, signedIn = true }: { admin: boolean; unsaved: boolean; signedIn?: boolean }) {
   const [open, setOpen] = useState(false);
   const [next, setNext] = useState<Release | null>(null);
+  const [waiting, setWaiting] = useState('');
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState('');
   const [part, setPart] = useState<number | null>(null);
@@ -18,16 +21,21 @@ export function UpdateButton({ admin, unsaved }: { admin: boolean; unsaved: bool
     if (busy.current) return;
     setChecking(true);
     try {
-      const [{ check }, { schemaVersion }] = await Promise.all([import('@tauri-apps/plugin-updater'), import('../cloud')]);
-      const [u, schema] = await Promise.all([check({ timeout: 20_000 }), schemaVersion()]);
+      const { check } = await import('@tauri-apps/plugin-updater');
+      const u = await retry(() => check({ timeout: 20_000 }), quiet ? [] : undefined);
+      // Không hỏi được database thì vẫn cho quản trị cập nhật.
+      const schema = signedIn && !admin ? await (await import('../cloud')).schemaVersion() : '';
       if (!busy.current) {
         found.current = u;
-        setNext(offered(u && { version: u.version, date: String(u.rawJson.pub_date ?? ''), schema: String(u.rawJson.schema ?? '') }, admin, schema));
+        const r = u && { version: u.version, date: String(u.rawJson.pub_date ?? ''), schema: String(u.rawJson.schema ?? '') };
+        const offer = offered(r, admin || !signedIn, schema);
+        setNext(offer);
+        setWaiting(r && !offer ? r.version : '');
         setError('');
       }
-    } catch { if (!quiet) setError('Không kiểm tra được bản mới. Hãy thử lại.'); }
+    } catch (e) { if (!quiet) setError(`Không kiểm tra được bản mới. ${explain(e)}`); }
     setChecking(false);
-  }, [admin]);
+  }, [admin, signedIn]);
   useEffect(() => {
     void look(true);
     const timer = setInterval(() => void look(true), CHECK_MS);
@@ -42,12 +50,13 @@ export function UpdateButton({ admin, unsaved }: { admin: boolean; unsaved: bool
     setPart(0);
     let total = 0, got = 0;
     try {
-      await found.current.downloadAndInstall(e => {
-        if (e.event === 'Started') total = e.data.contentLength ?? 0;
+      const update = found.current;
+      await retry(() => update.downloadAndInstall(e => {
+        if (e.event === 'Started') { total = e.data.contentLength ?? 0; got = 0; setPart(0); }
         else if (e.event === 'Progress') { got += e.data.chunkLength; setPart(total ? got / total : 0); }
         else setPart(1);
-      });
-    } catch { setPart(null); setError('Không cài được bản mới. Hãy thử lại.'); }
+      }));
+    } catch (e) { setPart(null); setError(`Không cài được bản mới. ${explain(e)}`); }
     busy.current = false;
   };
   return (
@@ -62,8 +71,11 @@ export function UpdateButton({ admin, unsaved }: { admin: boolean; unsaved: bool
             {part === null
               ? <button type="button" className="primary" disabled={unsaved} onClick={() => void run()}>Cập nhật ngay</button>
               : <><progress value={part} aria-label="Đang tải" /><p role="status">{part < 1 ? `Đang tải ${Math.round(part * 100)}%` : 'Đang cài đặt'}</p></>}
-          </> : <p role="status">{checking ? 'Đang kiểm tra' : !error && 'Đây là bản mới nhất'}</p>}
-          {error && <p className="warn" role="alert">{error}</p>}
+          </> : <p role="status">{checking ? 'Đang kiểm tra' : waiting ? `Có bản ${waiting}, chờ quản trị nâng cấp cơ sở dữ liệu` : !error && 'Đây là bản mới nhất'}</p>}
+          {error && <>
+            <p className="warn" role="alert">{error}</p>
+            <button type="button" onClick={() => void browse(DOWNLOAD)}>Tải bộ cài</button>
+          </>}
         </div>
       </Modal>}
     </>

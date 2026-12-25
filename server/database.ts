@@ -21,7 +21,7 @@ const account = (r: Row): Account => ({
 
 const derive = (password: string, salt: Buffer) => new Promise<Buffer>((ok, fail) =>
   scrypt(password.normalize('NFC'), salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (e, key) => (e ? fail(e) : ok(key))));
-export async function hashPassword(password: string) {
+async function hashPassword(password: string) {
   const salt = randomBytes(16);
   return `${salt.toString('base64')}.${(await derive(password, salt)).toString('base64')}`;
 }

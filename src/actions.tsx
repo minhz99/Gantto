@@ -23,7 +23,7 @@ const setStep = (id: string, key: string, change: (m: Milestone) => Milestone) =
   setProject(id, p => ({ ...p, milestones: p.milestones.map(m => (m.key === key ? change(m) : m)) }));
 
 /** Dời một mốc sang ngày bắt đầu mới, khoảng thì giữ nguyên số ngày. */
-export const placeAt = (m: Milestone, day: string): Milestone =>
+const placeAt = (m: Milestone, day: string): Milestone =>
   (m.from && m.plan ? { ...m, from: day, plan: L.addDays(day, L.diffDays(m.from, m.plan)) } : { ...m, plan: day });
 
 /** Dời ngày dự kiến của một mốc hoặc thời hạn, khoảng thì dời cả hai đầu. Không cho thời hạn sớm hơn ngày ký. */
@@ -78,7 +78,7 @@ export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { d
 }
 
 /** Dự án mới cùng khách hàng và cùng các mốc, bỏ hết ngày tháng và tiến độ. */
-export const copyOf = (p: Project): Project => ({
+const copyOf = (p: Project): Project => ({
   ...p, id: '', status: 'auto', signed: L.today(), deadline: '', waiting: '', waitingSince: '',
   milestones: p.milestones.map(({ from, ...m }) => ({ ...m, ...(from ? { from: '' } : {}), plan: '', done: '' })),
   products: p.products.map(x => ({ ...x, deadline: '' })), data: p.data.map(x => ({ ...x, state: x.state === 'co' ? 'thieu' : x.state })),

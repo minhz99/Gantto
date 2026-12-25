@@ -31,5 +31,6 @@ const latest = {
   platforms: { 'windows-x86_64': { signature: fs.readFileSync(path.join(from, `${exe}.sig`), 'utf8').trim(), url: `${HOME}/${name}` } },
 };
 fs.writeFileSync(path.join(out, 'latest.json'), `${JSON.stringify(latest, null, 2)}\n`);
-fs.writeFileSync(path.join(out, 'README.md'), `# Quản lý dự án\n\n[Tải bộ cài ${version} cho Windows](${HOME}/${name})\n`);
+const readme = { version, name, url: `${HOME}/${name}`, zip: 'https://github.com/minhz99/quan-ly-du-an-cai-dat/archive/refs/heads/main.zip' };
+fs.writeFileSync(path.join(out, 'README.md'), read('docs/bo-cai.md').replace(/\{(\w+)\}/g, (_, k) => readme[k]));
 console.log(`Đã chuẩn bị bản ${version}, cần database ${schema}.`);

@@ -10,7 +10,7 @@ export const dayOf = (n: number) => addDays(EPOCH, Math.floor(n));
 export interface View { at: number; days: number }
 export const MIN_DAYS = 14;
 
-export const MAX_DAYS = 3660;
+const MAX_DAYS = 3660;
 const FIRST = num('1000-01-01'), LAST = num('9000-01-01');
 
 /** Độ rộng có giới hạn để còn đọc được. Vị trí thì đi bao xa cũng được, chỉ dừng ở nơi lịch không còn viết được năm. */
