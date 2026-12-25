@@ -1,0 +1,94 @@
+// Nơi lưu giả cho bản xem thử theo tài khoản (npm run build:vai): cùng một bộ dữ liệu, đăng nhập bằng ai thì thấy và sửa
+// đúng như người đó trên Supabase. Dữ liệu nằm trong bộ nhớ, tải lại trang là về như đầu.
+import { leads, mayChange, type User } from './access';
+import { ApiError, type Backend } from './backend';
+import { apply, ConflictError, merge, same, type Change, type Item } from './changes';
+import { addDays, today } from './logic';
+import type { Dates, Notice } from './notices';
+import { makeSeed } from './seed';
+import type { Db, Project } from './types';
+
+const account = (id: string, name: string, role: User['role'], person: string): User => ({ id, name, role, person, username: `${id}@vi-du.vn`, mustChange: false });
+export const ACCOUNTS = [
+  { label: 'Quản lý', user: account('quan-ly', 'Trịnh Thu Trang', 'dieuphoi', 'kd1') },
+  { label: 'Phụ trách dự án', user: account('phu-trach', 'Lê Hữu Phúc', 'nhanvien', 'kt2') },
+  { label: 'Nhân viên', user: account('nhan-vien', 'Tạ Đình Phong', 'nhanvien', 'kt12') },
+];
+
+export function demoData(now: string): Db {
+  const db = makeSeed(now);
+  // Mỗi cách được xem dự án đều có ví dụ: hỗ trợ, được chọn cho xem, và dự án công khai.
+  const over: Record<string, Partial<Project>> = { p9: { helpers: ['kt12'] }, p21: { viewers: ['kt12'] }, p18: { shared: true } };
+  return { ...db, projects: db.projects.map(p => ({ ...p, ...over[p.id] })) };
+}
+
+/** Những gì một người đọc được, cùng quy tắc với các policy "đọc" và my_projects() trong supabase/migrations. */
+export function visible(db: Db, u: User): Db {
+  if (u.role !== 'nhanvien') return db;
+  const mine = new Set(db.assignments.filter(a => a.person === u.person && a.project).map(a => a.project));
+  for (const p of db.projects) if (p.shared || leads(u, p) || p.viewers.includes(u.person) || p.helpers.includes(u.person)) mine.add(p.id);
+  return {
+    ...db, groups: [],
+    projects: db.projects.filter(p => mine.has(p.id)),
+    assignments: db.assignments.filter(a => a.person === u.person || mine.has(a.project)),
+    duties: db.duties.filter(d => d.person === u.person),
+  };
+}
+
+interface Log { seq: number; at: string; who: string; before: Project | null; after: Project }
+const involved = (p: Project, person: string) => p.tech === person || p.sales === person || p.helpers.includes(person);
+const dates = ({ deadline, milestones, products }: Project): Dates => ({ deadline, milestones, products });
+
+/** Như hàm notices() trong database. */
+export function noticesFor(log: Log[], db: Db, u: User): Notice[] {
+  return log.flatMap(l => {
+    const now = db.projects.find(p => p.id === l.after.id);
+    if (l.who === u.id || !now || !involved(now, u.person) || !involved(l.after, u.person)) return [];
+    const added = !l.before || !involved(l.before, u.person);
+    if (!added && same(dates(l.before!), dates(l.after))) return [];
+    return [{ seq: l.seq, at: l.at, who: ACCOUNTS.find(a => a.user.id === l.who)?.user.name ?? '', project: l.after.id, added, before: added ? null : dates(l.before!), after: added ? null : dates(l.after) }];
+  }).reverse();
+}
+
+let db = demoData(today()), seq = 1, me: User | null = ACCOUNTS[0].user;
+const log: Log[] = [], seen: Record<string, number> = {};
+const record = (who: string, before: Project | null, after: Project, at = new Date()) => log.push({ seq: ++seq, at: at.toISOString(), who, before, after });
+
+// Vài thay đổi có sẵn để chuông thông báo của cả ba tài khoản đều có mục.
+const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+const get = (id: string) => db.projects.find(p => p.id === id)!;
+record('quan-ly', { ...get('p8'), deadline: addDays(get('p8').deadline, -7) }, get('p8'), ago(26));
+record('phu-trach', { ...get('p10'), milestones: get('p10').milestones.map(m => (m.key === 'cung' ? { ...m, plan: addDays(m.plan, -4) } : m)) }, get('p10'), ago(5));
+record('quan-ly', { ...get('p9'), helpers: [] }, get('p9'), ago(2));
+
+/** Đăng nhập bằng tài khoản khác. Gọi connect() sau đó để tải lại. */
+export const signIn = (id: string) => { me = ACCOUNTS.find(a => a.user.id === id)?.user ?? null; };
+const who = () => { if (!me) throw new ApiError(401, 'Chưa đăng nhập.'); return me; };
+const off = () => Promise.reject(new ApiError(405, 'Bản xem thử không có phần này.'));
+
+export const demo: Backend = {
+  me: async () => ({ user: me, upgrade: false }),
+  load: async () => ({ seq, db: visible(db, who()) }),
+  async save(changes) {
+    const u = who(), from = seq, saved: Change[] = [];
+    for (const c of changes) {
+      const current = (db[c.table] as unknown as Item[]).find(x => x.id === c.id) ?? null;
+      if (!mayChange(u, c, current)) throw new ApiError(403, 'Bạn không có quyền sửa mục này.');
+      try { saved.push({ ...c, before: current, after: merge(current, c) }); } catch (e) {
+        throw e instanceof ConflictError ? new ApiError(409, 'Người khác vừa sửa mục này.') : e;
+      }
+    }
+    db = apply(db, saved);
+    seq++;
+    for (const c of saved) if (c.table === 'projects' && c.after) record(u.id, c.before as Project | null, c.after as unknown as Project);
+    // Xoá dự án thì lịch của dự án cũng do giao diện gửi kèm, nên không phải dọn gì thêm.
+    return { from, seq, saved };
+  },
+  listen: () => () => {},
+  login: () => Promise.reject(new ApiError(400, 'Chọn tài khoản ở thanh trên cùng.')),
+  logout: async () => { me = null; },
+  notices: async () => ({ seen: seen[who().id] ?? 0, list: noticesFor(log, db, who()) }),
+  seen: async upto => { seen[who().id] = upto; },
+  password: off, users: off, createUser: off, updateUser: off, resetPassword: off, snapshots: off, takeSnapshot: off, readSnapshot: off,
+  openSignup: async () => false,
+};

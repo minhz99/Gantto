@@ -14,6 +14,8 @@ declare global {
   const __SCHEMA__: string;
   /** Bản xem thử trên web, dữ liệu giả, không nối tới đâu. */
   const __PREVIEW__: boolean;
+  /** Bản xem thử theo tài khoản, xem demo.ts. */
+  const __DEMO__: boolean;
 }
 const link = __CLOUD__ && (__CLOUD__.fixed ? __CLOUD__ : savedLink(__CLOUD__));
 export const CLOUD = __CLOUD__ && { target: __CLOUD__.target, url: link?.url ?? '', key: link?.key ?? '' };

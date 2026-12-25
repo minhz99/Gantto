@@ -31,6 +31,7 @@
 .preview-tag { position: fixed; z-index: 30; right: 16px; bottom: 16px; background: var(--ink); color: var(--card); border-color: transparent; box-shadow: var(--shadow-md) }
 .preview-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; padding: 8px 14px; background: var(--ink); color: var(--card) }
 .preview-bar button { min-height: 34px; padding: 3px 12px; background: none; color: inherit; border-color: currentColor }
+.preview-bar [aria-pressed=true] { background: var(--card); color: var(--ink) }
 @media (max-width: 700px) {
   .preview-tag { font-size: 13px; min-height: 36px; padding: 4px 10px }
   .how > li { grid-template-columns: 32px minmax(0, 1fr) }
