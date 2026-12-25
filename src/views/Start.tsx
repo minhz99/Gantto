@@ -146,6 +146,8 @@ export function Upgrade() {
   const { submit, busy, error } = useSubmit(async () => {
     await (await backend).takeSnapshot(true).catch(() => {}); // database cũ có thể chưa có phần sao lưu
     await I.upgrade(await caller(token), refOf(CLOUD?.url ?? ''), await I.sources());
+    // API của Supabase cần vài giây mới thấy bảng và hàm mới.
+    for (let i = 0; i < 15 && (await (await backend).me()).setup === 'upgrade'; i++) await new Promise(r => setTimeout(r, 1000));
     await connect();
   });
   return (
