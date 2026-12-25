@@ -58,11 +58,19 @@ export const KINDS: Record<Kind, { label: string; short: string; away?: boolean;
 const toUTC = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
 export const addDays = (d: string, n: number) => new Date(toUTC(d) + n * 864e5).toISOString().slice(0, 10);
 export const diffDays = (a: string, b: string) => Math.round((toUTC(b) - toUTC(a)) / 864e5);
-/** Cùng ngày năm sau, 29/02 thì thành 28/02. */
-export const nextYear = (d: string) => {
-  const day = `${+d.slice(0, 4) + 1}${d.slice(4)}`;
-  return new Date(toUTC(day)).toISOString().slice(0, 10) === day ? day : `${day.slice(0, 8)}28`;
-};
+/** Cộng một thời hạn ghi trong hợp đồng, tính từ ngày hôm sau. Ngày làm việc bỏ thứ 7 và Chủ nhật, chưa trừ ngày lễ. */
+export type Unit = 'ngay' | 'lamviec' | 'thang';
+export const UNITS: Record<Unit, string> = { ngay: 'ngày', lamviec: 'ngày làm việc', thang: 'tháng' };
+export function addSpan(from: string, n: number, unit: Unit): string {
+  if (unit === 'ngay') return addDays(from, n);
+  if (unit === 'thang') { // 31/01 cộng 1 tháng là ngày cuối tháng 2
+    const [y, m, d] = from.split('-').map(Number), last = new Date(Date.UTC(y, m - 1 + n + 1, 0));
+    return new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth(), Math.min(d, last.getUTCDate()))).toISOString().slice(0, 10);
+  }
+  let day = from;
+  for (let left = n; left > 0;) { day = addDays(day, 1); if (weekday(day) % 6) left--; }
+  return day;
+}
 export const weekday = (d: string) => new Date(toUTC(d)).getUTCDay(); // 0 = Chủ nhật
 export const monday = (d: string) => addDays(d, -((weekday(d) + 6) % 7));
 export const today = (n = new Date()) =>
@@ -143,7 +151,7 @@ export function addProduct(p: Project, id: () => string, own: Settings['steps'] 
 export function repeatProduct(p: Project, id: string, next: string): Project {
   const i = p.products.findIndex(x => x.id === id), old = p.products[i];
   if (!old) return p;
-  const year = (d: string) => d && nextYear(d);
+  const year = (d: string) => d && addSpan(d, 12, 'thang');
   const name = /20\d\d(?!.*20\d\d)/.test(old.name) ? old.name.replace(/20\d\d(?!.*20\d\d)/, y => String(Number(y) + 1)) : `${old.name} ${(year(old.deadline) || '').slice(0, 4)}`.trim();
   const steps = p.milestones.filter(m => m.product === id).map(m => ({ ...m, key: m.key.includes('@') ? `${kindOf(m)}@${next}` : `${m.key}@${next}`, product: next, ...(m.from ? { from: year(m.from) } : {}), plan: year(m.plan), done: '' }));
   return { ...p, products: [...p.products.slice(0, i + 1), { ...old, id: next, name, deadline: year(old.deadline) }, ...p.products.slice(i + 1)], milestones: [...p.milestones, ...steps] };

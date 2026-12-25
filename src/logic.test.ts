@@ -158,9 +158,13 @@ test('B. hai sản phẩm hai hạn, giao xong cái này thì hạn chuyển san
   assert.deepEqual([back.products, back.deadline, back.copies, back.milestones.map(m => m.key)], [[], '2026-08-01', 5, NINE]);
 });
 
-test('cùng ngày năm sau', () => {
-  assert.equal(L.nextYear('2026-11-15'), '2027-11-15');
-  assert.equal(L.nextYear('2028-02-29'), '2029-02-28');
+test('tính hạn theo ngày, ngày làm việc và tháng', () => {
+  assert.equal(L.addSpan('2026-11-25', 15, 'lamviec'), '2026-12-16', 'tình huống A');
+  assert.equal(L.addSpan('2026-11-27', 1, 'lamviec'), '2026-11-30', 'thứ 6 sang thứ 2');
+  assert.equal(L.addSpan('2026-11-28', 1, 'lamviec'), '2026-11-30', 'bắt đầu từ thứ 7');
+  assert.equal(L.addSpan('2026-01-10', 75, 'ngay'), '2026-03-26');
+  assert.equal(L.addSpan('2027-01-31', 1, 'thang'), '2027-02-28');
+  assert.equal(L.addSpan('2026-11-15', 12, 'thang'), '2027-11-15');
 });
 
 test('sản phẩm lặp hằng năm', () => {

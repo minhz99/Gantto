@@ -11,6 +11,23 @@ export const cleanStep = ({ from, ...m }: Milestone): Milestone => (from && from
 /** Loại mốc thường kéo dài mà chưa có ngày thì để trống sẵn ngày bắt đầu. */
 export const openStep = (m: Milestone, s: Settings): Milestone => (L.isRanged(m, s) && !m.plan && !m.done ? { from: '', ...m } : m);
 
+/** Đặt thời hạn bằng cách đếm từ ngày ký, như cách hợp đồng hay ghi. Sửa ngày trực tiếp thì con số tự đổi theo. */
+export function AfterSigned({ signed, value, off, onChange }: { signed: string; value: string; off?: boolean; onChange: (d: string) => void }) {
+  const [unit, setUnit] = useState<L.Unit>('ngay');
+  const [typed, setTyped] = useState('');
+  const at = (n: string, u: L.Unit) => (signed && /^\d{1,4}$/.test(n) ? L.addSpan(signed, Number(n), u) : '');
+  const shown = typed && at(typed, unit) === value ? typed : unit === 'ngay' && signed && value && value >= signed ? String(L.diffDays(signed, value)) : '';
+  const apply = (n: string, u: L.Unit) => { setTyped(n); setUnit(u); const d = at(n, u); if (d) onChange(d); };
+  return (
+    <div className="field"><span>Sau ngày ký</span><div className="after">
+      <input type="number" min={0} max={9999} step={1} aria-label="Số, tính từ ngày ký" disabled={!signed || off} value={shown} onChange={e => apply(e.target.value, unit)} />
+      <select aria-label="Đơn vị" disabled={!signed || off} value={unit} onChange={e => apply(shown, e.target.value as L.Unit)}>
+        {Object.entries(L.UNITS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+      </select>
+    </div></div>
+  );
+}
+
 /** Đến ngày đi theo Từ ngày cho tới khi người dùng sửa nó khác đi. Mốc đã xong thì ngày xong theo ngày cuối. */
 export function StepDates({ value: m, onChange }: { value: Milestone; onChange: (m: Milestone) => void }) {
   const [many, setMany] = useState(() => !!m.from && m.from !== m.plan);
