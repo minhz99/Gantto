@@ -6,7 +6,8 @@ export const STUBS = `
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
   create schema auth; grant usage on schema auth to anon, authenticated, service_role;
-  create table auth.users (id uuid primary key, email text);
+  create table auth.users (id uuid primary key, email text, encrypted_password text);
+  create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
   create schema realtime; grant usage on schema realtime to authenticated;
   create table realtime.messages (id serial, extension text, event text, topic text, private boolean);

@@ -20,7 +20,7 @@ export const CLOUD = __CLOUD__ && { target: __CLOUD__.target, url: link?.url ?? 
 /** Ứng dụng .exe, không phải trang web. */
 export const DESKTOP = CLOUD?.target === 'app' && '__TAURI_INTERNALS__' in window;
 
-export interface Account extends User { active: boolean }
+export interface Account extends User { active: boolean; /** Mật khẩu tạm đã quá hạn. */ expired?: boolean }
 
 export interface Snapshot { id: number; at: string; kind: 'auto' | 'manual' | 'before'; projects: number; people: number }
 

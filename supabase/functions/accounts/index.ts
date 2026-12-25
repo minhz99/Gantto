@@ -42,7 +42,9 @@ Deno.serve(async req => {
     if (!known) return reply(404, { error: 'Không tìm thấy tài khoản.' });
     const { error } = await admin.auth.admin.updateUserById(id, { password });
     if (error) return reply(422, { error: 'Không đổi được mật khẩu.' });
-    await admin.from('accounts').update({ must_change: true }).eq('id', id);
+    // Database đặt hạn mới và đóng các phiên cũ khi dòng này được ghi.
+    const { error: open } = await admin.from('accounts').update({ must_change: true }).eq('id', id);
+    if (open) return reply(500, { error: 'Chưa khoá được phiên đăng nhập cũ. Hãy cấp lại lần nữa.' });
     return reply(200, { password });
   }
 

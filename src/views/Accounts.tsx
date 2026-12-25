@@ -15,7 +15,7 @@ const invite = (u: Account, password: string, code: string) => `Chào ${u.name},
 1. Tải và cài phần mềm: ${DOWNLOAD}
 2. Mở phần mềm, bấm "Vào công ty đã có", dán mã công ty: ${code}
 3. Đăng nhập bằng email ${u.username.trim().toLowerCase()}, mật khẩu tạm ${password}
-4. Đặt mật khẩu mới khi được hỏi.`;
+4. Đặt mật khẩu mới khi được hỏi. Mật khẩu tạm chỉ dùng được trong 7 ngày.`;
 
 export function Accounts() {
   const { db, user } = useStore();
@@ -44,7 +44,7 @@ export function Accounts() {
                 <td className="name"><button type="button" className="link" onClick={() => setEdit(u)}>{u.name}</button>{u.id === user?.id && <small>Bạn</small>}</td>
                 <td>{u.username}</td><td>{ROLES[u.role].name}</td>
                 <td>{db.people.find(p => p.id === u.person)?.name ?? ''}</td>
-                <td>{!u.active ? 'Đã khoá' : u.mustChange ? 'Chưa đổi mật khẩu tạm' : 'Đang dùng'}</td>
+                <td>{!u.active ? 'Đã khoá' : u.expired ? 'Mật khẩu tạm đã hết hạn' : u.mustChange ? 'Chưa đổi mật khẩu tạm' : 'Đang dùng'}</td>
               </tr>
             ))}</tbody>
           </table>

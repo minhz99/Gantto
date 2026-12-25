@@ -1,6 +1,6 @@
 // Nối với Supabase. Mọi quyền do Postgres quyết định, xem supabase/migrations.
 import { createClient, FunctionsHttpError, isAuthRetryableFetchError } from '@supabase/supabase-js';
-import type { Role, User } from './access';
+import type { Role } from './access';
 import { ApiError, CLOUD, type Account, type Backend, type Snapshot } from './backend';
 import { TABLES, type Change, type Item, type Table } from './changes';
 import { blankProject } from './logic';
@@ -37,10 +37,10 @@ async function manage(body: object): Promise<string> {
   throw new ApiError((error.context as Response).status, said?.error ?? 'Supabase gặp lỗi.');
 }
 
-interface AccountRow { id: string; username: string; name: string; role: Role; person: string; active: boolean; must_change: boolean }
-const account = ({ must_change, ...u }: AccountRow): Account => ({ ...u, mustChange: must_change });
+interface AccountRow { id: string; username: string; name: string; role: Role; person: string; active: boolean; must_change: boolean; temp_until?: string | null }
+const account = ({ must_change, temp_until, ...u }: AccountRow): Account => ({ ...u, mustChange: must_change, expired: must_change && !!temp_until && Date.parse(temp_until) < Date.now() });
 
-async function self(): Promise<User | null> {
+async function self(): Promise<Account | null> {
   const { data, error } = await db.auth.getSession();
   if (error && isAuthRetryableFetchError(error)) throw new ApiError(0, OFFLINE);
   if (!data.session) return null;
@@ -119,9 +119,10 @@ export const cloud: Backend = {
       if (isAuthRetryableFetchError(error)) throw new ApiError(0, OFFLINE);
       throw new ApiError(error.status ?? 400, error.status === 429 ? 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.' : 'Email hoặc mật khẩu không đúng.');
     }
-    if (await self()) return;
+    const user = await self();
+    if (user && !user.expired) return;
     await db.auth.signOut({ scope: 'local' });
-    throw new ApiError(403, 'Tài khoản chưa được cấp quyền hoặc đã bị khoá.');
+    throw new ApiError(403, user ? 'Mật khẩu tạm đã hết hạn. Nhờ người quản trị cấp lại.' : 'Tài khoản chưa được cấp quyền hoặc đã bị khoá.');
   },
   async logout() { await db.auth.signOut({ scope: 'local' }); },
   async password(current, next) {
