@@ -7,11 +7,10 @@ node_modules/
 *.csv
 sao-luu*.json
 dist/
-dist-server/
 dist-app/
 dist-web/
 dist-xemthu/
-# Dữ liệu và bản sao lưu của máy chủ
+# Dữ liệu của bản máy chủ tại chỗ cũ, có thể còn trên máy
 data/
 .start/
 src-tauri/target/

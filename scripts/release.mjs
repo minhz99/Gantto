@@ -5,12 +5,14 @@ import path from 'node:path';
 
 const [from, web, out] = process.argv.slice(2);
 const HOME = 'https://raw.githubusercontent.com/minhz99/quan-ly-du-an-cai-dat/main';
+// Nơi chứa thứ hai, là GitHub Pages của cùng kho đó.
+const SPARE = 'https://minhz99.github.io/quan-ly-du-an-cai-dat';
 const stop = text => { console.error(`::error::${text}`); process.exit(1); };
 const root = new URL('../', import.meta.url);
 const read = f => fs.readFileSync(new URL(f, root), 'utf8');
 
 const { version, plugins } = JSON.parse(read('src-tauri/tauri.conf.json'));
-if (plugins.updater.endpoints[0] !== `${HOME}/latest.json`) stop('Địa chỉ cập nhật trong tauri.conf.json khác với nơi phát hành.');
+if (plugins.updater.endpoints.join() !== `${HOME}/latest.json,${SPARE}/latest.json`) stop('Địa chỉ cập nhật trong tauri.conf.json khác với nơi phát hành.');
 
 // Bộ cài công khai không được mang theo địa chỉ hay khoá của công ty nào.
 const { url, key } = JSON.parse(read('supabase/project.json'));
@@ -26,9 +28,10 @@ const name = `quan-ly-du-an_${version}_x64-setup.exe`;
 fs.mkdirSync(out, { recursive: true });
 fs.copyFileSync(path.join(from, exe), path.join(out, name));
 const schema = fs.readdirSync(new URL('supabase/migrations/', root)).sort().at(-1).replace('.sql', '');
+const signature = fs.readFileSync(path.join(from, `${exe}.sig`), 'utf8').trim();
 const latest = {
   version, pub_date: new Date().toISOString(), schema,
-  platforms: { 'windows-x86_64': { signature: fs.readFileSync(path.join(from, `${exe}.sig`), 'utf8').trim(), url: `${HOME}/${name}` } },
+  platforms: { 'windows-x86_64': { signature, url: `${HOME}/${name}` }, 'du-phong': { signature, url: `${SPARE}/${name}` } }, // tên 'du-phong' dùng trong src/views/Update.tsx
 };
 fs.writeFileSync(path.join(out, 'latest.json'), `${JSON.stringify(latest, null, 2)}\n`);
 const readme = { version, name, url: `${HOME}/${name}`, zip: 'https://github.com/minhz99/quan-ly-du-an-cai-dat/archive/refs/heads/main.zip' };

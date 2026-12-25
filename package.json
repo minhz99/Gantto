@@ -6,12 +6,11 @@
   "description": "Quản lý dự án và điều phối nhân lực",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && vite build --ssr server/index.ts --outDir dist-server",
+    "build": "tsc --noEmit && vite build",
     "build:app": "tsc --noEmit && vite build --mode app",
     "build:xemthu": "tsc --noEmit && vite build --mode xemthu",
     "build:web": "tsc --noEmit && vite build --mode web",
     "preview": "vite preview",
-    "server": "npm run build && node --disable-warning=ExperimentalWarning dist-server/index.js",
     "test": "vitest run"
   },
   "dependencies": {

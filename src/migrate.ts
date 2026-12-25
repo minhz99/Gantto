@@ -11,11 +11,11 @@ const STATUS: Record<string, Status> = { chuanbi: 'sap', hientruong: 'lam', baoc
 
 const { shared, viewers, helpers, phone, auditYear, auditBy, firstAudit, copies, products, waiting, waitingSince, data } = blankProject();
 /** Điền các trường thêm về sau mà dữ liệu cũ chưa có. Chưa có quyền xem thì coi là chưa cho ai xem thêm. */
-export function upgrade<T extends object>(p: T) {
+function upgrade<T extends object>(p: T) {
   const full = { shared, viewers, helpers, phone, auditYear, auditBy, firstAudit, copies, products, waiting, waitingSince, data, ...p };
   return { extra: Array.isArray(full.products) ? oldExtra(full) : {}, ...full };
 }
-export const upgradeSettings = <T extends Partial<Settings>>(s: T) => ({ fields: oldFields({ copies: s.copies ?? false, audit: s.audit ?? '' }), ...s });
+const upgradeSettings = <T extends Partial<Settings>>(s: T) => ({ fields: oldFields({ copies: s.copies ?? false, audit: s.audit ?? '' }), ...s });
 
 export function migrate(input: unknown): unknown {
   const raw = input as { version?: number; projects?: ProjectV1[]; settings?: Settings[] } | null;

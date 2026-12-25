@@ -61,8 +61,8 @@ async function upToDate(): Promise<boolean> {
 export const cloud: Backend = {
   async me() {
     const user = await self();
-    if (user && !(await upToDate())) return { user, setup: 'upgrade' };
-    return { user, setup: '' };
+    if (user && !(await upToDate())) return { user, upgrade: true };
+    return { user, upgrade: false };
   },
   async load(since, base) {
     if (CLOUD?.target === 'web') {
@@ -112,7 +112,6 @@ export const cloud: Backend = {
       void db.removeChannel(channel);
     };
   },
-  setup: () => Promise.reject(new ApiError(405, 'Tạo quản trị đầu tiên trong phần cài đặt.')),
   async login(email, password) {
     const { error } = await db.auth.signInWithPassword({ email: email.trim(), password });
     if (error) {

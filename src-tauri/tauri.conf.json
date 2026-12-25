@@ -32,7 +32,7 @@
   },
   "plugins": {
     "updater": {
-      "endpoints": ["https://raw.githubusercontent.com/minhz99/quan-ly-du-an-cai-dat/main/latest.json"],
+      "endpoints": ["https://raw.githubusercontent.com/minhz99/quan-ly-du-an-cai-dat/main/latest.json", "https://minhz99.github.io/quan-ly-du-an-cai-dat/latest.json"],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhEOUI1MjQxNzEzMkY2REEKUldUYTlqSnhRVktialZqWmJJUWQ3Q1lRZ3NMUml6RmtXY1o5ckFmWVlVOTNXb3VDc1pMTkE0aEEK",
       "windows": { "installMode": "passive" }
     }

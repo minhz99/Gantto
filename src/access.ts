@@ -1,4 +1,4 @@
-// Ai được sửa gì. Máy chủ hoặc Supabase là nơi quyết định, trình duyệt dùng cùng quy tắc để ẩn nút không bấm được.
+// Ai được sửa gì. Supabase là nơi quyết định, trình duyệt dùng cùng quy tắc để ẩn nút không bấm được.
 import { same, type Change, type Item } from './changes';
 
 export type Role = 'admin' | 'dieuphoi' | 'nhanvien';
