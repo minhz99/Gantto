@@ -1,10 +1,11 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import '../account.css';
 import { App } from '../App';
 import { today } from '../logic';
 import { makeSeed } from '../seed';
 import { CLOUD, DESKTOP } from '../backend';
-import { forgetLink } from '../connection';
+import { forgetLink, inviteIn, takeInvite } from '../connection';
+import { MIN_PASSWORD } from '../install';
 import { browse, DASHBOARD } from '../external';
 import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore, VIEW_ONLY } from '../store';
 import type { Db } from '../types';
@@ -16,10 +17,14 @@ import { Start, Upgrade } from './Start';
 import { Tv } from './Tv';
 import { UpdateButton } from './Update';
 
+/** Vào bằng lời mời thì không phải gõ lại mật khẩu tạm lúc đặt mật khẩu mới. Chỉ nằm trong bộ nhớ. */
+let temporary = '';
+
 /** Quyết định hiện gì trước khi vào phần mềm: chọn công ty, đăng nhập, đổi mật khẩu, chọn dữ liệu ban đầu. */
 export function Gate() {
   const { phase, user, db, unsaved } = useStore();
   const [started, setStarted] = useState(false);
+  useEffect(() => { if (user && !user.mustChange) temporary = ''; }, [user]);
   if (!REMOTE) return __PREVIEW__ ? <Preview /> : <App />;
   if (!CLOUD?.url) return <Start />;
   if (phase === 'loading') return <Panel title="Đang mở..." />;
@@ -35,7 +40,7 @@ export function Gate() {
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
   if (user.second) return <SecondStep key={user.second} kind={user.second} />;
   if (user.mustChange) return (
-    <Panel title="Đặt mật khẩu mới"><PasswordForm onDone={() => void connect()} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
+    <Panel title="Đặt mật khẩu mới"><PasswordForm known={temporary} onDone={() => { temporary = ''; void connect(); }} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
   );
   if (VIEW_ONLY) return <Tv />;
   if (!started && user.role !== 'dieuphoi' && !db.people.length && !db.projects.length) {
@@ -71,19 +76,35 @@ function Login({ unsaved }: { unsaved: number }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [lost, setLost] = useState(false);
-  const { submit, busy, error } = useSubmit(async () => {
-    await (await backend).login(username, password);
+  const enter = async (email: string, secret: string) => {
+    await (await backend).login(email, secret);
+    temporary = secret;
     await connect();
+  };
+  const { submit, busy, error } = useSubmit(() => enter(username, password));
+  const [invited] = useState(takeInvite);
+  const first = useSubmit(async () => {
+    if (!invited) return;
+    setUsername(invited.email);
+    setPassword(invited.password);
+    await enter(invited.email, invited.password);
   });
+  useEffect(() => { if (invited) void first.submit(); }, [invited]);
   if (lost) return <Recover onBack={() => setLost(false)} />;
   return (
     <Panel title="Quản lý dự án">
       {unsaved > 0 && <p className="warn">Còn {unsaved} thay đổi chưa lưu. Đăng nhập lại đúng tài khoản cũ để lưu tiếp.</p>}
-      <form onSubmit={submit}>
+      <form onSubmit={submit} onPaste={e => {
+        const found = inviteIn(e.clipboardData.getData('text'));
+        if (!found) return;
+        e.preventDefault();
+        setUsername(found.email);
+        setPassword(found.password);
+      }}>
         <Field label="Email"><input required autoFocus type="email" autoComplete="username" autoCapitalize="none" value={username} onChange={e => setUsername(e.target.value)} /></Field>
         <Field label="Mật khẩu"><input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>
-        {error}
-        <button className="primary" disabled={busy}>Đăng nhập</button>
+        {error || first.error}
+        <button className="primary" disabled={busy || first.busy}>Đăng nhập</button>
       </form>
       {CLOUD?.target === 'app' && <button type="button" className="link" onClick={() => setLost(true)}>Quản trị quên mật khẩu</button>}
       {DESKTOP && <button type="button" className="link" onClick={() => { forgetLink(); location.reload(); }}>Đổi công ty</button>}
@@ -91,8 +112,8 @@ function Login({ unsaved }: { unsaved: number }) {
   );
 }
 
-export function PasswordForm({ onDone }: { onDone: () => void }) {
-  const [current, setCurrent] = useState('');
+export function PasswordForm({ known = '', onDone }: { known?: string; onDone: () => void }) {
+  const [current, setCurrent] = useState(known);
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
   const { submit, busy, error } = useSubmit(async () => {
@@ -102,8 +123,8 @@ export function PasswordForm({ onDone }: { onDone: () => void }) {
   });
   return (
     <form onSubmit={submit}>
-      <Field label="Mật khẩu hiện tại"><input required type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} /></Field>
-      <Field label="Mật khẩu mới, ít nhất 10 ký tự"><input required type="password" minLength={10} autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} /></Field>
+      {!known && <Field label="Mật khẩu hiện tại"><input required type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} /></Field>}
+      <Field label={`Mật khẩu mới, ít nhất ${MIN_PASSWORD} ký tự`}><input required type="password" minLength={MIN_PASSWORD} autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} /></Field>
       <Field label="Nhập lại mật khẩu mới"><input required type="password" autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} /></Field>
       {error}
       <button className="primary" disabled={busy}>Đổi mật khẩu</button>

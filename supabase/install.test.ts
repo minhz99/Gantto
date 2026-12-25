@@ -2,7 +2,9 @@
 import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { assert, test } from 'vitest';
-import { codeOf, linkOf, savedLink } from '../src/connection';
+import { codeOf, inviteIn, linkOf, savedLink } from '../src/connection';
+import { invite } from '../src/invite';
+import { makeSeed } from '../src/seed';
 import { apiCall, closeDoor, findCompanies, InstallError, openDoor, recover, setUp, temporary, upgrade, type Call, type Sources } from '../src/install';
 import { STUBS } from './stubs';
 
@@ -53,7 +55,7 @@ test('cài mới từ đầu đến cuối, chạy lại không làm gì thêm',
   assert.deepEqual(seen, ['project', 'health', 'tables', 'accounts', 'admin', 'lock']);
   assert.deepEqual(await s.rows('select username, name, role, active from public.accounts'), [{ username: 'sep@vi-du.vn', name: "Người 'Quản' Trị", role: 'admin', active: true }]);
   assert.deepEqual((await s.rows('select name from private.migrations order by name')).map(r => r.name), sources.migrations.map(m => m.name));
-  assert.deepEqual(s.auth, { disable_signup: true, mailer_autoconfirm: false, password_min_length: 10, mfa_totp_enroll_enabled: true, mfa_totp_verify_enabled: true });
+  assert.deepEqual(s.auth, { disable_signup: true, mailer_autoconfirm: false, password_min_length: 6, mfa_totp_enroll_enabled: true, mfa_totp_verify_enabled: true });
   assert.isFalse(s.calls.some(c => /reveal/.test(c)));
   await setUp({ target: { ref: REF }, admin: { ...admin, email: 'khac@vi-du.vn' } }, tools, () => {});
   assert.lengthOf(await s.rows('select 1 from public.accounts'), 1, 'đã có quản trị thì không tạo thêm');
@@ -118,6 +120,62 @@ test('nâng cấp nơi đã chạy SQL bằng tay ở bất kỳ bản nào', as
   }
 }, 90_000);
 
+/** Công ty đang dùng bản 0.16.0, bản đầu tiên có người dùng thật: đủ dữ liệu, đủ loại tài khoản. */
+async function company016() {
+  const at = sources.migrations.findIndex(m => m.name === '20261225100000_tu_cham_cong') + 1, s = await supabase(at), db = makeSeed('2026-12-24');
+  for (const m of sources.migrations.slice(6, at)) await s.pg.query('insert into private.migrations (name) values ($1) on conflict do nothing', [m.name]);
+  const people = [['sep', 'admin', ''], ['quanly', 'dieuphoi', ''], ['kythuat', 'nhanvien', db.projects[0].tech], ['nghi', 'nhanvien', ''], ['moi', 'nhanvien', '']];
+  for (const [name, role, person] of people) {
+    const { rows: [{ id }] } = await s.pg.query<{ id: string }>("insert into auth.users (email, encrypted_password) values ($1, 'x' || $1) returning id", [`${name}@vi-du.vn`]);
+    await s.pg.query('insert into public.accounts (id, username, name, role, person, active, must_change) values ($1, $2, $3, $4, $5, $6, $7)', [id, `${name}@vi-du.vn`, name, role, person, name !== 'nghi', name === 'moi']);
+    if (name !== 'moi') await s.pg.query('insert into auth.sessions (user_id) values ($1)', [id]);
+  }
+  for (const t of ['people', 'projects', 'assignments', 'duties', 'groups', 'settings'] as const) for (const row of db[t]) await s.pg.query(`insert into public.${t} select * from jsonb_populate_record(null::public.${t}, $1)`, [JSON.stringify(row)]);
+  await s.pg.exec("select private.snapshot('auto')");
+  const all = async () => Object.fromEntries(await Promise.all(['public.people', 'public.projects', 'public.assignments', 'public.duties', 'public.groups', 'public.settings', 'public.accounts', 'private.log', 'private.seen', 'private.temporary', 'auth.users', 'auth.sessions']
+    .map(async t => [t, (await s.rows(`select to_jsonb(x) as r from ${t} x order by to_jsonb(x)::text`)).map(r => r.r)])));
+  return { ...s, all, db };
+}
+
+test('nâng cấp công ty đang dùng 0.16.0: không đổi một dòng nào, tự sao lưu trước, ai cũng vào được như cũ', async () => {
+  const s = await company016(), before = await s.all();
+  assert.isAbove((before['public.projects'] as unknown[]).length, 20);
+  assert.isAbove(await upgrade(s.call, REF, sources), 0);
+  assert.deepEqual(await s.all(), before);
+  assert.deepEqual((await s.rows('select kind from private.snapshots order by id')).map(r => r.kind), ['auto', 'before']);
+  assert.equal(await upgrade(s.call, REF, sources), 0);
+  assert.lengthOf(await s.rows('select from private.snapshots'), 2, 'không còn gì để nâng cấp thì không sao lưu thêm');
+  const as = async (name: string, sql: string, args: unknown[] = []) => s.pg.transaction(async tx => {
+    const [{ id }] = (await tx.query<{ id: string }>('select id from auth.users where email = $1', [`${name}@vi-du.vn`])).rows;
+    await tx.query("select set_config('test.uid', $1, true), set_config('test.jwt', '{\"aal\":\"aal1\"}', true)", [id]);
+    await tx.exec('set local role authenticated');
+    return (await tx.query<Record<string, any>>(sql, args)).rows;
+  });
+  assert.lengthOf((await as('quanly', 'select public.pull(null) as r'))[0].r.rows.projects, s.db.projects.length);
+  assert.isNotEmpty((await as('kythuat', 'select public.pull(null) as r'))[0].r.rows.projects);
+  assert.equal((await as('sep', 'select role from public.accounts'))[0].role, 'admin', 'quản trị vẫn thấy tài khoản mình để đi ghép điện thoại');
+  // Máy còn chạy bản cũ gửi dòng thiếu cột mới.
+  const { extra: _, ...old } = { ...s.db.projects[0], id: 'tu-may-cu' };
+  await as('quanly', 'select public.save($1::jsonb)', [JSON.stringify([{ table: 'projects', id: old.id, before: null, after: old }])]);
+  assert.deepEqual(await s.rows("select extra from public.projects where id = 'tu-may-cu'"), [{ extra: {} }]);
+  await s.pg.close();
+}, 60_000);
+
+test('nâng cấp hỏng hoặc sẽ làm đổi dữ liệu thì database trở lại nguyên như trước', async () => {
+  const s = await company016(), before = await s.all();
+  const schema = () => s.rows("select table_schema, table_name, column_name from information_schema.columns where table_schema in ('public', 'private') order by 1, 2, 3");
+  const was = await schema();
+  for (const [sql, why] of [['select 1/0;', /division/], ["update public.projects set note = 'x' where id = (select min(id) from public.projects);", /đổi 1 dòng dữ liệu/], ['delete from public.duties;', /Đã dừng nâng cấp/],
+    ['alter table public.projects drop column code;', /Đã dừng nâng cấp/], ["update public.accounts set active = false where role = 'dieuphoi';", /đổi 1 dòng/]] as const) {
+    const bad = { ...sources, migrations: [...sources.migrations, { name: '20991231000000_hong', sql }] };
+    assert.match(await upgrade(s.call, REF, bad).then(() => '', (e: InstallError) => e.message), why, sql);
+    assert.deepEqual(await s.all(), before, sql);
+    assert.deepEqual(await schema(), was, 'bảng và cột cũng như trước');
+    assert.lengthOf(await s.rows("select from private.migrations where name > '20261225100000_tu_cham_cong'"), 0);
+  }
+  await s.pg.close();
+}, 90_000);
+
 test('không ghi vào dự án của phần mềm khác, báo rõ khi mã sai, hỏng giữa chừng vẫn khoá đăng ký', async () => {
   const s = await supabase();
   await s.pg.exec('create table public.don_hang (id int)');
@@ -135,6 +193,14 @@ test('mã công ty và kết nối đã lưu', () => {
   const link = { url: `https://${REF}.supabase.co`, key: KEY };
   assert.deepEqual(linkOf(` ${codeOf(link)}\n`), link);
   for (const bad of ['', 'QLDA-abc', codeOf(link).replace(REF, 'ke-xau.example.com/abc'), 'https://a.b']) assert.isNull(linkOf(bad), bad);
+  const text = invite({ name: 'Trần Văn A', username: 'A.Tran@vi-du.vn' }, 'abcDEF23456789', codeOf(link)), wanted = { email: 'a.tran@vi-du.vn', password: 'abcDEF23456789' };
+  for (const t of [text, text.replaceAll('\n', '\r\n'), text.replaceAll('\n', ' '), text.normalize('NFD'), `Sếp gửi em:\n${text}\nem cài nhé`]) {
+    assert.deepEqual(linkOf(t), link);
+    assert.deepEqual(inviteIn(t), wanted);
+  }
+  // Lời mời gửi từ bản cũ.
+  assert.deepEqual(inviteIn(`3. Đăng nhập bằng email a.tran@vi-du.vn, mật khẩu tạm abcDEF23456789\n4. Đặt mật khẩu mới khi được hỏi.`), wanted);
+  assert.isNull(inviteIn(codeOf(link)));
   const store = (o: Record<string, string>) => ({ getItem: (k: string) => o[k] ?? null, setItem: (k: string, v: string) => { o[k] = v; } });
   assert.isNull(savedLink(link, store({})), 'máy mới chưa nối tới đâu');
   const old: Record<string, string> = { [`sb-${REF}-auth-token`]: '{}' };

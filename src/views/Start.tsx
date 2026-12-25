@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { CLOUD } from '../backend';
 import type { Restored } from '../backup';
-import { linkOf, refOf, saveLink, type Link } from '../connection';
+import { inviteIn, keepInvite, linkOf, refOf, saveLink, type Link } from '../connection';
 import { caller } from '../external';
 import * as I from '../install';
 import { backend, connect, logout, useStore } from '../store';
@@ -69,16 +69,18 @@ function Join({ onBack, onForgot }: { onBack: () => void; onForgot: () => void }
   const [code, setCode] = useState('');
   const { submit, busy, error } = useSubmit(async () => {
     const link = linkOf(code);
-    if (!link) throw new Error('Mã công ty không đúng.');
+    if (!link) throw new Error('Không thấy mã công ty. Chép lại cả lời mời rồi dán vào đây.');
     const r = await fetch(`${link.url}/auth/v1/settings`, { headers: { apikey: link.key } }).catch(() => null);
     if (!r) throw new Error('Không kết nối được. Kiểm tra mạng rồi thử lại.');
     if (!r.ok) throw new Error('Mã công ty không còn dùng được.');
+    const mine = inviteIn(code);
+    if (mine) keepInvite(mine);
     enter(link);
   });
   return (
     <Panel title="Vào công ty đã có">
       <form onSubmit={submit}>
-        <Field label="Mã công ty"><input required autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} value={code} onChange={e => setCode(e.target.value)} /></Field>
+        <Field label="Dán lời mời hoặc mã công ty"><textarea required autoFocus rows={5} autoComplete="off" autoCapitalize="none" spellCheck={false} value={code} onChange={e => setCode(e.target.value)} /></Field>
         {error}
         <button className="primary" disabled={busy}>Tiếp tục</button>
       </form>
@@ -92,7 +94,6 @@ export function Upgrade() {
   const { user } = useStore();
   const [token, setToken] = useState('');
   const { submit, busy, error } = useSubmit(async () => {
-    await (await backend).takeSnapshot(true).catch(() => {}); // database cũ có thể chưa có phần sao lưu
     await I.upgrade(await caller(token), refOf(CLOUD?.url ?? ''), await I.sources());
     // API của Supabase cần vài giây mới thấy bảng và hàm mới.
     for (let i = 0; i < 15 && (await (await backend).me()).upgrade; i++) await new Promise(r => setTimeout(r, 1000));

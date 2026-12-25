@@ -166,7 +166,7 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
         <p>Đây là tài khoản để đăng nhập phần mềm này, khác với tài khoản Supabase. Người quản trị lo tài khoản, cài đặt và sao lưu. Người quản lý dự án và nhân viên dùng tài khoản riêng, tạo sau khi cài xong.</p>
         <Field label="Họ tên"><input required autoComplete="name" value={admin.name} onChange={e => setAdmin({ ...admin, name: e.target.value })} /></Field>
         <Field label="Email"><input required type="email" autoComplete="username" value={admin.email} onChange={e => setAdmin({ ...admin, email: e.target.value })} /></Field>
-        <Field label="Mật khẩu, ít nhất 10 ký tự"><input required type="password" minLength={10} autoComplete="new-password" value={admin.password} onChange={e => setAdmin({ ...admin, password: e.target.value })} /></Field>
+        <Field label={`Mật khẩu, ít nhất ${I.MIN_PASSWORD} ký tự`}><input required type="password" minLength={I.MIN_PASSWORD} autoComplete="new-password" value={admin.password} onChange={e => setAdmin({ ...admin, password: e.target.value })} /></Field>
         <Field label="Nhập lại mật khẩu"><input required type="password" autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} /></Field>
         {run.error}
         <footer className="setup-foot"><button type="button" onClick={() => setPage(1)}>Quay lại</button><button className="primary" disabled={run.busy}>Cài đặt</button></footer>
