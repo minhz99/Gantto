@@ -60,6 +60,19 @@ test('cài mới từ đầu đến cuối, chạy lại không làm gì thêm',
   await s.pg.close();
 }, 60_000);
 
+test('tài khoản Supabase vừa đăng ký chưa có tổ chức thì tự tạo, hết suất miễn phí thì nói rõ', async () => {
+  const asked: [string, any][] = [];
+  const full = (async (u: string, i: RequestInit) => {
+    const path = new URL(u).pathname;
+    if (i.method === 'POST') asked.push([path, JSON.parse(String(i.body))]);
+    if (path === '/v1/organizations') return i.method === 'POST' ? json(201, { id: 'moi', slug: 'moi' }) : json(200, []);
+    return json(400, { message: 'The following members have reached their maximum limits for the number of active free projects' });
+  }) as typeof fetch;
+  const message = await setUp({ target: { name: 'Công ty A', organization: '' }, admin }, { call: apiCall('sbp_dung', full), sources, send: full, on: () => {}, wait: fast }, () => {}).then(() => '', (e: InstallError) => e.message);
+  assert.match(message, /hết số dự án miễn phí/);
+  assert.deepEqual(asked.map(([p, b]) => [p, b.name, b.organization_slug]), [['/v1/organizations', 'Công ty A', undefined], ['/v1/projects', 'Công ty A', 'moi']]);
+});
+
 test('nâng cấp nơi đã chạy SQL bằng tay ở bất kỳ bản nào', async () => {
   for (const n of [2, 5, 6]) {
     const s = await supabase(n);

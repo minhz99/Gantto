@@ -118,7 +118,7 @@ export function Stepper({ label, onPrev, onNow, onNext, now }: {
   );
 }
 
-export function Copy({ text }: { text: string }) {
+export function Copy({ text, label = 'Sao chép' }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
-  return <button type="button" onClick={() => void navigator.clipboard.writeText(text).then(() => setDone(true), () => {})}>{done ? 'Đã sao chép' : 'Sao chép'}</button>;
+  return <button type="button" onClick={() => void navigator.clipboard.writeText(text).then(() => setDone(true), () => {})}>{done ? 'Đã sao chép' : label}</button>;
 }

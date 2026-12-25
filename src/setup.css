@@ -1,0 +1,39 @@
+/* Cài đặt cho công ty mới. */
+.gate.setup { grid-template-columns: minmax(0, 720px); place-content: start center }
+.setup p { margin: 0; line-height: 1.55 }
+.setup-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--mute) }
+.setup-steps li { display: grid; gap: 6px; padding-top: 10px; border-top: 4px solid var(--line) }
+.setup-steps i { display: none }
+.setup-steps .done { border-color: var(--green) }
+.setup-steps .now { border-color: var(--brand); color: var(--ink); font-weight: 600 }
+.how { counter-reset: how; display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; line-height: 1.55 }
+.how > li { counter-increment: how; display: grid; grid-template-columns: 32px minmax(0, 1fr) minmax(0, 270px); gap: 6px 14px; align-items: start }
+.how > li::before { content: counter(how); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700 }
+.how > li > div:only-child { grid-column: 2 / -1 }
+.how > li > div { padding-top: 3px }
+.how button { display: flex; align-items: center; margin-top: 10px }
+.setup-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 6px }
+.aside { padding: 12px 14px; border-radius: 8px; background: var(--zone) }
+.shot { margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; color: #1c1c1c; font-size: 12px; box-shadow: var(--shadow-sm) }
+.shot-bar { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: #ececec; color: #555 }
+.shot-bar i { width: 7px; height: 7px; border-radius: 50%; background: #bbb }
+.shot-bar span { margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px }
+.shot-page { display: grid; gap: 10px; padding: 12px }
+.shot-page p { font-size: 12px; line-height: 1.7 }
+.shot-field { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 6px }
+.shot-field b { padding: 4px 8px; border: 1px solid #ccc; border-radius: 5px; font-weight: 500 }
+.shot-btn { justify-self: start; padding: 4px 10px; border: 1px solid #ccc; border-radius: 5px; background: #fafafa; font-weight: 600 }
+.shot-btn.go { background: #72e3ad; border-color: #16b674 }
+.shot-foot { display: flex; justify-content: end; gap: 10px }
+.shot-code { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid #ccc; border-radius: 5px }
+.shot-menu { justify-self: end; padding: 8px 10px; border: 1px solid #ccc; border-radius: 5px }
+.shot .hit { outline: 3px solid #f47230; outline-offset: 2px; border-radius: 4px }
+.preview-tag { position: fixed; z-index: 30; right: 16px; bottom: 16px; background: var(--ink); color: var(--card); border-color: transparent; box-shadow: var(--shadow-md) }
+.preview-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; padding: 8px 14px; background: var(--ink); color: var(--card) }
+.preview-bar button { min-height: 34px; padding: 3px 12px; background: none; color: inherit; border-color: currentColor }
+@media (max-width: 700px) {
+  .preview-tag { font-size: 13px; min-height: 36px; padding: 4px 10px }
+  .how > li { grid-template-columns: 32px minmax(0, 1fr) }
+  .how > li > .shot { grid-column: 2 }
+  .setup-steps span { font-size: 12px }
+}

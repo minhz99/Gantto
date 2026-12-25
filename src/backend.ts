@@ -12,6 +12,8 @@ declare global {
   const __CLOUD__: { target: 'app' | 'web'; url: string; key: string; fixed: boolean } | null;
   /** Bản nâng cấp database mới nhất mà ứng dụng này cần. */
   const __SCHEMA__: string;
+  /** Bản xem thử trên web, dữ liệu giả, không nối tới đâu. */
+  const __PREVIEW__: boolean;
 }
 const link = __CLOUD__ && (__CLOUD__.fixed ? __CLOUD__ : savedLink(__CLOUD__));
 export const CLOUD = __CLOUD__ && { target: __CLOUD__.target, url: link?.url ?? '', key: link?.key ?? '' };

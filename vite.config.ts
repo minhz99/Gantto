@@ -25,5 +25,5 @@ const schema = fs.readdirSync(new URL('./supabase/migrations/', import.meta.url)
 
 export default defineConfig(({ mode }) => {
   const c = cloud(mode);
-  return { base: './', plugins: [react(), ...(c?.target === 'web' && c.url ? [guard(c.url)] : [])], define: { __CLOUD__: JSON.stringify(c), __SCHEMA__: JSON.stringify(schema), __VERSION__: JSON.stringify(JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) }, build: { assetsInlineLimit: 0, ...(c ? { outDir: `dist-${mode}` } : {}) } };
+  return { base: './', plugins: [react(), ...(c?.target === 'web' && c.url ? [guard(c.url)] : [])], define: { __PREVIEW__: JSON.stringify(mode === 'xemthu'), __CLOUD__: JSON.stringify(c), __SCHEMA__: JSON.stringify(schema), __VERSION__: JSON.stringify(JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) }, build: { assetsInlineLimit: 0, ...(c || mode === 'xemthu' ? { outDir: `dist-${mode}` } : {}) } };
 });

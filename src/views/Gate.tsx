@@ -5,10 +5,12 @@ import { today } from '../logic';
 import { makeSeed } from '../seed';
 import { CLOUD, DESKTOP } from '../backend';
 import { forgetLink } from '../connection';
+import { browse, DASHBOARD } from '../external';
 import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore, VIEW_ONLY } from '../store';
 import type { Db } from '../types';
 import { Field } from '../ui';
 import { ImportOld } from './ImportOld';
+import { Preview } from './Preview';
 import { Start, Upgrade } from './Start';
 import { Tv } from './Tv';
 
@@ -16,10 +18,17 @@ import { Tv } from './Tv';
 export function Gate() {
   const { phase, user, db, unsaved } = useStore();
   const [started, setStarted] = useState(false);
-  if (!REMOTE) return <App />;
+  if (!REMOTE) return __PREVIEW__ ? <Preview /> : <App />;
   if (CLOUD && !CLOUD.url) return <Start />;
   if (phase === 'loading') return <Panel title="Đang mở..." />;
-  if (phase === 'unreachable') return <Panel title="Không kết nối được máy chủ" />;
+  if (phase === 'unreachable') return (
+    <Panel title="Không kết nối được máy chủ">
+      <p>Kiểm tra mạng rồi thử lại.</p>
+      {CLOUD && <p>Mạng vẫn tốt thì có thể Supabase đã tạm dừng vì lâu không ai dùng. Người quản trị mở trang Supabase, chọn dự án rồi bấm <b>Resume project</b>. Dữ liệu vẫn còn.</p>}
+      <button type="button" className="primary" onClick={() => location.reload()}>Thử lại</button>
+      {CLOUD && <button type="button" onClick={() => void browse(DASHBOARD)}>Mở trang Supabase</button>}
+    </Panel>
+  );
   if (phase === 'setup-elsewhere') return <Panel title="Phần mềm chưa có tài khoản" />;
   if (phase === 'setup') return <Setup />;
   if (phase === 'upgrade') return <Upgrade />;
@@ -35,8 +44,8 @@ export function Gate() {
   return <App />;
 }
 
-export function Panel({ title, children }: { title: string; children?: ReactNode }) {
-  return <main className="gate"><section className="panel"><h1>{title}</h1>{children}</section></main>;
+export function Panel({ title, children, wide }: { title: string; children?: ReactNode; wide?: boolean }) {
+  return <main className={wide ? 'gate setup' : 'gate'}><section className="panel"><h1>{title}</h1>{children}</section></main>;
 }
 
 /** Gửi biểu mẫu và hiện lỗi máy chủ trả về. */
