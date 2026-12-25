@@ -350,4 +350,3 @@ export function validate(input: unknown): string {
   if (!db.groups.every(g => g && str(g.id) && str(g.name) && ids(g.members))) return 'Danh sách nhóm không hợp lệ.';
   return '';
 }
-export const weekLoad = (db: Db, person: string, monday: string) => loadIn(db, person, monday, addDays(monday, 6));

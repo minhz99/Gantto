@@ -55,8 +55,8 @@ test('tải công việc theo tuần', () => {
     work('nghi', '', 'a', '2026-05-05'), work('trong', '', 'a', '2026-05-06'),
     work('hientruong', 'p1', 'a', '2026-05-09'), work('hientruong', 'p1', 'a', '2026-05-11'),
   ]);
-  assert.deepEqual(L.weekLoad(db, 'a', '2026-05-04'), { used: 1, capacity: 4, free: 3, weekend: 1 });
-  assert.deepEqual(L.weekLoad(db, 'b', '2026-05-04'), { used: 0, capacity: 5, free: 5, weekend: 0 });
+  assert.deepEqual(L.loadIn(db, 'a', '2026-05-04', '2026-05-10'), { used: 1, capacity: 4, free: 3, weekend: 1 });
+  assert.deepEqual(L.loadIn(db, 'b', '2026-05-04', '2026-05-10'), { used: 0, capacity: 5, free: 5, weekend: 0 });
 });
 
 test('giai đoạn tự suy ra từ mốc và lịch', () => {

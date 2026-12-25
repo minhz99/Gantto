@@ -63,7 +63,7 @@ Giao diện không có câu giải thích hay gợi ý cách dùng, trừ phần
 
 ### Phát hành
 
-1. Tăng phiên bản ở `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` và `src-tauri/tauri.conf.json`, gộp vào `main`. GitHub Actions dựng, ký rồi để kết quả ở nhánh `phat-hanh`.
+1. Chạy `node scripts/version.mjs <phiên bản>` để tăng phiên bản, gộp vào `main`. GitHub Actions dựng, ký rồi để kết quả ở nhánh `phat-hanh`.
 2. Chạy `scripts/publish.sh <phiên bản> <thư mục kho bộ cài>`. Script kiểm chữ ký, đưa bản mới lên kho công khai, xoá bộ cài cũ, rồi tải lại để so khớp. README của kho đó lấy từ `docs/bo-cai.md`.
 3. Máy nào mở ứng dụng sau đó thì tự cài bản mới (tắt được trong **Cài đặt**), máy đang mở thì thấy nút **Cập nhật** trong vòng một giờ. Bản đã tự cài hỏng một lần thì không tự cài lại. Bản cần nâng cấp database thì quản trị thấy trước và tự bấm, nhân viên nhận sau khi quản trị nâng cấp xong.
 
