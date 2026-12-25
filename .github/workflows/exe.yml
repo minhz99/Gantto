@@ -30,7 +30,7 @@ jobs:
       # Thư viện Rust gần như không đổi giữa các bản nên giữ lại. Khoá bỏ qua số phiên bản của chính ứng dụng.
       - id: rust
         shell: bash
-        run: echo "key=rust-$( (rustc -Vv; sed '/^name = "quan-ly-du-an"/,/^version/d' src-tauri/Cargo.lock; sed '/^version = /d' src-tauri/Cargo.toml) | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
+        run: echo "key=rust-$( (rustc -Vv; sed '/^name = "gantto"/,/^version/d' src-tauri/Cargo.lock; sed '/^version = /d' src-tauri/Cargo.toml) | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
           key: ${{ steps.rust.outputs.key }}
@@ -41,7 +41,7 @@ jobs:
             src-tauri/target/release/build
             src-tauri/target/release/deps
       # Phần của chính ứng dụng luôn dựng lại từ đầu, để không bao giờ gói nhầm giao diện cũ.
-      - run: cargo clean --release -p quan-ly-du-an --manifest-path src-tauri/Cargo.toml
+      - run: cargo clean --release -p gantto --manifest-path src-tauri/Cargo.toml
       - run: npx --yes @tauri-apps/cli@2.13.1 build
         env:
           QLDA_BUILT_IN: ${{ github.event_name == 'pull_request' && '1' || '' }} # bản thử nội bộ giữ địa chỉ cũ, bản phát hành thì không
@@ -65,7 +65,7 @@ jobs:
         timeout-minutes: 3
       - uses: actions/upload-artifact@v4
         with:
-          name: quan-ly-du-an-setup
+          name: gantto-setup
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/nsis/*.exe.sig
