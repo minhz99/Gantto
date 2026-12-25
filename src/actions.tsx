@@ -1,10 +1,12 @@
 // Các việc làm được từ menu chuột phải. Chỉ đưa vào menu những việc người đang dùng có quyền làm.
+import { HAS_DOCS } from './docs';
 import * as L from './logic';
 import { askFirst, openDialog, type Entry } from './menu';
 import { newId, update, type useAccess } from './store';
 import type { Assignment, Db, Kind, Milestone, Person, Project, Status } from './types';
 import { dm, dmy } from './ui';
 import { AssignForm, type Draft } from './views/AssignForm';
+import { openDocs } from './views/Docs';
 import { PersonForm } from './views/People';
 import { ProjectForm } from './views/ProjectForm';
 import { AddStep, StepForm } from './views/StepForm';
@@ -50,6 +52,7 @@ export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { d
   ];
   return [
     { label: own ? 'Sửa dự án' : 'Xem dự án', run: () => editProject(p) },
+    HAS_DOCS && { label: 'Hồ sơ', run: () => openDocs(p) },
     go && { label: 'Đưa timeline tới dự án', run: go },
     '-',
     ...(day && own ? [

@@ -130,6 +130,9 @@ async function flush() {
   sending = false;
 }
 
+/** Phần hồ sơ (src/docs.ts) nghe ở đây. */
+export const filesHeard = new Set<(kind: 'goi' | 'ho-so') => void>();
+
 async function listen() {
   stop?.();
   stop = null;
@@ -141,6 +144,7 @@ async function listen() {
       else if (sending) setTimeout(() => { if (n > seq) refresh(); }, 500);
     },
     account: id => { if (!id || id === state.user?.id) void connect(); },
+    files: kind => filesHeard.forEach(f => f(kind)),
     down: () => set({ online: false }),
   });
 }
