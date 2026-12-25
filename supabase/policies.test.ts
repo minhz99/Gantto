@@ -4,6 +4,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
 import { DEFAULTS, EARLIER, oldExtra } from '../src/settings';
 import { diff, type Change } from '../src/changes';
+import { ACCOUNTS, demoData, noticesFor, visible } from '../src/demo';
+import { mayChange } from '../src/access';
 import { makeSeed } from '../src/seed';
 import type { Db } from '../src/types';
 import { STUBS } from './stubs';
@@ -432,4 +434,30 @@ test('nâng cấp giữ cách tính cũ, cài mới thì để trống; ai cũng
   assert.notEqual(await code(save('admin', [{ table: 'settings', id: 'khac', before: null, after: { ...DEFAULTS, id: 'khac' } }])), '');
   await as('admin', 'select public.take_snapshot()');
   assert.deepEqual((await pg.query<{ s: unknown }>("select data -> 'settings' as s from private.snapshots order by id desc limit 1")).rows[0].s, [change[0].after]);
+});
+
+test('bản xem thử theo tài khoản thấy và sửa được đúng như database thật', async () => {
+  const db = demoData('2026-12-24');
+  await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.groups, public.settings, private.log restart identity cascade');
+  await save('admin', diff(EMPTY, db));
+  for (const { user } of ACCOUNTS) {
+    const who = user.role === 'dieuphoi' ? 'dieuphoi' : 'nhanvien';
+    await pg.query('update public.accounts set person = $1 where id = $2', [user.person, uuid(ids[who])]);
+    const rows = (await pull(who)).rows, mine = visible(db, user);
+    for (const t of TABLES) assert.deepEqual(rows[t], byId<{ id: string }>(mine[t]), `${user.id} ${t}`);
+    for (const p of mine.projects) for (const over of [{ note: 'x' }, { tech: 'kt5' }, { shared: !p.shared }]) {
+      const [c] = edit(p.id, over, db);
+      if (!c) continue;
+      const real = await code(save(who, [c]));
+      assert.equal(real === '', mayChange(user, c, c.before), `${user.id} ${p.id} ${Object.keys(over)}`);
+      if (!real) await save('admin', [{ ...c, before: c.after, after: c.before }]);
+    }
+  }
+  await pg.query('update public.accounts set person = case when role = $1 then $2 else person end', ['dieuphoi', '']);
+  await pg.query('update public.accounts set person = $1 where id = $2', [me, uuid(ids.nhanvien)]);
+});
+test('bản xem thử báo cho đúng người', () => {
+  const db = demoData('2026-12-24'), p = db.projects.find(x => x.id === 'p9')!, at = '';
+  const log = [{ seq: 1, at, who: 'quan-ly', before: { ...p, helpers: [] }, after: p }, { seq: 2, at, who: 'quan-ly', before: p, after: { ...p, note: 'x' } }];
+  assert.deepEqual(ACCOUNTS.map(a => noticesFor(log, db, a.user).map(n => n.added)), [[], [], [true]]);
 });

@@ -10,6 +10,7 @@ dist/
 dist-app/
 dist-web/
 dist-xemthu/
+dist-vai/
 # Dữ liệu của bản máy chủ tại chỗ cũ, có thể còn trên máy
 data/
 .start/

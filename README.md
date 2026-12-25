@@ -43,6 +43,7 @@ npm test         # toàn bộ kiểm thử
 | `npm run build:app` | `dist-app/`, giao diện của .exe |
 | `npm run build:web` | `dist-web/`, trang web chung (`#tv` để chiếu lên TV) |
 | `npm run build:xemthu` | `dist-xemthu/`, bản xem thử |
+| `npm run build:vai` | `dist-vai/`, bản xem thử theo tài khoản quản lý, phụ trách, nhân viên |
 
 ### Mã nguồn
 

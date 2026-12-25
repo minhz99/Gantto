@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 
 /** Hai bản dựng nối thẳng Supabase: `--mode app` cho ứng dụng .exe, `--mode web` cho trang chỉ xem. */
 function cloud(mode: string) {
+  if (mode === 'vai') return { target: 'app', url: 'https://xem-thu.invalid', key: 'xem-thu', fixed: true }; // không bao giờ gọi tới, xem src/demo.ts
   if (mode !== 'app' && mode !== 'web') return null;
   // Bộ cài .exe dùng chung cho mọi công ty nên không mang theo địa chỉ nào. QLDA_BUILT_IN chỉ dành cho bản dựng riêng,
   // để máy đang dùng bản cũ giữ được kết nối.
@@ -25,5 +26,5 @@ const schema = fs.readdirSync(new URL('./supabase/migrations/', import.meta.url)
 
 export default defineConfig(({ mode }) => {
   const c = cloud(mode);
-  return { base: './', plugins: [react(), ...(c?.target === 'web' && c.url ? [guard(c.url)] : [])], define: { __PREVIEW__: JSON.stringify(mode === 'xemthu'), __CLOUD__: JSON.stringify(c), __SCHEMA__: JSON.stringify(schema), __VERSION__: JSON.stringify(JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) }, build: { assetsInlineLimit: 0, ...(c || mode === 'xemthu' ? { outDir: `dist-${mode}` } : {}) } };
+  return { base: './', plugins: [react(), ...(c?.target === 'web' && c.url ? [guard(c.url)] : [])], define: { __PREVIEW__: JSON.stringify(mode === 'xemthu'), __DEMO__: JSON.stringify(mode === 'vai'), __CLOUD__: JSON.stringify(c), __SCHEMA__: JSON.stringify(schema), __VERSION__: JSON.stringify(JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) }, build: { assetsInlineLimit: 0, ...(c || mode === 'xemthu' ? { outDir: `dist-${mode}` } : {}) } };
 });

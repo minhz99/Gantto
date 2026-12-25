@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "build:app": "tsc --noEmit && vite build --mode app",
     "build:xemthu": "tsc --noEmit && vite build --mode xemthu",
+    "build:vai": "tsc --noEmit && vite build --mode vai",
     "build:web": "tsc --noEmit && vite build --mode web",
     "preview": "vite preview",
     "test": "vitest run"
