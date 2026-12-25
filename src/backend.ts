@@ -44,6 +44,11 @@ export interface Backend {
   login(username: string, password: string): Promise<void>;
   logout(): Promise<void>;
   password(current: string, next: string): Promise<void>;
+  /** Ghép ứng dụng tạo mã trên điện thoại, trả về mã QR (địa chỉ ảnh) và khoá để gõ tay. */
+  pair(): Promise<{ id: string; qr: string; secret: string }>;
+  /** Kiểm tra mã 6 số. Không có `id` thì dùng điện thoại đã ghép. */
+  verify(code: string, id?: string): Promise<void>;
+  handOver(to: string, code: string): Promise<void>;
   users(): Promise<Account[]>;
   /** Trả về mật khẩu tạm. */
   createUser(u: Account): Promise<string>;

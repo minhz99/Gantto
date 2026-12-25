@@ -16,6 +16,10 @@ Hình minh hoạ trong ứng dụng (`src/views/Shots.tsx`) vẽ theo mã nguồ
 
 Quản trị không có phần dự án, nên việc đầu tiên là bấm **Tạo tài khoản quản lý dự án** ở trang **Tài khoản**, bằng email khác email quản trị. Với nhân viên cũng ở trang đó, thêm tài khoản rồi bấm **Chép lời mời** và gửi. Lời mời có đường dẫn tải, mã công ty, email và mật khẩu tạm. Nhân viên mở ứng dụng, chọn **Vào công ty đã có**, dán mã rồi đăng nhập. Mã chỉ chứa địa chỉ và khoá công khai. Không còn máy nào đăng nhập thì ở màn hình nhập mã, bấm **Quên mã công ty** và dán mã truy cập Supabase.
 
+## Tài khoản quản trị
+
+Mỗi công ty có đúng một quản trị, database chặn việc thêm người thứ hai. Quản trị phải ghép điện thoại (Google Authenticator hoặc ứng dụng tương tự), chưa nhập mã thì database không cho đọc hay ghi gì. Đổi người bằng **Chuyển quyền quản trị** ở trang **Tài khoản**. Quên mật khẩu hoặc mất điện thoại: bấm **Quản trị quên mật khẩu** ở màn hình đăng nhập và dán mã truy cập Supabase.
+
 ## Nâng cấp
 
 Ứng dụng mới cần thêm bảng thì quản trị thấy màn hình **Nâng cấp cơ sở dữ liệu** khi mở: dán mã truy cập rồi bấm **Nâng cấp**. Dữ liệu giữ nguyên. Nơi trước đây chạy SQL bằng tay cũng nâng cấp được theo cách này.
@@ -23,8 +27,10 @@ Quản trị không có phần dự án, nên việc đầu tiên là bấm **T�
 ## Sao lưu
 
 - Database tự chụp một bản lúc 1 giờ sáng giờ Việt Nam nếu có thay đổi, giữ 30 bản gần nhất. Trước mỗi lần khôi phục cũng chụp một bản.
-- **Lưu ra file** tạo file `.qlda` khoá bằng mật khẩu. Quên mật khẩu thì không mở được.
-- Bản sao không gồm tài khoản đăng nhập. Bản trên Supabase nằm cùng dự án, nên hãy lưu thêm ra file để phòng khi mất cả dự án.
+- **Khoá khôi phục:** quản trị tạo một lần trong **Sao lưu**, khoá chỉ hiện lúc đó. Mỗi công ty một khoá, không có khoá chung. Mất khoá thì không ai mở được file sao lưu.
+- File `.qlda` mã hoá bằng AES-256-GCM. File cũ khoá bằng mật khẩu vẫn mở được.
+- **Lưu tự động ra thư mục:** chọn một thư mục trên máy hoặc OneDrive, ứng dụng tự ghi file mỗi ngày và giữ 30 ngày. Bản trên Supabase nằm cùng dự án nên mất tài khoản Supabase là mất cả bản đó.
+- **Dựng lại công ty từ file sao lưu** ở màn hình đầu tiên: cài một dự án Supabase mới, đưa dữ liệu vào và tạo lại tài khoản nhân viên với mật khẩu tạm mới.
 - Gói miễn phí của Supabase tạm dừng dự án sau một thời gian không dùng, phải bật lại trên trang Supabase.
 
 ## Dựng và phát hành

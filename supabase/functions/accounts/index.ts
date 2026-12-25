@@ -8,7 +8,7 @@ const headers = {
   'Access-Control-Allow-Origin': '*', // quyền nằm ở token đăng nhập, không ở cookie
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
-const ROLES = ['admin', 'dieuphoi', 'nhanvien'];
+const ROLES = ['dieuphoi', 'nhanvien']; // quản trị chỉ có một, đổi người bằng hand_over()
 const reply = (status: number, body: unknown) => Response.json(body, { status, headers });
 
 /** Bỏ các ký tự dễ nhầm như 0/O, 1/l. */

@@ -46,3 +46,4 @@
 .issued.key { font-size: 19px; letter-spacing: .02em; text-align: center; overflow-wrap: anywhere }
 .backup .row > p { flex: 1 1 240px; margin: 0; overflow-wrap: anywhere }
 .no-manager + * { margin-top: 0 }
+.qr { display: block; margin: 12px 0; padding: 8px; background: #fff; border-radius: 8px; border: 1px solid var(--line) }

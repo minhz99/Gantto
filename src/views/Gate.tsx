@@ -11,6 +11,7 @@ import type { Db } from '../types';
 import { Field } from '../ui';
 import { ImportOld } from './ImportOld';
 import { Preview } from './Preview';
+import { Recover, SecondStep } from './SecondStep';
 import { Start, Upgrade } from './Start';
 import { Tv } from './Tv';
 import { UpdateButton } from './Update';
@@ -32,6 +33,7 @@ export function Gate() {
   );
   if (phase === 'upgrade') return <Upgrade />;
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
+  if (user.second) return <SecondStep key={user.second} kind={user.second} />;
   if (user.mustChange) return (
     <Panel title="Đặt mật khẩu mới"><PasswordForm onDone={() => void connect()} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
   );
@@ -68,10 +70,12 @@ export function useSubmit(send: () => Promise<void>) {
 function Login({ unsaved }: { unsaved: number }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [lost, setLost] = useState(false);
   const { submit, busy, error } = useSubmit(async () => {
     await (await backend).login(username, password);
     await connect();
   });
+  if (lost) return <Recover onBack={() => setLost(false)} />;
   return (
     <Panel title="Quản lý dự án">
       {unsaved > 0 && <p className="warn">Còn {unsaved} thay đổi chưa lưu. Đăng nhập lại đúng tài khoản cũ để lưu tiếp.</p>}
@@ -81,6 +85,7 @@ function Login({ unsaved }: { unsaved: number }) {
         {error}
         <button className="primary" disabled={busy}>Đăng nhập</button>
       </form>
+      {CLOUD?.target === 'app' && <button type="button" className="link" onClick={() => setLost(true)}>Quản trị quên mật khẩu</button>}
       {DESKTOP && <button type="button" className="link" onClick={() => { forgetLink(); location.reload(); }}>Đổi công ty</button>}
     </Panel>
   );

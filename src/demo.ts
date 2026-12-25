@@ -96,6 +96,14 @@ export const demo: Backend = {
   notices: async () => ({ seen: seen[who().id] ?? 0, list: noticesFor(log, db, who()) }),
   seen: async upto => { seen[who().id] = upto; },
   password: off,
+  pair: off,
+  verify: off,
+  async handOver(to) {
+    admin();
+    if (!accounts.some(a => a.id === to && a.active && !a.mustChange)) throw new ApiError(409, 'Chỉ chuyển được cho người đang dùng tài khoản và đã đổi mật khẩu tạm.');
+    accounts = accounts.map(a => (a.id === to ? { ...a, role: 'admin' } : a.role === 'admin' ? { ...a, role: 'dieuphoi' } : a));
+    me = accounts.find(a => a.id === me?.id) ?? null;
+  },
   users: async () => { admin(); return accounts; },
   async createUser(u) {
     admin();
@@ -106,7 +114,7 @@ export const demo: Backend = {
   async updateUser(u) {
     admin();
     const next = accounts.map(a => (a.id === u.id ? u : a));
-    if (!next.some(a => a.role === 'admin' && a.active)) throw new ApiError(409, 'Phải còn ít nhất một quản trị.');
+    if (next.filter(a => a.role === 'admin' && a.active).length !== 1) throw new ApiError(409, 'Công ty phải có đúng một quản trị.');
     accounts = next;
   },
   resetPassword: async () => { admin(); return TEMPORARY; },
