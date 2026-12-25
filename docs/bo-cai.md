@@ -1,4 +1,4 @@
-# Quản lý dự án
+# Projanto
 
 Phần mềm quản lý dự án, lịch làm việc và chấm công cho doanh nghiệp. Chạy trên Windows 10 và 11 (64-bit).
 

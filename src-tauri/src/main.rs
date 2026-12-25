@@ -17,7 +17,8 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_autostart::Builder::new().args([HIDDEN]).build())
+        // Tên cũ của phần mềm, giữ nguyên để máy đã bật "mở cùng máy" không bị tắt. Người dùng không thấy tên này.
+        .plugin(tauri_plugin_autostart::Builder::new().app_name("Quan ly du an").args([HIDDEN]).build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_persisted_scope::init()) // nhớ thư mục sao lưu người dùng đã chọn, phải đứng sau fs

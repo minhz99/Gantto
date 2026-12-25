@@ -50,7 +50,7 @@ export function Tv() {
   return (
     <div className={show ? 'viewer tv' : 'viewer'}>
       <div className="top"><div className="bar">
-        <h1>{show ? (view === 'gantt' ? 'Tiến độ dự án' : 'Lịch hai tuần') : 'Quản lý dự án'}</h1>
+        <h1>{show ? (view === 'gantt' ? 'Tiến độ dự án' : 'Lịch hai tuần') : 'Projanto'}</h1>
         <p className="clock" role="status">{online ? '' : 'Mất kết nối, đang hiện bản cũ. '}{wd(now)} {dm(now)}, <b>{clock.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</b></p>
         <div className="actions">
           {show ? <button type="button" onClick={leave}>Thoát chiếu</button> : <>

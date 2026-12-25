@@ -25,7 +25,7 @@ export function Start() {
   if (mode === 'rescue' && from) return <NewCompany from={from} onBack={() => setFrom(null)} onDone={() => location.reload()} />;
   if (mode === 'new') return <NewCompany onBack={() => setMode('')} onDone={() => location.reload()} />;
   return (
-    <Panel title="Quản lý dự án">
+    <Panel title="Projanto">
       <div className="choices">
         <button type="button" className="primary" onClick={() => setMode('join')}>Vào công ty đã có</button>
         <button type="button" onClick={() => setMode('new')}>Cài đặt cho công ty mới</button>

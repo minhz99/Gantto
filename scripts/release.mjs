@@ -24,7 +24,7 @@ for (const f of fs.readdirSync(web, { recursive: true, withFileTypes: true }).fi
 
 const exe = fs.readdirSync(from).find(f => f.endsWith(`_${version}_x64-setup.exe`));
 if (!exe) stop(`Không thấy bộ cài ${version}.`);
-const name = `quan-ly-du-an_${version}_x64-setup.exe`;
+const name = `projanto_${version}_x64-setup.exe`;
 fs.mkdirSync(out, { recursive: true });
 fs.copyFileSync(path.join(from, exe), path.join(out, name));
 const schema = fs.readdirSync(new URL('supabase/migrations/', root)).sort().at(-1).replace('.sql', '');

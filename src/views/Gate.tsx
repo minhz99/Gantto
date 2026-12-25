@@ -91,7 +91,7 @@ function Login({ unsaved }: { unsaved: number }) {
   useEffect(() => { if (invited) void first.submit(); }, [invited]);
   if (lost) return <Recover onBack={() => setLost(false)} />;
   return (
-    <Panel title="Quản lý dự án">
+    <Panel title="Projanto">
       {unsaved > 0 && <p className="warn">Còn {unsaved} thay đổi chưa lưu. Đăng nhập lại đúng tài khoản cũ để lưu tiếp.</p>}
       <form onSubmit={submit} onPaste={e => {
         const found = inviteIn(e.clipboardData.getData('text'));
