@@ -24,7 +24,7 @@ export interface Account extends User { active: boolean; /** Mật khẩu tạm 
 
 export interface Snapshot { id: number; at: string; kind: 'auto' | 'manual' | 'before'; projects: number; people: number }
 
-export interface Listener {
+interface Listener {
   version(seq: number): void;
   /** Quyền của tài khoản này vừa đổi. Chuỗi rỗng là không rõ của ai. */
   account(id: string): void;

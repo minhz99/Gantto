@@ -28,7 +28,7 @@ export const newStep = (s: { kind: string; name: string }, product = ''): Milest
 /** Ba mốc có sẵn của mọi dự án, các mốc khác thêm bằng tay. */
 export const defaultMilestones = () => KNOWN.filter(s => s.base).map(s => newStep(s));
 /** Thêm mốc vào đúng thứ tự công việc trong phạm vi của nó. */
-export function insertStep(list: Milestone[], m: Milestone): Milestone[] {
+function insertStep(list: Milestone[], m: Milestone): Milestone[] {
   const rank = (x: Milestone) => KNOWN.findIndex(s => s.kind === kindOf(x));
   const at = rank(m) < 0 ? -1 : list.findIndex(x => (x.product ?? '') === (m.product ?? '') && rank(x) > rank(m));
   return at < 0 ? [...list, m] : [...list.slice(0, at), m, ...list.slice(at)];
@@ -229,7 +229,7 @@ export function stageOf(db: Db, p: Project, now: string): Stage {
 }
 
 // Hai việc cùng người, cùng ngày có vướng nhau không.
-export const clash = (a: Assignment, b: Assignment) => {
+const clash = (a: Assignment, b: Assignment) => {
   if (a.kind === 'nghi' || b.kind === 'nghi') return true;
   if (!KINDS[a.kind].away || !KINDS[b.kind].away) return false;
   return a.kind === 'dihoc' || b.kind === 'dihoc' || a.project !== b.project;

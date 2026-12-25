@@ -12,7 +12,7 @@ export interface Notice {
 export interface Notices { seen: number; list: Notice[] }
 
 /** Báo trước hạn bấy nhiêu ngày. */
-export const AHEAD = 7;
+const AHEAD = 7;
 
 const date = (d: string) => dmy(d) || 'chưa đặt';
 const span = (m: Milestone) => (m.from && m.plan ? `${dmy(m.from)} – ${dmy(m.plan)}` : date(m.plan));

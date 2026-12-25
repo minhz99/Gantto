@@ -1,7 +1,7 @@
 // Những gì mỗi công ty đặt khác nhau. Chưa đặt gì thì dùng DEFAULTS.
 import type { Db, Milestone, OwnField, Person, Project, Settings } from './types';
 
-export const SETTINGS_ID = 'company';
+const SETTINGS_ID = 'company';
 export const DEFAULTS: Settings = {
   id: SETTINGS_ID, tech: 'Kỹ thuật', sales: 'Kinh doanh', max: 0,
   steps: [{ key: 'khaosat', name: 'Khảo sát', range: true }, { key: 'mem', name: 'Gửi BC', range: false }, { key: 'cung', name: 'In BC', range: false }],
