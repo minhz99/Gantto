@@ -21,5 +21,5 @@ const guard = (url: string) => ({
 
 export default defineConfig(({ mode }) => {
   const c = cloud(mode);
-  return { base: './', plugins: [react(), ...(c?.target === 'web' && c.url ? [guard(c.url)] : [])], define: { __CLOUD__: JSON.stringify(c) }, build: { assetsInlineLimit: 0, ...(c ? { outDir: `dist-${mode}` } : {}) } };
+  return { base: './', plugins: [react(), ...(c?.target === 'web' && c.url ? [guard(c.url)] : [])], define: { __CLOUD__: JSON.stringify(c), __VERSION__: JSON.stringify(JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) }, build: { assetsInlineLimit: 0, ...(c ? { outDir: `dist-${mode}` } : {}) } };
 });

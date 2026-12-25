@@ -1,6 +1,6 @@
 [package]
 name = "quan-ly-du-an"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 
 [build-dependencies]
@@ -8,6 +8,8 @@ tauri-build = "2"
 
 [dependencies]
 tauri = "2"
+tauri-plugin-updater = "2"
+serde_json = "1" # tauri::generate_context! cần để nhúng cấu hình của plugin
 
 [profile.release]
 strip = true

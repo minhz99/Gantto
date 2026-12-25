@@ -6,9 +6,12 @@ import type { Db } from './types';
 
 declare global {
   /** Khác null khi bản này được dựng để nối Supabase, xem vite.config.ts. */
+  const __VERSION__: string;
   const __CLOUD__: { target: 'app' | 'web'; url: string; key: string } | null;
 }
 export const CLOUD = __CLOUD__;
+/** Ứng dụng .exe, không phải trang web. */
+export const DESKTOP = CLOUD?.target === 'app' && '__TAURI_INTERNALS__' in window;
 
 export interface Account extends User { active: boolean }
 

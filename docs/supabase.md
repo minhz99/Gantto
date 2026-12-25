@@ -16,6 +16,7 @@ Mở **SQL Editor**. Với từng file dưới đây, theo đúng thứ tự: d�
 3. [`20261225010000_tien_do_khach_hang.sql`](../supabase/migrations/20261225010000_tien_do_khach_hang.sql)
 4. [`20261225020000_san_pham_thong_bao.sql`](../supabase/migrations/20261225020000_san_pham_thong_bao.sql)
 5. [`20261225030000_cho_va_so_lieu.sql`](../supabase/migrations/20261225030000_cho_va_so_lieu.sql)
+6. [`20261225040000_cap_nhat_ung_dung.sql`](../supabase/migrations/20261225040000_cap_nhat_ung_dung.sql)
 
 Đã cài từ trước thì chỉ chạy file mới, **trước khi** cài bản ứng dụng mới.
 

@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Giao diện chỉ được gọi bộ cập nhật, không được đụng tới file hay chương trình khác trên máy.",
+  "windows": ["main"],
+  "permissions": ["updater:default"]
+}
