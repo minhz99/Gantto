@@ -286,7 +286,7 @@ td.name { min-width: 230px }
 .card.join { background: none; border: 1px dashed var(--mute) }
 .ms { display: grid; gap: 12px }
 .steps { display: grid; gap: 6px }
-.steps > li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.35fr) repeat(2, minmax(0, 1.05fr)) 40px; gap: 6px; align-items: end }
+.steps > li { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) 40px; gap: 6px; align-items: end }
 .steps > li > .warn { grid-column: 1/-1 }
 .steps input, .steps select { padding-inline: 8px; min-height: 38px; font-size: 14.5px }
 .steps .field > span:first-child { font-size: 13px; color: var(--mute) }
