@@ -18,10 +18,9 @@ export function Settings() {
   const now = settingsOf(db);
   /** Bao nhiêu dự án đang có giá trị ở mục này. */
   const used = (key: string) => db.projects.filter(p => p.extra[key]).length;
-  return <>{access.admin && <Form key={JSON.stringify(now)} now={now} used={used} />}<Danger /></>;
+  return <>{access.admin && <Form key={JSON.stringify(now)} now={now} used={used} />}{access.edit && <Danger />}</>;
 }
 
-/** Quản trị và người quản lý dự án cùng dùng. */
 function Danger() {
   const { db } = useStore();
   const [id, setId] = useState('');

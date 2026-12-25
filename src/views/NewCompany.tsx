@@ -132,7 +132,7 @@ export function NewCompany({ onBack, onDone }: { onBack: () => void; onDone: () 
           {found.orgs.length > 1 && <Field label="Nhóm trên Supabase"><select value={org} onChange={e => setOrg(e.target.value)}>{found.orgs.map(o => <option key={o.slug} value={o.slug}>{o.name}</option>)}</select></Field>}
         </>}
         <h2>Tài khoản quản trị</h2>
-        <p>Đây là tài khoản để đăng nhập phần mềm này, khác với tài khoản Supabase. Người quản trị thấy mọi dự án và tạo tài khoản cho nhân viên.</p>
+        <p>Đây là tài khoản để đăng nhập phần mềm này, khác với tài khoản Supabase. Người quản trị lo tài khoản, cài đặt và sao lưu. Người quản lý dự án và nhân viên dùng tài khoản riêng, tạo sau khi cài xong.</p>
         <Field label="Họ tên"><input required autoComplete="name" value={admin.name} onChange={e => setAdmin({ ...admin, name: e.target.value })} /></Field>
         <Field label="Email"><input required type="email" autoComplete="username" value={admin.email} onChange={e => setAdmin({ ...admin, email: e.target.value })} /></Field>
         <Field label="Mật khẩu, ít nhất 10 ký tự"><input required type="password" minLength={10} autoComplete="new-password" value={admin.password} onChange={e => setAdmin({ ...admin, password: e.target.value })} /></Field>

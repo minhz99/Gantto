@@ -3,7 +3,7 @@
 // - Trình duyệt: bản bấm thử và "npm run dev", lưu trong localStorage.
 // Giao diện chỉ gọi update/undo/replaceAll và useStore, không cần biết đang ở chế độ nào.
 import { useSyncExternalStore } from 'react';
-import { canEdit, leads, mayChange, type User } from './access';
+import { leads, mayChange, type User } from './access';
 import { ApiError, CLOUD, type Backend } from './backend';
 import { apply, ConflictError, diff, invert, type Change, type Item } from './changes';
 import { today, validate } from './logic';
@@ -215,10 +215,15 @@ export const VIEW_ONLY = CLOUD?.target === 'web';
 /** Quyền của người đang dùng. Ở chế độ trình duyệt thì được làm mọi thứ. */
 export function useAccess() {
   const { user } = useStore();
-  const edit = !REMOTE || (!!user && canEdit(user) && !VIEW_ONLY);
+  const edit = !REMOTE || (user?.role === 'dieuphoi' && !VIEW_ONLY);
+  const admin = !REMOTE || user?.role === 'admin';
   return {
     edit,
-    admin: !REMOTE || user?.role === 'admin',
+    admin,
+    /** Thêm và sửa người trong Nhân sự. */
+    people: edit || (admin && !VIEW_ONLY),
+    /** Quản trị chỉ lo tài khoản và database, không có phần dự án. */
+    projects: edit || !admin,
     /** Sửa được dự án này. Không có `edit` thì trừ tên, người phụ trách và quyền xem. */
     own: (p: Project) => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && leads(user, p)),
     /** Có đủ dữ liệu của người này không. Trên Supabase, nhân viên chỉ tải được lịch của mình,

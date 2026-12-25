@@ -22,11 +22,11 @@ Cài cho công ty mới, thêm máy nhân viên, nâng cấp và sao lưu: [docs
 
 | Vai | Được làm |
 | --- | --- |
-| Quản trị | Mọi thứ: tài khoản, database, Cài đặt, sao lưu và khôi phục, kể cả việc của hai vai dưới |
+| Quản trị | Tài khoản, danh sách nhân sự, cài đặt công ty, nâng cấp database, sao lưu và khôi phục. Không có phần dự án |
 | Quản lý dự án | Tạo và sửa mọi dự án, lịch, chấm công, nhân sự. Xoá dự án trong Cài đặt nguy hiểm |
 | Nhân viên | Sửa dự án mình phụ trách, kể cả giai đoạn và người hỗ trợ. Không xoá, đổi tên, đổi người phụ trách hay quyền xem |
 
-Nhân viên thấy dự án mình phụ trách, đang hỗ trợ, có tên trong lịch, được quản lý cho xem, hoặc dự án công khai. Người hỗ trợ thấy mọi thông tin của dự án nhưng không sửa được. Quyền được chặn ngay trong database bằng RLS, không chỉ ở giao diện.
+Nhân viên thấy dự án mình phụ trách, đang hỗ trợ, có tên trong lịch, được quản lý cho xem, hoặc dự án công khai. Người hỗ trợ thấy mọi thông tin của dự án nhưng không sửa được. Quyền của nhân viên và người quản lý dự án được chặn trong database bằng RLS. Riêng quản trị vẫn ghi được dự án ở tầng database, vì khôi phục bản sao lưu và nhập Excel cần quyền này.
 
 ## Phát triển
 
@@ -43,7 +43,7 @@ npm test         # toàn bộ kiểm thử
 | `npm run build:app` | `dist-app/`, giao diện của .exe |
 | `npm run build:web` | `dist-web/`, trang web chung (`#tv` để chiếu lên TV) |
 | `npm run build:xemthu` | `dist-xemthu/`, bản xem thử |
-| `npm run build:vai` | `dist-vai/`, bản xem thử theo tài khoản quản trị, quản lý dự án, phụ trách, nhân viên |
+| `npm run build:vai` | `dist-vai/`, bản xem thử theo tài khoản quản trị, quản lý dự án, nhân viên |
 
 ### Mã nguồn
 
