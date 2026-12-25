@@ -2,16 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { CLOUD, type Snapshot } from '../backend';
 import { today, validate } from '../logic';
 import { migrate } from '../migrate';
-import { makeSeed } from '../seed';
-import { backend, readLocal, REMOTE, replaceAll, useStore } from '../store';
+import { backend, replaceAll, useStore } from '../store';
 import type { Db } from '../types';
 import { dmy, Field, Modal } from '../ui';
 import { MIN_PASSWORD, seal, unseal } from '../vault';
 import { useSubmit } from './Gate';
-import { ImportOld } from './ImportOld';
 
 const KINDS: Record<Snapshot['kind'], string> = { auto: 'Tự động', manual: 'Tự bấm', before: 'Trước khi khôi phục' };
-const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [], settings: [] };
 /** Dữ liệu đang chờ xác nhận để thay cho dữ liệu hiện tại. */
 interface Ready { db: Db; from: string }
 
@@ -30,11 +27,9 @@ function save(bytes: Uint8Array<ArrayBuffer>, name: string) {
 
 export function Backup({ onClose }: { onClose: () => void }) {
   const { db, unsaved, notice } = useStore();
-  const [excel, setExcel] = useState(false);
   const [list, setList] = useState<Snapshot[] | null>(null);
   const [ready, setReady] = useState<Ready | null>(null);
   const [msg, setMsg] = useState('');
-  const [local] = useState(readLocal);
   const load = useCallback(async () => { if (CLOUD) setList(await (await backend).snapshots()); }, []);
   const first = useSubmit(load);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -46,7 +41,6 @@ export function Backup({ onClose }: { onClose: () => void }) {
     if (s) setReady({ db: check(await (await backend).readSnapshot(s.id), db.settings), from: `Bản sao lưu ${when(s.at)}` });
   });
 
-  if (excel) return <ImportOld onClose={onClose} />;
   if (ready) return <Confirm ready={ready} onBack={() => setReady(null)} onDone={() => { setReady(null); setMsg('Đã khôi phục.'); void load().catch(() => {}); }} />;
   return (
     <Modal title="Sao lưu và khôi phục" onClose={onClose}>
@@ -67,15 +61,6 @@ export function Backup({ onClose }: { onClose: () => void }) {
         </section>}
         <SaveFile db={db} onDone={setMsg} />
         <OpenFile onReady={setReady} />
-        <section>
-          <h3>Dữ liệu khác</h3>
-          <div className="row">
-            <button type="button" onClick={() => setExcel(true)}>Nhập từ file Excel cũ</button>
-            {REMOTE && local && <button type="button" onClick={() => setReady({ db: { ...local, settings: db.settings }, from: 'Dữ liệu cũ trong máy này' })}>Lấy dữ liệu cũ trong máy này</button>}
-            {REMOTE ? <button type="button" className="danger" onClick={() => setReady({ db: { ...EMPTY, settings: db.settings }, from: 'Xoá toàn bộ dữ liệu' })}>Xoá toàn bộ dữ liệu</button>
-              : <button type="button" className="danger" onClick={() => { replaceAll(makeSeed(today())); setMsg('Đã tạo lại dữ liệu mẫu.'); }}>Tạo lại dữ liệu mẫu</button>}
-          </div>
-        </section>
       </div>
     </Modal>
   );

@@ -220,12 +220,12 @@ export function useAccess() {
   return {
     edit,
     admin,
-    /** Thêm và sửa người trong Nhân sự. */
-    people: edit || (admin && !VIEW_ONLY),
     /** Quản trị chỉ lo tài khoản và database, không có phần dự án. */
     projects: edit || !admin,
     /** Sửa được dự án này. Không có `edit` thì trừ tên, người phụ trách và quyền xem. */
     own: (p: Project) => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && leads(user, p)),
+    /** Chấm công được cho người này không: nhân viên chỉ tự chấm công của mình. */
+    duty: (person: string) => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && !!user.person && person === user.person),
     /** Có đủ dữ liệu của người này không. Trên Supabase, nhân viên chỉ tải được lịch của mình,
         nên không hiện dòng trống của người khác để khỏi tưởng họ rảnh. */
     sees: (person: string) => !CLOUD || user?.role !== 'nhanvien' || person === user.person,
