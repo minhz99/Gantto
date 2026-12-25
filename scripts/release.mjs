@@ -35,5 +35,5 @@ const latest = {
 };
 fs.writeFileSync(path.join(out, 'latest.json'), `${JSON.stringify(latest, null, 2)}\n`);
 const readme = { version, name, url: `${HOME}/${name}`, zip: 'https://github.com/minhz99/quan-ly-du-an-cai-dat/archive/refs/heads/main.zip' };
-fs.writeFileSync(path.join(out, 'README.md'), read('docs/bo-cai.md').replace(/\{(\w+)\}/g, (_, k) => readme[k]));
+fs.writeFileSync(path.join(out, 'README.md'), read('docs/bo-cai.md').replaceAll('\r\n', '\n').replace(/\{(\w+)\}/g, (_, k) => readme[k]));
 console.log(`Đã chuẩn bị bản ${version}, cần database ${schema}.`);
