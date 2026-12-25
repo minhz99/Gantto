@@ -3,7 +3,7 @@ import { same } from '../changes';
 import { newId, update, useAccess, useStore } from '../store';
 import { FIELD_KINDS, settingsError, settingsOf } from '../settings';
 import type { OwnField, Settings as Values } from '../types';
-import { DeleteButton, dmy, Field } from '../ui';
+import { DeleteButton, Field } from '../ui';
 
 type Rate = 'office' | 'trip' | 'satOffice' | 'satTrip';
 const RATES: [Rate, string][] = [
@@ -18,31 +18,7 @@ export function Settings() {
   const now = settingsOf(db);
   /** Bao nhiêu dự án đang có giá trị ở mục này. */
   const used = (key: string) => db.projects.filter(p => p.extra[key]).length;
-  return <>{access.admin && <Form key={JSON.stringify(now)} now={now} used={used} />}{access.edit && <Danger />}</>;
-}
-
-function Danger() {
-  const { db } = useStore();
-  const [id, setId] = useState('');
-  const p = db.projects.find(x => x.id === id), days = db.assignments.filter(a => a.project === id).length;
-  const remove = () => {
-    update(d => ({ ...d, projects: d.projects.filter(x => x.id !== id), assignments: d.assignments.filter(a => a.project !== id) }));
-    setId('');
-  };
-  return (
-    <div className="settings">
-      <section className="panel danger-zone">
-        <h2>Cài đặt nguy hiểm</h2>
-        <div className="row">
-          <Field label="Xoá dự án"><select value={p ? id : ''} onChange={e => setId(e.target.value)}>
-            <option value="">Chọn dự án</option>
-            {[...db.projects].sort((a, b) => a.company.localeCompare(b.company, 'vi')).map(x => <option key={x.id} value={x.id}>{[x.company, x.type, dmy(x.signed)].filter(Boolean).join(', ')}</option>)}
-          </select></Field>
-          {p && <DeleteButton key={id} label="Xoá" sure={`Xoá ${p.company}${days ? ` và ${days} lượt lịch` : ''}`} onDelete={remove} />}
-        </div>
-      </section>
-    </div>
-  );
+  return access.admin && <Form key={JSON.stringify(now)} now={now} used={used} />;
 }
 
 function Form({ now, used }: { now: Values; used: (key: string) => number }) {
@@ -75,7 +51,7 @@ function Form({ now, used }: { now: Values; used: (key: string) => number }) {
         <ul className="own-steps">{v.steps.map((x, i) => (
           <li key={x.key}>
             <input required maxLength={100} aria-label="Tên mốc" value={x.name} onChange={e => step(i, { name: e.target.value })} />
-            <select aria-label={`Kiểu của mốc ${x.name}`} value={x.range ? 'range' : 'day'} onChange={e => step(i, { range: e.target.value === 'range' })}><option value="day">Một ngày</option><option value="range">Khoảng ngày</option></select>
+            <select aria-label={`Kiểu của mốc ${x.name}`} value={x.range ? 'range' : 'day'} onChange={e => step(i, { range: e.target.value === 'range' })}><option value="day">Một ngày</option><option value="range">Nhiều ngày</option></select>
             <button type="button" aria-label={`Đưa mốc ${x.name} lên trên`} title="Đưa lên trên" disabled={!i} onClick={() => set({ steps: up(v.steps, i) })}>↑</button>
             <button type="button" className="danger" aria-label={`Xoá mốc ${x.name}`} title="Xoá mốc" onClick={() => set({ steps: v.steps.filter(y => y !== x) })}>✕</button>
           </li>

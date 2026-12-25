@@ -13,7 +13,7 @@ export function People() {
   const month = L.today().slice(0, 7);
   return (
     <>
-      {access.people && <div className="tools">
+      {access.admin && <div className="tools">
         <button type="button" className="primary" onClick={() => setEdit({ id: '', name: '', short: '', dept: 'KT', active: true })}>Thêm người</button>
       </div>}
       <div className="scroll">
@@ -24,7 +24,7 @@ export function People() {
             const away = new Set(db.assignments.filter(a => a.person === p.id && a.date.startsWith(month) && L.KINDS[a.kind].away && a.kind !== 'dihoc').map(a => a.date)).size;
             return (
               <tr key={p.id} data-person={p.id}>
-                <td className="name">{access.people ? <button type="button" className="link" onClick={() => setEdit(p)}>{p.name}</button> : p.name}</td>
+                <td className="name">{access.admin ? <button type="button" className="link" onClick={() => setEdit(p)}>{p.name}</button> : p.name}</td>
                 <td>{deptName(s, p.dept)}</td>
                 {access.projects && <><td className={p.dept === 'KT' && isOver(s, n) ? 'red' : ''}>{n}</td>
                 <td>{p.dept === 'KT' ? away : ''}</td></>}

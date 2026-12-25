@@ -112,6 +112,19 @@ test('nhân viên sửa dự án mình phụ trách, không sửa được gì k
   assert.deepEqual((await pg.query("select count(*)::int as n from public.accounts where role = 'admin'")).rows, [{ n: 2 }]);
 });
 
+test('nhân viên tự chấm công của mình, không đụng được công của người khác', async () => {
+  const other = seed.people.find(p => p.id !== me)!.id;
+  const duty = (person: string, id = 'd-moi') => ({ id, person, date: '2026-12-26', place: 'VP' as const, shift: 'S' as const });
+  const add = (d: ReturnType<typeof duty>) => diff(seed, { ...seed, duties: [...seed.duties, d] });
+  await save('nhanvien', add(duty(me)));
+  assert.equal(await code(save('nhanvien', add(duty(other, 'd-khac')))), '42501');
+  assert.equal(await code(as('nhanvien', 'update public.duties set person = $1 where id = $2', [other, 'd-moi'])), '42501', 'không gán sang người khác');
+  await save('dieuphoi', add(duty(other, 'd-khac')));
+  assert.lengthOf(await as('nhanvien', "update public.duties set place = 'CT' where id = 'd-khac' returning id"), 0);
+  assert.lengthOf(await as('nhanvien', "delete from public.duties where id = 'd-khac' returning id"), 0);
+  assert.lengthOf(await as('nhanvien', "delete from public.duties where id = 'd-moi' returning id"), 1);
+});
+
 test('có tên trong lịch thì xem được dự án nhưng không sửa được', async () => {
   const p = seed.projects.find(x => ![x.tech, x.sales, ...x.helpers].includes(me) && !seed.assignments.some(a => a.person === me && a.project === x.id))!;
   const a = { id: 'a-moi', person: me, date: '2026-12-25', kind: 'hientruong' as const, project: p.id };

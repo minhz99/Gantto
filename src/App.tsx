@@ -47,7 +47,7 @@ export function App() {
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
   }, []);
-  const allowed: Partial<Record<(typeof TABS)[number][0], boolean>> = { 'tai-khoan': REMOTE && access.admin, 'nhan-su': true, 'cai-dat': access.admin || access.edit };
+  const allowed: Partial<Record<(typeof TABS)[number][0], boolean>> = { 'tai-khoan': REMOTE && access.admin, 'nhan-su': true, 'cai-dat': access.admin };
   const tabs = TABS.filter(t => allowed[t[0]] ?? access.projects);
   const shown = tabs.find(t => t === tab) ?? tabs[0];
   const View = shown[2];

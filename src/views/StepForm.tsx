@@ -5,14 +5,14 @@ import { settingsOf } from '../settings';
 import type { Milestone, Settings } from '../types';
 import { DateInput, Field, Modal } from '../ui';
 
-/** Bỏ `from` khi để trống, vì có `from` nghĩa là một khoảng. */
-export const cleanStep = ({ from, ...m }: Milestone): Milestone => (from ? { ...m, from } : m);
+/** Chỉ giữ `from` khi mốc kéo dài nhiều ngày. */
+export const cleanStep = ({ from, ...m }: Milestone): Milestone => (from && from !== m.plan ? { ...m, from } : m);
 
-/** Loại mốc thường kéo dài mà chưa có ngày thì chọn sẵn kiểu khoảng. */
+/** Loại mốc thường kéo dài mà chưa có ngày thì để trống sẵn ngày bắt đầu. */
 export const openStep = (m: Milestone, s: Settings): Milestone => (L.isRanged(m, s) && !m.plan && !m.done ? { from: '', ...m } : m);
 
 /** Đặt ngày bằng cách đếm từ ngày ký, như cách hợp đồng hay ghi. Sửa ngày trực tiếp thì con số tự đổi theo. */
-export function AfterSigned({ signed, value, onChange }: { signed: string; value: string; onChange: (d: string) => void }) {
+export function AfterSigned({ signed, value, off, onChange }: { signed: string; value: string; off?: boolean; onChange: (d: string) => void }) {
   const [unit, setUnit] = useState<L.Unit>('ngay');
   const [typed, setTyped] = useState('');
   const at = (n: string, u: L.Unit) => (signed && /^\d{1,4}$/.test(n) ? L.addSpan(signed, Number(n), u) : '');
@@ -20,26 +20,25 @@ export function AfterSigned({ signed, value, onChange }: { signed: string; value
   const apply = (n: string, u: L.Unit) => { setTyped(n); setUnit(u); const d = at(n, u); if (d) onChange(d); };
   return (
     <div className="field"><span>Sau ngày ký</span><div className="after">
-      <input type="number" min={0} max={9999} step={1} aria-label="Số, tính từ ngày ký" disabled={!signed} value={shown} onChange={e => apply(e.target.value, unit)} />
-      <select aria-label="Đơn vị" disabled={!signed} value={unit} onChange={e => apply(shown, e.target.value as L.Unit)}>
+      <input type="number" min={0} max={9999} step={1} aria-label="Số, tính từ ngày ký" disabled={!signed || off} value={shown} onChange={e => apply(e.target.value, unit)} />
+      <select aria-label="Đơn vị" disabled={!signed || off} value={unit} onChange={e => apply(shown, e.target.value as L.Unit)}>
         {Object.entries(L.UNITS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
       </select>
     </div></div>
   );
 }
 
-/** Mốc là một ngày hoặc một khoảng. `from` là chuỗi rỗng khi vừa chọn "Khoảng" mà chưa nhập ngày. */
+/** Đến ngày đi theo Từ ngày cho tới khi người dùng sửa nó khác đi. Mốc đã xong thì ngày xong theo ngày cuối. */
 export function StepDates({ value: m, signed, onChange }: { value: Milestone; signed: string; onChange: (m: Milestone) => void }) {
-  const isRange = m.from !== undefined;
+  const [many, setMany] = useState(() => !!m.from && m.from !== m.plan);
+  const start = m.from || m.plan;
+  const put = (part: { from?: string; plan: string }) => onChange({ ...m, ...part, ...(m.done && part.plan ? { done: part.plan } : {}) });
+  const setStart = (from: string) => put({ from, plan: !many || (m.plan && from && m.plan < from) ? from : m.plan });
   return (
     <>
-      <Field label="Kiểu"><select value={isRange ? 'range' : 'day'} onChange={e => {
-        const { from: _, ...day } = m;
-        onChange(e.target.value === 'range' ? { ...m, from: m.plan } : day);
-      }}><option value="day">Một ngày</option><option value="range">Khoảng ngày</option></select></Field>
-      {isRange ? <Field label="Từ ngày"><DateInput value={m.from ?? ''} onChange={from => onChange({ ...m, from })} /></Field> : <AfterSigned signed={signed} value={m.plan} onChange={plan => onChange({ ...m, plan })} />}
-      <Field label={isRange ? 'Đến ngày' : 'Dự kiến'}><DateInput value={m.plan} onChange={plan => onChange({ ...m, plan })} /></Field>
-      <Field label="Ngày xong"><DateInput value={m.done} onChange={done => onChange({ ...m, done })} /></Field>
+      <Field label="Từ ngày"><DateInput value={start} onChange={setStart} /></Field>
+      <AfterSigned signed={signed} value={start} onChange={setStart} />
+      <Field label="Đến ngày"><DateInput value={m.plan} onChange={plan => { setMany(true); put({ plan }); }} /></Field>
       {L.badRange(m) && <p className="warn wide">Ngày cuối phải từ ngày đầu trở đi.</p>}
     </>
   );

@@ -45,5 +45,9 @@ test('nhân viên sửa được dự án mình phụ trách, trừ tên và ng�
   assert.isTrue(as(diff(db, edit({ deadline: '2027-09-09' }))[0]));
   assert.isFalse(as({ ...done, before: { ...done.before!, tech: 'kt9' } }), 'khai sai bản cũ không qua mặt được');
   assert.isFalse(as(diff(db, { ...db, assignments: [] })[0]));
+  const work = (person: string) => ({ table: 'duties' as const, id: 'd', before: null, after: { id: 'd', person } });
+  assert.isTrue(mayChange({ role: 'nhanvien', person: 'kt1' }, work('kt1'), null), 'tự chấm công');
+  assert.isFalse(mayChange({ role: 'nhanvien', person: 'kt1' }, work('kt2'), null), 'chấm cho người khác');
+  assert.isFalse(mayChange({ role: 'nhanvien', person: 'kt1' }, work('kt1'), { id: 'd', person: 'kt2' }), 'khai sai bản cũ');
   assert.isTrue(mayChange({ role: 'dieuphoi', person: '' }, handed, p as unknown as Item));
 });

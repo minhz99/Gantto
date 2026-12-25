@@ -33,6 +33,8 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   const [p, setP] = useState(() => ({ ...initial, milestones: initial.id ? initial.milestones.map(m => openStep(m, s)) : initial.milestones }));
   const [first] = useState(p);
   const [groups, setGroups] = useState(false);
+  const [typedName, setTypedName] = useState('');
+  const work = db.assignments.filter(a => a.project === initial.id).length;
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setP(old => ({ ...old, [k]: v }));
   const setStep = (old: Milestone, v: Milestone) => set('milestones', p.milestones.map(m => (m === old ? v : m)));
   const setProduct = (id: string, v: Partial<Product>) => set('products', p.products.map(x => (x.id === id ? { ...x, ...v } : x)));
@@ -40,7 +42,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   const text = (k: 'company' | 'industry' | 'address' | 'contact' | 'phone') =>
     <input value={p[k].replace(/\n+/g, ', ')} required={k === 'company'} disabled={k === 'company' && !access.edit} data-first={k === 'company' && !initial.id ? true : undefined} type={k === 'phone' ? 'tel' : 'text'} onChange={e => set(k, e.target.value)} />;
   const date = (k: 'signed' | 'deadline' | 'waitingSince') =>
-    <DateInput value={p[k]} onChange={d => set(k, d)} />;
+    <DateInput value={p[k]} disabled={k !== 'waitingSince' && !access.edit} onChange={d => set(k, d)} />;
   const who = (k: 'tech' | 'sales', dept: 'KT' | 'KD') => (
     <select disabled={!access.edit} value={p[k]} onChange={e => set(k, e.target.value)}>
       <option value="">Chưa phân công</option>
@@ -63,6 +65,10 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
     }));
     onClose();
   };
+  const remove = () => {
+    update(d => ({ ...d, projects: d.projects.filter(x => x.id !== initial.id), assignments: d.assignments.filter(a => a.project !== initial.id) }));
+    onClose();
+  };
   /** Các mốc chung của dự án, hoặc mốc riêng của một sản phẩm. */
   const steps = (product = '') => {
     const list = p.milestones.filter(m => (m.product ?? '') === product);
@@ -70,7 +76,6 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
     return (
       <>
         <ul className="steps">
-          {list.length > 0 && <li className="head" aria-hidden="true"><span>Tên mốc</span><span>Kiểu</span><span>Từ ngày / sau ngày ký</span><span>Dự kiến</span><span>Ngày xong</span></li>}
           {list.map(m => (
             <li key={m.key}>
               <Field label="Tên mốc"><input required value={m.name} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
@@ -96,8 +101,9 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
             <div className="wide"><PeoplePicker label="Người hỗ trợ" disabled={!can} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></div>
             {isOver(s, load) && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {s.max}.</p>}
             <h3 className="wide">Các mốc</h3>
+            <p className="wide hint">Chọn Từ ngày, hoặc gõ số ngày, tuần, tháng ở ô Sau ngày ký để tự tính (cần có Ngày ký). Đến ngày tự theo Từ ngày, tức mốc 1 ngày; sửa Đến ngày khác đi thì mốc thành nhiều ngày. Mốc làm xong thì bấm vào mốc trên timeline, chọn Xong hôm nay.</p>
             <Field label="Ngày ký">{date('signed')}</Field>
-            {many ? <span className="gap" /> : <div className="due-pair"><Field label="Thời hạn">{date('deadline')}</Field><AfterSigned signed={p.signed} value={p.deadline} onChange={v => set('deadline', v)} /></div>}
+            {many ? <span className="gap" /> : <div className="due-pair"><Field label="Thời hạn">{date('deadline')}</Field><AfterSigned signed={p.signed} off={!access.edit} value={p.deadline} onChange={v => set('deadline', v)} /></div>}
             {lateSign && <p className="warn wide">Thời hạn đang sớm hơn ngày ký.</p>}
             <div className="wide product-list">{steps()}</div>
             <h3 className="wide">Sản phẩm bàn giao</h3>
@@ -106,8 +112,8 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
                 <section key={x.id} className="product" aria-label={x.name || 'Sản phẩm mới'}>
                   <div className="product-head">
                     <Field label="Tên sản phẩm"><input required value={x.name} onChange={e => setProduct(x.id, { name: e.target.value })} /></Field>
-                    <Field label="Thời hạn"><DateInput value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} /></Field>
-                    <AfterSigned signed={p.signed} value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} />
+                    <Field label="Thời hạn"><DateInput value={x.deadline} disabled={!access.edit} onChange={deadline => setProduct(x.id, { deadline })} /></Field>
+                    <AfterSigned signed={p.signed} off={!access.edit} value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} />
                     <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>
                   </div>
                   <details open={p.products.length <= 3 || !x.name}><summary>Các mốc</summary>{steps(x.id)}</details>
@@ -122,21 +128,19 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
             {p.waiting ? <Field label="Chờ từ ngày">{date('waitingSince')}</Field> : <span className="gap" />}
             <h3 className="wide">Số liệu cần xin{p.data.length > 0 && ` (có ${p.data.filter(x => x.state === 'co').length}/${p.data.filter(x => x.state !== 'khong').length})`}</h3>
             <div className="wide product-list"><DataList value={p.data} can={can} onChange={v => set('data', v)} /></div>
-            {CLOUD && <>
+            {CLOUD && access.edit && <>
               <h3 className="wide">Ai được xem</h3>
-              <Field label="Quyền xem" wide><select disabled={!access.edit} value={p.shared ? 'all' : 'some'} onChange={e => set('shared', e.target.value === 'all')}>
-                <option value="some">Tùy chỉnh: chỉ người liên quan và người được chọn</option>
-                <option value="all">Công khai: mọi nhân viên</option>
-              </select></Field>
+              <p className="wide hint">Người phụ trách và người hỗ trợ luôn xem được dự án.</p>
+              <label className="check wide"><input type="checkbox" checked={!!p.shared} onChange={e => set('shared', e.target.checked)} />Mọi nhân viên đều xem được</label>
               {!p.shared && <>
-                <PeoplePicker label="Người được chọn xem" disabled={!access.edit} people={free(p.viewers).filter(x => !p.helpers.includes(x.id))} value={p.viewers} onChange={v => set('viewers', v)} />
-                {access.edit && <div className="field"><span id="nhom">Nhóm</span><div className="group-row">
+                <PeoplePicker label="Thêm người xem" people={free(p.viewers).filter(x => !p.helpers.includes(x.id))} value={p.viewers} onChange={v => set('viewers', v)} />
+                <div className="field"><span id="nhom">Thêm cả nhóm</span><div className="group-row">
                   <select aria-labelledby="nhom" value="" onChange={e => {
                     const g = db.groups.find(x => x.id === e.target.value);
                     if (g) set('viewers', [...new Set([...p.viewers, ...g.members])]);
-                  }}><option value="">Thêm cả nhóm</option>{db.groups.map(g => <option key={g.id} value={g.id}>{g.name} ({g.members.length})</option>)}</select>
+                  }}><option value="">Chọn nhóm</option>{db.groups.map(g => <option key={g.id} value={g.id}>{g.name} ({g.members.length})</option>)}</select>
                   <button type="button" onClick={() => setGroups(true)}>Sửa nhóm</button>
-                </div></div>}
+                </div></div>
               </>}
             </>}
             <h3 className="wide">Khách hàng</h3>
@@ -151,6 +155,11 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
             }} />)}
             <Field label="Ghi chú" wide><textarea rows={3} value={p.note} onChange={e => set('note', e.target.value)} /></Field>
             {days.length > 0 && <p className="wide hint">Số ngày trong lịch: {days.map(x => `${x.name} ${x.n}`).join(', ')}</p>}
+            {access.edit && initial.id && <details className="wide danger-zone"><summary>Xoá dự án</summary><div className="danger-body">
+              <p className="hint">Xoá hẳn dự án này{work > 0 && ` cùng ${work} lượt lịch`}. Gõ đúng tên dự án “{initial.company}” để xác nhận.</p>
+              <Field label="Tên dự án"><input value={typedName} autoComplete="off" spellCheck={false} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} onChange={e => setTypedName(e.target.value)} /></Field>
+              <div><button type="button" className="solid danger" disabled={typedName.trim() !== initial.company.trim()} onClick={remove}>Xoá dự án</button></div>
+            </div></details>}
           </div></fieldset>
           {can && <footer>
             <button className="primary">Lưu</button>

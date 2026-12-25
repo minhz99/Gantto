@@ -18,6 +18,7 @@ export const leads = (u: Pick<User, 'person'>, p: { id: string; tech?: unknown; 
 export function mayChange(u: Pick<User, 'role' | 'person'>, c: Change, current: Item | null): boolean {
   if (c.table === 'settings') return u.role === 'admin';
   if (canEdit(u)) return true;
+  if (u.role === 'nhanvien' && c.table === 'duties') return !!u.person && [c.before, c.after, current].every(x => !x || x.person === u.person);
   if (u.role !== 'nhanvien' || c.table !== 'projects' || !current || !c.before || !c.after || !leads(u, current)) return false;
   const { before, after } = c;
   return ['id', 'company', 'tech', 'sales', 'shared', 'viewers'].every(k => same(before[k], after[k]));
