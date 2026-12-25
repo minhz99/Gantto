@@ -1,4 +1,4 @@
-# Chạy trên máy Windows của GitHub: cài bản 0.16.0 (còn tên cũ) và 0.17.0 (nhà phát hành cũ), cập nhật lên bộ cài vừa dựng, rồi gỡ. Máy đang dùng không được mất gì.
+# Chạy trên máy Windows của GitHub: cài bản 0.16.0 (tên đầu tiên), 0.17.0 (tên Projanto, nhà phát hành cũ) và 0.19.0 (tên Projanto), cập nhật lên bộ cài vừa dựng, rồi gỡ. Máy đang dùng không được mất gì.
 # scripts/try-installer.ps1 <bộ cài vừa dựng>
 param([Parameter(Mandatory)][string]$New)
 $ErrorActionPreference = 'Stop'
@@ -6,6 +6,8 @@ $old = Join-Path $env:RUNNER_TEMP 'cu.exe'
 Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/16871835153260ff786ccaa061526595f1e80b91/quan-ly-du-an_0.16.0_x64-setup.exe' -OutFile $old
 $old17 = Join-Path $env:RUNNER_TEMP 'cu17.exe'
 Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/39e38a73a5c1f0318e31391c36a51166c90ae589/projanto_0.17.0_x64-setup.exe' -OutFile $old17
+$old19 = Join-Path $env:RUNNER_TEMP 'cu19.exe'
+Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/c37b4e1ef44c51551c404e20c27e808677bc0275/projanto_0.19.0_x64-setup.exe' -OutFile $old19
 $maker = 'HKCU:\Software\quanlyduan'
 $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -13,7 +15,8 @@ $menu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
 $desk = [Environment]::GetFolderPath('Desktop')
 $data = Join-Path $env:LOCALAPPDATA 'vn.quanlyduan.app'
 $home1 = Join-Path $env:LOCALAPPDATA 'Quan ly du an'
-$home2 = Join-Path $env:LOCALAPPDATA 'Projanto'
+$home2 = Join-Path $env:LOCALAPPDATA 'Gantto'
+$homeP = Join-Path $env:LOCALAPPDATA 'Projanto'
 function Ok($what, $yes) { if ($yes) { "OK   $what" } else { throw "HỎNG $what" } }
 function Install($file, $flags) { $p = Start-Process $file $flags -Wait -PassThru; Ok "$(Split-Path $file -Leaf) $flags trả về 0" ($p.ExitCode -eq 0) }
 function Target($lnk) { (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath }
@@ -39,39 +42,46 @@ $was = (Get-Item $exe).LastWriteTimeUtc, (Get-FileHash $exe).Hash
 Install $New '/P /UPDATE'
 Ok 'ứng dụng vẫn ở chỗ cũ và đã thay mới' ((Get-FileHash $exe).Hash -ne $was[1])
 Ok 'không cài ra chỗ thứ hai' (-not (Test-Path $home2))
-Ok 'chỉ còn một mục gỡ cài đặt, tên Projanto' ((Test-Path "$uninstall\Projanto") -and -not (Test-Path "$uninstall\Quan ly du an"))
-Ok 'mục gỡ cài đặt trỏ đúng thư mục' ((Get-ItemProperty "$uninstall\Projanto").InstallLocation -eq "`"$home1`"")
-Ok 'nhà phát hành là minhz99, không còn khoá cũ' ((Get-ItemProperty "$uninstall\Projanto").Publisher -eq 'minhz99' -and -not (Test-Path $maker))
+Ok 'chỉ còn một mục gỡ cài đặt, tên Gantto' ((Test-Path "$uninstall\Gantto") -and -not (Test-Path "$uninstall\Quan ly du an"))
+Ok 'mục gỡ cài đặt trỏ đúng thư mục' ((Get-ItemProperty "$uninstall\Gantto").InstallLocation -eq "`"$home1`"")
+Ok 'nhà phát hành là minhz99, không còn khoá cũ' ((Get-ItemProperty "$uninstall\Gantto").Publisher -eq 'minhz99' -and -not (Test-Path $maker))
 Ok 'file .exe ghi công ty minhz99' ((Get-Item $exe).VersionInfo.CompanyName -eq 'minhz99')
 foreach ($d in $menu, $desk) {
-  Ok "lối tắt đổi tên ở $d" ((Test-Path "$d\Projanto.lnk") -and -not (Test-Path "$d\Quan ly du an.lnk"))
-  Ok 'lối tắt mở đúng ứng dụng' ((Target "$d\Projanto.lnk") -eq $exe)
+  Ok "lối tắt đổi tên ở $d" ((Test-Path "$d\Gantto.lnk") -and -not (Test-Path "$d\Quan ly du an.lnk"))
+  Ok 'lối tắt mở đúng ứng dụng' ((Target "$d\Gantto.lnk") -eq $exe)
 }
 Ok 'vẫn mở cùng máy' ((Get-ItemProperty $run).'Quan ly du an' -eq $start)
 Ok 'dữ liệu trên máy còn nguyên' ((Get-Content (Join-Path $data 'dau.txt')) -eq 'giữ')
-Ok 'tên cửa sổ là Projanto' ((Open $exe)[-1] -eq 'Projanto')
+Ok 'tên cửa sổ là Gantto' ((Open $exe)[-1] -eq 'Gantto')
 
 '--- Cập nhật lần nữa'
 Install $New '/P /UPDATE'
-Ok 'vẫn một chỗ' ((Test-Path $exe) -and -not (Test-Path $home2) -and (Test-Path "$desk\Projanto.lnk"))
+Ok 'vẫn một chỗ' ((Test-Path $exe) -and -not (Test-Path $home2) -and (Test-Path "$desk\Gantto.lnk"))
 
 '--- Gỡ'
 Start-Process (Join-Path $home1 'uninstall.exe') '/S' -Wait; Start-Sleep 6
-Ok 'gỡ sạch' (-not (Test-Path $exe) -and -not (Test-Path "$uninstall\Projanto") -and -not (Test-Path "$desk\Projanto.lnk") -and -not (Test-Path "$menu\Projanto.lnk"))
+Ok 'gỡ sạch' (-not (Test-Path $exe) -and -not (Test-Path "$uninstall\Gantto") -and -not (Test-Path "$desk\Gantto.lnk") -and -not (Test-Path "$menu\Gantto.lnk"))
 Ok 'không còn mở cùng máy' (-not (Get-ItemProperty $run).'Quan ly du an')
 
-'--- Từ 0.17.0 cài mới'
-Install $old17 '/S'
-$exe17 = Join-Path $home2 'quan-ly-du-an.exe'
-$was17 = (Get-FileHash $exe17).Hash
-Ok '0.17.0 ghi khoá nhà phát hành cũ' (Test-Path "$maker\Projanto")
-Install $New '/P /UPDATE'
-Ok 'thay đúng chỗ, không cài ra chỗ thứ hai' ((Get-FileHash $exe17).Hash -ne $was17 -and -not (Test-Path $home1))
-Ok 'một mục gỡ cài đặt, nhà phát hành minhz99' ((Get-ItemProperty "$uninstall\Projanto").Publisher -eq 'minhz99' -and -not (Test-Path $maker))
-Ok 'lối tắt mở đúng ứng dụng' ((Target "$desk\Projanto.lnk") -eq $exe17)
-Ok 'dữ liệu trên máy còn nguyên' ((Get-Content (Join-Path $data 'dau.txt')) -eq 'giữ')
-Start-Process (Join-Path $home2 'uninstall.exe') '/S' -Wait; Start-Sleep 6
-Ok 'gỡ sạch' (-not (Test-Path $exe17) -and -not (Test-Path "$uninstall\Projanto"))
+foreach ($v in @('0.17.0', $old17, "$maker\Projanto"), @('0.19.0', $old19, 'HKCU:\Software\minhz99\Projanto')) {
+  "--- Từ $($v[0]) tên Projanto"
+  Install $v[1] '/S'
+  $exeP = Join-Path $homeP 'quan-ly-du-an.exe'
+  $wasP = (Get-FileHash $exeP).Hash
+  Ok "$($v[0]) có khoá nhà phát hành" (Test-Path $v[2])
+  Set-ItemProperty $run 'Quan ly du an' "`"$exeP`" --an"
+  Install $New '/P /UPDATE'
+  Ok 'thay đúng chỗ, không cài ra chỗ thứ hai' ((Get-FileHash $exeP).Hash -ne $wasP -and -not (Test-Path $home1) -and -not (Test-Path $home2))
+  Ok 'một mục gỡ cài đặt tên Gantto, nhà phát hành minhz99' ((Get-ItemProperty "$uninstall\Gantto").Publisher -eq 'minhz99' -and -not (Test-Path "$uninstall\Projanto") -and -not (Test-Path $v[2]))
+  foreach ($d in $menu, $desk) { Ok "lối tắt đổi tên ở $d" ((Target "$d\Gantto.lnk") -eq $exeP -and -not (Test-Path "$d\Projanto.lnk")) }
+  Ok 'vẫn mở cùng máy' ((Get-ItemProperty $run).'Quan ly du an' -eq "`"$exeP`" --an")
+  Ok 'tên cửa sổ là Gantto' ((Open $exeP)[-1] -eq 'Gantto')
+  Ok 'dữ liệu trên máy còn nguyên' ((Get-Content (Join-Path $data 'dau.txt')) -eq 'giữ')
+  Install $New '/P /UPDATE'
+  Ok 'cập nhật lần nữa vẫn một chỗ' ((Test-Path $exeP) -and -not (Test-Path $home2))
+  Start-Process (Join-Path $homeP 'uninstall.exe') '/S' -Wait; Start-Sleep 6
+  Ok 'gỡ sạch' (-not (Test-Path $exeP) -and -not (Test-Path "$uninstall\Gantto") -and -not (Test-Path "$desk\Gantto.lnk"))
+}
 
 '--- Cài đè bằng tay lên bản cũ'
 Install $old '/S'
@@ -81,4 +91,4 @@ Start-Process (Join-Path $home1 'uninstall.exe') '/S' -Wait; Start-Sleep 6
 
 '--- Máy mới'
 Install $New '/S'
-Ok 'máy mới cài vào thư mục Projanto' ((Test-Path (Join-Path $home2 'quan-ly-du-an.exe')) -and (Test-Path "$desk\Projanto.lnk"))
+Ok 'máy mới cài vào thư mục Gantto' ((Test-Path (Join-Path $home2 'quan-ly-du-an.exe')) -and (Test-Path "$desk\Gantto.lnk"))

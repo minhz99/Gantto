@@ -37,7 +37,7 @@ export function startDocs(user: User): () => void {
     if (__DEMO__) { const { demoDocs } = await import('./demodocs'); if (live) use(demoDocs(user)); return; }
     if (!DESKTOP) return;
     const [api, disk, path] = await Promise.all([backend, tauriDisk(), import('@tauri-apps/api/path')]);
-    const places = { outbox: `${await path.appLocalDataDir()}${disk.sep}cho-gui`, downloads: `${await path.downloadDir()}${disk.sep}Projanto` };
+    const places = { outbox: `${await path.appLocalDataDir()}${disk.sep}cho-gui`, downloads: `${await path.downloadDir()}${disk.sep}Gantto` };
     if (!live) return;
     const key = `quan-ly-du-an/ho-so/${user.id}`;
     const t = transfers({ api, disk, places, hub: () => (user.role === 'admin' ? hubHere() : null), memory: { get: () => stored(key), set: v => store(key, v === '[]' ? null : v) } });

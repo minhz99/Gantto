@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Update } from '@tauri-apps/plugin-updater';
 import { browse, RELEASES } from '../external';
-import { personal } from '../personal';
-import { explain, offered, retry, type Release } from '../update';
+import { personal, store, stored } from '../personal';
+import { automatic, explain, offered, retry, type Release } from '../update';
 import { dmy, Modal } from '../ui';
 
 const CHECK_MS = 3_600_000;
+/** Bản đã tự cài một lần trên máy này. */
+const TRIED = 'quan-ly-du-an/tu-cap-nhat';
+/** Người dùng đang gõ hoặc đang mở biểu mẫu thì không chen ngang. */
+const working = () => !!document.querySelector('dialog[open]') || (document.activeElement?.matches('input, textarea, select') ?? false);
 
 /** Đã vào phần mềm thì nút chỉ hiện khi có bản mới; `ask` tăng là người dùng bấm kiểm tra trong Cài đặt. `signedIn` sai ở các màn hình trước khi vào phần mềm: chưa hỏi được database nên ai cũng được mời cập nhật. */
 export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { admin: boolean; unsaved: boolean; signedIn?: boolean; ask?: number }) {
@@ -18,8 +22,32 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
   const found = useRef<Update | null>(null);
   /** Bản đã hoặc đang tải sẵn. `done` cho biết tải được không. */
   const ahead = useRef<{ version: string; done: Promise<boolean> } | null>(null);
+  /** Chỉ tự cài ở lần kiểm tra đầu, ngay sau khi vào phần mềm. */
+  const opening = useRef(true);
+  const pending = useRef(unsaved);
+  useEffect(() => { pending.current = unsaved; }, [unsaved]);
+  /** Người dùng đóng hộp thoại lúc đang tự cập nhật nghĩa là để sau. */
+  const closed = useRef(false);
   const busy = useRef(false); // đang tải thì không hỏi lại, kẻo bỏ mất bản đang tải
 
+  const byItself = async (version: string, done: Promise<boolean>) => {
+    closed.current = false;
+    busy.current = true;
+    setPart(0);
+    setOpen(true);
+    try {
+      // Tải hỏng, hoặc người dùng đã đóng hộp thoại, thì vào làm việc bình thường, nút Cập nhật vẫn còn đó.
+      if (await done && !closed.current && !pending.current) {
+        store(TRIED, version);
+        setPart(1);
+        await found.current?.install();
+        return;
+      }
+      setOpen(false);
+    } catch (e) { setError(`Không cài được bản mới. ${explain(e)}`); }
+    setPart(null);
+    busy.current = false;
+  };
   const look = useCallback(async (quiet: boolean) => {
     if (busy.current) return;
     setChecking(true);
@@ -27,7 +55,7 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
       const { check } = await import('@tauri-apps/plugin-updater');
       const u = await retry(() => check({ timeout: 20_000 }), quiet ? [] : undefined);
       // Không hỏi được database thì vẫn cho quản trị cập nhật.
-      const schema = signedIn && !admin ? await (await import('../cloud')).schemaVersion() : '';
+      const schema = signedIn && u ? await (await import('../cloud')).schemaVersion().catch(e => { if (admin) return ''; throw e; }) : '';
       if (!busy.current) {
         if (!u || ahead.current?.version !== u.version) { found.current = u; ahead.current = null; }
         const r = u && { version: u.version, date: String(u.rawJson.pub_date ?? ''), schema: String(u.rawJson.schema ?? '') };
@@ -44,6 +72,8 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
         }
         setWaiting(r && !offer ? r.version : '');
         setError('');
+        if (offer && opening.current && signedIn && ahead.current && !pending.current && !working() && automatic(offer, admin, schema, __SCHEMA__, stored(TRIED))) void byItself(offer.version, ahead.current.done);
+        opening.current = false;
       }
     } catch (e) { if (!quiet) setError(`Không kiểm tra được bản mới. ${explain(e)}`); }
     setChecking(false);
@@ -84,7 +114,7 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
   return (
     <>
       {(next || !signedIn) && <button type="button" className="bell" onClick={() => { setOpen(true); void look(false); }}>Cập nhật{next && <b>{next.version}</b>}</button>}
-      {open && <Modal title="Cập nhật" onClose={() => setOpen(false)}>
+      {open && <Modal title="Cập nhật" onClose={() => { closed.current = true; setOpen(false); }}>
         <div className="body update">
           <p>Đang dùng bản {__VERSION__}</p>
           {next ? <>

@@ -6,7 +6,7 @@ import { Copy, Field, Modal } from '../ui';
 import { keyId, newKey, type BackupKey } from '../vault';
 import { useSubmit } from './Gate';
 
-const note = (key: string, id: string) => `KHÓA KHÔI PHỤC, phần mềm Projanto
+const note = (key: string, id: string) => `KHÓA KHÔI PHỤC, phần mềm Gantto
 Mã khóa: ${id}
 
 ${key}

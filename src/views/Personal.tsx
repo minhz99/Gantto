@@ -117,7 +117,7 @@ function Version({ onUpdate }: { onUpdate: () => void }) {
   return (
     <>
       <p>Đang dùng bản {__VERSION__}</p>
-      <Check label="Tự tải sẵn bản mới" on={p.download} onChange={download => setPersonal({ download })} />
+      <Check label="Tự cập nhật khi mở phần mềm" on={p.download} onChange={download => setPersonal({ download })} />
       {DESKTOP && <div className="row"><button type="button" onClick={onUpdate}>Kiểm tra bản mới</button></div>}
     </>
   );

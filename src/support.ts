@@ -12,6 +12,6 @@ export function watchErrors() {
   addEventListener('unhandledrejection', e => remember(text(e.reason)));
 }
 export const report = (role: string, online: boolean) => [
-  `Projanto ${__VERSION__}, cơ sở dữ liệu ${__SCHEMA__}`, `Loại tài khoản: ${role || 'không có'}`, online ? 'Đang có kết nối' : 'Mất kết nối',
+  `Gantto ${__VERSION__}, cơ sở dữ liệu ${__SCHEMA__}`, `Loại tài khoản: ${role || 'không có'}`, online ? 'Đang có kết nối' : 'Mất kết nối',
   navigator.userAgent, `Cửa sổ ${innerWidth}x${innerHeight}`, '', ...(seen.length ? seen : ['Chưa có lỗi nào']),
 ].join('\n');

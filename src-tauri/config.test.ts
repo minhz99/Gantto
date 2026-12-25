@@ -23,7 +23,7 @@ test('cập nhật phải có chữ ký, giao diện không có quyền nào kh�
     'core:tray:allow-new', 'core:tray:allow-remove-by-id', 'core:menu:allow-new', 'core:app:allow-default-window-icon',
     'dialog:allow-open', 'fs:allow-write-file', 'fs:allow-rename', 'fs:allow-read-dir', 'fs:allow-remove', // không kèm đường dẫn nào, chỉ thư mục người dùng chọn
     'fs:allow-open', 'fs:allow-read', 'fs:allow-write', 'fs:allow-seek', 'fs:allow-fstat', 'fs:allow-stat', 'fs:allow-exists', 'fs:allow-mkdir', 'fs:allow-copy-file',
-    { identifier: 'fs:scope', allow: [{ path: '$DOWNLOAD/Projanto' }, { path: '$DOWNLOAD/Projanto/**' }, { path: '$APPLOCALDATA/cho-gui' }, { path: '$APPLOCALDATA/cho-gui/**' }] },
+    { identifier: 'fs:scope', allow: [{ path: '$DOWNLOAD/Gantto' }, { path: '$DOWNLOAD/Gantto/**' }, { path: '$DOWNLOAD/Projanto' }, { path: '$DOWNLOAD/Projanto/**' }, { path: '$APPLOCALDATA/cho-gui' }, { path: '$APPLOCALDATA/cho-gui/**' }] },
     'core:path:allow-resolve-directory', 'core:resources:allow-close', 'opener:allow-reveal-item-in-dir',
     'core:event:allow-listen', 'core:event:allow-unlisten',
     { identifier: 'http:default', allow: [{ url: 'https://api.supabase.com/v1/*' }] },
@@ -35,5 +35,6 @@ test('đổi tên phần mềm không đụng tới chỗ lưu trên máy đang 
   const conf = read('./tauri.conf.json');
   assert.equal(conf.identifier, 'vn.quanlyduan.app', 'đổi là mất đăng nhập và mã công ty');
   assert.include(fs.readFileSync(new URL('./src/main.rs', import.meta.url), 'utf8'), '.app_name("Quan ly du an")');
-  assert.include(fs.readFileSync(new URL(`./${conf.bundle.windows.nsis.installerHooks}`, import.meta.url), 'utf8'), '!define OLDNAME "Quan ly du an"');
+  assert.include(fs.readFileSync(new URL(`./${conf.bundle.windows.nsis.installerHooks}`, import.meta.url), 'utf8'), '!insertmacro TakeOver "Quan ly du an"');
+  assert.include(fs.readFileSync(new URL(`./${conf.bundle.windows.nsis.installerHooks}`, import.meta.url), 'utf8'), '!insertmacro TakeOver "Projanto"');
 });
