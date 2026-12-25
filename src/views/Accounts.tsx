@@ -3,12 +3,19 @@ import { ROLES, type Role } from '../access';
 import { CLOUD, type Account } from '../backend';
 import { backend, useStore } from '../store';
 import { codeOf } from '../connection';
+import { DOWNLOAD } from '../external';
 import { Copy, Field, Modal } from '../ui';
 import { useSubmit } from './Gate';
 
 const NAME = CLOUD ? 'Email' : 'Tên đăng nhập';
 const CHOICES = Object.keys(ROLES) as Role[];
 const NEW: Account = { id: '', username: '', name: '', role: 'nhanvien', person: '', active: true, mustChange: true };
+
+const invite = (u: Account, password: string, code: string) => `Chào ${u.name}, đây là tài khoản phần mềm Quản lý dự án của bạn.
+1. Tải và cài phần mềm: ${DOWNLOAD}
+2. Mở phần mềm, bấm "Vào công ty đã có", dán mã công ty: ${code}
+3. Đăng nhập bằng email ${u.username.trim().toLowerCase()}, mật khẩu tạm ${password}
+4. Đặt mật khẩu mới khi được hỏi. Mật khẩu tạm chỉ dùng được trong 7 ngày.`;
 
 export function Accounts() {
   const { db, user } = useStore();
@@ -37,7 +44,7 @@ export function Accounts() {
                 <td className="name"><button type="button" className="link" onClick={() => setEdit(u)}>{u.name}</button>{u.id === user?.id && <small>Bạn</small>}</td>
                 <td>{u.username}</td><td>{ROLES[u.role].name}</td>
                 <td>{db.people.find(p => p.id === u.person)?.name ?? ''}</td>
-                <td>{!u.active ? 'Đã khoá' : u.mustChange ? 'Chưa đổi mật khẩu tạm' : 'Đang dùng'}</td>
+                <td>{!u.active ? 'Đã khoá' : u.expired ? 'Mật khẩu tạm đã hết hạn' : u.mustChange ? 'Chưa đổi mật khẩu tạm' : 'Đang dùng'}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -62,7 +69,7 @@ function AccountForm({ initial, onClose }: { initial: Account; onClose: () => vo
         <p>Gửi cho {u.name}: {NAME.toLowerCase()} <b>{u.username.trim().toLowerCase()}</b>, mật khẩu tạm</p>
         <p className="issued">{issued}</p>
         {CLOUD && <><p>Mã công ty</p><p className="issued code">{codeOf(CLOUD)}</p></>}
-        <div><Copy text={[CLOUD && `Mã công ty: ${codeOf(CLOUD)}`, `${NAME}: ${u.username.trim().toLowerCase()}`, `Mật khẩu tạm: ${issued}`].filter(Boolean).join('\n')} /></div>
+        <div><Copy label="Chép lời mời" text={CLOUD ? invite(u, issued, codeOf(CLOUD)) : `${NAME}: ${u.username.trim().toLowerCase()}\nMật khẩu tạm: ${issued}`} /></div>
       </div>
     </Modal>
   );

@@ -12,13 +12,15 @@ declare global {
   const __CLOUD__: { target: 'app' | 'web'; url: string; key: string; fixed: boolean } | null;
   /** Bản nâng cấp database mới nhất mà ứng dụng này cần. */
   const __SCHEMA__: string;
+  /** Bản xem thử trên web, dữ liệu giả, không nối tới đâu. */
+  const __PREVIEW__: boolean;
 }
 const link = __CLOUD__ && (__CLOUD__.fixed ? __CLOUD__ : savedLink(__CLOUD__));
 export const CLOUD = __CLOUD__ && { target: __CLOUD__.target, url: link?.url ?? '', key: link?.key ?? '' };
 /** Ứng dụng .exe, không phải trang web. */
 export const DESKTOP = CLOUD?.target === 'app' && '__TAURI_INTERNALS__' in window;
 
-export interface Account extends User { active: boolean }
+export interface Account extends User { active: boolean; /** Mật khẩu tạm đã quá hạn. */ expired?: boolean }
 
 export interface Snapshot { id: number; at: string; kind: 'auto' | 'manual' | 'before'; projects: number; people: number }
 

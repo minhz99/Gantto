@@ -10,6 +10,7 @@ dist/
 dist-server/
 dist-app/
 dist-web/
+dist-xemthu/
 # Dữ liệu và bản sao lưu của máy chủ
 data/
 .start/

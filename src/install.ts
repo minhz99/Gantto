@@ -29,13 +29,19 @@ export function apiCall(token: string, send: typeof fetch): Call {
     try { data = text ? JSON.parse(text) : null; } catch { /* không phải JSON */ }
     if (r.ok) return data;
     const why = typeof data?.message === 'string' ? data.message.slice(0, 300) : '';
-    throw new InstallError(r.status, r.status === 401 ? 'Mã truy cập không đúng hoặc đã hết hạn.' : r.status === 403 ? 'Mã truy cập không đủ quyền với dự án này.'
+    throw new InstallError(r.status, r.status === 401 ? 'Mã truy cập không đúng hoặc đã hết hạn. Quay lại trang Supabase, tạo mã mới rồi dán lại.' : r.status === 403 ? 'Mã truy cập này bị giới hạn quyền. Tạo mã mới và nhớ bấm Create legacy token, rồi dán lại.'
+      : /limit/i.test(why) && /free/i.test(why) ? 'Tài khoản Supabase này đã dùng hết số dự án miễn phí. Vào trang Supabase tạm dừng một dự án không dùng nữa, hoặc đăng ký bằng email khác.'
       : r.status === 429 ? 'Supabase đang giới hạn số lần gọi. Đợi một phút rồi thử lại.' : `Supabase báo lỗi${why ? `: ${why}` : '.'}`);
   };
 }
 
 export const projects = async (call: Call): Promise<Remote[]> => ((await call('GET', '/v1/projects')) as any[]).map(p => ({ ref: p.ref ?? p.id, name: p.name, status: p.status }));
 export const organizations = async (call: Call): Promise<{ slug: string; name: string }[]> => ((await call('GET', '/v1/organizations')) as any[]).map(o => ({ slug: o.slug ?? o.id, name: o.name }));
+
+async function newOrganization(call: Call, name: string): Promise<string> {
+  const o = await call('POST', '/v1/organizations', { name });
+  return o.slug ?? o.id;
+}
 
 const query = (call: Call, ref: string, sql: string): Promise<any[]> => call('POST', `/v1/projects/${ref}/database/query`, { query: sql });
 const quote = (s: string) => `'${s.replaceAll("'", "''")}'`;
@@ -89,7 +95,7 @@ export async function publicLink(call: Call, ref: string): Promise<Link> {
 const lock = (call: Call, ref: string) => call('PATCH', `/v1/projects/${ref}/config/auth`, { disable_signup: true, mailer_autoconfirm: false, password_min_length: 10 });
 
 export interface Plan {
-  /** Dự án có sẵn, hoặc tên và tổ chức để tạo mới. */
+  /** Dự án có sẵn, hoặc tên và tổ chức để tạo mới. Tài khoản Supabase vừa đăng ký chưa có tổ chức nào thì để rỗng. */
   target: { ref: string } | { name: string; organization: string };
   admin: Admin;
 }
@@ -108,7 +114,8 @@ export async function setUp(plan: Plan, { call, sources, send, on, wait = ms => 
     on('project');
     // Ứng dụng không cần mật khẩu database, ai cần thì đặt lại trên trang Supabase.
     const secret = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('');
-    const made = await call('POST', '/v1/projects', { name: plan.target.name, organization_slug: plan.target.organization, db_pass: secret, region_selection: { type: 'smartGroup', code: 'apac' } });
+    const organization = plan.target.organization || (await organizations(call))[0]?.slug || await newOrganization(call, plan.target.name);
+    const made = await call('POST', '/v1/projects', { name: plan.target.name, organization_slug: organization, db_pass: secret, region_selection: { type: 'smartGroup', code: 'apac' } });
     ref = made.ref ?? made.id;
     created(ref);
   }

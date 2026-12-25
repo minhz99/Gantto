@@ -1,0 +1,145 @@
+// Cài đặt cho công ty mới, viết cho người chưa từng biết Supabase: mỗi màn hình một việc.
+import { useEffect, useState, type ReactNode } from 'react';
+import '../setup.css';
+import { codeOf, saveLink, type Link } from '../connection';
+import { browse, caller, SIGN_UP, TOKENS } from '../external';
+import * as I from '../install';
+import { fakeCall, quickWait, SAMPLE_TOKEN } from '../preview';
+import { Copy, Field } from '../ui';
+import { useSubmit } from './Gate';
+import { CopyShot, DeleteShot, GenerateShot, LegacyShot, NewTokenShot, SignUpShot } from './Shots';
+
+const PAGES = ['Tài khoản Supabase', 'Mã truy cập', 'Công ty của bạn', 'Cài đặt'];
+
+function Page({ at, title, children }: { at: number; title: string; children: ReactNode }) {
+  return (
+    <main className="gate setup"><section className="panel">
+      <ol className="setup-steps" aria-label="Các bước">{PAGES.map((p, i) => (
+        <li key={p} className={i < at ? 'done' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}><i>{i < at ? '✓' : i + 1}</i><span>{p}</span></li>
+      ))}</ol>
+      <h1>{title}</h1>
+      {children}
+    </section></main>
+  );
+}
+const Open = ({ url, children }: { url: string; children: ReactNode }) => <button type="button" className="open" onClick={() => void browse(url)}>{children} ↗</button>;
+
+/** Các bước lấy mã truy cập, dùng chung cho lúc cài mới và lúc nâng cấp. */
+export function TokenGuide() {
+  return (
+    <ol className="how">
+      <li><div>Mở trang mã truy cập, đăng nhập nếu được hỏi.<Open url={TOKENS}>Mở trang mã truy cập</Open></div></li>
+      <li><div>Bấm <b>Generate new token</b>.</div><NewTokenShot /></li>
+      <li><div>Ô <b>Name</b> gõ <b>cai dat</b>. Ô <b>Expires in</b> chọn <b>24 hours</b>. Rồi bấm dòng chữ <b>Create legacy token</b>.</div><LegacyShot /></li>
+      <li><div>Khung đổi sang dạng ngắn, có cảnh báo màu vàng. Đó là bình thường. Bấm <b>Generate token</b> ở góc dưới.</div><GenerateShot /></li>
+      <li><div>Bấm <b>Copy</b>. Mã chỉ hiện một lần, lỡ đóng thì tạo mã khác.</div><CopyShot /></li>
+    </ol>
+  );
+}
+
+export function TokenField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return <Field label="Dán mã vào đây (Ctrl+V)"><input required type="password" autoComplete="off" placeholder="sbp_..." value={value} onChange={e => onChange(e.target.value)} /></Field>;
+}
+
+export function NewCompany({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
+  const [page, setPage] = useState(0);
+  const [token, setToken] = useState('');
+  const [found, setFound] = useState<{ projects: I.Remote[]; orgs: { slug: string; name: string }[] }>({ projects: [], orgs: [] });
+  const [target, setTarget] = useState(''); // rỗng là tạo mới
+  const [org, setOrg] = useState('');
+  const [company, setCompany] = useState('');
+  const [admin, setAdmin] = useState<I.Admin>({ name: '', email: '', password: '' });
+  const [again, setAgain] = useState('');
+  const [step, setStep] = useState<I.StepName | null>(null);
+  const [link, setLink] = useState<Link | null>(null);
+  useEffect(() => { window.scrollTo(0, 0); }, [page, step === null, link]);
+  const connectTo = async () => (__PREVIEW__ ? fakeCall(token) : caller(token));
+
+  const look = useSubmit(async () => {
+    if (!token.trim().startsWith('sbp_')) throw new Error('Đây chưa phải mã truy cập. Mã đúng bắt đầu bằng sbp_. Quay lại trang Supabase, bấm Copy rồi dán lại.');
+    const call = await connectTo();
+    const [projects, orgs] = await Promise.all([I.projects(call), I.organizations(call)]);
+    setOrg(orgs[0]?.slug ?? '');
+    setFound({ projects, orgs });
+    setPage(2);
+  });
+  const run = useSubmit(async () => {
+    if (admin.password !== again) throw new Error('Hai lần nhập mật khẩu không giống nhau.');
+    try {
+      const done = await I.setUp({ target: target ? { ref: target } : { name: company.trim(), organization: org }, admin },
+        { call: await connectTo(), sources: __PREVIEW__ ? { migrations: [], accounts: '' } : await I.sources(), send: (...a) => fetch(...a), on: setStep, ...(__PREVIEW__ ? { wait: quickWait } : {}) },
+        ref => { setTarget(ref); setFound(f => ({ ...f, projects: [...f.projects, { ref, name: company.trim(), status: '' }] })); });
+      if (!__PREVIEW__) saveLink(done);
+      setToken('');
+      setLink(done);
+    } catch (e) { setStep(null); throw e; }
+  });
+
+  if (link) return (
+    <Page at={4} title="Đã cài xong">
+      <ol className="how">
+        <li><div><b>Đăng nhập</b> bằng email <b>{admin.email.trim().toLowerCase()}</b> và mật khẩu bạn vừa đặt.<button type="button" className="primary" onClick={onDone}>Đăng nhập</button></div></li>
+        <li><div><b>Mời nhân viên.</b> Vào trang <b>Tài khoản</b>, bấm <b>Thêm tài khoản</b> cho từng người, rồi bấm <b>Chép lời mời</b> và gửi qua Zalo hoặc email. Lời mời có sẵn mã công ty:<p className="issued code">{codeOf(link)}</p><Copy text={codeOf(link)} /></div></li>
+        <li><div><b>Xoá mã truy cập</b> cho an toàn. Bấm nút ba chấm ở dòng <b>cai dat</b>, chọn <b>Delete token</b>. Nếu quên, mã cũng tự hết hạn sau 24 giờ.<Open url={TOKENS}>Mở trang mã truy cập</Open></div><DeleteShot /></li>
+      </ol>
+      <p className="aside">Gói miễn phí của Supabase tạm dừng khi gần như không ai dùng trong 7 ngày. Dữ liệu vẫn còn, chỉ cần vào trang Supabase, chọn dự án rồi bấm <b>Resume project</b>.</p>
+    </Page>
+  );
+  if (step) {
+    const names = (Object.keys(I.STEPS) as I.StepName[]).filter(s => s !== 'project' || !target || step === 'project');
+    return (
+      <Page at={3} title="Đang cài đặt">
+        <p>Thường mất vài phút. Đừng tắt phần mềm.</p>
+        <ol className="progress" aria-live="polite">{names.map(s => (
+          <li key={s} className={s === step ? 'now' : names.indexOf(s) < names.indexOf(step) ? 'done' : ''}>{I.STEPS[s]}</li>
+        ))}</ol>
+      </Page>
+    );
+  }
+  if (page === 0) return (
+    <Page at={0} title="Tạo tài khoản Supabase">
+      <p>Supabase là nơi cất dữ liệu của công ty bạn trên internet. Có gói miễn phí. Phần mềm sẽ tự cài mọi thứ ở đó, bạn chỉ cần có tài khoản.</p>
+      <ol className="how">
+        <li><div>Mở trang đăng ký.<Open url={SIGN_UP}>Mở trang đăng ký</Open></div></li>
+        <li><div>Điền email và mật khẩu, bấm <b>Sign up</b>. Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường, số và ký hiệu như <b>@</b> hoặc <b>!</b></div><SignUpShot /></li>
+        <li><div>Mở hộp thư, bấm vào đường dẫn Supabase vừa gửi trong vòng 10 phút. Không thấy thì tìm trong mục Thư rác.</div></li>
+        <li><div>Supabase có thể hỏi <b>Create a new organization</b>. Không cần điền, quay lại đây bấm nút xanh bên dưới.</div></li>
+      </ol>
+      <footer className="setup-foot"><button type="button" onClick={onBack}>Quay lại</button><button type="button" className="primary" onClick={() => setPage(1)}>Tôi đã có tài khoản, tiếp tục</button></footer>
+    </Page>
+  );
+  if (page === 1) return (
+    <Page at={1} title="Lấy mã truy cập">
+      <p>Mã này cho phép phần mềm cài đặt giúp bạn. Phần mềm chỉ dùng lúc cài, không lưu lại. Đừng gửi mã cho ai.</p>
+      <TokenGuide />
+      <form onSubmit={look.submit}>
+        <TokenField value={token} onChange={setToken} />
+        {__PREVIEW__ && <button type="button" onClick={() => setToken(SAMPLE_TOKEN)}>Dùng mã mẫu để xem thử</button>}
+        {look.error}
+        <footer className="setup-foot"><button type="button" onClick={() => setPage(0)}>Quay lại</button><button className="primary" disabled={look.busy}>{look.busy ? 'Đang kiểm tra' : 'Tiếp tục'}</button></footer>
+      </form>
+    </Page>
+  );
+  return (
+    <Page at={2} title="Công ty của bạn">
+      <form onSubmit={run.submit}>
+        {found.projects.length > 0 && <Field label="Nơi cất dữ liệu"><select value={target} onChange={e => setTarget(e.target.value)}>
+          <option value="">Tạo mới (nên chọn)</option>
+          {found.projects.map(p => <option key={p.ref} value={p.ref}>Dùng dự án có sẵn: {p.name}</option>)}
+        </select></Field>}
+        {!target && <>
+          <Field label="Tên công ty"><input required autoFocus value={company} onChange={e => setCompany(e.target.value)} /></Field>
+          {found.orgs.length > 1 && <Field label="Nhóm trên Supabase"><select value={org} onChange={e => setOrg(e.target.value)}>{found.orgs.map(o => <option key={o.slug} value={o.slug}>{o.name}</option>)}</select></Field>}
+        </>}
+        <h2>Tài khoản quản trị</h2>
+        <p>Đây là tài khoản để đăng nhập phần mềm này, khác với tài khoản Supabase. Người quản trị thấy mọi dự án và tạo tài khoản cho nhân viên.</p>
+        <Field label="Họ tên"><input required autoComplete="name" value={admin.name} onChange={e => setAdmin({ ...admin, name: e.target.value })} /></Field>
+        <Field label="Email"><input required type="email" autoComplete="username" value={admin.email} onChange={e => setAdmin({ ...admin, email: e.target.value })} /></Field>
+        <Field label="Mật khẩu, ít nhất 10 ký tự"><input required type="password" minLength={10} autoComplete="new-password" value={admin.password} onChange={e => setAdmin({ ...admin, password: e.target.value })} /></Field>
+        <Field label="Nhập lại mật khẩu"><input required type="password" autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} /></Field>
+        {run.error}
+        <footer className="setup-foot"><button type="button" onClick={() => setPage(1)}>Quay lại</button><button className="primary" disabled={run.busy}>Cài đặt</button></footer>
+      </form>
+    </Page>
+  );
+}

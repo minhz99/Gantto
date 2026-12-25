@@ -5,15 +5,16 @@ Mỗi công ty dùng một dự án Supabase riêng. Mọi bước làm trong �
 ## Công ty mới
 
 1. Mở ứng dụng, chọn **Cài đặt cho công ty mới**.
-2. Bấm **Tạo tài khoản Supabase** nếu chưa có, rồi **Lấy mã truy cập** và dán mã `sbp_...` vào ô.
-3. Chọn **Tạo dự án mới** hoặc một dự án có sẵn, điền tài khoản quản trị, bấm **Cài đặt**.
-4. Xong thì bấm **Xoá mã truy cập trên Supabase** để thu hồi mã.
+2. Làm theo từng màn hình: tạo tài khoản Supabase, lấy mã truy cập (loại legacy, hạn 24 giờ) rồi dán vào ô, điền tên công ty và tài khoản quản trị, bấm **Cài đặt**. Tổ chức trên Supabase chưa có thì ứng dụng tự tạo.
+3. Xong thì xoá mã truy cập theo hướng dẫn ở màn hình cuối.
+
+Hình minh hoạ trong ứng dụng (`src/views/Shots.tsx`) vẽ theo mã nguồn mở của trang Supabase tháng 12/2026. Supabase đổi giao diện thì sửa ở đó.
 
 Ứng dụng tự tạo bảng và phân quyền, hàm `accounts`, tài khoản quản trị, tắt đăng ký tự do và kênh Realtime công khai. Mã truy cập chỉ nằm trong bộ nhớ lúc cài, không lưu lại. Ứng dụng không đọc và không dùng khoá bí mật `sb_secret_`.
 
 ## Máy của nhân viên
 
-Quản trị vào **Tài khoản**, thêm tài khoản rồi gửi **Mã công ty**, email và mật khẩu tạm. Nhân viên mở ứng dụng, chọn **Vào công ty đã có**, dán mã rồi đăng nhập. Mã chỉ chứa địa chỉ và khoá công khai.
+Quản trị vào **Tài khoản**, thêm tài khoản rồi bấm **Chép lời mời** và gửi. Lời mời có đường dẫn tải, mã công ty, email và mật khẩu tạm. Nhân viên mở ứng dụng, chọn **Vào công ty đã có**, dán mã rồi đăng nhập. Mã chỉ chứa địa chỉ và khoá công khai.
 
 ## Nâng cấp
 
@@ -29,5 +30,6 @@ Quản trị vào **Tài khoản**, thêm tài khoản rồi gửi **Mã công t
 ## Dựng và phát hành
 
 - **Ứng dụng .exe:** xem "Phát hành bản mới" trong README. Một bộ cài dùng cho mọi công ty.
+- **Bản xem thử:** `npm run build:xemthu`, dữ liệu giả, không nối tới đâu, đi thử được luồng cài cho công ty mới.
 - **Trang web chung:** điền `supabase/project.json`, `npm run build:web` rồi đưa `dist-web/` lên một nơi chứa web tĩnh có HTTPS.
 - **TV:** tạo một tài khoản **Nhân viên** không gắn với ai trong Nhân sự, đăng nhập trên trang web, bấm **Chiếu lên TV**.

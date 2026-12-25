@@ -45,6 +45,8 @@ beforeAll(async () => {
     await pg.query('insert into public.accounts (id, username, name, role, person, active) values ($1, $2, $2, $3, $4, $5)', [uuid(ids[k]), k, role, person, k !== 'khoa']);
   }
   for (const f of files.slice(2)) await pg.exec(f);
+  assert.lengthOf((await pg.query('select from public.accounts where must_change and temp_until > now()')).rows, 4, 'người đang giữ mật khẩu tạm được thêm 7 ngày');
+  await pg.exec('update public.accounts set must_change = false, temp_until = null; delete from private.temporary');
   before = (await pg.query<object>('select * from public.settings')).rows;
   const fresh = new PGlite(); // cài mới, chưa có tài khoản nào
   await fresh.exec(STUBS);
@@ -310,9 +312,36 @@ test('chỉ quản trị sửa tài khoản, và phải còn một quản trị'
   assert.equal(await code(role('admin', 'admin', 'nhanvien')), '23514');
   assert.equal(await code(as('admin', 'delete from public.accounts')), '42501');
   assert.equal(await code(as('admin', "update public.accounts set username = 'x'")), '42501');
+});
+
+test('mật khẩu tạm chưa đổi hoặc quá hạn thì không vào được dữ liệu', async () => {
+  const id = uuid(ids.nhanvien);
+  const issue = async (hash: string) => { // như hàm accounts khi cấp lại
+    await pg.query('update auth.users set encrypted_password = $1 where id = $2', [hash, id]);
+    await pg.query('update public.accounts set must_change = true where id = $1', [id]);
+  };
+  const blocked = async () => {
+    for (const f of ['public.version()', 'public.pull()', 'public.board()', "public.save('[]')"]) assert.equal(await code(as('nhanvien', `select ${f}`)), '42501', f);
+    for (const t of TABLES) assert.lengthOf(await as('nhanvien', `select * from public.${t}`), 0, t);
+  };
+  await pg.query('insert into auth.sessions (user_id) values ($1), ($2)', [id, uuid(ids.admin)]);
+  await issue('tam-1');
+  assert.deepEqual((await pg.query('select user_id from auth.sessions')).rows, [{ user_id: uuid(ids.admin) }], 'phiên cũ của người này bị đóng');
+  await blocked();
+  assert.equal(await code(as('nhanvien', 'select public.password_changed()')), '42501', 'chưa đổi thật');
+  assert.equal(await code(as('nhanvien', 'update public.accounts set must_change = false')), '42501');
+  await blocked();
+  await pg.query("update public.accounts set temp_until = now() - interval '1 minute' where id = $1", [id]);
+  await pg.query("update auth.users set encrypted_password = 'moi' where id = $1", [id]);
+  assert.equal(await code(as('nhanvien', 'select public.password_changed()')), '42501', 'quá hạn');
+  await blocked();
+  await issue('tam-2'); // cấp lại khi vẫn đang giữ mật khẩu tạm
+  assert.equal(await code(as('nhanvien', 'select public.password_changed()')), '42501');
+  await pg.query("update auth.users set encrypted_password = 'moi-2' where id = $1", [id]);
   await as('nhanvien', 'select public.password_changed()');
-  const flags = (await pg.query<{ username: string; must_change: boolean }>('select username, must_change from public.accounts')).rows;
-  assert.deepEqual(flags.filter(f => !f.must_change).map(f => f.username).sort(), ['admin@vi-du.test', 'nhanvien']);
+  assert.isAbove((await pull('nhanvien')).rows.projects.length, 0);
+  assert.deepEqual((await pg.query('select must_change, temp_until from public.accounts where id = $1', [id])).rows, [{ must_change: false, temp_until: null }]);
+  await pg.exec('delete from auth.sessions');
 });
 
 test('mỗi lần lưu báo một lần, chỉ người đang hoạt động nghe được', async () => {
