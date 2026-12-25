@@ -46,3 +46,22 @@
 .issued.key { font-size: 19px; letter-spacing: .02em; text-align: center; overflow-wrap: anywhere }
 .backup .row > p { flex: 1 1 240px; margin: 0; overflow-wrap: anywhere }
 .no-manager + * { margin-top: 0 }
+
+/* Cài đặt cá nhân và màn hình khóa. */
+.personal { display: grid; grid-template-columns: 150px minmax(0, 1fr); min-height: 340px }
+.personal .groups { display: grid; align-content: start; gap: 2px; padding: 12px 8px; border-right: 1px solid var(--line) }
+.personal .groups button { border: 0; background: none; text-align: left; min-height: 38px }
+.personal .groups button:hover { background: var(--zone-soft) }
+.personal .groups [aria-selected=true] { background: var(--brand-soft); color: var(--link); font-weight: 600 }
+.personal .body { display: grid; gap: 14px; align-content: start }
+.personal .body section, .personal .body form { display: grid; gap: 12px }
+.personal .body section { padding-top: 14px; border-top: 1px solid var(--line) }
+.personal .danger { justify-self: start }
+@media (max-width: 560px) {
+  .personal { grid-template-columns: minmax(0, 1fr); min-height: 0 }
+  .personal .groups { display: flex; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line) }
+  .personal .groups button { flex: none }
+}
+.lock { width: min(400px, calc(100vw - 24px)) }
+.lock::backdrop { background: var(--bg) }
+.lock form { display: grid; gap: 14px }

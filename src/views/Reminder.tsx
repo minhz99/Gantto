@@ -1,9 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState } from 'react';
+import type { User } from '../access';
 import { DESKTOP } from '../backend';
-import { inBackground, notifyDesktop, setBackground } from '../desktop';
+import { notifyDesktop } from '../desktop';
 import { today } from '../logic';
-import type { Due } from '../notices';
-import { MAX_DAYS, message, type Prefs } from '../reminders';
+import { dueFor, type Due } from '../notices';
+import { store, useStored } from '../personal';
+import { MAX_DAYS, message, prefsKey, readPrefs, shownKey, type Prefs } from '../reminders';
+import { useAccess, useStore } from '../store';
 import { dmy, Field, leftText } from '../ui';
 
 export function DueItem({ due: { project, step }, now, onOpen }: { due: Due; now: string; onOpen: (id: string) => void }) {
@@ -27,38 +30,37 @@ export function DuePopup({ due, onOpen, onAll, onClose }: { due: Due[]; onOpen: 
   );
 }
 
-export function ReminderForm({ prefs, canAll, sample, onSave }: { prefs: Prefs; canAll: boolean; sample: (p: Prefs) => Due[]; onSave: (p: Prefs) => void }) {
-  const [v, setV] = useState(prefs);
-  const [back, setBack] = useState(DESKTOP && inBackground());
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const set = (part: Partial<Prefs>) => setV(x => ({ ...x, ...part }));
-  useEffect(() => { setError(''); }, [v, back]);
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!Number.isInteger(v.days) || v.days < 0 || v.days > MAX_DAYS) return setError(`Số ngày báo trước từ 0 đến ${MAX_DAYS}`);
-    setBusy(true);
-    try {
-      if (DESKTOP && back !== inBackground()) await setBackground(back);
-      onSave(v);
-    } catch { setError('Máy này không cho chạy nền'); }
-    setBusy(false);
+/** Cách nhắc của một người trên máy này. */
+export function useReminders(user: User) {
+  const { db } = useStore();
+  const access = useAccess();
+  const prefs = readPrefs(useStored(prefsKey(user.id)));
+  return { prefs, dueNow: () => dueFor(db, user.person, today(), { ...prefs, all: prefs.all && access.edit }), canAll: access.edit };
+}
+
+export function ReminderForm({ user }: { user: User }) {
+  const { prefs: v, canAll, dueNow } = useReminders(user);
+  const [days, setDays] = useState(String(v.days));
+  const good = /^\d+$/.test(days) && Number(days) <= MAX_DAYS;
+  const set = (part: Partial<Prefs>) => {
+    store(prefsKey(user.id), JSON.stringify({ ...v, ...part }));
+    store(shownKey(user.id), null); // vừa chỉnh thì báo lại theo cách mới
   };
   return (
-    <form className="body reminder" onSubmit={e => void save(e)}>
+    <div className="reminder">
       <label className="check"><input type="checkbox" checked={v.on} onChange={e => set({ on: e.target.checked })} /> Thông báo trên màn hình</label>
       <div className="row">
-        <Field label="Báo trước (ngày)"><input type="number" min={0} max={MAX_DAYS} required value={Number.isNaN(v.days) ? '' : v.days} onChange={e => set({ days: e.target.valueAsNumber })} /></Field>
-        <Field label="Giờ báo hằng ngày"><input type="time" required disabled={!v.on} value={v.time} onChange={e => set({ time: e.target.value })} /></Field>
+        <Field label="Báo trước (ngày)"><input type="number" min={0} max={MAX_DAYS} value={days} aria-invalid={!good} onChange={e => {
+          setDays(e.target.value);
+          const n = e.target.valueAsNumber;
+          if (Number.isInteger(n) && n >= 0 && n <= MAX_DAYS) set({ days: n });
+        }} /></Field>
+        <Field label="Giờ báo hằng ngày"><input type="time" disabled={!v.on} value={v.time} onChange={e => { if (e.target.value) set({ time: e.target.value }); }} /></Field>
       </div>
+      {!good && <p className="error" role="alert">Số ngày báo trước từ 0 đến {MAX_DAYS}</p>}
       <label className="check"><input type="checkbox" checked={v.late} onChange={e => set({ late: e.target.checked })} /> Báo cả việc đã trễ</label>
       {canAll && <label className="check"><input type="checkbox" checked={v.all} onChange={e => set({ all: e.target.checked })} /> Báo cho mọi dự án</label>}
-      {DESKTOP && <label className="check"><input type="checkbox" checked={back} onChange={e => setBack(e.target.checked)} /> Vẫn báo khi đã đóng cửa sổ, mở cùng Windows</label>}
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="row">
-        <button type="submit" className="primary" disabled={busy}>Lưu</button>
-        {DESKTOP && <button type="button" onClick={() => void notifyDesktop(message(sample(v), today()))}>Báo thử</button>}
-      </div>
-    </form>
+      {DESKTOP && <div className="row"><button type="button" onClick={() => void notifyDesktop(message(dueNow(), today()))}>Báo thử</button></div>}
+    </div>
   );
 }

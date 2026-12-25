@@ -15,7 +15,8 @@ Cài cho công ty mới, thêm máy nhân viên, nâng cấp và sao lưu: [docs
 - **Điều phối:** phân công cả nhóm theo ngày, cảnh báo trùng trước khi lưu. Xem theo người, theo dự án hoặc tải công việc theo tuần.
 - **Chấm công:** bảng cả tháng, ghi theo ngày hoặc nửa ngày, điền nhanh từ lịch điều phối, lọc theo ngày trong tuần.
 - **Thông báo:** người phụ trách và người hỗ trợ được báo khi có thay đổi, khi một mốc trễ hoặc còn 7 ngày.
-- **Nhân sự, Tài khoản, Cài đặt, Sao lưu:** quản trị làm hết trong ứng dụng.
+- **Nhân sự, Tài khoản, Cài đặt công ty, Sao lưu:** quản trị làm hết trong ứng dụng.
+- **Cài đặt:** mỗi người tự chỉnh trên máy mình: màn hình, khởi động cùng Windows, thông báo, đăng nhập và tự khóa, cập nhật, chép thông tin lỗi.
 - **Menu chuột phải** ở dự án, mốc, lịch, bảng chấm công và nhân sự.
 
 ## Quyền
@@ -72,7 +73,7 @@ Giao diện không có câu giải thích hay gợi ý cách dùng, trừ phần
 - Mốc là một ngày hoặc một khoảng ngày, có ngày dự kiến và ngày xong. Quá ngày dự kiến mà chưa xong là trễ. Ngày khảo sát để trống thì lấy từ lịch điều phối.
 - Giai đoạn tự suy ra: chưa khảo sát là sắp làm, đã khảo sát là đang làm, hết lịch hiện trường hoặc đã gửi báo cáo là đang viết báo cáo, xong mọi mốc là hoàn thành. Có thể chọn tay để thay thế.
 - Trùng lịch: hai dự án phải đi trong cùng ngày, có việc trong ngày nghỉ, chấm công không khớp lịch, hoặc một buổi chấm hai lần. Viết báo cáo làm kèm việc khác được.
-- Công tính theo mức trong Cài đặt, nửa ngày tính một nửa, thứ 7 có mức riêng cho từng buổi. Nghỉ phép đếm riêng. Chủ nhật tính như ngày thường.
+- Công tính theo mức trong Cài đặt công ty, nửa ngày tính một nửa, thứ 7 có mức riêng cho từng buổi. Nghỉ phép đếm riêng. Chủ nhật tính như ngày thường.
 
 ## Nhập file Excel cũ
 

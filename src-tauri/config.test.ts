@@ -16,10 +16,10 @@ test('cập nhật phải có chữ ký, giao diện không có quyền nào kh�
   assert.deepEqual(endpoints, ['https://raw.githubusercontent.com/minhz99/setup-qlda/main/latest.json', 'https://minhz99.github.io/setup-qlda/latest.json']);
   assert.match(Buffer.from(pubkey, 'base64').toString(), /^untrusted comment: minisign public key/);
   assert.isTrue(conf.bundle.createUpdaterArtifacts);
-  assert.deepEqual(read('./capabilities/default.json').permissions, ['updater:allow-check', 'updater:allow-download-and-install',
+  assert.deepEqual(read('./capabilities/default.json').permissions, ['updater:allow-check', 'updater:allow-download-and-install', 'updater:allow-download', 'updater:allow-install',
     'notification:allow-notify', 'notification:allow-is-permission-granted', 'notification:allow-register-listener', 'notification:allow-remove-listener',
     'autostart:allow-enable', 'autostart:allow-disable', 'autostart:allow-is-enabled',
-    'core:window:allow-show', 'core:window:allow-hide', 'core:window:allow-unminimize', 'core:window:allow-set-focus', 'core:window:allow-destroy',
+    'core:window:allow-show', 'core:window:allow-hide', 'core:window:allow-unminimize', 'core:window:allow-set-focus', 'core:window:allow-destroy', 'core:webview:allow-set-webview-zoom',
     'core:tray:allow-new', 'core:tray:allow-remove-by-id', 'core:menu:allow-new', 'core:app:allow-default-window-icon',
     'dialog:allow-open', 'fs:allow-write-file', 'fs:allow-rename', 'fs:allow-read-dir', 'fs:allow-remove', // không kèm đường dẫn nào, chỉ thư mục người dùng chọn
     'core:event:allow-listen', 'core:event:allow-unlisten',

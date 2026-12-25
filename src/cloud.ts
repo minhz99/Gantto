@@ -6,11 +6,12 @@ import type { Staff } from './backup';
 import { TABLES, type Change, type Item, type Table } from './changes';
 import { blankProject } from './logic';
 import type { Notices } from './notices';
+import { sessionStore } from './personal';
 import type { Db } from './types';
 import type { BackupKey } from './vault';
 
 const POLL_MS = 60_000; // phòng khi kênh báo thay đổi bị đứt mà không hay
-const db = createClient(CLOUD?.url || 'http://chua-cau-hinh.invalid', CLOUD?.key || 'chua-cau-hinh', { auth: { detectSessionInUrl: false } });
+const db = createClient(CLOUD?.url || 'http://chua-cau-hinh.invalid', CLOUD?.key || 'chua-cau-hinh', { auth: { detectSessionInUrl: false, storage: sessionStore } });
 const OFFLINE = 'Không kết nối được Supabase.';
 
 interface Failure { code?: string; message: string }
@@ -145,6 +146,11 @@ export const cloud: Backend = {
     const { error } = await db.auth.updateUser({ password: next });
     if (error) throw new ApiError(422, error.code === 'same_password' ? 'Mật khẩu mới phải khác mật khẩu cũ.' : error.code === 'weak_password' ? 'Mật khẩu mới quá yếu.' : 'Không đổi được mật khẩu.');
     await run(db.rpc('password_changed'));
+  },
+  async check(password) { await (await again(password)).auth.signOut({ scope: 'local' }); },
+  async leaveOthers() {
+    const { error } = await db.auth.signOut({ scope: 'others' });
+    if (error) throw isAuthRetryableFetchError(error) ? new ApiError(0, OFFLINE) : new ApiError(422, 'Không đăng xuất được các máy khác.');
   },
   async handOver(to, password) {
     const aside = await again(password);

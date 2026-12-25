@@ -7,6 +7,7 @@ import { CLOUD, DESKTOP } from '../backend';
 import { forgetLink, inviteIn, takeInvite } from '../connection';
 import { MIN_PASSWORD } from '../install';
 import { browse, DASHBOARD } from '../external';
+import { touch } from '../personal';
 import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore, VIEW_ONLY } from '../store';
 import type { Db } from '../types';
 import { Field } from '../ui';
@@ -78,6 +79,7 @@ function Login({ unsaved }: { unsaved: number }) {
   const enter = async (email: string, secret: string) => {
     await (await backend).login(email, secret);
     temporary = secret;
+    touch();
     await connect();
   };
   const { submit, busy, error } = useSubmit(() => enter(username, password));
