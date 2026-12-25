@@ -16,7 +16,8 @@
 .names { max-height: 300px }
 .names td { padding: 6px 10px }
 .names small { display: block }
-.backup section { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line) }
+.backup section { display: grid; gap: 10px }
+.backup section + section { padding-top: 14px; border-top: 1px solid var(--line) }
 .backup .row { align-items: end }
 .backup .row > .field { flex: 1 1 200px }
 .backup .row > .warn { flex-basis: 100% }

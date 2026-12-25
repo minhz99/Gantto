@@ -26,6 +26,15 @@ export function zoom(v: View, factor: number, point: number): View {
 /** Dải thời gian quanh khung đang xem, khung luôn nằm giữa. */
 export const around = (v: View): View => ({ at: v.at - v.days, days: v.days * 3 });
 
+/** Dải của thanh ngang khi khung đổi. Dải đứng yên để khung chạy trên đó, chỉ trôi theo khi khung chạm mép,
+    và giãn ra hay co lại khi khung chiếm quá nhiều hoặc quá ít chỗ. */
+export function follow(strip: View, v: View): View {
+  const days = Math.min(Math.max(strip.days, v.days / 0.6), v.days / 0.12);
+  const middle = v.at + v.days / 2, at = days === strip.days ? strip.at : middle - ((middle - strip.at) / strip.days) * days;
+  const inside = Math.min(v.at, Math.max(v.at + v.days - days, at));
+  return days === strip.days && inside === strip.at ? strip : { at: inside, days };
+}
+
 export interface Tick { x: number; label: string }
 /** Vạch chia theo bề rộng thật: `major` là tháng hoặc năm, `minor` là ngày hoặc đầu tuần. */
 export function ticks(v: View, width: number): { major: Tick[]; minor: Tick[] } {

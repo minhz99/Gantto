@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { diffDays, weekday } from './logic';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { diffDays, parseDate, today, weekday } from './logic';
 
 export const dm = (d: string) => (d ? `${d.slice(8)}/${d.slice(5, 7)}` : '');
 export const dmy = (d: string) => (d ? `${dm(d)}/${d.slice(0, 4)}` : '');
@@ -10,27 +10,95 @@ export const leftText = (d: string, now: string) => {
   return n < 0 ? `Trễ ${-n} ngày` : n === 0 ? 'Hôm nay' : `Còn ${n} ngày`;
 };
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** `guard` là hộp thoại có gì để mất: đã sửa mà đóng thì hỏi lại. `dirty` báo thêm những thay đổi không qua ô nhập. */
+export function Modal({ title, onClose, children, guard, dirty }: { title: string; onClose: () => void; children: ReactNode; guard?: boolean; dirty?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
+  const [touched, setTouched] = useState(false);
+  const [asking, setAsking] = useState(false);
   useEffect(() => {
     const el = ref.current;
-    if (el && !el.open) el.showModal();
+    if (!el || el.open) return;
+    el.showModal();
+    // Trình duyệt tự chọn nút "Đóng" vì nó đứng đầu. Ô cần nhập trước thì tiện hơn.
+    el.querySelector<HTMLElement>('[data-first]')?.focus();
   }, []);
+  const leave = () => { if (guard && (touched || dirty)) setAsking(true); else onClose(); };
+  const escape = () => {
+    // Esc đóng danh sách đang thả xuống trước, rồi mới tới hộp thoại.
+    const list = ref.current?.querySelector<HTMLElement>('.pick-open[aria-expanded=true]');
+    if (list) { list.click(); list.focus(); } else if (asking) setAsking(false); else leave();
+  };
   return (
-    <dialog ref={ref} aria-labelledby={id} onClose={onClose} onCancel={e => {
-      e.preventDefault();
-      // Esc đóng danh sách đang thả xuống trước, rồi mới tới hộp thoại.
-      const list = ref.current?.querySelector<HTMLElement>('.pick-open[aria-expanded=true]');
-      if (list) { list.click(); list.focus(); } else onClose();
-    }}>
-      <header>
+    <dialog ref={ref} aria-labelledby={id} onClose={onClose} onInput={() => setTouched(true)}
+      onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); escape(); } }}
+      onCancel={e => { if (e.target === ref.current) { e.preventDefault(); escape(); } }}>
+      {asking ? <header className="asking" role="alertdialog" aria-label="Chưa lưu thay đổi">
+        <h2 id={id}>Chưa lưu thay đổi</h2>
+        <div className="row"><button type="button" autoFocus onClick={() => setAsking(false)}>Sửa tiếp</button><button type="button" className="danger" onClick={onClose}>Bỏ thay đổi</button></div>
+      </header> : <header>
         <h2 id={id}>{title}</h2>
-        <button type="button" className="ghost" onClick={onClose}>Đóng</button>
-      </header>
+        <button type="button" className="ghost" onClick={leave}>Đóng</button>
+      </header>}
       {children}
     </dialog>
   );
+}
+
+/** Nút xoá hỏi lại ngay tại chỗ. */
+export function DeleteButton({ label, sure, onDelete }: { label: string; sure: string; onDelete: () => void }) {
+  const [ask, setAsk] = useState(false);
+  if (!ask) return <button type="button" className="danger" onClick={() => setAsk(true)}>{label}</button>;
+  return <div className="row"><button type="button" className="danger solid" onClick={onDelete}>{sure}</button><button type="button" autoFocus onClick={() => setAsk(false)}>Giữ lại</button></div>;
+}
+
+/** Ô ngày luôn hiện ngày/tháng/năm. Ô có sẵn của trình duyệt theo ngôn ngữ của Windows, máy tiếng Anh sẽ hiện tháng trước ngày. */
+export function DateInput({ value, onChange, min = '', required }: { value: string; onChange: (d: string) => void; min?: string; required?: boolean }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const text = useRef<HTMLInputElement>(null), picker = useRef<HTMLInputElement>(null);
+  const read = typed === null ? value : parseDate(typed, today());
+  const error = read === null ? 'Ngày không đúng' : read && min && read < min ? `Phải từ ${dmy(min)}` : '';
+  useEffect(() => text.current?.setCustomValidity(error), [error]);
+  const finish = () => { if (typed !== null && read !== null) { if (read !== value) onChange(read); setTyped(null); } };
+  return (
+    <span className="date">
+      <input ref={text} inputMode="numeric" autoComplete="off" placeholder="dd/mm/yyyy" required={required} aria-invalid={error ? true : undefined} value={typed ?? dmy(value)}
+        onChange={e => {
+          setTyped(e.target.value);
+          // Gõ đủ năm thì ghi ngay, gõ tắt thì đợi rời ô.
+          const d = parseDate(e.target.value, today());
+          if (d !== null && (!d || /\d{4}$|^\d{4}-/.test(e.target.value.trim())) && d !== value) onChange(d);
+        }}
+        onBlur={finish} onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' && read !== null && read !== value) { e.preventDefault(); finish(); } }} />
+      <button type="button" tabIndex={-1} aria-label="Chọn trên lịch" onClick={() => picker.current?.showPicker()}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v9.5h-11zM2.5 7h11M5.5 2v3M10.5 2v3" /></svg></button>
+      <input ref={picker} type="date" tabIndex={-1} aria-hidden="true" min={min} value={value} onChange={e => { setTyped(null); onChange(e.target.value); }} />
+    </span>
+  );
+}
+
+/** Nhấn giữ chuột rồi quét qua nhiều ô. Bấm một ô thì vẫn là bấm bình thường. */
+export function useSweep(onDone: (from: string, to: string) => void) {
+  const [span, setSpan] = useState<[string, string] | null>(null);
+  const live = useRef<[string, string] | null>(null), done = useRef(onDone);
+  useEffect(() => { done.current = onDone; });
+  return {
+    span,
+    start: (e: PointerEvent, at: string) => {
+      if (e.button !== 0 || e.pointerType !== 'mouse') return;
+      live.current = [at, at];
+      const end = () => {
+        removeEventListener('pointerup', end);
+        removeEventListener('pointercancel', end);
+        const s = live.current;
+        live.current = null;
+        setSpan(null);
+        if (s && s[0] !== s[1]) done.current(...s);
+      };
+      addEventListener('pointerup', end);
+      addEventListener('pointercancel', end);
+    },
+    over: (at: string) => { if (live.current && live.current[1] !== at) { live.current = [live.current[0], at]; setSpan(live.current); } },
+  };
 }
 
 export function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {

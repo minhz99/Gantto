@@ -25,7 +25,7 @@ const TABS = [
   ['tai-khoan', 'Tài khoản', Accounts],
   ['cai-dat', 'Cài đặt', Settings],
 ] as const;
-const current = () => TABS.find(t => t[0] === location.hash.slice(1)) ?? TABS[0];
+const current = () => TABS.find(t => t[0] === location.hash.slice(1).split('/')[0]) ?? TABS[0];
 
 export function App() {
   const { db, history, persistent, user, online, unsaved, notice } = useStore();
@@ -37,6 +37,15 @@ export function App() {
     const f = () => setTab(current());
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
+  }, []);
+  // Màn hình hẹp thì hàng thẻ cuộn ngang, thẻ đang mở phải luôn nhìn thấy.
+  useEffect(() => { document.querySelector('nav [aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [tab]);
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !(e.target as HTMLElement).closest?.('input, textarea, dialog')) { e.preventDefault(); undo(); }
+    };
+    addEventListener('keydown', f);
+    return () => removeEventListener('keydown', f);
   }, []);
   const accounts = REMOTE && access.admin;
   const tabs = TABS.filter(t => (t[0] === 'tai-khoan' ? accounts : t[0] === 'cai-dat' ? access.admin : true));

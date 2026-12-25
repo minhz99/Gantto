@@ -75,6 +75,17 @@ export const weekday = (d: string) => new Date(toUTC(d)).getUTCDay(); // 0 = Ch�
 export const monday = (d: string) => addDays(d, -((weekday(d) + 6) % 7));
 export const today = (n = new Date()) =>
   `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+/** Đọc ngày gõ tay kiểu Việt Nam: 5/1, 5/1/27, 05-01-2027, 050127. Thiếu năm thì lấy năm của `now`. Không đọc được thì trả về null. */
+export function parseDate(text: string, now: string): string | null {
+  const s = text.trim();
+  if (!s) return '';
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  const m = iso ? [s, iso[3], iso[2], iso[1]] : /^(\d{1,2})[/.\- ](\d{1,2})(?:[/.\- ](\d{4}|\d{2}))?$/.exec(s) ?? /^(\d{2})(\d{2})(\d{4}|\d{2})?$/.exec(s);
+  if (!m) return null;
+  const y = !m[3] ? now.slice(0, 4) : m[3].length === 2 ? `20${m[3]}` : m[3];
+  const d = `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return +y >= 1000 && !Number.isNaN(Date.parse(d)) && addDays(d, 0) === d ? d : null;
+}
 export const range = (from: string, to: string) => {
   const out: string[] = [];
   for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);

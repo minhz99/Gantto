@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { assign, editProject } from '../actions';
 import * as L from '../logic';
 import { useAccess, useStore } from '../store';
 import { isOver, settingsOf } from '../settings';
@@ -30,6 +31,9 @@ export function Overview() {
   const weekEnd = L.addDays(weekStart, 6);
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? 'Chưa phân công';
   const company = (id: string) => db.projects.find(p => p.id === id)?.company ?? '';
+
+  const show = (id: string) => { const p = db.projects.find(x => x.id === id); if (p) editProject(p); };
+  const day = (person: string, date: string) => assign({ people: [person], from: date, to: date });
 
   const open = db.projects.filter(L.isOpen);
   const due = open.filter(p => L.deadlineState(p, now));
@@ -84,22 +88,10 @@ export function Overview() {
   return (
     <>
       <div className="stats">
-        <div className="stat-card">
-          <b>{open.length}</b>
-          <span>dự án chưa kết thúc</span>
-        </div>
-        <div className={`stat-card${late ? ' bad' : ''}`}>
-          <b>{late}</b>
-          <span>quá hạn hợp đồng</span>
-        </div>
-        <div className={`stat-card${dueSoon ? ' warn-accent' : ''}`}>
-          <b>{dueSoon}</b>
-          <span>đến hạn hợp đồng trong 14 ngày</span>
-        </div>
-        <div className={`stat-card${clashes.length ? ' bad' : ''}`}>
-          <b>{clashes.length}</b>
-          <span>lượt trùng lịch từ tuần này</span>
-        </div>
+        {([[open.length, 'dự án chưa kết thúc', '#du-an', ''], [late, 'quá hạn hợp đồng', '#du-an/late', late && 'bad'],
+          [dueSoon, 'đến hạn hợp đồng trong 14 ngày', '#du-an/near', dueSoon && 'warn-accent'], [clashes.length, 'lượt trùng lịch từ tuần này', '#dieu-phoi', clashes.length && 'bad']] as const).map(([n, label, to, tone]) => (
+          <a key={label} href={to} className={`stat-card${tone ? ` ${tone}` : ''}`}><b>{n}</b><span>{label}</span></a>
+        ))}
       </div>
 
       <div className="cols">
@@ -125,7 +117,7 @@ export function Overview() {
                 const over = isOver(s, p.n);
                 return (
                   <li key={p.id} data-person={p.id} className={over ? 'over' : ''}>
-                    <span className="load-name" title={p.name}>{p.name}</span>
+                    <a className="load-name" title={p.name} href={`#du-an/open/${p.id}`}>{p.name}</a>
                     <span className="track" role="img" aria-label={`${p.name}: ${p.n}${s.max ? ` trên tối đa ${s.max}` : ''} dự án${over ? ', vượt mức' : ''}`}>
                       {ticks.map(t => t > 0 && t < max && (
                         <span key={t} className="grid-tick" style={{ left: `${(t / max) * 100}%` }} />
@@ -185,7 +177,7 @@ export function Overview() {
                     onMouseLeave={() => setHoverStage(null)}
                   >
                     <span className="donut-swatch" style={{ background: s.color }} />
-                    <span>{s.label}</span>
+                    <a href={`#du-an/${s.stage}`}>{s.label}</a>
                     <span className="donut-pct">{s.pct}%</span>
                     <span className="donut-cnt">{s.count}</span>
                   </li>
@@ -235,7 +227,7 @@ export function Overview() {
             </div>
             {soon.length ? <ul className="list" tabIndex={0} aria-label="Mốc trễ hoặc đến trong 14 ngày">{soon.map(p => (
               <li key={p.id} data-project={p.id} className="soon">
-                <div><b>{p.company}</b> <small>{name(p.tech)}</small></div>
+                <div><button type="button" className="link" onClick={() => show(p.id)}>{p.company}</button> <small>{name(p.tech)}</small></div>
                 {p.steps.map(s => <div key={s.key} className="soon-step"><span>{s.name}</span><span className={s.state === 'late' ? 'tag bad' : 'tag'}>{leftText(s.plan, now)}</span></div>)}
               </li>
             ))}</ul> : <p className="empty-note">Không có</p>}
@@ -248,7 +240,7 @@ export function Overview() {
             </div>
             <ul className="list">{waiting.map(p => (
               <li key={p.id} data-project={p.id}>
-                <div><b>{p.company}</b><small>{p.who}, {name(p.tech)}{L.missingData(p) > 0 && `, thiếu ${L.missingData(p)} số liệu`}</small></div>
+                <div><button type="button" className="link" onClick={() => show(p.id)}>{p.company}</button><small>{p.who}, {name(p.tech)}{L.missingData(p) > 0 && `, thiếu ${L.missingData(p)} số liệu`}</small></div>
                 <span className="tag wait">{p.days} ngày</span>
               </li>
             ))}</ul>
@@ -261,7 +253,7 @@ export function Overview() {
             </div>
             {clashes.length ? <ul className="list">{clashes.slice(0, 8).map(c => (
               <li data-person={c.person} key={c.person + c.date}>
-                <div><b>{name(c.person)}</b><small>{REASON[c.reason]}</small></div>
+                <div><button type="button" className="link" onClick={() => day(c.person, c.date)}>{name(c.person)}</button><small>{REASON[c.reason]}</small></div>
                 <span className="tag bad">{wd(c.date)} {dm(c.date)}</span>
               </li>
             ))}</ul> : <p className="empty-note">Không có</p>}
@@ -275,7 +267,7 @@ export function Overview() {
             </div>
             {todayWork.length ? <ul className="list">{todayWork.map(a => (
               <li data-person={a.person} key={a.id}>
-                <div><b>{name(a.person)}</b><small>{company(a.project)}</small></div>
+                <div><button type="button" className="link" onClick={() => day(a.person, a.date)}>{name(a.person)}</button><small>{company(a.project)}</small></div>
                 <span className={'tag k-' + a.kind}>{L.KINDS[a.kind].label}</span>
               </li>
             ))}</ul> : <p className="empty-note">Chưa có lịch</p>}

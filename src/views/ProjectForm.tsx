@@ -4,7 +4,7 @@ import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { isOver, settingsOf } from '../settings';
 import type { Milestone, Product, Project, Status } from '../types';
-import { Field, Modal } from '../ui';
+import { DateInput, DeleteButton, Field, Modal } from '../ui';
 import { GroupsForm } from './GroupsForm';
 import { PeoplePicker } from './PeoplePicker';
 import { DataList } from './DataList';
@@ -20,15 +20,16 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   const s = settingsOf(db);
   const can = access.edit || (!!initial.id && access.own(initial));
   const [p, setP] = useState(() => ({ ...initial, milestones: initial.id ? initial.milestones.map(m => openStep(m, s)) : initial.milestones }));
+  const [first] = useState(p);
   const [groups, setGroups] = useState(false);
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setP(old => ({ ...old, [k]: v }));
   const setStep = (old: Milestone, v: Milestone) => set('milestones', p.milestones.map(m => (m === old ? v : m)));
   const setProduct = (id: string, v: Partial<Product>) => set('products', p.products.map(x => (x.id === id ? { ...x, ...v } : x)));
   const many = p.products.length > 0;
   const text = (k: 'company' | 'industry' | 'address' | 'contact' | 'phone' | 'auditBy') =>
-    <input value={p[k].replace(/\n+/g, ', ')} required={k === 'company'} type={k === 'phone' ? 'tel' : 'text'} onChange={e => set(k, e.target.value)} />;
+    <input value={p[k].replace(/\n+/g, ', ')} required={k === 'company'} data-first={k === 'company' && !initial.id ? true : undefined} type={k === 'phone' ? 'tel' : 'text'} onChange={e => set(k, e.target.value)} />;
   const date = (k: 'signed' | 'deadline' | 'waitingSince') =>
-    <input type="date" value={p[k]} onChange={e => set(k, e.target.value)} />;
+    <DateInput value={p[k]} onChange={d => set(k, d)} />;
   const who = (k: 'tech' | 'sales', dept: 'KT' | 'KD') => (
     <select disabled={!access.edit} value={p[k]} onChange={e => set(k, e.target.value)}>
       <option value="">Chưa phân công</option>
@@ -78,7 +79,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   };
   return (
     <>
-      <Modal title={!can ? 'Thông tin dự án' : p.id ? 'Sửa dự án' : 'Thêm dự án'} onClose={onClose}>
+      <Modal guard={can} dirty={p !== first} title={!can ? 'Thông tin dự án' : p.id ? 'Sửa dự án' : 'Thêm dự án'} onClose={onClose}>
         <form onSubmit={save}>
           <fieldset className="locked" disabled={!can}><div className="body grid">
             <Field label="Công ty" wide>{text('company')}</Field>
@@ -99,7 +100,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
                 <section key={x.id} className="product" aria-label={x.name || 'Sản phẩm mới'}>
                   <div className="product-head">
                     <Field label="Tên sản phẩm"><input required value={x.name} onChange={e => setProduct(x.id, { name: e.target.value })} /></Field>
-                    <Field label="Thời hạn"><input type="date" value={x.deadline} onChange={e => setProduct(x.id, { deadline: e.target.value })} /></Field>
+                    <Field label="Thời hạn"><DateInput value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} /></Field>
                     <AfterSigned signed={p.signed} value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} />
                     {s.copies && <Field label="Số quyển cần in"><input type="number" min={0} step={1} value={x.copies || ''} onChange={e => setProduct(x.id, { copies: count(e.target.value) })} /></Field>}
                     <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>
@@ -151,7 +152,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
             {days.length > 0 && <p className="wide hint">Số ngày trong lịch: {days.map(x => `${x.name} ${x.n}`).join(', ')}</p>}
           </div></fieldset>
           {can && <footer>
-            {p.id && access.edit && <button type="button" className="danger" onClick={remove}>Xoá dự án và lịch của dự án</button>}
+            {p.id && access.edit && <DeleteButton label="Xoá dự án" sure="Xoá cả lịch của dự án" onDelete={remove} />}
             <button className="primary">Lưu</button>
           </footer>}
         </form>

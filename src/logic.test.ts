@@ -221,3 +221,10 @@ test('dự án mới có ba mốc, mốc thêm tay chưa xong thì dự án chư
   const two = L.addProduct(project(), (() => { let n = 0; return () => `s${++n}`; })());
   assert.deepEqual(two.milestones.map(m => m.key), ['khaosat', 'mem@s1', 'cung@s1', 'mem@s2', 'cung@s2']);
 });
+
+test('đọc ngày gõ tay theo thứ tự ngày, tháng, năm', () => {
+  const read = (s: string) => L.parseDate(s, '2026-12-25');
+  assert.deepEqual(['5/1', '5/1/27', '05-01-2027', '050127', '05012027', '2027-01-05', ' 5.1.2027 ', ''].map(read),
+    ['2026-01-05', '2027-01-05', '2027-01-05', '2027-01-05', '2027-01-05', '2027-01-05', '2027-01-05', '']);
+  assert.deepEqual(['31/2/2027', '12/25/2026', '5/1/', 'mai', '5'].map(read), [null, null, null, null, null]);
+});
