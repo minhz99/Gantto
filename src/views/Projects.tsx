@@ -49,7 +49,7 @@ export function Projects() {
     .sort((a, b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1))
     .filter(p => (stage === '' || (stage === 'open' ? p.stage !== 'xong' : stage === 'late' || stage === 'near' ? L.isOpen(p) && L.deadlineState(p, now) === (stage === 'late' ? 'qua' : 'sap') : p.stage === stage))
       && (!span || during(db, p, span, now))
-      && (!person || p.tech === person || p.sales === person || p.helpers.includes(person) || db.assignments.some(a => a.project === p.id && a.person === person))
+      && (!person || p.tech === person || p.sales === person || p.helpers.includes(person) || L.withTrips(db).assignments.some(a => a.project === p.id && a.person === person))
       && (!words || `${p.company} ${p.industry}`.toLowerCase().includes(words)));
   // Bảng: bấm tên cột để xếp, bấm lần nữa để đảo chiều. Ô trống luôn nằm cuối.
   const cols: [string, (r: Row) => string][] = [['Công ty', r => r.company], ['Loại', r => r.type], ['Giai đoạn', r => String(Object.keys(L.STAGE).indexOf(r.stage))],

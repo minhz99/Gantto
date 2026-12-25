@@ -28,6 +28,7 @@ export function demoData(now: string): Db {
 export function visible(db: Db, u: User): Db {
   if (u.role !== 'nhanvien') return db;
   const mine = new Set(db.assignments.filter(a => a.person === u.person && a.project).map(a => a.project));
+  for (const t of db.trips) if (t.project && t.people.some(x => x.person === u.person)) mine.add(t.project);
   for (const p of db.projects) if (p.shared || leads(u, p) || p.viewers.includes(u.person) || p.helpers.includes(u.person)) mine.add(p.id);
   return {
     ...db, groups: [],

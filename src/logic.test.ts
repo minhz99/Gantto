@@ -7,7 +7,7 @@ import type { Assignment, Db, Duty, Kind, Place, Project, Shift, Status } from '
 const base = (assignments: Assignment[] = [], duties: Duty[] = []): Db => ({
   version: 2,
   people: [{ id: 'a', name: 'A', short: 'A', dept: 'KT', active: true }, { id: 'b', name: 'B', short: 'B', dept: 'KT', active: true }],
-  projects: [], assignments, duties, groups: [], settings: [],
+  projects: [], assignments, duties, trips: [], groups: [], settings: [],
 });
 const work = (kind: Kind, project = '', person = 'a', date = '2026-05-02'): Assignment => ({ id: 'x', person, date, kind, project });
 const duty = (place: Place, shift: Shift, person = 'a', date = '2026-05-02'): Duty => ({ id: 'y', place, shift, person, date });

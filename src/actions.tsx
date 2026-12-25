@@ -3,6 +3,7 @@ import { HAS_DOCS } from './docs';
 import * as L from './logic';
 import { askFirst, openDialog, type Entry } from './menu';
 import { newId, update, type useAccess } from './store';
+import { blankTrip, type Visit } from './trips';
 import type { Assignment, Db, Kind, Milestone, Person, Project, Status } from './types';
 import { dm, dmy } from './ui';
 import { AssignForm, type Draft } from './views/AssignForm';
@@ -10,6 +11,7 @@ import { openDocs } from './views/Docs';
 import { PersonForm } from './views/People';
 import { ProjectForm } from './views/ProjectForm';
 import { AddStep, StepForm } from './views/StepForm';
+import { openTrip } from './views/TripForm';
 
 type Access = ReturnType<typeof useAccess>;
 const KINDS = Object.entries(L.KINDS) as [Kind, (typeof L.KINDS)[Kind]][];
@@ -109,15 +111,17 @@ const addWork = (list: Omit<Assignment, 'id'>[]) => update(d => ({
 const dropWork = (ids: string[]) => update(d => ({ ...d, assignments: d.assignments.filter(a => !ids.includes(a.id)) }));
 
 /** Một người trong một ngày của lịch điều phối. */
-/** `surveys` là các ô khảo sát theo mốc của ngày đó. */
-export function dayMenu(db: Db, access: Access, person: Person, date: string, surveys: Assignment[]): Entry[] {
+/** `trips` là các chuyến của người đó trong ngày. */
+export function dayMenu(db: Db, access: Access, person: Person, date: string, trips: Visit[]): Entry[] {
   const here = db.assignments.filter(a => a.person === person.id && a.date === date);
   const project = (id: string) => db.projects.find(p => p.id === id);
   const said = (a: Assignment) => [L.KINDS[a.kind].label, project(a.project)?.company].filter(Boolean).join(': ');
   const open = db.projects.filter(L.isOpen).sort((a, b) => a.company.localeCompare(b.company, 'vi'));
-  const linked = [...here, ...surveys].flatMap(a => project(a.project) ?? []).filter((p, i, all) => all.indexOf(p) === i);
+  const linked = [...here, ...trips].flatMap(a => project(a.project) ?? []).filter((p, i, all) => all.indexOf(p) === i);
   const next = L.addDays(date, 1);
   return [
+    ...trips.map((v): Entry => ({ label: `${access.edit ? 'Sửa' : 'Xem'} chuyến ${v.title}`, run: () => openTrip(v) })),
+    access.edit && { label: 'Thêm chuyến', run: () => openTrip(blankTrip(date, [person.id])) },
     { label: access.edit ? 'Phân công' : 'Xem ngày này', run: () => assign({ people: [person.id], from: date, to: date }) },
     ...(access.edit ? KINDS.map(([kind, k]): Entry => (k.project
       ? { label: k.label, items: open.map(p => ({ label: p.company, run: () => addWork([{ person: person.id, date, kind, project: p.id }]) })) }

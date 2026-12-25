@@ -136,7 +136,11 @@ test('nâng cấp công ty đang dùng 0.16.0: không đổi một dòng nào, t
   const s = await company016(), before = await s.all();
   assert.isAbove((before['public.projects'] as unknown[]).length, 20);
   assert.isAbove(await upgrade(s.call, REF, sources), 0);
-  assert.deepEqual(await s.all(), before);
+  const after = await s.all();
+  const { works, ...kept } = (after['public.settings'] as Record<string, unknown>[])[0];
+  assert.deepEqual({ ...after, 'public.settings': [kept] }, before);
+  assert.deepEqual(works, [], 'cột mới để trống, dùng bộ có sẵn');
+  assert.lengthOf(await s.rows('select from public.trips'), 0);
   assert.deepEqual((await s.rows('select kind from private.snapshots order by id')).map(r => r.kind), ['auto', 'before']);
   assert.equal(await upgrade(s.call, REF, sources), 0);
   assert.lengthOf(await s.rows('select from private.snapshots'), 2, 'không còn gì để nâng cấp thì không sao lưu thêm');

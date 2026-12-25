@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import '../tv.css';
 import * as L from '../logic';
 import { logout, useStore } from '../store';
-import type { Kind } from '../types';
 import { dm, Stepper, wd } from '../ui';
 import { ByPerson } from './ByPerson';
 import { Gantt } from './Gantt';
 import { rowsOf } from './Projects';
+import { Legend } from './TripViews';
 
 type View = 'gantt' | 'week';
 const PAGE_MS = 15_000;
@@ -46,7 +46,6 @@ export function Tv() {
   const project = () => { location.hash = 'tv'; void document.documentElement.requestFullscreen?.().catch(() => {}); };
   const leave = () => { history.replaceState(null, '', location.pathname + location.search); setShow(false); if (document.fullscreenElement) void document.exitFullscreen(); };
   const rows = rowsOf(db, now).filter(r => r.stage !== 'xong');
-  const kinds = Object.entries(L.KINDS) as [Kind, (typeof L.KINDS)[Kind]][];
   return (
     <div className={show ? 'viewer tv' : 'viewer'}>
       <div className="top"><div className="bar">
@@ -66,7 +65,7 @@ export function Tv() {
         {view === 'gantt' ? (rows.length ? <Gantt key={now} rows={rows} /> : <p>Chưa có dự án nào đang làm.</p>) : <>
           {!show && <div className="tools"><Stepper label={`${dm(start)} đến ${dm(L.addDays(start, 13))}`} now="Hiện tại"
             onPrev={() => setWeek(week - 1)} onNext={() => setWeek(week + 1)} onNow={() => setWeek(0)} /></div>}
-          <p className="legend">{kinds.map(([k, v]) => <span key={k}><i className={'k-' + k} />{v.label}</span>)}<span><i className="k-khaosat auto" />Khảo sát theo mốc dự án</span></p>
+          <Legend others />
           <ByPerson span={{ start, end: L.addDays(start, 13) }} />
         </>}
       </main>

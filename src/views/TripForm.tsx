@@ -1,0 +1,95 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import '../trips.css';
+import * as L from '../logic';
+import { openDialog } from '../menu';
+import { settingsOf, worksOf } from '../settings';
+import { newId, update, useAccess, useStore } from '../store';
+import { busyWith, canSurvey, placeOf, removeTrip, saveTrip, surveyOpen, visitsOf, workNames, type Visit } from '../trips';
+import { DateInput, DeleteButton, dmy, Field, Modal } from '../ui';
+
+export const openTrip = (v: Visit) => openDialog(close => <TripForm initial={v} onClose={close} />);
+export const whenOf = (v: Pick<Visit, 'from' | 'to' | 'month'>) => (!v.from ? `Trong tháng ${Number(v.month.slice(5))}/${v.month.slice(0, 4)}` : v.from === v.to ? dmy(v.from) : `${v.from.slice(0, 4) === v.to.slice(0, 4) ? dmy(v.from).slice(0, 5) : dmy(v.from)} – ${dmy(v.to)}`);
+
+function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void }) {
+  const { db, others } = useStore();
+  const access = useAccess();
+  const s = settingsOf(db), now = L.today(), works = worksOf(s);
+  const all = useMemo(() => visitsOf(db, others), [db, others]);
+  const isNew = !initial.id;
+  const [v, setV] = useState<Visit>(() => (isNew && !initial.works.length ? { ...initial, works: [works[0].key] } : initial));
+  const [dirty, setDirty] = useState(false);
+  const set = (part: Partial<Visit>) => { setV(old => ({ ...old, ...part })); setDirty(true); };
+  const company = (id: string) => db.projects.find(p => p.id === id)?.company ?? '';
+  const name = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
+  const pick = (project: string) => {
+    const p = db.projects.find(x => x.id === project);
+    // Tên và nơi đến theo dự án, trừ khi người dùng đã tự gõ.
+    set({ project, survey: !!p && surveyOpen(db, project) && canSurvey(db, project, initial.id),
+      ...(!v.title.trim() || v.title === company(v.project) ? { title: p?.company ?? '' } : {}),
+      ...(!v.place.trim() || v.place === placeOf(db.projects.find(x => x.id === v.project)?.address ?? '') ? { place: placeOf(p?.address ?? '') } : {}) });
+  };
+  const months = [...new Set([...(v.month ? [v.month] : []), ...Array.from({ length: 12 }, (_, i) => L.addMonths(now.slice(0, 7), i))])].sort();
+  const long = !!v.from && L.diffDays(v.from, v.to) > 92;
+  const ready = !!v.title.trim() && !long && (v.from ? v.from <= v.to : !!v.month);
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (!ready) return;
+    update(d => saveTrip(d, isNew ? null : initial, v, () => newId('c')));
+    onClose();
+  };
+  if (!access.edit) return (
+    <Modal title={v.title} onClose={onClose}>
+      <dl className="body trip-facts">
+        <dt>Ngày</dt><dd>{whenOf(v)}</dd>
+        {v.place && <><dt>Nơi đến</dt><dd>{v.place}</dd></>}
+        {workNames(v, s) && <><dt>Loại việc</dt><dd>{workNames(v, s)}</dd></>}
+        <dt>Người đi</dt><dd>{v.people.map(c => name(c.person) + (c.role && ` (${c.role})`)).filter(Boolean).join(', ') || 'Chưa có'}</dd>
+      </dl>
+    </Modal>
+  );
+  const staff = db.people.filter(p => (p.active && p.dept === 'KT') || v.people.some(c => c.person === p.id));
+  const rest = db.people.filter(p => p.active && !staff.includes(p));
+  return (
+    <Modal guard dirty={dirty} title={isNew ? 'Thêm chuyến' : 'Sửa chuyến'} onClose={onClose}>
+      <form onSubmit={save}>
+        <div className="body grid">
+          <Field label="Dự án"><select data-first={isNew || undefined} value={v.project} onChange={e => pick(e.target.value)}>
+            <option value="">Không thuộc dự án</option>
+            {db.projects.filter(p => L.isOpen(p) || p.id === v.project).sort((a, b) => a.company.localeCompare(b.company, 'vi')).map(p => <option key={p.id} value={p.id}>{p.company}</option>)}
+          </select></Field>
+          <Field label="Tên chuyến"><input required maxLength={300} value={v.title} onChange={e => set({ title: e.target.value })} /></Field>
+          <Field label="Nơi đến" wide><input maxLength={300} value={v.place} onChange={e => set({ place: e.target.value })} /></Field>
+          {v.from ? <>
+            <Field label="Từ ngày"><DateInput required value={v.from} onChange={d => d && set({ from: d, to: v.to < d ? d : v.to })} /></Field>
+            <Field label="Đến ngày"><DateInput required min={v.from} value={v.to} onChange={d => d && set({ to: d })} /></Field>
+          </> : <Field label="Trong tháng" wide><select value={v.month} onChange={e => set({ month: e.target.value })}>{months.map(m => <option key={m} value={m}>Tháng {Number(m.slice(5))}/{m.slice(0, 4)}</option>)}</select></Field>}
+          <div className="trip-checks wide">
+            <label className="check"><input type="checkbox" checked={!v.from} onChange={e => (e.target.checked ? set({ month: (v.from || now).slice(0, 7), from: '', to: '', firm: false }) : (d => set({ from: d, to: d, month: '' }))(v.month > now.slice(0, 7) ? `${v.month}-01` : now))} />Chưa có ngày</label>
+            <label className="check"><input type="checkbox" disabled={!v.from} checked={v.firm} onChange={e => set({ firm: e.target.checked })} />Kế hoạch chính thức</label>
+            {(v.survey || (v.project && canSurvey(db, v.project, initial.id))) && <label className="check"><input type="checkbox" checked={v.survey} onChange={e => set({ survey: e.target.checked })} />Là mốc khảo sát của dự án</label>}
+          </div>
+          <fieldset className="wide trip-box"><legend>Loại việc</legend><div className="trip-checks">
+            {works.map(w => <label key={w.key} className="check"><input type="checkbox" checked={v.works.includes(w.key)} onChange={e => set({ works: e.target.checked ? [...v.works, w.key] : v.works.filter(k => k !== w.key) })} /><i className={`dot w-${w.color}`} />{w.name}</label>)}
+          </div></fieldset>
+          <fieldset className="wide trip-box"><legend>Người đi</legend><div className="trip-crew">
+            {[...staff, ...rest].map(p => {
+              const mine = v.people.find(c => c.person === p.id), busy = busyWith(db, all, p.id, { ...v, id: initial.id });
+              return (
+                <div key={p.id} className={busy ? 'busy' : ''}>
+                  <label className="check"><input type="checkbox" checked={!!mine} onChange={e => set({ people: e.target.checked ? [...v.people, { person: p.id, role: '' }] : v.people.filter(c => c.person !== p.id) })} />
+                    <span>{p.name}{v.from && <small>{busy ? `Bận: ${busy}` : 'Rảnh'}</small>}</span></label>
+                  {mine && <input maxLength={60} aria-label={`Vai trò của ${p.name}`} placeholder="Vai trò" value={mine.role} onChange={e => set({ people: v.people.map(c => (c === mine ? { ...c, role: e.target.value } : c)) })} />}
+                </div>
+              );
+            })}
+          </div></fieldset>
+          {long && <p className="warn wide">Mỗi chuyến dài tối đa 3 tháng.</p>}
+        </div>
+        <footer>
+          {!isNew && <DeleteButton label="Xoá" sure="Xoá chuyến" onDelete={() => { update(d => removeTrip(d, initial)); onClose(); }} />}
+          <button className="primary" disabled={!ready}>Lưu</button>
+        </footer>
+      </form>
+    </Modal>
+  );
+}

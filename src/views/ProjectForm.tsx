@@ -34,7 +34,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   const [first] = useState(p);
   const [groups, setGroups] = useState(false);
   const [typedName, setTypedName] = useState('');
-  const work = db.assignments.filter(a => a.project === initial.id).length;
+  const work = L.withTrips(db).assignments.filter(a => a.project === initial.id).length;
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setP(old => ({ ...old, [k]: v }));
   const setStep = (old: Milestone, v: Milestone) => set('milestones', p.milestones.map(m => (m === old ? v : m)));
   const setProduct = (id: string, v: Partial<Product>) => set('products', p.products.map(x => (x.id === id ? { ...x, ...v } : x)));
@@ -53,7 +53,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   const lateSign = p.signed && p.deadline && p.deadline < p.signed || p.products.some(x => x.deadline && x.deadline < p.signed);
   const free = (chosen: string[]) => db.people.filter(x => (x.active || chosen.includes(x.id)) && x.id !== p.tech && x.id !== p.sales);
   const days = db.people
-    .map(x => ({ name: x.name, n: new Set(db.assignments.filter(a => a.project === p.id && a.person === x.id).map(a => a.date)).size }))
+    .map(x => ({ name: x.name, n: new Set(L.withTrips(db).assignments.filter(a => a.project === p.id && a.person === x.id).map(a => a.date)).size }))
     .filter(x => p.id && x.n);
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -62,11 +62,13 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
     update(d => ({
       ...d,
       projects: next.id ? d.projects.map(x => (x.id === next.id ? next : x)) : [...d.projects, { ...next, id: newId('p') }],
+      // Chuyến đi mang tên khách hàng thì đổi tên theo.
+      trips: !next.id || next.company === initial.company ? d.trips : d.trips.map(t => (t.project === next.id && t.title.startsWith(initial.company) ? { ...t, title: next.company + t.title.slice(initial.company.length) } : t)),
     }));
     onClose();
   };
   const remove = () => {
-    update(d => ({ ...d, projects: d.projects.filter(x => x.id !== initial.id), assignments: d.assignments.filter(a => a.project !== initial.id) }));
+    update(d => ({ ...d, projects: d.projects.filter(x => x.id !== initial.id), assignments: d.assignments.filter(a => a.project !== initial.id), trips: d.trips.filter(t => t.project !== initial.id) }));
     onClose();
   };
   /** Các mốc chung của dự án, hoặc mốc riêng của một sản phẩm. */

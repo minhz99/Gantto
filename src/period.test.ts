@@ -18,7 +18,7 @@ test('lùi, tiến qua năm và đổi đơn vị', () => {
   expect(weeksIn({ start: '2026-12-01', end: '2026-12-14' })).toEqual(['2026-11-30', '2026-12-07', '2026-12-14']);
 });
 test('dự án có chạy trong khoảng', () => {
-  const db: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [], settings: [] };
+  const db: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [] };
   const p = (over: Partial<Project>): Project => ({ ...blankProject(), id: 'p', milestones: [], ...over });
   const dec = { start: '2026-12-01', end: '2026-12-31' }, now = '2026-12-25';
   expect(during(db, p({ signed: '2026-10-01', deadline: '2026-12-05' }), dec, now)).toBe(true);

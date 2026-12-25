@@ -1,7 +1,7 @@
 // Dữ liệu giả để dùng thử. Người, công ty và lịch đều do máy đặt ra, ngày tính theo hôm nay.
 import * as L from './logic';
 import { DEFAULTS } from './settings';
-import type { Assignment, Db, Dept, Duty, Kind, Person, Place, Project, Shift, Stage } from './types';
+import type { Assignment, Db, Dept, Duty, Kind, Person, Place, Project, Shift, Stage, Trip } from './types';
 
 export function makeSeed(now: string): Db {
   const D = (n: number) => L.addDays(now, n);
@@ -125,5 +125,21 @@ export function makeSeed(now: string): Db {
     add('CT', w * 3, ['S', 'C']); add('CT', w * 3 + 1, ['S', 'C']); add('VP1', w * 3 + 2, ['S', 'C']);
     add('VP1', w * 3 + 5, ['S']); add('VP2', w * 3 + 7, ['S', 'C']);
   }));
-  return { version: 2, people, projects, assignments, duties, groups: [], settings: [{ ...DEFAULTS, max: 6 }] };
+  // Lịch công tác: đã đi, chính thức, dự kiến, chưa có ngày, và sự kiện.
+  const trip = (project: string, title: string, place: string, at: number | null, days: number, team: number[], works: string[], firm: boolean): Trip => ({
+    id: 'c' + (trips.length + 1), project, survey: false, title: title || (projects.find(p => p.id === project)?.company ?? ''), place, from: at === null ? '' : L.addDays(m, at), to: at === null ? '' : L.addDays(m, at + days - 1), month: at === null ? L.addMonths(now.slice(0, 7), 1) : '',
+    firm, people: team.map((t, i) => ({ person: 'kt' + t, role: works.length > 1 && i < 2 ? ['Trưởng nhóm', 'Đo kiểm'][i] : '' })), works });
+  const trips: Trip[] = [];
+  const go = (...a: Parameters<typeof trip>) => trips.push(trip(...a));
+  go('', 'Hội thảo khách hàng', 'Hà Nội', -6, 1, [5, 10, 12], ['sukien'], true);
+  go('p19', '', 'Hải Dương', -4, 2, [9, 13], ['hientruong'], true);
+  go('p13', '', 'Quảng Ninh', 9, 2, [5, 13], ['hientruong'], true);
+  go('p9', '', 'Hà Nội', 17, 2, [10, 12], ['hientruong'], false);
+  go('p3', '', 'Hải Phòng', 21, 3, [8, 5, 2], ['khaosat', 'hientruong'], false);
+  go('p17', '', 'Nam Định', 24, 2, [13, 8], ['hientruong'], false);
+  go('p5', '', 'Hưng Yên', 28, 3, [4, 10, 2], ['khaosat', 'hientruong'], false);
+  go('', 'Triển lãm công nghiệp', 'TP. HCM', 30, 2, [9, 12], ['sukien'], false);
+  go('p21', '', 'Lâm Đồng', null, 0, [8], ['hientruong'], false);
+  go('p16', 'Nhà máy Ô tô Thăng Tiến (Đợt 2)', 'Ninh Bình', null, 0, [5, 10], ['hientruong'], false);
+  return { version: 2, people, projects, assignments, duties, trips, groups: [], settings: [{ ...DEFAULTS, max: 6 }] };
 }

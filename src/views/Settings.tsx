@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { same } from '../changes';
 import { newId, update, useAccess, useStore } from '../store';
-import { FIELD_KINDS, settingsError, settingsOf } from '../settings';
-import type { OwnField, Settings as Values } from '../types';
+import { COLORS, FIELD_KINDS, settingsError, settingsOf, worksOf } from '../settings';
+import type { OwnField, Settings as Values, Work } from '../types';
 import { DeleteButton, Field } from '../ui';
 
 type Rate = 'office' | 'trip' | 'satOffice' | 'satTrip';
@@ -26,9 +26,10 @@ function Form({ now, used }: { now: Values; used: (key: string) => number }) {
   const [error, setError] = useState('');
   const set = (part: Partial<Values>) => { setV({ ...v, ...part }); setError(''); };
   const step = (i: number, part: Partial<Values['steps'][number]>) => set({ steps: v.steps.map((x, k) => (k === i ? { ...x, ...part } : x)) });
+  const works = worksOf(v), setWorks = (list: Work[]) => set({ works: list });
   const field = (i: number, part: Partial<OwnField>) => set({ fields: v.fields.map((x, k) => (k === i ? { ...x, ...part } : x)) });
   const up = <T,>(list: T[], i: number) => { const out = [...list]; out.splice(i - 1, 0, ...out.splice(i, 1)); return out; };
-  const next: Values = { ...v, tech: v.tech.trim(), sales: v.sales.trim(), fields: v.fields.map(x => ({ ...x, name: x.name.trim() })), steps: v.steps.map(x => ({ ...x, name: x.name.trim() })) };
+  const next: Values = { ...v, tech: v.tech.trim(), sales: v.sales.trim(), works: v.works.map(x => ({ ...x, name: x.name.trim() })), fields: v.fields.map(x => ({ ...x, name: x.name.trim() })), steps: v.steps.map(x => ({ ...x, name: x.name.trim() })) };
   const save = (e: FormEvent) => {
     e.preventDefault();
     const wrong = settingsError(next);
@@ -57,6 +58,18 @@ function Form({ now, used }: { now: Values; used: (key: string) => number }) {
           </li>
         ))}</ul>
         <div><button type="button" disabled={v.steps.length >= 30} onClick={() => set({ steps: [...v.steps, { key: newId('m'), name: '', range: false }] })}>Thêm mốc</button></div>
+      </section>
+      <section className="panel">
+        <h2>Loại việc của chuyến đi</h2>
+        <ul className="own-steps">{works.map((x, i) => (
+          <li key={x.key}>
+            <input required maxLength={60} aria-label="Tên loại việc" value={x.name} onChange={e => setWorks(works.map(y => (y === x ? { ...x, name: e.target.value } : y)))} />
+            <select aria-label={`Màu của ${x.name}`} value={x.color} onChange={e => setWorks(works.map(y => (y === x ? { ...x, color: Number(e.target.value) } : y)))}>{COLORS.map((c, k) => <option key={c} value={k + 1}>{c}</option>)}</select>
+            <button type="button" aria-label={`Đưa ${x.name} lên trên`} title="Đưa lên trên" disabled={!i} onClick={() => setWorks(up(works, i))}>↑</button>
+            <button type="button" className="danger" aria-label={`Xoá loại việc ${x.name}`} title="Xoá loại việc" disabled={works.length < 2} onClick={() => setWorks(works.filter(y => y !== x))}>✕</button>
+          </li>
+        ))}</ul>
+        <div><button type="button" disabled={works.length >= 20} onClick={() => setWorks([...works, { key: newId('v'), name: '', color: works.length % COLORS.length + 1 }])}>Thêm loại việc</button></div>
       </section>
       <section className="panel">
         <h2>Số công</h2>

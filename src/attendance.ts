@@ -1,5 +1,5 @@
 // Quy tắc chấm công. Mức công của từng công ty nằm trong Cài đặt.
-import { groupBy, KINDS, monthDays, weekday } from './logic';
+import { groupBy, isPlanned, KINDS, monthDays, weekday, withTrips } from './logic';
 import { settingsOf } from './settings';
 import type { Db, Duty, Settings, Shift } from './types';
 
@@ -55,7 +55,7 @@ export function setMarks(db: Db, cells: Cell[], shifts: Shift[], mark: Mark | ''
 /** Điền các ngày thứ 2 đến thứ 6 còn trống, tới hết `until`, dựa vào lịch điều phối. Ngày đã chấm thì giữ nguyên. */
 export function fillFromSchedule(db: Db, month: string, until: string, id: () => string): Db {
   const marked = new Set(db.duties.map(d => d.person + d.date));
-  const work = groupBy(db.assignments, a => a.person + a.date);
+  const work = groupBy(withTrips(db).assignments.filter(a => !isPlanned(a)), a => a.person + a.date);
   let out = db;
   for (const mark of Object.keys(MARKS) as Mark[]) {
     const cells = monthDays(month).filter(d => d <= until && weekday(d) % 6 !== 0).flatMap(date =>

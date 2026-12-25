@@ -12,7 +12,7 @@ Cài cho công ty mới, thêm máy nhân viên, nâng cấp và sao lưu: [docs
 
 - **Tổng quan:** dự án quá hạn và sắp đến hạn, số dự án mỗi người phụ trách, dự án đang chờ bên khác, trùng lịch, ai đi đâu hôm nay.
 - **Dự án:** ngày ký, thời hạn, mốc có sẵn và mốc thêm tay, sản phẩm bàn giao có hạn riêng, số liệu cần xin, người phụ trách và hỗ trợ, khách hàng, thông tin thêm do công ty tự đặt. Xem theo Tiến độ dự án (dòng thời gian kéo không giới hạn), theo việc của từng người hoặc dạng bảng.
-- **Điều phối:** phân công cả nhóm theo ngày, cảnh báo trùng trước khi lưu. Xem theo người, theo dự án hoặc tải công việc theo tuần.
+- **Điều phối:** lịch công tác theo chuyến đi, xem dạng lịch 6 tuần, theo người hoặc danh sách; kéo để dời ngày, đổi người; báo trùng lịch. Chuyến có thể là dự kiến, chính thức hoặc chưa có ngày. Mốc khảo sát của dự án tự thành chuyến. Vẫn có phân công theo ngày, xem theo dự án và tải công việc.
 - **Chấm công:** bảng cả tháng, ghi theo ngày hoặc nửa ngày, điền nhanh từ lịch điều phối, lọc theo ngày trong tuần.
 - **Hồ sơ:** người phụ trách nộp thư mục hoặc file của dự án, phần mềm tự nén và gửi thẳng sang máy lưu hồ sơ của quản trị. Quản trị gắn tài liệu cũ có sẵn trên máy đó vào dự án để nhân viên tải.
 - **Thông báo:** người phụ trách và người hỗ trợ được báo khi có thay đổi, khi một mốc trễ hoặc còn 7 ngày.
@@ -53,6 +53,7 @@ TypeScript toàn bộ, giao diện dùng React và Vite.
 
 - `src/logic.ts`: quy tắc nghiệp vụ. `src/settings.ts`: những gì mỗi công ty đặt khác nhau và giá trị mặc định.
 - `src/store.ts`: nơi duy nhất giao diện đọc và ghi dữ liệu. `src/changes.ts` ghép thay đổi của nhiều người, `src/access.ts` là quyền phía giao diện.
+- `src/trips.ts`: lịch công tác, gộp chuyến đã nhập, mốc khảo sát của dự án và lịch xếp theo ngày.
 - `src/backend.ts`: những gì giao diện cần từ nơi lưu, `src/cloud.ts` nối với Supabase.
 - `src/install.ts`: cài cho công ty mới và nâng cấp database từ trong ứng dụng.
 - `supabase/migrations`: bảng, quyền, hàm. File mới đặt tên theo ngày giờ, ứng dụng tự nhận và mời quản trị nâng cấp. Quyền kiểm thử ở `supabase/policies.test.ts` trên Postgres nhúng.

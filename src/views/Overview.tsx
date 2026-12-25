@@ -81,7 +81,8 @@ export function Overview() {
 
   // Phân bổ lượt phân công trong khoảng đang xem theo loại việc
   const mix = span ?? { start: weekStart, end: weekEnd };
-  const weekAssignments = db.assignments.filter(a => a.date >= mix.start && a.date <= mix.end);
+  const everyone = L.withTrips(db).assignments;
+  const weekAssignments = everyone.filter(a => a.date >= mix.start && a.date <= mix.end);
   const kindCounts = (Object.keys(L.KINDS) as Kind[]).map(k => ({
     kind: k,
     label: L.KINDS[k].label,
@@ -89,7 +90,7 @@ export function Overview() {
   })).filter(x => x.count > 0);
   const totalWeekWork = weekAssignments.length;
 
-  const todayWork = db.assignments.filter(a => a.date === now);
+  const todayWork = everyone.filter(a => a.date === now);
   const overCount = load.filter(p => isOver(s, p.n)).length;
 
   return (
@@ -275,7 +276,7 @@ export function Overview() {
             </div>
             {todayWork.length ? <ul className="list">{todayWork.map(a => (
               <li data-person={a.person} key={a.id}>
-                <div><button type="button" className="link" onClick={() => day(a.person, a.date)}>{name(a.person)}</button><small>{company(a.project)}</small></div>
+                <div><button type="button" className="link" onClick={() => day(a.person, a.date)}>{name(a.person)}</button><small>{L.isTrip(a) ? db.trips.find(t => t.id === L.tripId(a))?.title : company(a.project)}</small></div>
                 <span className={'tag k-' + a.kind}>{L.KINDS[a.kind].label}</span>
               </li>
             ))}</ul> : <p className="empty-note">Chưa có lịch</p>}

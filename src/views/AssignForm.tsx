@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
+import { blankTrip, visitsOf } from '../trips';
 import type { Assignment, Kind } from '../types';
+import { openTrip } from './TripForm';
 import { DateInput, dm, Field, Modal, wd } from '../ui';
 
 const KINDS = Object.entries(L.KINDS) as [Kind, (typeof L.KINDS)[Kind]][];
@@ -19,7 +21,9 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const [sunday, setSunday] = useState(false);
   const single = draft.people.length === 1 && draft.from === draft.to ? db.people.find(p => p.id === draft.people[0]) : undefined;
   const existing = single ? db.assignments.filter(a => a.person === single.id && a.date === draft.from) : [];
-  const surveys = single ? L.surveyWork([...db.projects, ...others], existing, draft.from, draft.from).filter(a => a.person === single.id) : [];
+  const visits = single ? visitsOf(db, others).filter(v => v.source !== 'days' && v.from && v.from <= draft.from && v.to >= draft.from) : [];
+  const trips = visits.filter(v => v.source === 'trip' && v.people.some(c => c.person === single?.id));
+  const surveys = single ? L.surveyWork([...db.projects, ...others], [...existing, ...L.tripWork(visits.filter(v => v.source === 'trip'))], draft.from, draft.from).filter(a => a.person === single.id) : [];
   const needs = !!L.KINDS[kind].project;
   const span = from && to ? L.diffDays(from, to) : -1;
   // Chỉ có một ngày thì tôn trọng đúng ngày đã chọn, kể cả Chủ nhật.
@@ -30,7 +34,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const ready = added.length > 0 && (!needs || !!project);
   const clashes = ready ? L.newConflicts(db, added) : [];
   const inDays = new Set(days);
-  const busy = (id: string) => new Set(db.assignments.filter(a => a.person === id && inDays.has(a.date)).map(a => a.date)).size;
+  const busy = (id: string) => new Set(L.withTrips(db).assignments.filter(a => a.person === id && inDays.has(a.date)).map(a => a.date)).size;
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;
@@ -40,11 +44,12 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const label = (a: Assignment) => [L.KINDS[a.kind].label, [...db.projects, ...others].find(p => p.id === a.project)?.company].filter(Boolean).join(': ');
   return (
     <Modal guard title={single ? `${single.name}, ${wd(draft.from)} ${dm(draft.from)}` : 'Phân công nhóm'} onClose={onClose}>
-      {existing.length + surveys.length > 0 && <ul className="list body">{existing.map(a => (
+      {existing.length + surveys.length + trips.length > 0 && <ul className="list body">{existing.map(a => (
         <li key={a.id}><b>{label(a)}</b>
           {access.edit && <button type="button" className="danger" onClick={() => update(d => ({ ...d, assignments: d.assignments.filter(x => x.id !== a.id) }))}>Xoá</button>}</li>
-      ))}{surveys.map(a => <li key={a.id}><b>{label(a)}</b><small>Theo mốc của dự án</small></li>)}</ul>}
-      {!access.edit && !existing.length && !surveys.length && <p className="body">Chưa có việc nào trong ngày này.</p>}
+      ))}{trips.map(v => <li key={v.id}><button type="button" className="link" onClick={() => { onClose(); openTrip(v); }}>{v.title}</button></li>)}
+        {surveys.map(a => <li key={a.id}><b>{label(a)}</b><small>Theo mốc của dự án</small></li>)}</ul>}
+      {!access.edit && !existing.length && !surveys.length && !trips.length && <p className="body">Chưa có việc nào trong ngày này.</p>}
       {access.edit && <form onSubmit={save}>
         <div className="body grid">
           <Field label="Việc"><select data-first value={kind} onChange={e => setKind(e.target.value as Kind)}>{KINDS.map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
@@ -65,7 +70,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
           {clashes.length > 0 && <p className="warn wide">Trùng lịch: {clashes.slice(0, 6).map(c =>
             `${db.people.find(p => p.id === c.person)?.short} ${dm(c.date)}`).join(', ')}{clashes.length > 6 && ` và ${clashes.length - 6} lượt khác`}</p>}
         </div>
-        <footer><button className="primary" disabled={!ready}>{clashes.length ? 'Vẫn phân công' : 'Phân công'}{ready && ` ${added.length} lượt`}</button></footer>
+        <footer>{from && <button type="button" onClick={() => { onClose(); openTrip({ ...blankTrip(from, people), to: to >= from ? to : from }); }}>Thêm chuyến</button>}<button className="primary" disabled={!ready}>{clashes.length ? 'Vẫn phân công' : 'Phân công'}{ready && ` ${added.length} lượt`}</button></footer>
       </form>}
     </Modal>
   );

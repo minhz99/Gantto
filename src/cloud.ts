@@ -84,8 +84,8 @@ export const cloud: Backend = {
   },
   async load(since, base) {
     if (CLOUD?.target === 'web') {
-      const b = await run<{ seq: number } & Pick<Db, 'people' | 'projects' | 'assignments' | 'settings'>>(db.rpc('board'));
-      return { seq: b.seq, db: { version: 2, people: b.people, projects: b.projects.map(p => ({ ...blankProject(), ...p })), assignments: b.assignments, duties: [], groups: [], settings: b.settings } };
+      const b = await run<{ seq: number } & Pick<Db, 'people' | 'projects' | 'assignments' | 'trips' | 'settings'>>(db.rpc('board'));
+      return { seq: b.seq, db: { version: 2, people: b.people, projects: b.projects.map(p => ({ ...blankProject(), ...p })), assignments: b.assignments, duties: [], trips: b.trips, groups: [], settings: b.settings } };
     }
     const r = await run<{ seq: number; whole: boolean; rows: Record<Table, Item[]>; touched: [Table, string][] }>(db.rpc('pull', since < 0 ? {} : { since }));
     if (r.whole) return { seq: r.seq, db: { version: 2, ...r.rows } as unknown as Db };
