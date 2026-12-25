@@ -1,4 +1,4 @@
-# Chạy trên máy Windows của GitHub: cài bản 0.16.0 (tên đầu tiên), 0.17.0 (tên Projanto, nhà phát hành cũ) và 0.19.0 (tên Projanto), cập nhật lên bộ cài vừa dựng, rồi gỡ. Máy đang dùng không được mất gì.
+# Chạy trên máy Windows của GitHub: cài bản 0.16.0 (tên đầu tiên), 0.17.0 (tên Projanto, nhà phát hành cũ) 0.19.0 (tên Projanto) và 0.20.0 (tên Gantto), cập nhật lên bộ cài vừa dựng, rồi gỡ. Máy đang dùng không được mất gì.
 # scripts/try-installer.ps1 <bộ cài vừa dựng>
 param([Parameter(Mandatory)][string]$New)
 $ErrorActionPreference = 'Stop'
@@ -8,6 +8,8 @@ $old17 = Join-Path $env:RUNNER_TEMP 'cu17.exe'
 Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/39e38a73a5c1f0318e31391c36a51166c90ae589/projanto_0.17.0_x64-setup.exe' -OutFile $old17
 $old19 = Join-Path $env:RUNNER_TEMP 'cu19.exe'
 Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/c37b4e1ef44c51551c404e20c27e808677bc0275/projanto_0.19.0_x64-setup.exe' -OutFile $old19
+$old20 = Join-Path $env:RUNNER_TEMP 'cu20.exe'
+Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/d12f408a3c0a966d59cb136f5e12c3a253237701/gantto_0.20.0_x64-setup.exe' -OutFile $old20
 $maker = 'HKCU:\Software\quanlyduan'
 $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -82,6 +84,18 @@ foreach ($v in @('0.17.0', $old17, "$maker\Projanto"), @('0.19.0', $old19, 'HKCU
   Start-Process (Join-Path $homeP 'uninstall.exe') '/S' -Wait; Start-Sleep 6
   Ok 'gỡ sạch' (-not (Test-Path $exeP) -and -not (Test-Path "$uninstall\Gantto") -and -not (Test-Path "$desk\Gantto.lnk"))
 }
+
+'--- Từ 0.20.0 tên Gantto'
+Install $old20 '/S'
+$exeG = Join-Path $home2 'quan-ly-du-an.exe'
+$wasG = (Get-FileHash $exeG).Hash
+Install $New '/P /UPDATE'
+Ok 'thay đúng chỗ' ((Get-FileHash $exeG).Hash -ne $wasG -and -not (Test-Path $home1) -and -not (Test-Path $homeP) -and (Test-Path "$uninstall\Gantto"))
+foreach ($d in $menu, $desk) { Ok "lối tắt còn ở $d" ((Target "$d\Gantto.lnk") -eq $exeG) }
+Ok 'mở được' ((Open $exeG)[-1] -eq 'Gantto')
+Ok 'dữ liệu trên máy còn nguyên' ((Get-Content (Join-Path $data 'dau.txt')) -eq 'giữ')
+Start-Process (Join-Path $home2 'uninstall.exe') '/S' -Wait; Start-Sleep 6
+Ok 'gỡ sạch' (-not (Test-Path $exeG) -and -not (Test-Path "$uninstall\Gantto"))
 
 '--- Cài đè bằng tay lên bản cũ'
 Install $old '/S'
