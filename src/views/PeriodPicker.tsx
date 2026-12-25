@@ -1,9 +1,10 @@
 import { today } from '../logic';
-import { change, labelOf, move, UNITS, type Period, type Unit } from '../period';
+import { change, labelOf, move, spanOf, UNITS, type Period, type Unit } from '../period';
 
 /** Chọn khoảng thời gian. `none` là nhãn của lựa chọn "không lọc", không truyền thì luôn phải có một khoảng. */
 export function PeriodPicker({ value, units, onChange, none }: { value: Period | null; units: Unit[]; onChange: (p: Period | null) => void; none?: string }) {
   const step = (by: number) => value && onChange(move(value, by));
+  const now = today(), span = value && spanOf(value), away = !!span && (now < span.start || now > span.end);
   return (
     <div className="period" role="group" aria-label="Khoảng thời gian">
       <div className="seg">
@@ -15,6 +16,7 @@ export function PeriodPicker({ value, units, onChange, none }: { value: Period |
         <button type="button" className="period-now" title="Về hiện tại" onClick={() => onChange({ ...value, at: today() })}>{labelOf(value)}</button>
         <button type="button" onClick={() => step(1)} aria-label="Tiến">›</button>
       </div>}
+      {away && value && <button type="button" onClick={() => onChange({ ...value, at: now })}>Hiện tại</button>}
     </div>
   );
 }

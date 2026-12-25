@@ -2,18 +2,20 @@ import * as L from '../logic';
 import { monthsIn, weeksIn, type Span } from '../period';
 import { useAccess, useStore } from '../store';
 import { isOver, settingsOf } from '../settings';
+import type { Db } from '../types';
 import { dm } from '../ui';
 
 /** Mức bận của từng người theo tuần hoặc theo tháng. Bấm một ô để mở lịch của tuần hoặc tháng đó. */
 export function Load({ span, by, find = '', onPick }: { span: Span; by: 'week' | 'month'; find?: string; onPick: (day: string) => void }) {
-  const { db } = useStore();
+  const { db, others } = useStore();
   const { sees } = useAccess();
   const s = settingsOf(db), now = L.today(), month = by === 'month';
   const cols = month ? monthsIn(span).map(m => ({ start: `${m}-01`, end: L.monthDays(m).at(-1)!, head: `T${Number(m.slice(5))}`, sub: m.slice(0, 4), said: `tháng ${Number(m.slice(5))}/${m.slice(0, 4)}` }))
     : weeksIn(span).map(d => ({ start: d, end: L.addDays(d, 6), head: 'Tuần', sub: dm(d), said: `tuần ${dm(d)}` }));
+  const work: Db = { ...db, assignments: [...db.assignments, ...L.surveyWork([...db.projects, ...others], db.assignments, span.start, L.addDays(span.end, 6))] };
   const words = find.trim().toLowerCase();
   const rows = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id) && p.name.toLowerCase().includes(words)).map(p => {
-    const load = cols.map(c => L.loadIn(db, p.id, c.start, c.end));
+    const load = cols.map(c => L.loadIn(work, p.id, c.start, c.end));
     return { ...p, load, free: load.reduce((n, w) => n + w.free, 0), projects: L.openCount(db, p.id) };
   }).sort((a, b) => b.free - a.free || a.projects - b.projects);
   return (

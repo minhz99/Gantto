@@ -21,7 +21,8 @@ export function ByProject({ span: { start, end: last }, find = '', open }: ViewP
   const pct = (days: number) => `${(days / n) * 100}%`;
   const person = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
   const bad = new Set(L.conflicts(db).map(c => c.person + c.date));
-  const inRange = db.assignments.filter(a => a.project && a.date >= start && a.date <= last);
+  const assigned = db.assignments.filter(a => a.project && a.date >= start && a.date <= last);
+  const inRange = [...assigned, ...L.surveyWork(db.projects, assigned, start, last)];
   const rows = db.projects
     .filter(p => during(db, p, { start, end: last }, now) && p.company.toLowerCase().includes(words))
     .map(p => ({ ...p, due: L.dueOf(p) }))
@@ -36,9 +37,9 @@ export function ByProject({ span: { start, end: last }, find = '', open }: ViewP
       const clash = items.some(a => bad.has(a.person + date));
       const said = `${wd(date)} ${dm(date)}: ${items.map(a => `${person(a.person)} (${L.KINDS[a.kind].label.toLowerCase()})`).join(', ')}${clash ? '. Trùng lịch' : ''}`;
       return (
-        <button type="button" key={date} className={`block k-${items[0].kind}${clash ? ' clash' : ''}`} title={said} aria-label={said}
+        <button type="button" key={date} className={`block k-${items[0].kind}${clash ? ' clash' : ''}${items.every(L.isSurvey) ? ' auto' : ''}`} title={said} aria-label={said}
           style={{ left: pct(L.diffDays(start, date)), width: scale === 'month' ? `max(4px, ${pct(1)})` : pct(1) }} onClick={() => click(date, items)}
-          onContextMenu={e => openMenu(e, `${p.company}, ${wd(date)} ${dm(date)}`, workMenu(db, access, p, date, items))}>
+          onContextMenu={e => openMenu(e, `${p.company}, ${wd(date)} ${dm(date)}`, workMenu(db, access, p, date, items.filter(a => !L.isSurvey(a))))}>
           {n <= 31 && people.size}
         </button>
       );

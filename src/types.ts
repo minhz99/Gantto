@@ -44,6 +44,8 @@ export interface Project {
   /** Mọi nhân viên xem được. Sai thì chỉ người phụ trách, người hỗ trợ, người có trong lịch và `viewers` (id trong Nhân sự). */
   shared: boolean; viewers: string[];
 }
+/** Phần của dự án mà ai cũng thấy trên trang Điều phối: tên, người đi và mốc khảo sát. */
+export interface Site { id: string; company: string; tech: string; helpers: string[]; status?: Status; milestones: Pick<Milestone, 'key' | 'from' | 'plan' | 'done'>[] }
 /** Một người làm một việc trong một ngày. */
 export interface Assignment { id: string; person: string; date: string; kind: Kind; project: string }
 /** Một buổi công của một người: sáng hoặc chiều. */

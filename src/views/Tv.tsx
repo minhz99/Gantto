@@ -66,7 +66,7 @@ export function Tv() {
         {view === 'gantt' ? (rows.length ? <Gantt key={now} rows={rows} /> : <p>Chưa có dự án nào đang làm.</p>) : <>
           {!show && <div className="tools"><Stepper label={`${dm(start)} đến ${dm(L.addDays(start, 13))}`} now="Hiện tại"
             onPrev={() => setWeek(week - 1)} onNext={() => setWeek(week + 1)} onNow={() => setWeek(0)} /></div>}
-          <p className="legend">{kinds.map(([k, v]) => <span key={k}><i className={'k-' + k} />{v.label}</span>)}</p>
+          <p className="legend">{kinds.map(([k, v]) => <span key={k}><i className={'k-' + k} />{v.label}</span>)}<span><i className="k-khaosat auto" />Khảo sát theo mốc dự án</span></p>
           <ByPerson span={{ start, end: L.addDays(start, 13) }} />
         </>}
       </main>

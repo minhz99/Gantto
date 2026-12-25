@@ -29,3 +29,26 @@
   .plan-tools > .primary { margin-left: 0; flex: 1 1 150px }
 }
 .heat td, .heat thead th:not(.name) { min-width: 64px }
+
+/* Khảo sát theo mốc của dự án: viền đứt, để phân biệt với lịch đã xếp tay. */
+.runs .chip.auto { background: light-dark(#fff6df, #33280a); border: 1.5px dashed light-dark(#c98a00, #d99a10); padding-block: 2px }
+.runs .chip.auto.long { padding-block: 5.5px }
+.gantt .block.auto, .legend .k-khaosat.auto { background: light-dark(#fff1cc, #4a3a0c); border: 1.5px dashed light-dark(#b87e00, #e0a92a) }
+.gantt .block.auto { color: var(--ink) }
+
+/* Có việc trùng ngày: mỗi việc một làn cao bằng nhau, để thanh nhiều ngày không đè lên việc khác. */
+.runs .stacked td button { grid-template-rows: repeat(var(--lanes), 24px); align-content: center; gap: 3px }
+.runs .stacked .chip.chip { height: 24px; padding-block: 0; line-height: 22px; display: block; white-space: nowrap; text-overflow: ellipsis }
+.runs:not(.tight) tr:not(.stacked) .chip.auto:not(.long) b, .runs:not(.tight) tr:not(.stacked) .k-khaosat:not(.long) b { display: block; margin: 0 }
+
+@media (min-width: 900px) {
+  .runs:not(.tight) td, .runs:not(.tight) thead th:not(.name) { min-width: 80px }
+  .runs .name { white-space: nowrap }
+}
+.runs .free .off { color: var(--mute); font-weight: 500 }
+/* Bảng cao hơn màn hình thì cuộn trong khung, dòng ngày luôn nằm trên cùng. */
+@media (min-height: 560px) {
+  main > .scroll { max-height: calc(100dvh - 84px) }
+  main > .scroll thead th { position: sticky; top: 0; z-index: 4 }
+  main > .scroll thead .name { z-index: 6 }
+}

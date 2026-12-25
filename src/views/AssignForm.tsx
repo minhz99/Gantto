@@ -9,7 +9,7 @@ const KINDS = Object.entries(L.KINDS) as [Kind, (typeof L.KINDS)[Kind]][];
 export interface Draft { people: string[]; from: string; to: string; project?: string }
 
 export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
-  const { db } = useStore();
+  const { db, others } = useStore();
   const access = useAccess();
   const [people, setPeople] = useState(draft.people);
   const [from, setFrom] = useState(draft.from);
@@ -19,6 +19,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const [sunday, setSunday] = useState(false);
   const single = draft.people.length === 1 && draft.from === draft.to ? db.people.find(p => p.id === draft.people[0]) : undefined;
   const existing = single ? db.assignments.filter(a => a.person === single.id && a.date === draft.from) : [];
+  const surveys = single ? L.surveyWork([...db.projects, ...others], existing, draft.from, draft.from).filter(a => a.person === single.id) : [];
   const needs = !!L.KINDS[kind].project;
   const span = from && to ? L.diffDays(from, to) : -1;
   // Chỉ có một ngày thì tôn trọng đúng ngày đã chọn, kể cả Chủ nhật.
@@ -36,14 +37,14 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
     update(d => ({ ...d, assignments: [...d.assignments, ...added.map(a => ({ ...a, id: newId('a') }))] }));
     onClose();
   };
-  const label = (a: Assignment) => [L.KINDS[a.kind].label, db.projects.find(p => p.id === a.project)?.company].filter(Boolean).join(': ');
+  const label = (a: Assignment) => [L.KINDS[a.kind].label, [...db.projects, ...others].find(p => p.id === a.project)?.company].filter(Boolean).join(': ');
   return (
     <Modal guard title={single ? `${single.name}, ${wd(draft.from)} ${dm(draft.from)}` : 'Phân công nhóm'} onClose={onClose}>
-      {existing.length > 0 && <ul className="list body">{existing.map(a => (
+      {existing.length + surveys.length > 0 && <ul className="list body">{existing.map(a => (
         <li key={a.id}><b>{label(a)}</b>
           {access.edit && <button type="button" className="danger" onClick={() => update(d => ({ ...d, assignments: d.assignments.filter(x => x.id !== a.id) }))}>Xoá</button>}</li>
-      ))}</ul>}
-      {!access.edit && !existing.length && <p className="body">Chưa có việc nào trong ngày này.</p>}
+      ))}{surveys.map(a => <li key={a.id}><b>{label(a)}</b><small>Theo mốc của dự án</small></li>)}</ul>}
+      {!access.edit && !existing.length && !surveys.length && <p className="body">Chưa có việc nào trong ngày này.</p>}
       {access.edit && <form onSubmit={save}>
         <div className="body grid">
           <Field label="Việc"><select data-first value={kind} onChange={e => setKind(e.target.value as Kind)}>{KINDS.map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>

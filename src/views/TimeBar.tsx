@@ -146,7 +146,7 @@ export function TimeBar({ all, view, home, onChange }: { all: View; view: View; 
         <button type="button" onClick={() => jump(fit(all))}>Toàn bộ</button>
       </div>
       <div className={on ? 'tl-bar on' : 'tl-bar'} ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setOn(false); }}>
-        {ticks(strip, width).major.map(t => <span key={t.label + t.x} style={{ left: `${t.x}%` }}>{t.label}</span>)}
+        {ticks(strip, width).major.map(t => <span key={t.n} style={{ left: `${t.x}%` }}>{t.label}</span>)}
         {today0 >= strip.at && today0 <= strip.at + strip.days && <i className="tl-now" style={{ left: pct(today0 + 0.5 - strip.at) }} />}
         <div className="tl-view" data-part="move" role="slider" tabIndex={0} aria-label="Khoảng thời gian đang xem" aria-valuetext={label}
           aria-valuemin={Math.round(strip.at)} aria-valuemax={Math.round(strip.at + strip.days)} aria-valuenow={Math.round(view.at)} onKeyDown={key}

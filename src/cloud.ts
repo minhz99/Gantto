@@ -7,7 +7,7 @@ import { TABLES, type Change, type Item, type Table } from './changes';
 import { blankProject } from './logic';
 import type { Notices } from './notices';
 import { sessionStore } from './personal';
-import type { Db } from './types';
+import type { Db, Site } from './types';
 import type { BackupKey } from './vault';
 
 const POLL_MS = 60_000; // phòng khi kênh báo thay đổi bị đứt mà không hay
@@ -103,6 +103,7 @@ export const cloud: Backend = {
     }
     return { seq: r.seq, db: out as unknown as Db };
   },
+  surveys: () => run<Site[]>(db.rpc('surveys')),
   save: changes => run<{ from: number; seq: number; saved: Change[] }>(db.rpc('save', { changes })),
   listen(on) {
     const ask = async () => {

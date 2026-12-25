@@ -35,7 +35,12 @@
 .pg .gname .tag { padding: 1px 6px; font-size: 12px }
 .pg-next { font-size: 12.5px; color: var(--mute); margin-top: 2px }
 .pg .gtrack { min-height: 0; overflow: hidden }
-.pg-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line) }
+.gantt.pan { position: relative }
+/* Một lớp vạch chung cho cả biểu đồ: nằm trên nền dòng, dưới thanh và mốc. */
+.pg-grid { position: absolute; top: 0; bottom: 0; left: 280px; right: 0; pointer-events: none }
+@media (max-width: 520px) { .pg-grid { left: 160px } }
+.pg-grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: light-dark(#c3cce2, #465078) }
+.pg-grid .week { background: color-mix(in srgb, var(--line) 70%, transparent) }
 .pg-bar, .pg-over { position: absolute; top: 6px; height: 16px; border-radius: 4px }
 .pg-bar { background: light-dark(#d9e0f0, #333d61) }
 .pg-bar.paused { background: repeating-linear-gradient(135deg, light-dark(#c6cee2, #414c73) 0 6px, transparent 6px 12px) }
@@ -71,6 +76,8 @@
 .gantt.pan .ghead .gtrack { touch-action: none }
 .gantt .ghead .pg-month { top: 3px; color: var(--ink); font-size: 13px }
 .gantt .ghead .pg-week { top: 21px; font-size: 11.5px; font-weight: 500 }
-.pg-group { background: var(--zone-soft); border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600 }
+.pg-group { position: relative; background: var(--zone-soft); border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600 }
 .pg-group span { position: sticky; left: 0; display: inline-flex; gap: 8px; padding: 7px 14px }
 .pg-group b { color: var(--mute); font-weight: 600 }
+.gantt .gname { z-index: 6 }
+.gantt .ghead { z-index: 7 }

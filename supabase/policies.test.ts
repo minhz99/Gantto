@@ -4,7 +4,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
 import { DEFAULTS, EARLIER, oldExtra } from '../src/settings';
 import { diff, type Change } from '../src/changes';
-import { ACCOUNTS, demoData, noticesFor, visible } from '../src/demo';
+import { ACCOUNTS, demoData, noticesFor, surveysOf, visible } from '../src/demo';
 import { mayChange } from '../src/access';
 import { makeSeed } from '../src/seed';
 import { revive } from '../src/revive';
@@ -321,6 +321,20 @@ test('trang chỉ xem nhận đủ biểu đồ và lịch, không nhận thông
   const ids = (list: { id: string }[]) => list.map(p => p.id);
   assert.deepEqual(ids((await board('nhanvien')).projects), ids((await pull('nhanvien')).rows.projects));
   assert.lengthOf((await board('xem')).projects, 0);
+});
+
+test('ngày khảo sát ai cũng thấy, nhưng không lộ gì khác của dự án không được xem', async () => {
+  const p = seed.projects.find(x => x.tech !== me && x.sales !== me && x.milestones.some(m => m.key === 'khaosat' && m.plan && !m.done))!;
+  await save('dieuphoi', edit(p.id, { note: 'BÍ MẬT', address: 'BÍ MẬT', contact: 'BÍ MẬT', shared: false, viewers: [], helpers: ['kt9'] }));
+  await save('dieuphoi', seed.assignments.filter(a => a.project === p.id).map(a => ({ table: 'assignments', id: a.id, before: a, after: null }) as unknown as Change));
+  const surveys = async (who: Who) => (await as(who, 'select public.surveys() as r'))[0].r as { id: string; milestones: object[] }[];
+  const mine = await surveys('nhanvien'), one = mine.find(x => x.id === p.id)!;
+  assert.notInclude((await pull('nhanvien')).rows.projects.map((x: { id: string }) => x.id), p.id, 'vẫn không xem được dự án');
+  assert.sameMembers(Object.keys(one), ['id', 'company', 'tech', 'helpers', 'milestones']);
+  for (const x of mine) for (const m of x.milestones) assert.sameMembers(Object.keys(m), ['key', 'from', 'plan', 'done']);
+  assert.notInclude(JSON.stringify(mine), 'BÍ MẬT');
+  assert.deepEqual(byId(mine), byId(surveysOf((await pull('dieuphoi')).rows as Db)), 'bản xem thử giống database');
+  for (const who of ['khoa', 'la', 'anon'] as const) assert.equal(await code(surveys(who as Who)), '42501', who);
 });
 
 test('hai người sửa cùng lúc: khác trường thì giữ cả hai, cùng trường thì báo', async () => {

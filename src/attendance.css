@@ -18,3 +18,12 @@
 .att-key li { display: flex; align-items: center; gap: 6px }
 .att-key i { min-width: 32px; text-align: center }
 @media (max-width: 700px) { .att .name { min-width: 104px; max-width: 104px; white-space: normal; font-size: 13px } }
+
+.switch { display: inline-flex; align-items: center; gap: 9px }
+.switch i { width: 34px; height: 20px; border-radius: 10px; background: light-dark(#a9b2c9, #59638a); position: relative; transition: background-color .15s ease }
+.switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s ease }
+.switch[aria-checked='true'] { border-color: light-dark(#c98a00, #d99a10); background: light-dark(#fff1cc, #4a3a0c); font-weight: 600 }
+.switch[aria-checked='true'] i { background: light-dark(#b87e00, #e0a92a) }
+.switch[aria-checked='true'] i::after { transform: translateX(14px) }
+.att tr:not(.mine) td:not(.sum) { background-color: var(--zone-soft) }
+.att tr:not(.mine) td > span { opacity: .75 }

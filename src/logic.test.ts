@@ -222,3 +222,22 @@ test('đọc ngày gõ tay theo thứ tự ngày, tháng, năm', () => {
     ['2026-01-05', '2027-01-05', '2027-01-05', '2027-01-05', '2027-01-05', '2027-01-05', '2027-01-05', '']);
   assert.deepEqual(['31/2/2027', '12/25/2026', '5/1/', 'mai', '5'].map(read), [null, null, null, null, null]);
 });
+
+test('tích đã xong thì lấy ngày của mốc, không lấy ngày bấm', () => {
+  assert.equal(L.doneDay({ plan: '2026-12-24' }, '2026-12-25'), '2026-12-24');
+  assert.equal(L.doneDay({ plan: '2026-12-30' }, '2026-12-25'), '2026-12-25', 'chưa tới ngày');
+  assert.equal(L.doneDay({ plan: '' }, '2026-12-25'), '2026-12-25', 'chưa có ngày');
+});
+
+test('mốc khảo sát thành lịch của người phụ trách và người hỗ trợ', () => {
+  const site = (over: object) => ({ id: 'p', company: 'X', tech: 'a', helpers: ['b', 'a'], milestones: [{ key: 'khaosat@s1', from: '2026-12-23', plan: '2026-12-25', done: '' }], ...over });
+  const said = (list: { person: string; date: string }[]) => list.map(x => `${x.person}${x.date.slice(8)}`).join(' ');
+  const run = (over = {}, have: Parameters<typeof L.surveyWork>[1] = []) => said(L.surveyWork([site(over)], have, '2026-12-24', '2026-12-31'));
+  assert.equal(run(), 'a24 b24 a25 b25', 'cắt theo khung, không lặp người');
+  assert.equal(run({}, [{ id: 'x', person: 'a', date: '2026-12-24', kind: 'khaosat', project: 'p' }]), 'b24 a25 b25', 'đã xếp tay thì không hiện đôi');
+  assert.equal(run({}, [{ id: 'x', person: 'a', date: '2026-12-24', kind: 'hientruong', project: 'q' }]), 'a24 b24 a25 b25', 'việc khác cùng ngày thì thấy cả hai');
+  assert.equal(run({ status: 'tamdung' }), '');
+  assert.equal(run({ tech: '', helpers: [] }), '');
+  assert.equal(run({ milestones: [{ key: 'khaosat', plan: '2026-12-28', done: '2026-12-26' }] }), 'a26 b26', 'đã xong thì ở ngày xong');
+  assert.equal(run({ milestones: [{ key: 'mem', plan: '2026-12-28', done: '' }, { key: 'khaosat', plan: '', done: '' }] }), '');
+});
