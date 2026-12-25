@@ -2305,6 +2305,7 @@ dependencies = [
 name = "quan-ly-du-an"
 version = "0.6.0"
 dependencies = [
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-updater",
