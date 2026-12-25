@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 .env*
 # Không đưa dữ liệu thật lên repo
 *.xls
