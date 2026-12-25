@@ -8,6 +8,7 @@ import { ApiError, CLOUD, type Backend } from './backend';
 import { apply, ConflictError, diff, invert, type Change, type Item } from './changes';
 import { today, validate } from './logic';
 import { migrate } from './migrate';
+import { keep, kept } from './outbox';
 import { makeSeed } from './seed';
 import type { Db, Project } from './types';
 
@@ -24,6 +25,8 @@ export interface State {
   /** Chế độ dùng chung. */
   phase: 'loading' | 'upgrade' | 'login' | 'ready' | 'unreachable';
   user: User | null; online: boolean; unsaved: number; notice: string;
+  /** Thay đổi chưa gửi đã nằm trên máy, đóng phần mềm không mất. */
+  safe: boolean;
 }
 
 /** Dữ liệu cũ nằm trong trình duyệt này, nếu có. Không bao giờ bị xoá ở chế độ máy chủ. */
@@ -38,7 +41,7 @@ function writeLocal(db: Db): boolean {
 }
 
 function start(): State {
-  const common = { history: [], user: null, online: true, unsaved: 0, notice: '' };
+  const common = { history: [], user: null, online: true, unsaved: 0, notice: '', safe: true };
   if (REMOTE) return { ...common, db: EMPTY, persistent: true, phase: 'loading' };
   const saved = readLocal();
   const db = saved ?? makeSeed(today());
@@ -67,17 +70,20 @@ let sending = false;
 let stop: (() => void) | null = null; // ngừng nghe thay đổi
 let owner = ''; // hàng chờ thuộc về ai, để không gửi nhầm dưới tên người khác
 
+/** Hàng chờ đổi thì bản trên máy đổi theo. Bản xem thử không lưu gì. */
+const line = (next: Change[][]) => { queue = next; return __DEMO__ ? true : keep(owner, next); };
+
 /** Vẽ lại màn hình: bản của máy chủ cộng những gì đang chờ gửi. Nhóm không ghép được nữa thì bỏ. */
 function rebase(extra: Partial<State> = {}) {
   let db = base, lost = false;
-  queue = queue.filter((batch, i) => {
+  const safe = line(queue.filter((batch, i) => {
     try { db = apply(db, batch); return true; } catch {
       if (i === 0 && sending) return true; // máy chủ sẽ trả lời cho nhóm đang gửi
       lost = true;
       return false;
     }
-  });
-  set({ db, unsaved: queue.length, ...(lost ? { notice: CONFLICT } : {}), ...extra });
+  }));
+  set({ db, unsaved: queue.length, safe, ...(lost ? { notice: CONFLICT } : {}), ...extra });
 }
 
 async function pull() {
@@ -97,7 +103,7 @@ async function flush() {
     const batch = queue[0];
     try {
       const r = await (await backend).save(batch);
-      queue = queue.slice(1);
+      line(queue.slice(1));
       if (r.from === seq) {
         base = apply(base, r.saved);
         seq = r.seq;
@@ -112,7 +118,7 @@ async function flush() {
         setTimeout(() => void flush(), 3000);
         break;
       }
-      if (queue[0] === batch) queue = queue.slice(1);
+      if (queue[0] === batch) line(queue.slice(1));
       set({ history: state.history.filter(h => h !== batch), notice: e instanceof Error ? e.message : 'Không lưu được.' });
       try { await pull(); } catch { rebase({ online: false }); }
     }
@@ -142,8 +148,10 @@ export async function connect() {
     if (upgrade) return set({ phase: 'upgrade', user });
     if (!user) return signedOut();
     if (owner && owner !== user.id) { queue = []; base = EMPTY; seq = -1; set({ db: EMPTY, history: [], unsaved: 0 }); }
+    const first = owner !== user.id;
     owner = user.id;
     if (user.mustChange) return set({ user, phase: 'ready' });
+    if (first && !__DEMO__) queue = kept(owner); // lần trước đóng phần mềm khi chưa gửi hết
     await pull();
     set({ user, phase: 'ready', online: true });
     await listen();
@@ -162,7 +170,7 @@ export async function logout() {
 
 if (CLOUD?.url) {
   void connect();
-  addEventListener('beforeunload', e => { if (queue.length) e.preventDefault(); });
+  addEventListener('beforeunload', e => { if (queue.length && !state.safe) e.preventDefault(); });
 }
 
 // ---------- Dùng chung ----------
@@ -181,8 +189,8 @@ function commit(changes: Change[], history: Change[][]): boolean {
     return false;
   }
   if (REMOTE) {
-    queue = [...queue, changes];
-    set({ db, history, unsaved: queue.length, notice: '' });
+    const safe = line([...queue, changes]);
+    set({ db, history, unsaved: queue.length, safe, notice: '' });
     void flush();
   } else set({ db, history, persistent: writeLocal(db), notice: '' });
   return true;

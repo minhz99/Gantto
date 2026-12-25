@@ -1,9 +1,12 @@
-# Chạy trên máy Windows của GitHub: cài bản 0.16.0 (còn tên cũ), cập nhật lên bộ cài vừa dựng, rồi gỡ. Máy đang dùng không được mất gì.
+# Chạy trên máy Windows của GitHub: cài bản 0.16.0 (còn tên cũ) và 0.17.0 (nhà phát hành cũ), cập nhật lên bộ cài vừa dựng, rồi gỡ. Máy đang dùng không được mất gì.
 # scripts/try-installer.ps1 <bộ cài vừa dựng>
 param([Parameter(Mandatory)][string]$New)
 $ErrorActionPreference = 'Stop'
 $old = Join-Path $env:RUNNER_TEMP 'cu.exe'
 Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/16871835153260ff786ccaa061526595f1e80b91/quan-ly-du-an_0.16.0_x64-setup.exe' -OutFile $old
+$old17 = Join-Path $env:RUNNER_TEMP 'cu17.exe'
+Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/39e38a73a5c1f0318e31391c36a51166c90ae589/projanto_0.17.0_x64-setup.exe' -OutFile $old17
+$maker = 'HKCU:\Software\quanlyduan'
 $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $menu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
@@ -38,6 +41,8 @@ Ok 'ứng dụng vẫn ở chỗ cũ và đã thay mới' ((Get-FileHash $exe).H
 Ok 'không cài ra chỗ thứ hai' (-not (Test-Path $home2))
 Ok 'chỉ còn một mục gỡ cài đặt, tên Projanto' ((Test-Path "$uninstall\Projanto") -and -not (Test-Path "$uninstall\Quan ly du an"))
 Ok 'mục gỡ cài đặt trỏ đúng thư mục' ((Get-ItemProperty "$uninstall\Projanto").InstallLocation -eq "`"$home1`"")
+Ok 'nhà phát hành là minhz99, không còn khoá cũ' ((Get-ItemProperty "$uninstall\Projanto").Publisher -eq 'minhz99' -and -not (Test-Path $maker))
+Ok 'file .exe ghi công ty minhz99' ((Get-Item $exe).VersionInfo.CompanyName -eq 'minhz99')
 foreach ($d in $menu, $desk) {
   Ok "lối tắt đổi tên ở $d" ((Test-Path "$d\Projanto.lnk") -and -not (Test-Path "$d\Quan ly du an.lnk"))
   Ok 'lối tắt mở đúng ứng dụng' ((Target "$d\Projanto.lnk") -eq $exe)
@@ -54,6 +59,19 @@ Ok 'vẫn một chỗ' ((Test-Path $exe) -and -not (Test-Path $home2) -and (Test
 Start-Process (Join-Path $home1 'uninstall.exe') '/S' -Wait; Start-Sleep 6
 Ok 'gỡ sạch' (-not (Test-Path $exe) -and -not (Test-Path "$uninstall\Projanto") -and -not (Test-Path "$desk\Projanto.lnk") -and -not (Test-Path "$menu\Projanto.lnk"))
 Ok 'không còn mở cùng máy' (-not (Get-ItemProperty $run).'Quan ly du an')
+
+'--- Từ 0.17.0 cài mới'
+Install $old17 '/S'
+$exe17 = Join-Path $home2 'quan-ly-du-an.exe'
+$was17 = (Get-FileHash $exe17).Hash
+Ok '0.17.0 ghi khoá nhà phát hành cũ' (Test-Path "$maker\Projanto")
+Install $New '/P /UPDATE'
+Ok 'thay đúng chỗ, không cài ra chỗ thứ hai' ((Get-FileHash $exe17).Hash -ne $was17 -and -not (Test-Path $home1))
+Ok 'một mục gỡ cài đặt, nhà phát hành minhz99' ((Get-ItemProperty "$uninstall\Projanto").Publisher -eq 'minhz99' -and -not (Test-Path $maker))
+Ok 'lối tắt mở đúng ứng dụng' ((Target "$desk\Projanto.lnk") -eq $exe17)
+Ok 'dữ liệu trên máy còn nguyên' ((Get-Content (Join-Path $data 'dau.txt')) -eq 'giữ')
+Start-Process (Join-Path $home2 'uninstall.exe') '/S' -Wait; Start-Sleep 6
+Ok 'gỡ sạch' (-not (Test-Path $exe17) -and -not (Test-Path "$uninstall\Projanto"))
 
 '--- Cài đè bằng tay lên bản cũ'
 Install $old '/S'
