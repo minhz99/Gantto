@@ -6,7 +6,6 @@ import { codeOf } from '../connection';
 import { invite } from '../invite';
 import { Copy, Field, Modal } from '../ui';
 import { useSubmit } from './Gate';
-import { CodeField } from './SecondStep';
 
 const CHOICES = (Object.keys(ROLES) as Role[]).filter(r => r !== 'admin'); // quản trị chỉ có một, đổi người bằng nút Chuyển quyền
 const NEW: Account = { id: '', username: '', name: '', role: 'nhanvien', person: '', active: true, mustChange: true };
@@ -63,9 +62,9 @@ function HandOver({ users, onClose }: { users: Account[]; onClose: () => void })
   const { user } = useStore();
   const heirs = users.filter(u => u.id !== user?.id && u.active && !u.mustChange && u.role !== 'admin');
   const [to, setTo] = useState('');
-  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
   const { submit, busy, error } = useSubmit(async () => {
-    await (await backend).handOver(to, code);
+    await (await backend).handOver(to, password);
     onClose();
     await connect();
   });
@@ -78,7 +77,7 @@ function HandOver({ users, onClose }: { users: Account[]; onClose: () => void })
               <option value="">Chọn tài khoản</option>
               {heirs.map(u => <option key={u.id} value={u.id}>{u.name} ({u.username})</option>)}
             </select></Field>
-            {CLOUD && <CodeField value={code} onChange={setCode} />}
+            {CLOUD && <Field label="Mật khẩu của bạn"><input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>}
             <p className="warn">Bạn sẽ mất quyền quản trị ngay và trở thành quản lý dự án.</p>
           </> : <p>Chưa có tài khoản nào nhận được. Người nhận phải đăng nhập và đổi mật khẩu tạm trước.</p>}
           {error}

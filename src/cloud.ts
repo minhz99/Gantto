@@ -50,13 +50,13 @@ async function self(): Promise<Account | null> {
   return row?.active ? account(row) : null;
 }
 
-/** Ai đã ghép điện thoại thì lần đăng nhập nào cũng phải nhập mã. */
-async function needsCode(): Promise<boolean> {
-  const { data } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
-  return data?.nextLevel === 'aal2' && data.currentLevel !== 'aal2';
-}
-async function passed(): Promise<boolean> {
-  return (await db.auth.mfa.getAuthenticatorAssuranceLevel()).data?.currentLevel === 'aal2';
+/** Nhập lại mật khẩu trong một phiên riêng, phiên đang dùng giữ nguyên. Dùng xong phải đăng xuất phiên này. */
+async function again(password: string) {
+  const { data } = await db.auth.getSession();
+  const aside = createClient(CLOUD?.url ?? '', CLOUD?.key ?? '', { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'thu-mat-khau' } });
+  const { error } = await aside.auth.signInWithPassword({ email: data.session?.user.email ?? '', password });
+  if (error) throw isAuthRetryableFetchError(error) ? new ApiError(0, OFFLINE) : new ApiError(422, 'Mật khẩu hiện tại không đúng.');
+  return aside;
 }
 
 /** Bản nâng cấp mới nhất mà database đã có. */
@@ -72,12 +72,11 @@ async function upToDate(): Promise<boolean> {
 export const cloud: Backend = {
   async me() {
     const user = await self();
-    if (user && await needsCode()) return { user: { ...user, second: 'code' }, upgrade: false };
     if (user && !(await upToDate())) return { user, upgrade: true };
     if (user?.role === 'admin' && !user.mustChange && !(await run<Role | null>(db.rpc('my_role')))) {
       // Phiên đã bị đóng từ nơi khác (vừa lấy lại tài khoản) thì token cũ vẫn trông như còn dùng được: đăng nhập lại từ đầu.
-      if (await passed()) { await db.auth.signOut({ scope: 'local' }); return { user: null, upgrade: false }; }
-      return { user: { ...user, second: 'pair' }, upgrade: false };
+      await db.auth.signOut({ scope: 'local' });
+      return { user: null, upgrade: false };
     }
     return { user, upgrade: false };
   },
@@ -142,32 +141,14 @@ export const cloud: Backend = {
   },
   async logout() { await db.auth.signOut({ scope: 'local' }); },
   async password(current, next) {
-    const { data } = await db.auth.getSession();
-    // Thử mật khẩu cũ bằng một phiên riêng: đăng nhập lại ngay trên phiên này sẽ làm mất bước xác thực thứ hai.
-    const aside = createClient(CLOUD?.url ?? '', CLOUD?.key ?? '', { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'thu-mat-khau' } });
-    const { error: wrong } = await aside.auth.signInWithPassword({ email: data.session?.user.email ?? '', password: current });
-    if (!wrong) await aside.auth.signOut({ scope: 'local' });
-    if (wrong) throw isAuthRetryableFetchError(wrong) ? new ApiError(0, OFFLINE) : new ApiError(422, 'Mật khẩu hiện tại không đúng.');
+    await (await again(current)).auth.signOut({ scope: 'local' });
     const { error } = await db.auth.updateUser({ password: next });
     if (error) throw new ApiError(422, error.code === 'same_password' ? 'Mật khẩu mới phải khác mật khẩu cũ.' : error.code === 'weak_password' ? 'Mật khẩu mới quá yếu.' : 'Không đổi được mật khẩu.');
     await run(db.rpc('password_changed'));
   },
-  async pair() {
-    const { data: known } = await db.auth.mfa.listFactors();
-    for (const f of known?.all ?? []) if (f.status !== 'verified') await db.auth.mfa.unenroll({ factorId: f.id }); // lần ghép dở trước đó
-    const { data, error } = await db.auth.mfa.enroll({ factorType: 'totp', issuer: 'Quan ly du an' });
-    if (error) throw isAuthRetryableFetchError(error) ? new ApiError(0, OFFLINE) : new ApiError(422, 'Không tạo được mã ghép. Hãy thử lại.');
-    return { id: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
-  },
-  async verify(code, id) {
-    const factorId = id ?? (await db.auth.mfa.listFactors()).data?.totp[0]?.id;
-    if (!factorId) throw new ApiError(422, 'Tài khoản chưa ghép điện thoại.');
-    const { error } = await db.auth.mfa.challengeAndVerify({ factorId, code: code.replace(/\D/g, '') });
-    if (error) throw isAuthRetryableFetchError(error) ? new ApiError(0, OFFLINE) : new ApiError(422, error.status === 429 ? 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.' : 'Mã không đúng hoặc đã hết hạn. Nhập mã đang hiện trên điện thoại.');
-  },
-  async handOver(to, code) {
-    await cloud.verify(code);
-    await run(db.rpc('hand_over', { heir: to }));
+  async handOver(to, password) {
+    const aside = await again(password);
+    try { await run(aside.rpc('hand_over', { heir: to })); } finally { await aside.auth.signOut({ scope: 'local' }); }
   },
   users: async () => (await run<AccountRow[]>(db.from('accounts').select('*').order('name'))).map(account),
   createUser: u => manage({ username: u.username, name: u.name, role: u.role, person: u.person }),

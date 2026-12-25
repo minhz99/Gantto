@@ -9,7 +9,6 @@ export const STUBS = `
   create table auth.users (id uuid primary key, email text, encrypted_password text);
   create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
-  create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid, status text);
   create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('test.jwt', true), ''), '{}')::jsonb $$;
   create schema realtime; grant usage on schema realtime to authenticated;
   create table realtime.messages (id serial, extension text, event text, topic text, private boolean);
