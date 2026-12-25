@@ -6,6 +6,6 @@
     "updater:allow-check",
     "updater:allow-download-and-install",
     { "identifier": "http:default", "allow": [{ "url": "https://api.supabase.com/v1/*" }] },
-    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://supabase.com/dashboard/*" }] }
+    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://supabase.com/dashboard/*" }, { "url": "https://github.com/minhz99/quan-ly-du-an-cai-dat" }] }
   ]
 }

@@ -18,6 +18,6 @@ test('cập nhật phải có chữ ký, giao diện không có quyền nào kh�
   assert.isTrue(conf.bundle.createUpdaterArtifacts);
   assert.deepEqual(read('./capabilities/default.json').permissions, ['updater:allow-check', 'updater:allow-download-and-install',
     { identifier: 'http:default', allow: [{ url: 'https://api.supabase.com/v1/*' }] },
-    { identifier: 'opener:allow-open-url', allow: [{ url: 'https://supabase.com/dashboard/*' }] }]);
+    { identifier: 'opener:allow-open-url', allow: [{ url: 'https://supabase.com/dashboard/*' }, { url: 'https://github.com/minhz99/quan-ly-du-an-cai-dat' }] }]);
   assert.equal(conf.version, read('../package.json').version);
 });

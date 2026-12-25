@@ -13,6 +13,7 @@ import { ImportOld } from './ImportOld';
 import { Preview } from './Preview';
 import { Start, Upgrade } from './Start';
 import { Tv } from './Tv';
+import { UpdateButton } from './Update';
 
 /** Quyết định hiện gì trước khi vào phần mềm: tạo quản trị, đăng nhập, đổi mật khẩu, chọn dữ liệu ban đầu. */
 export function Gate() {
@@ -45,7 +46,10 @@ export function Gate() {
 }
 
 export function Panel({ title, children, wide }: { title: string; children?: ReactNode; wide?: boolean }) {
-  return <main className={wide ? 'gate setup' : 'gate'}><section className="panel"><h1>{title}</h1>{children}</section></main>;
+  const { unsaved } = useStore();
+  return <main className={wide ? 'gate setup' : 'gate'}><section className="panel"><h1>{title}</h1>{children}
+    {DESKTOP && <UpdateButton admin={false} unsaved={unsaved > 0} signedIn={false} />}
+  </section></main>;
 }
 
 /** Gửi biểu mẫu và hiện lỗi máy chủ trả về. */
