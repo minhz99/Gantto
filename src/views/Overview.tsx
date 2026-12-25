@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { assign, editProject } from '../actions';
 import * as L from '../logic';
+import { during, labelOf, spanOf, type Period } from '../period';
 import { useAccess, useStore } from '../store';
 import { isOver, settingsOf } from '../settings';
 import type { Kind, Stage } from '../types';
 import { dm, leftText, wd } from '../ui';
+import { PeriodPicker } from './PeriodPicker';
 
 const REASON = {
   work: 'Có hai việc không làm cùng ngày được',
@@ -26,7 +28,9 @@ export function Overview() {
   const { db } = useStore();
   const { sees } = useAccess();
   const [hoverStage, setHoverStage] = useState<Stage | null>(null);
-  const now = L.today();
+  /** null là số liệu của hiện tại. */
+  const [period, setPeriod] = useState<Period | null>(null);
+  const now = L.today(), span = period && spanOf(period);
   const weekStart = L.monday(now);
   const weekEnd = L.addDays(weekStart, 6);
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? 'Chưa phân công';
@@ -44,9 +48,11 @@ export function Overview() {
   const waiting = open.flatMap(p => { const days = L.waited(p, now); return days === null || !p.waiting ? [] : [{ ...p, who: L.WAITING[p.waiting], days }]; }).sort((a, b) => b.days - a.days);
   const clashes = L.conflicts(db).filter(c => c.date >= weekStart);
 
+  const inPeriod = span ? db.projects.filter(p => during(db, p, span, now)) : db.projects;
   const load = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id))
-    .map(p => ({ ...p, n: L.openCount(db, p.id) })).sort((a, b) => b.n - a.n);
-  const s = settingsOf(db);
+    .map(p => ({ ...p, n: span ? inPeriod.filter(x => x.tech === p.id).length : L.openCount(db, p.id) })).sort((a, b) => b.n - a.n);
+  // Mức tối đa là số dự án cùng lúc, nên không so với tổng của cả tháng hay cả năm.
+  const s = span ? { ...settingsOf(db), max: 0 } : settingsOf(db);
   const max = Math.max(s.max + 2, ...load.map(p => p.n));
   const gap = Math.max(2, Math.ceil(max / 6));
   const ticks = Array.from({ length: Math.floor(max / gap) + 1 }, (_, i) => i * gap).filter(t => t === 0 || !s.max || Math.abs(t - s.max) >= gap);
@@ -58,10 +64,10 @@ export function Overview() {
   const stageCounts = STAGE_ORDER.map(s => ({
     stage: s,
     label: L.STAGE[s],
-    count: db.projects.filter(p => L.stageOf(db, p, now) === s).length,
+    count: inPeriod.filter(p => L.stageOf(db, p, now) === s).length,
     color: STAGE_COLOR[s],
   })).filter(item => item.count > 0);
-  const totalProjects = db.projects.length;
+  const totalProjects = inPeriod.length;
   const radius = 56;
   const circumference = 2 * Math.PI * radius;
   let offsetAcc = 0;
@@ -73,8 +79,9 @@ export function Overview() {
   });
   const activeSlice = hoverStage ? donutSlices.find(s => s.stage === hoverStage) : null;
 
-  // Phân bổ lượt phân công trong tuần hiện tại theo loại việc
-  const weekAssignments = db.assignments.filter(a => a.date >= weekStart && a.date <= weekEnd);
+  // Phân bổ lượt phân công trong khoảng đang xem theo loại việc
+  const mix = span ?? { start: weekStart, end: weekEnd };
+  const weekAssignments = db.assignments.filter(a => a.date >= mix.start && a.date <= mix.end);
   const kindCounts = (Object.keys(L.KINDS) as Kind[]).map(k => ({
     kind: k,
     label: L.KINDS[k].label,
@@ -96,9 +103,10 @@ export function Overview() {
 
       <div className="cols">
         <div className="stack-col">
+          <PeriodPicker none="Hiện tại" units={['thang', 'quy', 'nam']} value={period} onChange={setPeriod} />
           <section className="panel">
             <div className="panel-head">
-              <h2>Số dự án mỗi người đang phụ trách</h2>
+              <h2>{period ? 'Số dự án mỗi người phụ trách' : 'Số dự án mỗi người đang phụ trách'}</h2>
               {overCount > 0 && <span className="count-pill bad">{overCount} vượt mức</span>}
             </div>
             <div className="chart-axis" aria-hidden="true">
@@ -188,10 +196,10 @@ export function Overview() {
 
           <section className="panel">
             <div className="panel-head">
-              <h2>Cơ cấu lịch tuần này</h2>
+              <h2>{period ? 'Cơ cấu lịch' : 'Cơ cấu lịch tuần này'}</h2>
               <span className="count-pill">{totalWeekWork} lượt</span>
             </div>
-            <p className="hint">{dm(weekStart)} đến {dm(weekEnd)}</p>
+            <p className="hint">{period ? labelOf(period) : `${dm(weekStart)} đến ${dm(weekEnd)}`}</p>
             {totalWeekWork > 0 ? (
               <>
                 <div className="stack-bar" role="img" aria-label={kindCounts.map(k => `${k.label}: ${k.count}`).join(', ')}>

@@ -1,0 +1,31 @@
+.plan-tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center }
+.plan-tools > input { flex: 1 1 150px; width: auto; max-width: 260px }
+.plan-tools > .primary { margin-left: auto }
+
+/* Thanh việc nối liền nhiều ngày. Thanh nằm đè lên các ô sau, còn bấm và quét vẫn ăn vào từng ô. */
+.runs td { position: relative; height: 46px }
+.runs td button { position: relative; align-content: center; min-height: 42px }
+.runs .chip { pointer-events: none; padding: 3px 7px; border-radius: 6px; line-height: 1.3; -webkit-line-clamp: 2 }
+.runs .long { position: relative; z-index: 1; display: block; white-space: nowrap; text-overflow: ellipsis; padding-block: 7px }
+.runs td button:hover { background: var(--zone) }
+.runs tbody tr:hover > td { background: none }
+.runs tbody tr:hover > td.sun { background: var(--zone-soft) }
+.runs .mon { border-left: 1px solid light-dark(#b9c3dd, #47527a) }
+.runs td.today { background: color-mix(in srgb, var(--link) 7%, transparent) }
+.runs thead .today.now { background: var(--brand) }
+.runs .clash .chip { box-shadow: inset 0 0 0 2px var(--red) }
+.runs .free th, .runs .free td { background: var(--zone-soft); height: 36px }
+.runs .free .name { font-weight: 500; font-size: 13.5px; color: var(--mute) }
+.runs .free td button { min-height: 30px; text-align: center; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums }
+.runs .free .none { color: var(--red) }
+.plan.tight td, .plan.tight thead th:not(.name) { min-width: 36px; padding: 1px }
+.tight thead th:not(.name) { font-size: 12px }
+.tight .chip { padding: 2px 5px; font-size: 12px; white-space: nowrap; text-overflow: ellipsis; display: block; overflow: hidden }
+.tight .chip:not(.long) { padding-inline: 0; text-align: center }
+.tight .chip:not(.long) b { margin: 0 }
+.tight .long { padding-block: 6px }
+@media (max-width: 520px) {
+  .plan-tools > input { max-width: none }
+  .plan-tools > .primary { margin-left: 0; flex: 1 1 150px }
+}
+.heat td, .heat thead th:not(.name) { min-width: 64px }

@@ -67,7 +67,7 @@ export function Tv() {
           {!show && <div className="tools"><Stepper label={`${dm(start)} đến ${dm(L.addDays(start, 13))}`} now="Hiện tại"
             onPrev={() => setWeek(week - 1)} onNext={() => setWeek(week + 1)} onNow={() => setWeek(0)} /></div>}
           <p className="legend">{kinds.map(([k, v]) => <span key={k}><i className={'k-' + k} />{v.label}</span>)}</p>
-          <ByPerson start={start} weeks={2} />
+          <ByPerson span={{ start, end: L.addDays(start, 13) }} />
         </>}
       </main>
     </div>

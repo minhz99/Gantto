@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import * as L from '../logic';
+import { during, spanOf, type Period } from '../period';
 import { useAccess, useStore } from '../store';
 import { newSteps, settingsOf } from '../settings';
 import type { Db, Project, Stage } from '../types';
 import { dmy } from '../ui';
 import { Board } from './Board';
 import { Gantt } from './Gantt';
+import { PeriodPicker } from './PeriodPicker';
 import { ProjectForm } from './ProjectForm';
 
 type View = 'gantt' | 'board' | 'table';
@@ -33,6 +35,7 @@ export function Projects() {
   const [, asked = '', askedPerson = ''] = location.hash.split('/');
   const [stage, setStage] = useState<Filter>(() => (asked in L.STAGE || asked === 'late' || asked === 'near' ? asked as Filter : 'open'));
   const [person, setPerson] = useState(askedPerson);
+  const [period, setPeriod] = useState<Period | null>(null);
   const [sort, setSort] = useState<{ by: number; down: boolean } | null>(null);
   const [edit, setEdit] = useState<Project | null>(null);
   const now = L.today();
@@ -41,10 +44,11 @@ export function Projects() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const order = useMemo(() => new Map(rowsOf(db, now).map((r, i) => [r.id, i])), [fresh, view]);
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
-  const words = q.trim().toLowerCase();
+  const words = q.trim().toLowerCase(), span = period && spanOf(period);
   const rows = rowsOf(db, now)
     .sort((a, b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1))
     .filter(p => (stage === '' || (stage === 'open' ? p.stage !== 'xong' : stage === 'late' || stage === 'near' ? L.isOpen(p) && L.deadlineState(p, now) === (stage === 'late' ? 'qua' : 'sap') : p.stage === stage))
+      && (!span || during(db, p, span, now))
       && (!person || p.tech === person || p.sales === person || p.helpers.includes(person) || db.assignments.some(a => a.project === p.id && a.person === person))
       && (!words || `${p.company} ${p.industry}`.toLowerCase().includes(words)));
   // Bảng: bấm tên cột để xếp, bấm lần nữa để đảo chiều. Ô trống luôn nằm cuối.
@@ -57,8 +61,11 @@ export function Projects() {
   const open = (id: string) => setEdit(db.projects.find(p => p.id === id) ?? null);
   return (
     <>
-      <div className="seg" role="group" aria-label="Góc nhìn">
-        {VIEWS.map(([k, label]) => <button type="button" key={k} aria-pressed={k === view} onClick={() => setView(k)}>{label}</button>)}
+      <div className="view-row">
+        <div className="seg" role="group" aria-label="Góc nhìn">
+          {VIEWS.map(([k, label]) => <button type="button" key={k} aria-pressed={k === view} onClick={() => setView(k)}>{label}</button>)}
+        </div>
+        <PeriodPicker none="Mọi thời gian" units={['thang', 'quy', 'nam']} value={period} onChange={setPeriod} />
       </div>
       <div className="tools">
         <input type="search" aria-label="Tìm dự án" placeholder="Tìm công ty, ngành nghề" value={q} onChange={e => setQ(e.target.value)} />
@@ -76,8 +83,8 @@ export function Projects() {
         <button type="button" onClick={() => setFresh(fresh + 1)}>Làm mới</button>
         {access.edit && <button type="button" className="primary" onClick={() => setEdit({ ...L.blankProject(), milestones: newSteps(settingsOf(db)), signed: now })}>Thêm dự án</button>}
       </div>
-      {view === 'gantt' && <Gantt rows={rows} open={open} fresh={fresh} />}
-      {view === 'board' && <Board rows={rows} person={person} filtered={!!words || stage !== 'open'} open={open} />}
+      {view === 'gantt' && <Gantt rows={rows} open={open} fresh={fresh} span={span} />}
+      {view === 'board' && <Board rows={rows} person={person} filtered={!!words || !!span || stage !== 'open'} open={open} />}
       {view === 'table' && (
         <div className="scroll" tabIndex={0} role="region" aria-label="Bảng danh sách dự án">
           <table>
