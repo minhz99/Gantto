@@ -31,7 +31,7 @@ const TABS = [
 const current = () => TABS.find(t => t[0] === (location.hash.slice(1).split('/')[0] || personal().start)) ?? TABS[0];
 
 export function App() {
-  const { db, history, persistent, user, online, unsaved, notice } = useStore();
+  const { db, history, persistent, user, online, unsaved, safe, notice } = useStore();
   const access = useAccess();
   const [tab, setTab] = useState(current);
   const [backup, setBackup] = useState(false);
@@ -99,7 +99,7 @@ export function App() {
         {(!online || !persistent) && <p className="notice bad" role="status">
           <span aria-hidden="true" className="notice-dot" />
           {online ? 'Trình duyệt không cho lưu. Thay đổi sẽ mất khi bạn đóng trang.'
-            : `Mất kết nối máy chủ, đang thử lại.${unsaved ? ` Còn ${unsaved} thay đổi chưa lưu, đừng đóng trang.` : ''}`}
+            : `Mất kết nối máy chủ, đang thử lại.${unsaved ? safe ? ` ${unsaved} thay đổi đã giữ trên máy, có mạng sẽ tự gửi.` : ` Còn ${unsaved} thay đổi chưa lưu, đừng đóng phần mềm.` : ''}`}
         </p>}
         <AutoBackup open={backup} onOpen={() => setBackup(true)} />
         <View />

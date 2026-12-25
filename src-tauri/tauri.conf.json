@@ -25,6 +25,7 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "minhz99",
     "createUpdaterArtifacts": true,
     "targets": ["nsis"],
     "icon": ["icons/icon.ico", "icons/icon.png"],
