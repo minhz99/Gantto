@@ -1,0 +1,288 @@
+// Nộp, tải hồ sơ, và phần chạy trên máy lưu hồ sơ. Việc dở dang được nhớ trên máy: tắt mở lại, mất mạng hoặc máy kia chưa bật thì tự làm tiếp.
+import { baseName, freePath, safeName, type Disk } from './disk';
+import { agree, dial, LinkError, pickUp, refuse, RefusedError, sendFile, takeFile, type Pipe } from './peer';
+import { zipFolder } from './zipper';
+
+export interface Doc {
+  id: string; project: string; kind: 'nop' | 'cu'; name: string; size: number; ready: boolean;
+  who: string; mine: boolean; at: string;
+  /** Chỗ nằm trên máy lưu hồ sơ, chỉ quản trị thấy. */
+  path: string;
+}
+export interface Docs { hub: { name: string; on: boolean; device: string } | null; list: Doc[] }
+export interface Call { id: string; op: 'gui' | 'tai'; offer: string; file: string; name: string; size: number; path: string; here: boolean; project: string; company: string }
+
+/** Những hàm của database dùng cho phần này, xem 20261225150000_ho_so.sql. */
+export interface DocsApi {
+  docs(): Promise<Docs>;
+  offerFile(project: string, name: string, size: number): Promise<string>;
+  linkFile(device: string, project: string, name: string, size: number, path: string): Promise<void>;
+  dropFile(id: string): Promise<void>;
+  setHub(device: string, name: string): Promise<void>;
+  callHub(file: string, op: Job['op'], offer: string): Promise<string>;
+  callAnswer(call: string): Promise<string | null>;
+  /** null là máy này không còn là máy lưu hồ sơ. */
+  hubCalls(device: string): Promise<Call[] | null>;
+  answerCall(device: string, call: string, answer: string): Promise<void>;
+  fileDone(device: string, file: string, path: string): Promise<void>;
+}
+
+/** Một việc của máy này. `local` là file chờ gửi, hoặc nơi đang nhận. `saved` là chỗ file đã tải về. */
+export interface Job { id: string; op: 'gui' | 'tai'; project: string; company: string; name: string; size: number; local: string; saved: string }
+export interface Live { state: 'nen' | 'cho' | 'noi' | 'chay' | 'xong' | 'loi'; done: number; total: number; error: string }
+export interface Shown { docs: Docs | null; error: string; jobs: Job[]; live: Record<string, Live>; hubError: string; /** Máy này từng là máy lưu hồ sơ, nay máy khác đã được chọn thay. */ lost: boolean }
+
+export interface Places { /** Ngăn chờ gửi của ứng dụng. */ outbox: string; /** Nơi chứa file tải về. */ downloads: string }
+export interface Memory { get(): string | null; set(v: string): void }
+export interface Parts {
+  api: DocsApi; disk: Disk; places: Places; memory: Memory;
+  /** Khác null khi máy này là máy lưu hồ sơ. */
+  hub(): { device: string; dir: string } | null;
+  config?: RTCConfiguration;
+}
+
+const NOW = { docs: 60_000, hub: 15_000, ask: 1500, answer: 90_000 }, WAITS = [5, 15, 60, 300];
+const pause = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+/** Việc còn đang nén, chưa có trong danh sách chung. */
+const isTemp = (j: Job) => j.id.startsWith('moi-');
+const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+function kept(memory: Memory): Job[] {
+  try {
+    const v = JSON.parse(memory.get() ?? '[]') as Job[];
+    return Array.isArray(v) ? v.filter(j => j && typeof j.id === 'string' && typeof j.local === 'string' && (j.op === 'gui' || j.op === 'tai')) : [];
+  } catch { return []; }
+}
+
+export function transfers({ api, disk, places, memory, hub, config }: Parts) {
+  let shown: Shown = { docs: null, error: '', jobs: kept(memory), live: {}, hubError: '', lost: false };
+  let stopped = false, running = false, fails = 0, retry: ReturnType<typeof setTimeout> | undefined, preparing = 0;
+  const listeners = new Set<() => void>(), waiting = new Set<() => void>(), pipes = new Set<Pipe>();
+  const at = (...p: string[]) => p.join(disk.sep);
+  const set = (next: Partial<Shown>) => { if (stopped) return; shown = { ...shown, ...next }; listeners.forEach(f => f()); };
+  const live = (id: string, next: Partial<Live>) => set({ live: { ...shown.live, [id]: { ...{ state: 'cho', done: 0, total: 0, error: '' } as Live, ...shown.live[id], ...next } } });
+  const jobs = (next: Job[]) => { memory.set(JSON.stringify(next.filter(j => !j.saved && !isTemp(j)))); set({ jobs: next }); };
+  const todo = () => shown.jobs.filter(j => !j.saved && !isTemp(j));
+
+  // ---------- Danh sách ----------
+
+  async function refresh() {
+    try {
+      const docs = await api.docs(), was = shown.docs?.hub?.on;
+      set({ docs, error: '' });
+      if (docs.hub?.on && !was) { fails = 0; void run(); }
+    } catch (e) { set({ error: said(e) }); }
+  }
+
+  // ---------- Gửi và tải ----------
+
+  async function ask({ id: file, op }: Job, offer: string): Promise<string> {
+    const call = await api.callHub(file, op, offer), until = Date.now() + NOW.answer;
+    while (!stopped && Date.now() < until) {
+      const answer = await api.callAnswer(call);
+      if (answer) return answer;
+      await new Promise<void>(r => { const end = () => { clearTimeout(t); waiting.delete(end); r(); }, t = setTimeout(end, NOW.ask); waiting.add(end); });
+    }
+    throw new LinkError('Máy lưu hồ sơ chưa trả lời.');
+  }
+  /** Tin cuối phải tới nơi rồi mới đóng. */
+  const finish = async (p: Pipe) => { agree(p); await Promise.race([p.next().catch(() => {}), pause(3000)]); };
+
+  async function sent(j: Job) {
+    live(j.id, { state: 'xong', error: '' });
+    jobs(shown.jobs.filter(x => x.id !== j.id));
+    await disk.remove(j.local).catch(() => {});
+  }
+
+  async function work(j: Job) {
+    live(j.id, { state: 'noi', error: '' });
+    if (j.op === 'gui') {
+      // Lần trước máy kia đã nhận đủ nhưng tin báo xong không tới nơi.
+      const docs = await api.docs();
+      set({ docs });
+      if (docs.list.some(d => d.id === j.id && d.ready)) return sent(j);
+    }
+    const pipe = await dial(offer => ask(j, offer), config);
+    pipes.add(pipe);
+    let shownAt = 0;
+    const on = (done: number, total: number) => { if (done === total || Date.now() - shownAt > 200) { shownAt = Date.now(); live(j.id, { state: 'chay', done, total }); } };
+    try {
+      if (j.op === 'gui') {
+        const src = await disk.open(j.local);
+        try { await sendFile(pipe, src, on); } finally { await src.close(); }
+        await sent(j);
+      } else {
+        await takeFile(pipe, disk, j.local, null, on);
+        const dir = at(places.downloads, safeName(j.company));
+        await disk.mkdir(dir);
+        const saved = await freePath(disk, dir, safeName(j.name));
+        await disk.rename(j.local, saved);
+        jobs(shown.jobs.map(x => (x.id === j.id ? { ...x, saved } : x)));
+        live(j.id, { state: 'xong', error: '' });
+        await finish(pipe).catch(() => {});
+      }
+    } finally { pipes.delete(pipe); pipe.close(); }
+  }
+
+  /** Mỗi lúc một file. Hỏng thì thử lại thưa dần, máy lưu hồ sơ bật lại thì thử ngay. */
+  async function run() {
+    if (running || stopped) return;
+    running = true;
+    clearTimeout(retry);
+    let failed = false;
+    try {
+      const tried = new Set<string>();
+      for (let j: Job | undefined = todo()[0]; j && !stopped && shown.docs?.hub?.on; j = todo().find(x => !tried.has(x.id))) {
+        tried.add(j.id);
+        const { id } = j;
+        try { await work(j); } catch (e) {
+          failed = true;
+          live(id, { state: 'loi', error: e instanceof LinkError || e instanceof RefusedError ? e.message : `Chưa chuyển được: ${said(e)}` });
+        }
+      }
+    } finally { running = false; }
+    if (stopped) return;
+    if (failed) retry = setTimeout(() => void refresh().then(run), WAITS[Math.min(fails++, WAITS.length - 1)] * 1000); else fails = 0;
+    // Việc thêm vào lúc đang chạy đã được vòng lặp lấy, trừ khi nó tới đúng lúc vòng lặp vừa xong.
+    if (!failed && todo().length && shown.docs?.hub?.on) void run();
+  }
+
+  /** Chép hoặc nén vào ngăn chờ gửi, nên sau đó sửa, dời hay xoá bản gốc cũng không sao. */
+  async function submit(project: string, company: string, from: string, folder: boolean) {
+    const key = `moi-${++preparing}`, name = baseName(from) + (folder ? '.zip' : ''), local = at(places.outbox, `${crypto.randomUUID()}.gui`);
+    const temp: Job = { id: key, op: 'gui', project, company, name, size: 0, local, saved: '' };
+    set({ jobs: [...shown.jobs, temp] });
+    live(key, { state: 'nen' });
+    try {
+      await disk.mkdir(places.outbox);
+      if (folder) await zipFolder(disk, from, baseName(from), local, (done, total) => live(key, { done, total }));
+      else await disk.copy(from, local);
+      const size = (await disk.stat(local))?.size ?? 0, id = await api.offerFile(project, safeName(name), size);
+      jobs(shown.jobs.map(j => (j.id === key ? { ...temp, id, name: safeName(name), size } : j)));
+      live(id, { state: 'cho', total: size });
+    } catch (e) {
+      set({ jobs: shown.jobs.filter(j => j.id !== key) });
+      await disk.remove(local).catch(() => {});
+      throw e;
+    }
+    await refresh();
+    void run();
+  }
+
+  async function fetchDoc(d: Doc, company: string) {
+    if (todo().some(j => j.id === d.id)) return;
+    const local = at(places.downloads, `${d.id}.dang-tai`);
+    await disk.mkdir(places.downloads);
+    jobs([...shown.jobs.filter(j => j.id !== d.id), { id: d.id, op: 'tai', project: d.project, company, name: d.name, size: d.size, local, saved: '' }]);
+    live(d.id, { state: 'cho', done: 0, total: d.size, error: '' });
+    void refresh().then(run);
+  }
+
+  /** Bỏ một việc chưa xong. File đang gửi thì gỡ luôn khỏi danh sách. */
+  async function cancel(j: Job) {
+    if (j.op === 'gui') await api.dropFile(j.id).catch(e => { if (shown.docs?.list.some(d => d.id === j.id)) throw e; });
+    jobs(shown.jobs.filter(x => x.id !== j.id));
+    await disk.remove(j.local).catch(() => {});
+    await refresh();
+  }
+
+  // ---------- Máy lưu hồ sơ ----------
+
+  const serving = new Map<string, { pipe?: Pipe; end: Promise<void> }>(), answered = new Set<string>();
+
+  async function serve(device: string, dir: string, c: Call, before?: { pipe?: Pipe; end: Promise<void> }, mine: { pipe?: Pipe } = {}) {
+    // Máy kia gọi lại nghĩa là lần trước đã hỏng: dừng hẳn lần trước để không cùng ghi một file.
+    before?.pipe?.close();
+    await before?.end;
+    const pipe = await pickUp(c.offer, answer => api.answerCall(device, c.id, answer), config);
+    mine.pipe = pipe;
+    pipes.add(pipe);
+    try {
+      if (c.op === 'tai') {
+        if (!c.here || !(await disk.stat(c.path).catch(() => null))) throw new RefusedError('File không còn ở chỗ cũ trên máy lưu hồ sơ.');
+        const src = await disk.open(c.path);
+        try { await sendFile(pipe, src); } finally { await src.close(); }
+        return;
+      }
+      const parts = at(dir, 'Đang nhận'), part = at(parts, `${c.file}.part`), home = at(dir, safeName(c.company));
+      await disk.mkdir(parts);
+      await takeFile(pipe, disk, part, c.size);
+      await disk.mkdir(home);
+      const path = await freePath(disk, home, safeName(c.name));
+      await disk.rename(part, path);
+      try { await api.fileDone(device, c.file, path); } catch (e) { await disk.rename(path, part); throw e; }
+      await finish(pipe).catch(() => {});
+    } catch (e) {
+      refuse(pipe, e instanceof RefusedError ? e.message : e instanceof LinkError ? 'Đứt kết nối giữa hai máy.' : 'Máy lưu hồ sơ không ghi hoặc đọc được file.');
+      if (!(e instanceof LinkError)) { set({ hubError: `${c.name}: ${said(e)}` }); await pause(500); }
+    } finally { pipes.delete(pipe); pipe.close(); }
+  }
+
+  let looking = false, again = false;
+  async function look() {
+    const h = hub();
+    if (!h || stopped) return;
+    if (looking) { again = true; return; }
+    looking = true;
+    try {
+      const calls = await api.hubCalls(h.device);
+      set({ lost: !calls });
+      for (const c of calls ?? []) {
+        if (answered.has(c.id)) continue;
+        answered.add(c.id);
+        const mine: { pipe?: Pipe; end: Promise<void> } = { end: Promise.resolve() };
+        mine.end = serve(h.device, h.dir, c, serving.get(c.file), mine).catch(() => {}).finally(() => { if (serving.get(c.file) === mine) serving.delete(c.file); });
+        serving.set(c.file, mine);
+      }
+    } catch { /* mất mạng thì lần sau hỏi lại */ }
+    looking = false;
+    if (again) { again = false; void look(); }
+  }
+
+  /** Gắn file có sẵn trên máy này vào dự án. Thư mục thì nén thành một bản trong thư mục hồ sơ. */
+  async function attach(project: string, company: string, from: string, folder: boolean) {
+    const h = hub();
+    if (!h) throw new Error('Máy này không phải máy lưu hồ sơ.');
+    let path = from;
+    if (folder) {
+      const home = at(h.dir, safeName(company)), key = `moi-${++preparing}`;
+      await disk.mkdir(home);
+      path = await freePath(disk, home, safeName(`${baseName(from)}.zip`));
+      set({ jobs: [...shown.jobs, { id: key, op: 'gui', project, company, name: baseName(path), size: 0, local: path, saved: '' }] });
+      live(key, { state: 'nen' });
+      try { await zipFolder(disk, from, baseName(from), path, (done, total) => live(key, { done, total })); }
+      catch (e) { await disk.remove(path).catch(() => {}); throw e; }
+      finally { set({ jobs: shown.jobs.filter(j => j.id !== key) }); }
+    }
+    const s = await disk.stat(path);
+    if (!s) throw new Error('Không đọc được file này.');
+    await api.linkFile(h.device, project, safeName(baseName(path)), s.size, path);
+    await refresh();
+  }
+
+  // ---------- Vòng đời ----------
+
+  /** Dọn những gì còn sót sau khi bị tắt ngang lúc đang nén. */
+  async function tidy() {
+    const keep = new Set(shown.jobs.map(j => baseName(j.local)));
+    for (const e of await disk.list(places.outbox).catch(() => [])) if (e.name.endsWith('.gui') && !keep.has(e.name)) await disk.remove(at(places.outbox, e.name)).catch(() => {});
+  }
+  void tidy();
+  void refresh();
+  void look();
+  const timers = [setInterval(() => void refresh(), NOW.docs), setInterval(() => void look(), NOW.hub)];
+
+  return {
+    get: () => shown,
+    subscribe: (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; },
+    /** Database vừa báo có thay đổi. */
+    heard(kind: 'goi' | 'ho-so') { if (kind === 'goi') { waiting.forEach(f => f()); void look(); } else void refresh(); },
+    refresh, look, submit, fetchDoc, cancel, attach,
+    clearHubError: () => set({ hubError: '' }),
+    async drop(id: string) { await api.dropFile(id); await refresh(); },
+    /** Thử ngay, không chờ tới lượt. */
+    now() { fails = 0; void refresh().then(run); },
+    stop() { stopped = true; clearTimeout(retry); timers.forEach(clearInterval); waiting.forEach(f => f()); pipes.forEach(p => p.close()); },
+  };
+}
+export type Transfers = ReturnType<typeof transfers>;

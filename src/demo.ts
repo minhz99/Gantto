@@ -7,6 +7,7 @@ import { apply, ConflictError, merge, same, type Change, type Item } from './cha
 import { addDays, kindOf, today } from './logic';
 import type { Dates, Notice } from './notices';
 import { makeSeed } from './seed';
+import type { Doc } from './transfer';
 import type { Db, Project, Site } from './types';
 
 const account = (id: string, name: string, role: User['role'], person: string): User => ({ id, name, role, person, username: `${id}@vi-du.vn`, mustChange: false });
@@ -77,6 +78,11 @@ const who = () => { if (!me) throw new ApiError(401, 'Chưa đăng nhập.'); re
 const admin = () => { if (who().role !== 'admin') throw new ApiError(403, 'Chỉ quản trị mới làm được việc này.'); };
 const TEMPORARY = 'mat-khau-mau';
 let key: BackupKey | null = null;
+let files: (Doc & { by: string })[] = [
+  { id: 'hs1', project: 'p8', kind: 'cu', name: 'Báo cáo năm trước.zip', size: 148_000_000, ready: true, who: 'Quản trị hệ thống', by: 'quan-tri', mine: false, at: ago(70).toISOString(), path: 'D:\\Hồ sơ' },
+  { id: 'hs2', project: 'p14', kind: 'nop', name: 'Hồ sơ hoàn thành.zip', size: 412_000_000, ready: true, who: 'Lê Hữu Phúc', by: 'nhan-vien', mine: false, at: ago(4).toISOString(), path: 'D:\\Hồ sơ' },
+];
+const addFile = (f: Pick<Doc, 'project' | 'kind' | 'name' | 'size' | 'ready' | 'path'>) => { const id = `hs${Date.now()}`; files = [{ ...f, id, who: who().name, by: who().id, mine: true, at: new Date().toISOString() }, ...files]; return id; };
 const off = () => Promise.reject(new ApiError(405, 'Bản xem thử không có phần này.'));
 
 export const demo: Backend = {
@@ -136,4 +142,14 @@ export const demo: Backend = {
   setBackupKey: async k => { admin(); key = k; },
   backupStaff: async () => accounts.filter(a => a.active).map(({ username, name, role, person }) => ({ username, name, role, person })),
   openSignup: async () => false,
+  async docs() {
+    const u = who(), mine = new Set(visible(db, u).projects.map(p => p.id));
+    return { hub: { name: 'Máy của Quản trị hệ thống', on: true, device: '' }, list: files.filter(f => mine.has(f.project)).map(({ by, ...f }) => ({ ...f, mine: by === u.id })) };
+  },
+  offerFile: async (project, name, size) => addFile({ project, kind: 'nop', name, size, ready: false, path: '' }),
+  linkFile: async (_, project, name, size, path) => { admin(); addFile({ project, kind: 'cu', name, size, ready: true, path }); },
+  dropFile: async id => { files = files.filter(f => f.id !== id); },
+  setHub: async () => admin(),
+  callHub: off, callAnswer: off, hubCalls: off, answerCall: off,
+  fileDone: async (_, id, path) => { files = files.map(f => (f.id === id ? { ...f, ready: true, path } : f)); },
 };

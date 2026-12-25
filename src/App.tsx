@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DESKTOP } from './backend';
+import { HAS_DOCS, startDocs } from './docs';
 import { personMenu, projectMenu } from './actions';
 import { MenuHost, openMenu } from './menu';
 import { personal } from './personal';
@@ -10,6 +11,7 @@ import { Attendance } from './views/Attendance';
 import { Bell } from './views/Bell';
 import { AutoBackup } from './views/AutoBackup';
 import { Backup } from './views/Backup';
+import { Docs } from './views/Docs';
 import { Lock } from './views/Lock';
 import { Overview } from './views/Overview';
 import { People } from './views/People';
@@ -25,6 +27,7 @@ const TABS = [
   ['dieu-phoi', 'Điều phối', Schedule],
   ['cham-cong', 'Chấm công', Attendance],
   ['tai-khoan', 'Tài khoản', Accounts],
+  ['ho-so', 'Hồ sơ', Docs],
   ['nhan-su', 'Nhân sự', People],
   ['cai-dat', 'Cài đặt công ty', Settings],
 ] as const;
@@ -39,6 +42,10 @@ export function App() {
   const [settings, setSettings] = useState<Group | null>(null);
   const [ask, setAsk] = useState(0);
   useEffect(() => remember(notice), [notice]);
+  // Chạy ở mọi trang, để file vẫn đi khi đang làm việc khác.
+  const who = user && `${user.id} ${user.role}`;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => (user && HAS_DOCS ? startDocs(user) : undefined), [who]);
   useEffect(() => {
     const f = () => setTab(current());
     addEventListener('hashchange', f);
@@ -53,7 +60,7 @@ export function App() {
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
   }, []);
-  const allowed: Partial<Record<(typeof TABS)[number][0], boolean>> = { 'tai-khoan': REMOTE && access.admin, 'nhan-su': true, 'cai-dat': access.admin };
+  const allowed: Partial<Record<(typeof TABS)[number][0], boolean>> = { 'ho-so': HAS_DOCS, 'tai-khoan': REMOTE && access.admin, 'nhan-su': true, 'cai-dat': access.admin };
   const tabs = TABS.filter(t => allowed[t[0]] ?? access.projects);
   const shown = tabs.find(t => t === tab) ?? tabs[0];
   const View = shown[2];

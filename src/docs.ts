@@ -1,0 +1,73 @@
+// Nối phần chuyển hồ sơ (transfer.ts) với tài khoản đang đăng nhập, với Tauri và với giao diện.
+import { useSyncExternalStore } from 'react';
+import type { User } from './access';
+import { DESKTOP } from './backend';
+import { setBackground, setOpensWithWindows } from './desktop';
+import { tauriDisk } from './disk';
+import { store, stored } from './personal';
+import { backend, filesHeard } from './store';
+import { transfers, type Shown, type Transfers } from './transfer';
+
+/** Trang Hồ sơ chỉ có trong ứng dụng .exe, và trong bản xem thử với file giả. */
+export const HAS_DOCS = DESKTOP || __DEMO__;
+
+const HUB = 'quan-ly-du-an/may-luu-ho-so';
+/** Máy này là máy lưu hồ sơ, `dir` là thư mục chứa. */
+export interface Here { device: string; dir: string }
+export function hubHere(): Here | null {
+  try {
+    const v = JSON.parse(stored(HUB) ?? 'null') as Here | null;
+    return v && typeof v.device === 'string' && typeof v.dir === 'string' && v.dir ? v : null;
+  } catch { return null; }
+}
+
+const EMPTY: Shown = { docs: null, error: '', jobs: [], live: {}, hubError: '', lost: false };
+export type Engine = Pick<Transfers, 'get' | 'subscribe' | 'refresh' | 'submit' | 'fetchDoc' | 'cancel' | 'attach' | 'drop' | 'now' | 'clearHubError'>;
+let engine: Engine | null = null;
+const listeners = new Set<() => void>();
+let unhook = () => {};
+const use = (e: Engine | null) => { unhook(); engine = e; unhook = e?.subscribe(() => listeners.forEach(f => f())) ?? (() => {}); listeners.forEach(f => f()); };
+export const docs = () => engine;
+export const useDocs = () => useSyncExternalStore(f => { listeners.add(f); return () => { listeners.delete(f); }; }, () => engine?.get() ?? EMPTY);
+
+/** Chạy suốt lúc còn đăng nhập. Trả về hàm dừng. */
+export function startDocs(user: User): () => void {
+  let live = true, stop = () => {};
+  void (async () => {
+    if (__DEMO__) { const { demoDocs } = await import('./demodocs'); if (live) use(demoDocs(user)); return; }
+    if (!DESKTOP) return;
+    const [api, disk, path] = await Promise.all([backend, tauriDisk(), import('@tauri-apps/api/path')]);
+    const places = { outbox: `${await path.appLocalDataDir()}${disk.sep}cho-gui`, downloads: `${await path.downloadDir()}${disk.sep}Projanto` };
+    if (!live) return;
+    const key = `quan-ly-du-an/ho-so/${user.id}`;
+    const t = transfers({ api, disk, places, hub: () => (user.role === 'admin' ? hubHere() : null), memory: { get: () => stored(key), set: v => store(key, v === '[]' ? null : v) } });
+    filesHeard.add(t.heard);
+    stop = () => { filesHeard.delete(t.heard); t.stop(); };
+    use(t);
+  })();
+  return () => { live = false; stop(); use(null); };
+}
+
+// ---------- Chọn và mở file ----------
+
+export async function pick(folder: boolean, title: string): Promise<string[]> {
+  if (__DEMO__) return [folder ? 'D:\\Dự án\\Hồ sơ hoàn thành' : 'D:\\Dự án\\Báo cáo.pdf'];
+  const { open } = await import('@tauri-apps/plugin-dialog');
+  const got = folder ? await open({ directory: true, recursive: true, title }) : await open({ multiple: true, title });
+  return got === null ? [] : Array.isArray(got) ? got : [got];
+}
+export async function reveal(path: string) {
+  if (DESKTOP) await (await import('@tauri-apps/plugin-opener')).revealItemInDir(path);
+}
+
+/** Đặt máy này làm máy lưu hồ sơ, hoặc đổi thư mục. Trả về false khi người dùng bấm huỷ. */
+export async function useThisMachine(user: User): Promise<boolean> {
+  const [dir] = await pick(true, 'Thư mục lưu hồ sơ');
+  if (!dir) return false;
+  const device = hubHere()?.device ?? crypto.randomUUID();
+  await (await backend).setHub(device, `Máy của ${user.name}`.slice(0, 100));
+  store(HUB, JSON.stringify({ device, dir }));
+  // Đóng cửa sổ hay khởi động lại máy thì vẫn phải nhận được file.
+  try { await setBackground(true); await setOpensWithWindows(true); } finally { await engine?.refresh(); }
+  return true;
+}
