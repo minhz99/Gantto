@@ -1,4 +1,4 @@
-# Projanto
+# Gantto
 
 Phần mềm quản lý dự án, điều phối nhân lực và chấm công cho doanh nghiệp. Mỗi công ty dùng một dự án Supabase riêng.
 
@@ -65,7 +65,7 @@ Giao diện không có câu giải thích hay gợi ý cách dùng, trừ phần
 
 1. Tăng phiên bản ở `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` và `src-tauri/tauri.conf.json`, gộp vào `main`. GitHub Actions dựng, ký rồi để kết quả ở nhánh `phat-hanh`.
 2. Chạy `scripts/publish.sh <phiên bản> <thư mục kho bộ cài>`. Script kiểm chữ ký, đưa bản mới lên kho công khai, xoá bộ cài cũ, rồi tải lại để so khớp. README của kho đó lấy từ `docs/bo-cai.md`.
-3. Các máy thấy bản mới trên nút **Cập nhật** trong vòng một giờ hoặc khi mở lại ứng dụng. Bản cần nâng cấp database thì quản trị thấy trước, nhân viên thấy sau khi quản trị nâng cấp xong.
+3. Máy nào mở ứng dụng sau đó thì tự cài bản mới (tắt được trong **Cài đặt**), máy đang mở thì thấy nút **Cập nhật** trong vòng một giờ. Bản đã tự cài hỏng một lần thì không tự cài lại. Bản cần nâng cấp database thì quản trị thấy trước và tự bấm, nhân viên nhận sau khi quản trị nâng cấp xong.
 
 #### Dựng tại máy
 
@@ -92,7 +92,7 @@ Script không cài thử, vì `scripts/try-installer.ps1` gỡ ứng dụng đan
 ## Hồ sơ gửi giữa hai máy
 
 - File đi thẳng giữa hai máy qua WebRTC, luôn được mã hoá, không nằm trên Supabase. Database chỉ giữ danh sách file, xét quyền và chuyển địa chỉ để hai máy tìm thấy nhau.
-- Mỗi công ty có một máy lưu hồ sơ, là máy đang đăng nhập tài khoản quản trị. Máy phải bật và Projanto phải đang chạy, kể cả ở khay. Máy đó tắt thì việc nộp và tải tự chờ, bật lại thì tự làm tiếp từ chỗ dở.
+- Mỗi công ty có một máy lưu hồ sơ, là máy đang đăng nhập tài khoản quản trị. Máy phải bật và Gantto phải đang chạy, kể cả ở khay. Máy đó tắt thì việc nộp và tải tự chờ, bật lại thì tự làm tiếp từ chỗ dở.
 - Hai máy khác mạng thì hỏi địa chỉ của mình ở máy chủ STUN của Cloudflare và Google. Các máy chủ này không nhận nội dung nào. Không có máy chủ trung chuyển, nên có mạng (một số 4G, khách sạn) không nối được. Khi đó file chờ tới lúc đổi mạng.
 - Ai xem được dự án thì tải được hồ sơ của dự án. Người phụ trách và người quản lý dự án nộp được. Gỡ khỏi dự án không xoá file trên máy.
 - File sao lưu của phần mềm không gồm hồ sơ và danh sách hồ sơ. Thư mục hồ sơ cần được sao lưu riêng.

@@ -1,5 +1,5 @@
 import { assert, test } from 'vitest';
-import { explain, offered, retry } from './update';
+import { automatic, explain, offered, retry } from './update';
 
 test('nhân viên chỉ được mời cập nhật khi database đã đủ cho bản mới', () => {
   const r = { version: '1.1.0', date: '', schema: '20270101000000_b' };
@@ -8,6 +8,16 @@ test('nhân viên chỉ được mời cập nhật khi database đã đủ cho 
   assert.equal(offered(r, false, r.schema), r);
   assert.isNotNull(offered({ ...r, schema: '' }, false, ''), 'bản không ghi schema thì ai cũng thấy');
   assert.isNull(offered(null, true, ''));
+});
+
+test('mở phần mềm thì tự cài bản mới, trừ bản đã tự cài hỏng và bản quản trị phải nâng cấp database', () => {
+  const r = { version: '1.1.0', date: '', schema: 'b' };
+  assert.isTrue(automatic(r, false, 'b', 'a', null), 'nhân viên: chỉ được mời khi database đã đủ');
+  assert.isTrue(automatic(r, true, 'b', 'b', '1.0.0'));
+  assert.isTrue(automatic(r, true, '', 'b', null), 'không hỏi được database nhưng bản mới không đổi gì');
+  assert.isFalse(automatic(r, true, 'a', 'a', null));
+  assert.isTrue(automatic(r, true, 'b', 'a', null), 'database đã được nâng cấp từ máy khác');
+  assert.isFalse(automatic(r, false, 'b', 'b', '1.1.0'), 'đã tự cài một lần');
 });
 
 test('mạng lỗi thì thử lại, sai chữ ký thì dừng ngay', async () => {

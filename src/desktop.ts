@@ -29,7 +29,7 @@ async function arrange() {
     const [{ Menu }, { defaultWindowIcon }] = await Promise.all([import('@tauri-apps/api/menu'), import('@tauri-apps/api/app')]);
     await TrayIcon.removeById(TRAY).catch(() => {}); // trang vừa tải lại thì biểu tượng cũ còn đó
     await TrayIcon.new({
-      id: TRAY, tooltip: 'Projanto', icon: (await defaultWindowIcon()) ?? undefined, showMenuOnLeftClick: false,
+      id: TRAY, tooltip: 'Gantto', icon: (await defaultWindowIcon()) ?? undefined, showMenuOnLeftClick: false,
       menu: await Menu.new({ items: [{ id: 'mo', text: 'Mở', action: () => void show() }, { id: 'thoat', text: 'Thoát', action: () => void w.destroy() }] }),
       action: e => { if (e.type === 'Click' && e.button === 'Left' && e.buttonState === 'Up') void show(); },
     });

@@ -7,6 +7,12 @@ export interface Release { version: string; date: string; schema: string }
     Quản trị thì thấy ngay, vì phải cài trước mới nâng cấp được. */
 export const offered = (r: Release | null, admin: boolean, schema: string) => (r && (admin || schema >= r.schema) ? r : null);
 
+/** Vừa mở phần mềm thì tự cài bản này luôn không. `needs` là bản database mà ứng dụng đang chạy cần, `tried` là bản đã tự cài một lần.
+    Cài hỏng thì lần mở sau không tự cài lại bản đó, nếu không sẽ chẳng bao giờ vào được phần mềm.
+    Bản phải nâng cấp database thì quản trị tự bấm: máy lưu hồ sơ tự khởi động lại mà dừng ở màn hình nâng cấp là ngừng nhận file. */
+export const automatic = (r: Release, admin: boolean, schema: string, needs: string, tried: string | null) =>
+  tried !== r.version && (!admin || r.schema <= needs || schema >= r.schema);
+
 const BUSY = /status: [45]\d\d|valid release/i, NETWORK = new RegExp(`${BUSY.source}|sending request|response body|timed? ?out`, 'i');
 /** Máy chủ tải của GitHub đôi khi quá tải trong chốc lát (lỗi 503), nên thử lại vài lần trước khi báo hỏng. Lỗi khác, như sai chữ ký hay máy chặn bộ cài, thì thử lại vô ích. */
 export async function retry<T>(job: () => Promise<T>, waits = [2000, 5000, 10_000], spare?: () => Promise<T>): Promise<T> {

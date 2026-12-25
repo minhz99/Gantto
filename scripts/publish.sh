@@ -4,7 +4,7 @@
 set -euo pipefail
 version=$1 public=$(cd "$2" && pwd)
 cd "$(dirname "$0")/.."
-name="projanto_${version}_x64-setup.exe" fixed=qlda.exe
+name="gantto_${version}_x64-setup.exe" fixed=qlda.exe
 new=$(mktemp -d)
 trap 'rm -rf "$new"' EXIT
 

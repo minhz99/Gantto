@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "Giao diện chỉ được cài bản cập nhật có chữ ký, gọi API quản lý của Supabase, mở trang Supabase, hiện thông báo, ẩn hiện cửa sổ của chính nó ở khay, mở cùng Windows, và đọc ghi ở đúng những chỗ sau: file, thư mục người dùng tự chọn, thư mục Projanto trong Tải xuống (hồ sơ tải về), ngăn chờ gửi của ứng dụng. Không được đụng tới file hay chương trình khác trên máy.",
+  "description": "Giao diện chỉ được cài bản cập nhật có chữ ký, gọi API quản lý của Supabase, mở trang Supabase, hiện thông báo, ẩn hiện cửa sổ của chính nó ở khay, mở cùng Windows, và đọc ghi ở đúng những chỗ sau: file, thư mục người dùng tự chọn, thư mục Gantto trong Tải xuống (hồ sơ tải về, tới 0.19.0 tên là Projanto), ngăn chờ gửi của ứng dụng. Không được đụng tới file hay chương trình khác trên máy.",
   "windows": ["main"],
   "permissions": [
     "updater:allow-check",
@@ -11,7 +11,7 @@
     "core:tray:allow-new", "core:tray:allow-remove-by-id", "core:menu:allow-new", "core:app:allow-default-window-icon",
     "dialog:allow-open", "fs:allow-write-file", "fs:allow-rename", "fs:allow-read-dir", "fs:allow-remove",
     "fs:allow-open", "fs:allow-read", "fs:allow-write", "fs:allow-seek", "fs:allow-fstat", "fs:allow-stat", "fs:allow-exists", "fs:allow-mkdir", "fs:allow-copy-file",
-    { "identifier": "fs:scope", "allow": [{ "path": "$DOWNLOAD/Projanto" }, { "path": "$DOWNLOAD/Projanto/**" }, { "path": "$APPLOCALDATA/cho-gui" }, { "path": "$APPLOCALDATA/cho-gui/**" }] },
+    { "identifier": "fs:scope", "allow": [{ "path": "$DOWNLOAD/Gantto" }, { "path": "$DOWNLOAD/Gantto/**" }, { "path": "$DOWNLOAD/Projanto" }, { "path": "$DOWNLOAD/Projanto/**" }, { "path": "$APPLOCALDATA/cho-gui" }, { "path": "$APPLOCALDATA/cho-gui/**" }] },
     "core:path:allow-resolve-directory", "core:resources:allow-close", "opener:allow-reveal-item-in-dir",
     "core:event:allow-listen", "core:event:allow-unlisten",
     { "identifier": "http:default", "allow": [{ "url": "https://api.supabase.com/v1/*" }] },

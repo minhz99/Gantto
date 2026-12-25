@@ -86,7 +86,7 @@ export function App() {
     <>
       <div className="top">
         <div className="bar">
-          <h1>Projanto</h1>
+          <h1>Gantto</h1>
           <div className="actions">
             {user && <span className="whoami">{user.name}</span>}
             {DESKTOP && user && <UpdateButton admin={access.admin} unsaved={unsaved > 0} ask={ask} />}

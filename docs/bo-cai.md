@@ -1,4 +1,4 @@
-# Projanto
+# Gantto
 
 Phần mềm quản lý dự án, lịch làm việc và chấm công cho doanh nghiệp. Chạy trên Windows 10 và 11 (64-bit).
 
@@ -17,11 +17,11 @@ Link trên báo lỗi thì [tải file .zip]({zip}), giải nén rồi chạy `{
 
 ## Cập nhật
 
-Bấm **Cập nhật** ở góc trên phần mềm, rồi **Cập nhật ngay**. Dữ liệu giữ nguyên.
+Phần mềm tự cập nhật khi mở. Đang dùng mà có bản mới thì bấm **Cập nhật** ở góc trên, rồi **Cập nhật ngay**. Dữ liệu giữ nguyên.
 
 Không cập nhật được thì tải bản mới ở trên và cài đè lên bản cũ, không cần gỡ.
 
-Có bản mới cần nâng cấp cơ sở dữ liệu. Khi đó quản trị cập nhật trước và làm theo màn hình **Nâng cấp cơ sở dữ liệu**, sau đó các máy khác mới thấy bản mới.
+Có bản mới cần nâng cấp cơ sở dữ liệu. Khi đó quản trị bấm **Cập nhật** trước và làm theo màn hình **Nâng cấp cơ sở dữ liệu**, sau đó các máy khác mới thấy bản mới.
 
 ## Dữ liệu
 

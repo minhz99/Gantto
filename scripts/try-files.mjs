@@ -47,7 +47,7 @@ async function inside(outside) {
   // BaseDirectory: 7 là Tải xuống, 15 là AppLocalData.
   const downloads = await call('plugin:path|resolve_directory', { directory: 7 }), local = await call('plugin:path|resolve_directory', { directory: 15 });
   ok('biết thư mục Tải xuống và ngăn của ứng dụng', /Downloads$/i.test(downloads) && /vn\.quanlyduan\.app$/i.test(local), `${downloads} | ${local}`);
-  for (const dir of [`${downloads}\\Projanto\\Công ty Thử`, `${local}\\cho-gui`]) {
+  for (const dir of [`${downloads}\\Gantto\\Công ty Thử`, `${local}\\cho-gui`]) {
     const a = `${dir}\\thử.part`, b = `${dir}\\thử.zip`;
     try {
       await call('plugin:fs|mkdir', { path: dir, options: { recursive: true } });
@@ -70,7 +70,7 @@ async function inside(outside) {
   }
   await refused('không đọc được file ngoài', call('plugin:fs|open', { path: outside, options: { read: true } }));
   await refused('không ghi được file ngoài', write(outside, new Uint8Array([1]), {}));
-  await refused('không ra ngoài bằng ..', call('plugin:fs|open', { path: `${downloads}\\Projanto\\..\\..\\ngoai-quyen.txt`, options: { read: true } }));
+  await refused('không ra ngoài bằng ..', call('plugin:fs|open', { path: `${downloads}\\Gantto\\..\\..\\ngoai-quyen.txt`, options: { read: true } }));
   await refused('không đọc được dữ liệu đăng nhập của ứng dụng', call('plugin:fs|read_dir', { path: `${local}\\EBWebView` }));
 
   const a = new RTCPeerConnection(), b = new RTCPeerConnection(), found = [];

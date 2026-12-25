@@ -18,7 +18,7 @@ export interface Personal {
   keep: boolean;
   /** Không dùng bấy nhiêu phút thì hỏi lại mật khẩu. 0 là không khóa. */
   lock: (typeof LOCKS)[number][0];
-  /** Có bản mới thì tải sẵn, người dùng bấm mới cài. */
+  /** Mở phần mềm mà có bản mới thì tự tải, tự cài. Bản ra lúc đang dùng thì chỉ tải sẵn, người dùng bấm mới cài. */
   download: boolean;
 }
 export const DEFAULTS: Personal = { theme: 'auto', size: 100, start: 'tong-quan', span: 120, keep: true, lock: 0, download: true };
