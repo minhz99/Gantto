@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import * as L from '../logic';
 import { useAccess, useStore } from '../store';
 import type { Db, Project, Stage } from '../types';
@@ -30,9 +30,14 @@ export function Projects() {
   const [person, setPerson] = useState('');
   const [edit, setEdit] = useState<Project | null>(null);
   const now = L.today();
+  // Thứ tự chỉ tính lại khi bấm "Làm mới" hoặc đổi góc nhìn, để dự án không nhảy chỗ lúc đang xem hay sửa. Dự án vừa thêm nằm trên cùng.
+  const [fresh, setFresh] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const order = useMemo(() => new Map(rowsOf(db, now).map((r, i) => [r.id, i])), [fresh, view]);
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
   const words = q.trim().toLowerCase();
   const rows = rowsOf(db, now)
+    .sort((a, b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1))
     .filter(p => (stage === '' || (stage === 'open' ? p.stage !== 'xong' : p.stage === stage))
       && (!person || p.tech === person || p.sales === person || p.helpers.includes(person) || db.assignments.some(a => a.project === p.id && a.person === person))
       && (!words || `${p.company} ${p.industry}`.toLowerCase().includes(words)));
@@ -53,9 +58,10 @@ export function Projects() {
           <option value="">Mọi người</option>
           {db.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        {access.edit && <button type="button" className="primary" onClick={() => setEdit({ ...L.blankProject(), milestones: L.newMilestones(), signed: now })}>Thêm dự án</button>}
+        <button type="button" onClick={() => setFresh(fresh + 1)}>Làm mới</button>
+        {access.edit && <button type="button" className="primary" onClick={() => setEdit({ ...L.blankProject(), signed: now })}>Thêm dự án</button>}
       </div>
-      {view === 'gantt' && <Gantt rows={rows} open={open} />}
+      {view === 'gantt' && <Gantt rows={rows} open={open} fresh={fresh} />}
       {view === 'board' && <Board rows={rows} person={person} filtered={!!words || stage !== 'open'} open={open} />}
       {view === 'table' && (
         <div className="scroll" tabIndex={0} role="region" aria-label="Bảng danh sách dự án">

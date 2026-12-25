@@ -8,8 +8,8 @@ Bản chạy bằng `START.cmd` với máy chủ tại chỗ vẫn dùng đượ
 
 ## Chức năng
 
-- **Tổng quan:** dự án quá hạn và sắp đến hạn, số dự án mỗi kỹ thuật phụ trách, dự án đang chờ khách hàng hoặc cơ quan quản lý, trùng lịch, ai đi đâu hôm nay.
-- **Dự án:** hợp đồng, 9 mốc chuẩn từ gửi kế hoạch tới nghiệm thu, một hoặc nhiều sản phẩm bàn giao có hạn riêng, tính hạn theo ngày, ngày làm việc hoặc tháng, danh sách số liệu cần xin, người phụ trách, thông tin khách hàng. Xem theo Tiến độ dự án (lăn chuột trên thanh ngang để co giãn, kéo mốc để đổi ngày dự kiến), việc của từng người hoặc dạng bảng.
+- **Tổng quan:** dự án quá hạn và sắp đến hạn, số dự án mỗi kỹ thuật phụ trách, dự án đang chờ khách hàng hoặc bên khác, trùng lịch, ai đi đâu hôm nay.
+- **Dự án:** hợp đồng, ba mốc có sẵn (khảo sát, gửi BC, in BC) và mốc thêm tay, một hoặc nhiều sản phẩm bàn giao có hạn riêng, đặt ngày theo số ngày, ngày làm việc hoặc tháng sau ngày ký, danh sách số liệu cần xin, người phụ trách, thông tin khách hàng. Xem theo Tiến độ dự án (lăn chuột trên thanh ngang để co giãn, kéo mốc để đổi ngày dự kiến, dự án đứng yên cho tới khi bấm Làm mới), việc của từng người hoặc dạng bảng.
 - **Thông báo:** người phụ trách và người hỗ trợ được báo khi có người khác đưa mình vào dự án, đổi mốc, thời hạn hoặc sản phẩm, và khi một mốc trễ hoặc còn 7 ngày.
 - **Điều phối:** lịch người theo ngày, phân công cả nhóm, cảnh báo trùng trước khi lưu. Ba góc nhìn trên cùng dữ liệu: theo người, theo dự án (thanh thời gian) và tải công việc theo tuần.
 - **Chấm công:** bảng cả tháng cho mọi ngày trong tuần, ghi theo ngày hoặc nửa ngày, điền nhanh từ lịch điều phối. Bộ lọc Thứ 7 xếp ca trực theo nơi trực và tính công trực.
@@ -85,7 +85,7 @@ Nằm trong `src/logic.ts`, riêng mức công nằm trong `src/attendance.ts`:
 
 - Mỗi kỹ thuật nên phụ trách tối đa 6 dự án chưa kết thúc. Vượt mức thì cảnh báo, không chặn.
 - Mốc là một ngày hoặc một khoảng ngày, có ngày dự kiến và ngày xong. Quá ngày dự kiến mà chưa xong là trễ. Ngày khảo sát để trống thì lấy từ lịch điều phối.
-- Giai đoạn tự suy ra: chưa khảo sát là sắp làm, đã khảo sát là đang làm, hết lịch hiện trường hoặc đã gửi bản mềm là đang viết báo cáo, xong mọi mốc là hoàn thành. Có thể chọn tay để thay thế.
+- Giai đoạn tự suy ra: chưa khảo sát là sắp làm, đã khảo sát là đang làm, hết lịch hiện trường hoặc đã gửi báo cáo là đang viết báo cáo, xong mọi mốc là hoàn thành. Có thể chọn tay để thay thế.
 - Trùng lịch: hai dự án phải đi trong cùng ngày, có việc trong ngày nghỉ, trực văn phòng khi đang đi công tác, hoặc trực hai nơi trong một ca. Viết báo cáo làm kèm việc khác được.
 - Công ngày thường: văn phòng 1 công, công tác 1,1 công, nửa ngày tính một nửa. Nghỉ phép đếm riêng, không cộng vào công. Chủ nhật tính như ngày thường.
 - Công trực thứ 7: mỗi ca công tác 1 công, mỗi ca văn phòng 0,5 công. Đủ công khi đạt ít nhất một nửa số thứ 7 trong tháng.

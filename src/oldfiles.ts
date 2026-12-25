@@ -1,6 +1,6 @@
 // Chuyển hai file Excel cũ (quản lý dự án, trực thứ 7) thành dữ liệu của phần mềm.
 // Không đọc số giấy tờ, ngày sinh hay điện thoại nhân viên.
-import { addDays, blankProject, defaultMilestones, groupBy, TYPES, weekday } from './logic';
+import { addDays, blankProject, defaultMilestones, groupBy, weekday } from './logic';
 import type { Assignment, Db, Dept, Duty, Kind, Person, Place, Project, Shift } from './types';
 import { ExcelError, readWorkbook, type Sheet, type Value } from './xlsx';
 
@@ -75,7 +75,7 @@ function readProjects(s: Sheet, info: Sheet | undefined, warnings: string[]): Ol
     const type = clean(s.at(r, C.type));
     out.push({
       no, year, company, sales, tech, signed, survey, soft, hard, team: [...new Set(team)], visits: [...new Set(visits)].sort(),
-      type: TYPES.includes(type) ? type : 'Khác',
+      type,
       deadline: date(C.deadline) || (signed && days ? addDays(signed, +days) : ''),
       address: join(...[at(5), at(4), at(3)]), industry: at(6), ...person(at(14)), auditYear: row && info ? yearOf(info.at(row, 9)) : '',
       note: join(...labelled('Thời hạn trong file cũ', C.deadline), ...labelled('Khảo sát', C.survey), ...labelled('Bản mềm', C.soft), ...labelled('Báo cáo', C.report), ...labelled('Bản cứng', C.hard), ...words(C.note), at(12), at(13), at(15)),
