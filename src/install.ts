@@ -106,6 +106,20 @@ export async function hasAdmin(call: Call, ref: string): Promise<boolean> {
   return !!there && (await query(call, ref, "select exists (select 1 from public.accounts where role = 'admin' and active) as some"))[0].some;
 }
 
+/** Tìm lại công ty đã cài khi không còn máy nào đăng nhập. Dự án của phần mềm khác thì bỏ qua. */
+export async function findCompanies(call: Call): Promise<{ name: string; link: Link }[]> {
+  const all = await projects(call), out: { name: string; link: Link }[] = [];
+  let asleep = '', broken: unknown = null;
+  for (const p of all) {
+    if (p.status === 'INACTIVE') { asleep ||= p.name; continue; }
+    try { if (await hasAdmin(call, p.ref)) out.push({ name: p.name, link: await publicLink(call, p.ref) }); } catch (e) { broken = e; }
+  }
+  if (out.length) return out;
+  if (broken) throw broken;
+  throw new InstallError(404, asleep ? `Dự án "${asleep}" đang tạm dừng. Vào trang Supabase, chọn dự án đó, bấm Resume project, đợi vài phút rồi thử lại.`
+    : 'Tài khoản Supabase này chưa có công ty nào. Hãy tạo mã bằng đúng tài khoản Supabase đã dùng lúc cài đặt.');
+}
+
 /** Cài trọn một công ty. Hỏng giữa chừng thì chạy lại được, phần đã xong được bỏ qua. `created` giữ dự án vừa tạo để lần sau không tạo thêm. */
 export async function setUp(plan: Plan, { call, sources, send, on, wait = ms => new Promise(r => setTimeout(r, ms)) }: Tools, created: (ref: string) => void): Promise<Link> {
   let ref: string;
