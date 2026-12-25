@@ -39,7 +39,7 @@ test('nhập nhiều dự án một lúc chỉ là một thông báo', () => {
 
 test('nhắc hạn cho người phụ trách và người hỗ trợ, không nhắc người ngoài', () => {
   const p = { ...L.blankProject(), id: 'p1', company: 'X', signed: '2026-12-01', tech: 'a', helpers: ['b'], ...dates({ deadline: '2026-12-31', milestones: [ms('mem', '2026-12-20'), ms('cung', '2027-01-20')] }) };
-  const db: Db = { version: 2, people: [], projects: [p], assignments: [], duties: [], groups: [], settings: [] };
+  const db: Db = { version: 2, people: [], projects: [p], assignments: [], duties: [], trips: [], groups: [], settings: [] };
   const seen = (who: string) => dueFor(db, who, '2026-12-24').map(x => x.step.key);
   assert.deepEqual([seen('a'), seen('b'), seen('c'), seen('')], [['mem', 'han'], ['mem', 'han'], [], []]);
 });

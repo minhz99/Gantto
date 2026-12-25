@@ -15,7 +15,7 @@ export function Board({ rows, person, filtered, open }: {
   const { db } = useStore();
   const s = settingsOf(db);
   const now = L.today();
-  const joined = new Set(db.assignments.map(a => a.person + '|' + a.project));
+  const joined = new Set(L.withTrips(db).assignments.map(a => a.person + '|' + a.project));
   const active = rows.filter(r => r.stage !== 'xong');
   const people = db.people.filter(p => (person ? p.id === person : p.dept === 'KT' && p.active)).map(p => {
     const leads = (r: Row) => r.tech === p.id || r.sales === p.id;

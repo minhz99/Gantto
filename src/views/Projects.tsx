@@ -1,15 +1,18 @@
 import { useMemo, useState } from 'react';
 import '../track.css';
+import { CLOUD } from '../backend';
 import * as L from '../logic';
+import { openDialog } from '../menu';
 import { during, spanOf, type Period } from '../period';
 import { store, stored } from '../personal';
 import { useAccess, useStore } from '../store';
-import { newSteps, settingsOf } from '../settings';
+import { settingsOf } from '../settings';
 import type { Db, Project, Stage } from '../types';
 import { progress, urgency } from '../track';
 import { dmy, leftText } from '../ui';
 import { Board } from './Board';
 import { Gantt } from './Gantt';
+import { OpenUp } from './OpenUp';
 import { PeriodPicker } from './PeriodPicker';
 import { ProjectForm } from './ProjectForm';
 
@@ -67,7 +70,7 @@ export function Projects() {
   const matched = rowsOf(db, now)
     .sort((a, b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1))
     .filter(p => (!span || during(db, p, span, now))
-      && (!person || p.tech === person || p.sales === person || p.helpers.includes(person) || db.assignments.some(a => a.project === p.id && a.person === person))
+      && (!person || p.tech === person || p.sales === person || p.helpers.includes(person) || L.withTrips(db).assignments.some(a => a.project === p.id && a.person === person))
       && (!words || `${p.company} ${p.industry}`.toLowerCase().includes(words)));
   const rows = matched.filter(p => fits(p, stage));
   // Bảng: bấm tên cột để xếp, bấm lần nữa để đảo chiều. Ô trống luôn nằm cuối.
@@ -95,7 +98,8 @@ export function Projects() {
           {db.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         <button type="button" onClick={() => setFresh(fresh + 1)}>Làm mới</button>
-        {access.edit && <button type="button" className="primary" onClick={() => setEdit({ ...L.blankProject(), milestones: newSteps(settingsOf(db)), signed: now })}>Thêm dự án</button>}
+        {CLOUD && access.edit && db.projects.some(p => !p.shared) && <button type="button" onClick={() => openDialog(close => <OpenUp onClose={close} />)}>Quyền xem</button>}
+        {access.edit && <button type="button" className="primary" onClick={() => setEdit(L.newProject(settingsOf(db), now))}>Thêm dự án</button>}
         {view !== 'gantt' && periods}
       </div>
       {view === 'gantt' && <Gantt rows={rows} open={open} fresh={fresh} span={span} tools={periods} />}

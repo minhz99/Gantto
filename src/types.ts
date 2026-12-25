@@ -48,6 +48,21 @@ export interface Project {
 export interface Site { id: string; company: string; tech: string; helpers: string[]; status?: Status; milestones: Pick<Milestone, 'key' | 'from' | 'plan' | 'done'>[] }
 /** Một người làm một việc trong một ngày. */
 export interface Assignment { id: string; person: string; date: string; kind: Kind; project: string }
+/** Một chuyến đi của cả nhóm: khảo sát của một dự án, hoặc sự kiện không thuộc dự án nào. Chưa chốt ngày thì `from`, `to` rỗng và `month` là tháng dự kiến (YYYY-MM). */
+export interface Trip {
+  id: string; project: string;
+  /** Chuyến này chính là mốc khảo sát của dự án: ngày lấy theo mốc, sửa ở đâu cũng đổi cả hai. */
+  survey: boolean;
+  title: string; place: string; from: string; to: string; month: string;
+  /** Kế hoạch chính thức. Sai là dự kiến. */
+  firm: boolean;
+  people: Crew[];
+  /** `key` của các loại việc trong Settings.works. */
+  works: string[];
+}
+export interface Crew { person: string; role: string }
+/** Loại việc của chuyến đi, công ty tự đặt. `color` là số màu từ 1 đến 5. */
+export interface Work { key: string; name: string; color: number }
 /** Một buổi công của một người: sáng hoặc chiều. */
 export interface Duty { id: string; person: string; date: string; place: Place; shift: Shift }
 /** Nhóm người đặt sẵn, để chọn nhanh ai được xem dự án. Sửa nhóm không đổi những dự án đã chọn. */
@@ -61,11 +76,13 @@ export interface Settings {
   office: number; trip: number; satOffice: number; satTrip: number;
   /** Thông tin thêm của dự án, người dùng tự đặt. */
   fields: OwnField[];
+  /** Loại việc của chuyến đi. Rỗng là dùng bộ có sẵn, xem worksOf. */
+  works: Work[];
   /** `copies` và `audit` đã thay bằng `fields`, giữ lại cho dữ liệu cũ. */
   copies: boolean;
   audit: string;
 }
 export interface Db {
-  version: 2; people: Person[]; projects: Project[]; assignments: Assignment[]; duties: Duty[]; groups: Group[]; settings: Settings[];
+  version: 2; people: Person[]; projects: Project[]; assignments: Assignment[]; duties: Duty[]; trips: Trip[]; groups: Group[]; settings: Settings[];
 }
 export interface Conflict { person: string; date: string; reason: 'work' | 'duty' | 'shift' }

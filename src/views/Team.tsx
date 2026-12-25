@@ -3,15 +3,18 @@ import { assign } from '../actions';
 import * as L from '../logic';
 import { isOver, settingsOf } from '../settings';
 import { useAccess, useStore } from '../store';
+import { daysOf, isVisit, visitsOf } from '../trips';
+import type { Assignment } from '../types';
 import { dm, wd } from '../ui';
 
 /** Hôm nay mỗi người làm gì, đang giữ mấy dự án, trễ mấy mốc. */
 export function Team() {
   const { db, others } = useStore();
   const access = useAccess(), now = L.today(), s = settingsOf(db);
-  const planned = db.assignments.filter(a => a.date === now);
-  const work = L.groupBy([...planned, ...L.surveyWork([...db.projects, ...others], planned, now, now)], a => a.person);
+  // Cùng nguồn với trang Điều phối: chuyến đi, lịch theo ngày và mốc khảo sát.
+  const work = L.groupBy([...daysOf(visitsOf(db, others), now, now), ...db.assignments.filter(a => a.date === now && !isVisit(a))], a => a.person);
   const company = (id: string) => (db.projects.find(p => p.id === id) ?? others.find(p => p.id === id))?.company ?? '';
+  const label = (a: Assignment) => (L.isTrip(a) && db.trips.find(t => t.id === L.tripId(a))?.title) || company(a.project);
   const late = L.groupBy(db.projects.flatMap(p => L.dueSteps(db, p, now, -1).map(() => p.tech)), x => x);
   // Người không xem được lịch thì không ghi là trống, chỉ hiện khi biết họ đang có việc.
   const people = db.people.filter(p => (p.dept === 'KT' && p.active && access.sees(p.id)) || work.has(p.id));
@@ -29,7 +32,7 @@ export function Team() {
           return (
             <tr key={p.id} data-person={p.id}>
               <th scope="row"><button type="button" className="link" onClick={() => assign({ people: [p.id], from: now, to: now })}>{p.name}</button></th>
-              <td>{list.map(a => <div key={a.id} className="team-job"><span className={'tag k-' + a.kind}>{L.KINDS[a.kind].label}</span><span title={company(a.project)}>{company(a.project)}</span></div>)}
+              <td>{list.map(a => <div key={a.id} className="team-job"><span className={'tag k-' + a.kind}>{L.KINDS[a.kind].label}</span><span title={label(a)}>{label(a)}</span></div>)}
                 {!list.length && !off && <span className="team-free">Trống</span>}</td>
               <td className={`n${isOver(s, n) ? ' red' : ''}`}>{known && <a href={`#du-an/open/${p.id}`}>{n}{s.max > 0 && <small>/{s.max}</small>}</a>}</td>
               <td className="n">{known && behind > 0 && <a className="tag bad" href={`#du-an/behind/${p.id}`}>{behind}</a>}</td>

@@ -28,12 +28,19 @@ export function demoData(now: string): Db {
 export function visible(db: Db, u: User): Db {
   if (u.role !== 'nhanvien') return db;
   const mine = new Set(db.assignments.filter(a => a.person === u.person && a.project).map(a => a.project));
+  for (const t of db.trips) if (t.project && t.people.some(x => x.person === u.person)) mine.add(t.project);
   for (const p of db.projects) if (p.shared || leads(u, p) || p.viewers.includes(u.person) || p.helpers.includes(u.person)) mine.add(p.id);
   return {
     ...db, groups: [],
     projects: db.projects.filter(p => mine.has(p.id)),
     assignments: db.assignments.filter(a => a.person === u.person || mine.has(a.project)),
     duties: db.duties.filter(d => d.person === u.person),
+    // Chuyến của dự án không được xem thì chỉ có tên dự án, người đi, ngày, như hàm hidden_trips().
+    trips: db.trips.flatMap(t => {
+      if (!t.project || mine.has(t.project)) return [t];
+      const p = db.projects.find(x => x.id === t.project);
+      return p ? [{ ...t, title: p.company, place: '', works: [], people: t.people.map(c => ({ ...c, role: '' })) }] : [];
+    }),
   };
 }
 

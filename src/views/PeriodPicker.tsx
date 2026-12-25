@@ -7,10 +7,10 @@ export function PeriodPicker({ value, units, onChange, none }: { value: Period |
   const now = today(), span = value && spanOf(value), away = !!span && (now < span.start || now > span.end);
   return (
     <div className="period" role="group" aria-label="Khoảng thời gian">
-      <div className="seg">
+      {(units.length > 1 || none) && <div className="seg">
         {none && <button type="button" aria-pressed={!value} onClick={() => onChange(null)}>{none}</button>}
         {units.map(u => <button type="button" key={u} aria-pressed={value?.unit === u} onClick={() => onChange(value ? change(value, u) : { unit: u, at: today() })}>{UNITS[u]}</button>)}
-      </div>
+      </div>}
       {value && <div className="period-at">
         <button type="button" onClick={() => step(-1)} aria-label="Lùi">‹</button>
         <button type="button" className="period-now" title="Về hiện tại" onClick={() => onChange({ ...value, at: today() })}>{labelOf(value)}</button>

@@ -127,7 +127,7 @@ function Confirm({ ready, onBack, onDone }: { ready: Ready; onBack: () => void; 
     replaceAll(ready.db);
     onDone();
   });
-  const rows: [string, (d: Db) => number][] = [['Dự án', d => d.projects.length], ['Người', d => d.people.length], ['Lượt phân công', d => d.assignments.length], ['Lượt chấm công', d => d.duties.length]];
+  const rows: [string, (d: Db) => number][] = [['Dự án', d => d.projects.length], ['Người', d => d.people.length], ['Lượt phân công', d => d.assignments.length], ['Chuyến đi', d => d.trips.length], ['Lượt chấm công', d => d.duties.length]];
   return (
     <Modal title="Thay toàn bộ dữ liệu?" onClose={onBack}>
       <div className="body">

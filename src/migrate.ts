@@ -15,16 +15,17 @@ function upgrade<T extends object>(p: T) {
   const full = { shared, viewers, helpers, phone, auditYear, auditBy, firstAudit, copies, products, waiting, waitingSince, data, ...p };
   return { extra: Array.isArray(full.products) ? oldExtra(full) : {}, ...full };
 }
-const upgradeSettings = <T extends Partial<Settings>>(s: T) => ({ fields: oldFields({ copies: s.copies ?? false, audit: s.audit ?? '' }), ...s });
+const upgradeSettings = <T extends Partial<Settings>>(s: T) => ({ works: [], fields: oldFields({ copies: s.copies ?? false, audit: s.audit ?? '' }), ...s });
 
 export function migrate(input: unknown): unknown {
   const raw = input as { version?: number; projects?: ProjectV1[]; settings?: Settings[] } | null;
   if (!Array.isArray(raw?.projects)) return input;
   const db = { ...raw, projects: raw.projects, ...(Array.isArray(raw.settings) ? { settings: raw.settings.map(upgradeSettings) } : {}) };
-  if (db.version !== 1) return { groups: [], settings: [EARLIER], ...db, projects: db.projects.map(upgrade) };
+  if (db.version !== 1) return { groups: [], trips: [], settings: [EARLIER], ...db, projects: db.projects.map(upgrade) };
   const sample = makeSeed(today()).projects;
   return {
     groups: [],
+    trips: [],
     settings: [EARLIER],
     ...db,
     version: 2,

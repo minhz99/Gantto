@@ -12,7 +12,7 @@ Cài cho công ty mới, thêm máy nhân viên, nâng cấp và sao lưu: [docs
 
 - **Tổng quan:** việc trễ, hôm nay, 7 ngày tới và 8 đến 14 ngày, đánh dấu xong ngay trong danh sách; hôm nay ai làm gì, ai đang trống; dự án đang chờ, trùng lịch và các biểu đồ.
 - **Dự án:** ngày ký, thời hạn, mốc có sẵn và mốc thêm tay, sản phẩm bàn giao có hạn riêng, số liệu cần xin, người phụ trách và hỗ trợ, khách hàng, thông tin thêm do công ty tự đặt. Xem theo Tiến độ dự án (dòng thời gian kéo không giới hạn), theo việc của từng người hoặc dạng bảng.
-- **Điều phối:** phân công cả nhóm theo ngày, cảnh báo trùng trước khi lưu. Xem theo người, theo dự án hoặc tải công việc theo tuần.
+- **Điều phối:** lịch công tác theo chuyến đi, xem dạng lịch 6 tuần, theo người hoặc danh sách; kéo để dời ngày, đổi người; báo trùng lịch. Chuyến có thể là dự kiến, chính thức hoặc chưa có ngày. Mốc khảo sát của dự án tự thành chuyến. Vẫn có phân công theo ngày, xem theo dự án và tải công việc.
 - **Chấm công:** bảng cả tháng, ghi theo ngày hoặc nửa ngày, điền nhanh từ lịch điều phối, lọc theo ngày trong tuần.
 - **Hồ sơ:** người phụ trách nộp thư mục hoặc file của dự án, phần mềm tự nén và gửi thẳng sang máy lưu hồ sơ của quản trị. Quản trị gắn tài liệu cũ có sẵn trên máy đó vào dự án để nhân viên tải.
 - **Thông báo:** người phụ trách và người hỗ trợ được báo khi có thay đổi, khi một mốc trễ hoặc còn 7 ngày.
@@ -28,7 +28,7 @@ Cài cho công ty mới, thêm máy nhân viên, nâng cấp và sao lưu: [docs
 | Quản lý dự án | Tạo và sửa mọi dự án, lịch, chấm công, nhân sự. Xoá dự án trong Cài đặt nguy hiểm |
 | Nhân viên | Sửa dự án mình phụ trách, kể cả giai đoạn và người hỗ trợ. Không xoá, đổi tên, đổi người phụ trách hay quyền xem |
 
-Nhân viên thấy dự án mình phụ trách, đang hỗ trợ, có tên trong lịch, được quản lý cho xem, hoặc dự án công khai. Người hỗ trợ thấy mọi thông tin của dự án nhưng không sửa được. Quyền của nhân viên và người quản lý dự án được chặn trong database bằng RLS. Riêng quản trị vẫn ghi được dự án ở tầng database, vì khôi phục bản sao lưu và nhập Excel cần quyền này.
+Nhân viên thấy dự án mình phụ trách, đang hỗ trợ, có tên trong lịch, được quản lý cho xem, hoặc dự án công khai. Dự án mới mặc định công khai, dự án đặc biệt thì chọn người xem. Lịch công tác ai cũng xem; chuyến của dự án không được xem chỉ hiện tên dự án, người đi, ngày. Người hỗ trợ thấy mọi thông tin của dự án nhưng không sửa được. Quyền của nhân viên và người quản lý dự án được chặn trong database bằng RLS. Riêng quản trị vẫn ghi được dự án ở tầng database, vì khôi phục bản sao lưu và nhập Excel cần quyền này.
 
 ## Phát triển
 
@@ -53,6 +53,7 @@ TypeScript toàn bộ, giao diện dùng React và Vite.
 
 - `src/logic.ts`: quy tắc nghiệp vụ. `src/settings.ts`: những gì mỗi công ty đặt khác nhau và giá trị mặc định.
 - `src/store.ts`: nơi duy nhất giao diện đọc và ghi dữ liệu. `src/changes.ts` ghép thay đổi của nhiều người, `src/access.ts` là quyền phía giao diện.
+- `src/trips.ts`: lịch công tác, gộp chuyến đã nhập, mốc khảo sát của dự án và lịch xếp theo ngày.
 - `src/backend.ts`: những gì giao diện cần từ nơi lưu, `src/cloud.ts` nối với Supabase.
 - `src/install.ts`: cài cho công ty mới và nâng cấp database từ trong ứng dụng.
 - `supabase/migrations`: bảng, quyền, hàm. File mới đặt tên theo ngày giờ, ứng dụng tự nhận và mời quản trị nâng cấp. Quyền kiểm thử ở `supabase/policies.test.ts` trên Postgres nhúng.

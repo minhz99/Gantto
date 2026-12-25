@@ -1,12 +1,16 @@
 // Những gì mỗi công ty đặt khác nhau. Chưa đặt gì thì dùng DEFAULTS.
-import type { Db, Milestone, OwnField, Person, Project, Settings } from './types';
+import type { Db, Milestone, OwnField, Person, Project, Settings, Work } from './types';
 
 const SETTINGS_ID = 'company';
 export const DEFAULTS: Settings = {
   id: SETTINGS_ID, tech: 'Kỹ thuật', sales: 'Kinh doanh', max: 0,
   steps: [{ key: 'khaosat', name: 'Khảo sát', range: true }, { key: 'mem', name: 'Gửi BC', range: false }, { key: 'cung', name: 'In BC', range: false }],
-  office: 1, trip: 1, satOffice: 0.5, satTrip: 0.5, fields: [], copies: false, audit: '',
+  office: 1, trip: 1, satOffice: 0.5, satTrip: 0.5, fields: [], works: [], copies: false, audit: '',
 };
+/** Bộ loại việc có sẵn. Hai mục đầu trùng mã với việc cùng tên trong lịch theo ngày. */
+const WORKS: Work[] = [{ key: 'khaosat', name: 'Khảo sát', color: 1 }, { key: 'hientruong', name: 'Hiện trường', color: 2 }, { key: 'sukien', name: 'Sự kiện', color: 3 }];
+export const COLORS = ['Xanh dương', 'Xanh lá', 'Tím', 'Hồng', 'Xanh ngọc'];
+export const worksOf = (s: Settings) => (s.works?.length ? s.works : WORKS);
 export const FIELD_KINDS: Record<OwnField['kind'], string> = { chu: 'Chữ', so: 'Số', ngay: 'Ngày', co: 'Có / Không' };
 
 /** Hai mục có sẵn trước đây thành mục tự đặt. Phải khớp với file SQL 20261225080000_thong_tin_them. */
@@ -41,6 +45,8 @@ export function settingsError(s: Settings): string {
   if (typeof s.copies !== 'boolean' || !text(s.audit, 60)) return 'Thông tin thêm không hợp lệ.';
   if (!Array.isArray(s.fields) || s.fields.length > 50 || new Set(s.fields.map(x => x?.key)).size !== s.fields.length
     || !s.fields.every(x => x && text(x.key, 60) && x.key && text(x.name, 100) && x.name.trim() && Object.hasOwn(FIELD_KINDS, x.kind))) return 'Thông tin thêm không hợp lệ.';
+  if (!Array.isArray(s.works) || s.works.length > 20 || new Set(s.works.map(x => x?.key)).size !== s.works.length
+    || !s.works.every(x => x && text(x.key, 60) && x.key && text(x.name, 60) && x.name.trim() && Number.isInteger(x.color) && x.color >= 1 && x.color <= COLORS.length)) return 'Loại việc không hợp lệ.';
   if (!Array.isArray(s.steps) || s.steps.length > 30 || new Set(s.steps.map(x => x?.key)).size !== s.steps.length
     || !s.steps.every(x => x && text(x.key, 60) && /^[^@]+$/.test(x.key) && text(x.name, 100) && x.name.trim() && typeof x.range === 'boolean')) return 'Mốc có sẵn không hợp lệ.';
   return '';

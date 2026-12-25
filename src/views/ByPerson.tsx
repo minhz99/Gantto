@@ -3,12 +3,18 @@ import '../schedule.css';
 import { dayMenu } from '../actions';
 import * as L from '../logic';
 import { openMenu } from '../menu';
-import { useAccess, useStore } from '../store';
+import { newId, update, useAccess, useStore } from '../store';
 import { settingsOf } from '../settings';
 import { lanes } from '../timeline';
+import { useDrag } from '../drag';
+import { daysOf, isVisit, moveTrip, stateOf, toneOf, visitsOf, type Visit } from '../trips';
 import type { Assignment } from '../types';
-import { dm, useSweep, wd } from '../ui';
+import { openTrip } from './TripForm';
+import { briefName, dm, useSweep, wd } from '../ui';
 import type { ViewProps } from './Schedule';
+
+/** Ô một ngày trong bảng dài chỉ đủ chỗ cho vài chữ cái. */
+const initials = (name: string) => name.split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase();
 
 export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewProps, 'open'> & Partial<Pick<ViewProps, 'open'>>) {
   const access = useAccess();
@@ -26,23 +32,31 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
   };
   const days = L.range(start, end), tight = days.length > 14;
   const words = find.trim().toLowerCase();
-  /** Lịch đã xếp, rồi tới khảo sát theo mốc của dự án. */
-  const work = useMemo(() => {
-    const list = db.assignments.filter(a => a.date >= start && a.date <= end);
-    return [...list, ...L.surveyWork([...db.projects, ...others], list, start, end)];
-  }, [db.assignments, db.projects, others, start, end]);
+  const visits = useMemo(() => visitsOf(db, others), [db, others]);
+  const trips = useMemo(() => new Map(visits.map(v => [v.id, v])), [visits]);
+  /** Chuyến đi, kể cả mốc khảo sát và lịch hiện trường xếp theo ngày, rồi tới các việc khác. */
+  const work = useMemo(() => [...daysOf(visits, start, end), ...db.assignments.filter(a => a.date >= start && a.date <= end && !isVisit(a))], [db.assignments, visits, start, end]);
+  const tripOf = (a: Assignment): Visit | undefined => (L.isTrip(a) ? trips.get(L.tripId(a)) : undefined);
+  // Kéo thanh chuyến đi: ngang là dời ngày, sang dòng khác là đổi người.
+  const { live, grab: lift, dragged } = useDrag<{ v: Visit; person: string }>(({ v, person }, from, to) => { if (from) update(d => moveTrip(d, v, L.addDays(v.from, L.diffDays(from.day, to.day)), [person, to.row], () => newId('c'))); });
+  const landing = (person: string, d: string) => {
+    if (!live?.to || !live.from || live.to.row !== person) return false;
+    const at = L.addDays(live.item.v.from, L.diffDays(live.from.day, live.to.day));
+    return d >= at && d <= L.addDays(at, L.diffDays(live.item.v.from, live.item.v.to));
+  };
   const busy = new Set(work.map(a => a.person));
   const people = db.people.filter(p => p.dept === 'KT' && p.name.toLowerCase().includes(words) && ((p.active && access.sees(p.id)) || busy.has(p.id)));
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
   const cells = useMemo(() => L.groupBy(work, a => a.person + a.date), [work]);
   const at = (person: string, d: string): Assignment[] => cells.get(person + d) ?? [];
   const company = (id: string) => (db.projects.find(p => p.id === id) ?? others.find(p => p.id === id))?.company ?? '';
-  const brief = (id: string) => company(id).replace(/^(Nhà máy|Công ty TNHH|Công ty CP|Công ty|Toà nhà|Bệnh viện|Khách sạn|Trung tâm)\s+/i, '');
+  const nameOf = (a: Assignment) => tripOf(a)?.title ?? company(a.project);
+  const brief = (a: Assignment) => briefName(nameOf(a));
   /** Cùng một việc nhiều ngày liền thì vẽ thành một thanh, bắt đầu ở ngày đầu tiên. Các thanh trùng ngày nằm ở làn khác nhau. */
   const bars = (person: string) => {
     const list: { a: Assignment; from: number; to: number }[] = [];
     days.forEach((d, i) => at(person, d).forEach(a => {
-      const same = list.find(b => b.to === i - 1 && b.a.kind === a.kind && b.a.project === a.project && L.isSurvey(b.a) === L.isSurvey(a));
+      const same = list.find(b => b.to === i - 1 && b.a.kind === a.kind && b.a.project === a.project && tripOf(b.a) === tripOf(a));
       if (same) same.to = i; else list.push({ a, from: i, to: i });
     }));
     const lane = lanes(list.map(b => ({ left: b.from, right: b.to + 1 })));
@@ -53,7 +67,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
   const side = (d: string) => (L.weekday(d) % 6 === 0 ? 'sun ' : '') + (L.weekday(d) === 1 ? 'mon ' : '') + (d === now ? 'today ' : '');
   return (
     <div className="scroll" tabIndex={0} role="region" aria-label="Lịch điều phối theo người">
-      <table className={tight ? 'plan runs tight' : 'plan runs'}>
+      <table className={`plan runs${tight ? ' tight' : ''}${live ? ' dragging' : ''}`}>
         <thead><tr><th className="name">{settingsOf(db).tech}</th>
           {days.map(d => <th key={d} className={side(d) + (d === now ? 'now' : '')}>{wd(d)}<small>{tight ? Number(d.slice(8)) : dm(d)}</small></th>)}
         </tr></thead>
@@ -66,14 +80,21 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
             <tr key={p.id} className={rows > 1 ? 'stacked' : ''} style={{ '--lanes': rows } as CSSProperties}>
               <th className="name" scope="row" data-person={p.id}>{p.name}</th>
               {days.map((d, i) => {
-                const items = at(p.id, d), isBad = bad.has(p.id + d);
-                const said = items.map(a => `${L.KINDS[a.kind].label} ${company(a.project)}`).join(', ') || 'trống';
-                const chip = (a: Assignment, days: number, lane: number) => (
-                  <span key={a.id} className={`chip k-${a.kind}${days > 1 ? ' long' : ''}${L.isSurvey(a) ? ' auto' : ''}`} style={{ width: `calc(${days * 100}% + ${(days - 1) * 5}px)`, ...(rows > 1 ? { gridRow: lane + 1 } : {}) }}><b>{a.kind === 'khaosat' && (tight ? days > 3 : days > 1 || rows === 1) ? L.KINDS.khaosat.label : L.KINDS[a.kind].short}</b>{(!tight || days > 1) && brief(a.project)}</span>
-                );
+                const items = at(p.id, d), isBad = bad.has(p.id + d) || items.some((a, k) => L.isTrip(a) && items.slice(k + 1).some(b => L.isTrip(b) && !(a.project && a.project === b.project)));
+                const said = items.map(a => (tripOf(a) ? nameOf(a) : `${L.KINDS[a.kind].label} ${nameOf(a)}`)).join(', ') || 'trống';
+                const chip = (a: Assignment, days: number, lane: number) => {
+                  const v = tripOf(a), place = rows > 1 ? { gridRow: lane + 1 } : {};
+                  if (v) return (
+                    <span key={a.id} data-trip={v.id} className={`chip go ${toneOf(v, settingsOf(db))} s-${stateOf(v, now)}${days > 1 ? ' long' : ''}${live?.item.v.id === v.id ? ' held' : ''}`} style={{ width: `calc(${days * 100}% + ${(days - 1) * 5}px)`, ...place }}
+                      onPointerDown={e => { if (open && access.edit) lift(e, { v, person: p.id }); }} onClick={e => { if (!open) return; e.stopPropagation(); if (!dragged()) openTrip(v); }}>{tight && days < 2 ? initials(brief(a)) : brief(a)}</span>
+                  );
+                  return (
+                  <span key={a.id} className={`chip k-${a.kind}${days > 1 ? ' long' : ''}`} style={{ width: `calc(${days * 100}% + ${(days - 1) * 5}px)`, ...(rows > 1 ? { gridRow: lane + 1 } : {}) }}><b>{L.KINDS[a.kind].short}</b>{(!tight || days > 1) && brief(a)}</span>
+                  );
+                };
                 return (
-                  <td key={d} onContextMenu={e => open && openMenu(e, `${p.name}, ${wd(d)} ${dm(d)}`, dayMenu(db, access, p, d, items.filter(L.isSurvey)))}
-                    className={side(d) + (isBad ? 'clash' : '') + (swept(p.id, d) ? ' swept' : '')}
+                  <td key={d} data-day={d} data-row={p.id} onContextMenu={e => open && openMenu(e, `${p.name}, ${wd(d)} ${dm(d)}`, dayMenu(db, access, p, d, items.flatMap(a => tripOf(a) ?? [])))}
+                    className={side(d) + (isBad ? 'clash' : '') + (swept(p.id, d) ? ' swept' : '') + (landing(p.id, d) ? ' over' : '')}
                     onPointerEnter={() => over(`${p.id}|${d}`)}>
                     <button type="button" disabled={!open} onPointerDown={e => { if (access.edit) grab(e, `${p.id}|${d}`); }} title={`${wd(d)} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`} aria-label={`${p.name} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`}
                       onClick={() => open?.({ people: [p.id], from: d, to: d })}>

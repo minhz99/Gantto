@@ -12,12 +12,12 @@ import { newKey } from '../src/vault';
 import type { Db } from '../src/types';
 import { STUBS } from './stubs';
 
-const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [], settings: [] };
+const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [] };
 const seed = makeSeed('2026-12-24');
 const ids = { admin: 1, dieuphoi: 2, nhanvien: 3, xem: 4, khoa: 5, la: 6 } as const;
 type Who = keyof typeof ids | 'anon';
 const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
-const TABLES = ['people', 'projects', 'assignments', 'duties', 'groups', 'settings'] as const;
+const TABLES = ['people', 'projects', 'assignments', 'duties', 'trips', 'groups', 'settings'] as const;
 
 const SESSION = '00000000-0000-4000-9000-000000000001';
 
@@ -63,7 +63,7 @@ beforeAll(async () => {
 afterAll(() => pg.close());
 beforeEach(async () => {
   await pg.query('insert into auth.sessions values ($1, $2) on conflict do nothing', [SESSION, uuid(ids.admin)]);
-  await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.groups, public.settings, private.log restart identity cascade');
+  await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.trips, public.groups, public.settings, private.log restart identity cascade');
   await save('admin', diff(EMPTY, seed));
 });
 
@@ -120,6 +120,44 @@ test('nhân viên sửa dự án mình phụ trách, không sửa được gì k
   assert.lengthOf(await as('nhanvien', 'delete from public.projects returning id'), 0);
   assert.equal(await code(as('nhanvien', "update public.accounts set role = 'admin' returning id")), '', 'RLS lọc hết dòng');
   assert.deepEqual((await pg.query("select count(*)::int as n from public.accounts where role = 'admin'")).rows, [{ n: 2 }]);
+});
+
+test('lịch công tác: ai cũng xem, chỉ người quản lý xếp, có tên trong chuyến thì xem được dự án', async () => {
+  const expected = byId(visible(seed, { role: 'nhanvien', person: me } as Parameters<typeof visible>[1]).trips);
+  assert.lengthOf(expected, seed.trips.length);
+  assert.deepEqual(byId((await pull('nhanvien')).rows.trips), expected);
+  assert.deepEqual(byId((await as('nhanvien', 'select public.board() as r'))[0].r.trips), expected);
+  assert.deepEqual((await pull('dieuphoi')).rows.trips, byId(seed.trips));
+  const hidden = seed.projects.find(x => ![x.tech, x.sales, ...x.helpers].includes(me) && !seed.assignments.some(a => a.person === me && a.project === x.id) && !seed.trips.some(t => t.project === x.id && t.people.some(c => c.person === me)))!;
+  const trip = { ...seed.trips[0], id: 'c-moi', project: hidden.id, title: hidden.company, people: [{ person: me, role: 'Trưởng nhóm' }] };
+  const add = diff(seed, { ...seed, trips: [...seed.trips, trip] });
+  assert.equal(await code(save('nhanvien', add)), '42501');
+  assert.isFalse(mayChange({ role: 'nhanvien', person: me }, add[0], null));
+  assert.lengthOf(await as('nhanvien', "update public.trips set title = 'x' returning id"), 0);
+  assert.lengthOf(await as('nhanvien', 'delete from public.trips returning id'), 0);
+  const sees = async () => (await pull('nhanvien')).rows.projects.some((p: { id: string }) => p.id === hidden.id);
+  assert.isFalse(await sees());
+  await save('dieuphoi', add);
+  assert.isTrue(await sees());
+  for (const bad of [{ title: ' ' }, { from: '2027-02-01', to: '2027-01-01' }, { from: '', to: '', month: '' }, { month: '2027-01' }, { people: [{ role: '' }] }, { works: [1] }])
+    assert.equal(await code(save('dieuphoi', diff(seed, { ...seed, trips: [...seed.trips, { ...trip, id: 'c-hong', ...bad } as typeof trip] }))), '23514', JSON.stringify(bad));
+  // Máy chưa cập nhật không biết bảng này vẫn xoá được dự án.
+  const free = seed.projects.find(p => seed.trips.some(t => t.project === p.id))!;
+  await save('dieuphoi', diff({ ...seed, trips: [] }, { ...seed, trips: [], projects: seed.projects.filter(p => p !== free), assignments: seed.assignments.filter(a => a.project !== free.id) }));
+  assert.isNotEmpty((await pull('nhanvien')).rows.trips);
+});
+
+test('chuyến của dự án bị hạn chế: người ngoài chỉ thấy tên dự án, người đi, ngày', async () => {
+  const p = seed.projects.find(x => ![x.tech, x.sales, ...x.helpers].includes(me) && !seed.assignments.some(a => a.person === me && a.project === x.id) && !seed.trips.some(t => t.project === x.id))!;
+  const trip = { ...seed.trips[0], id: 'c-kin', project: p.id, survey: false, title: 'BÍ MẬT', place: 'BÍ MẬT', works: ['BÍ MẬT'], people: [{ person: 'kt9', role: 'BÍ MẬT' }] };
+  await save('dieuphoi', diff(seed, { ...seed, trips: [...seed.trips, trip] }));
+  const board = async () => (await as('nhanvien', 'select public.board() as r'))[0].r;
+  const seen = async () => [(await pull('nhanvien')).rows, await board()].map(r => r.trips.find((t: { id: string }) => t.id === trip.id));
+  for (const t of await seen()) assert.deepEqual(t, { ...trip, title: p.company, place: '', works: [], people: [{ person: 'kt9', role: '' }] });
+  assert.lengthOf(await as('nhanvien', 'select from public.trips where id = $1', [trip.id]), 0, 'đọc thẳng vào bảng');
+  await save('dieuphoi', edit(p.id, { shared: true }));
+  for (const t of await seen()) assert.deepEqual(t, trip);
+  for (const who of ['khoa', 'la'] as const) assert.deepEqual((await as(who, 'select private.hidden_trips() as r'))[0].r, [], who);
 });
 
 test('nhân viên tự chấm công của mình, không đụng được công của người khác', async () => {
@@ -373,7 +411,7 @@ test('chỉ tải phần đổi, và xoá dự án kèm lịch trong một lần
   await save('dieuphoi', diff(seed, { ...seed, projects: seed.projects.filter(x => x !== p), assignments: seed.assignments.filter(a => a.project !== p.id) }));
   const r = await pull('admin', seq);
   assert.isFalse(r.whole);
-  assert.deepEqual(r.rows, { people: [], projects: [], assignments: [], duties: [], groups: [], settings: [] });
+  assert.deepEqual(r.rows, { people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [] });
   assert.sameDeepMembers(r.touched, [['projects', p.id], ...gone.map(a => ['assignments', a.id])]);
   assert.isTrue((await pull('nhanvien', seq)).whole);
 });
@@ -478,13 +516,13 @@ test('nâng cấp giữ cách tính cũ, cài mới thì để trống; ai cũng
 
 test('bản xem thử theo tài khoản thấy và sửa được đúng như database thật', async () => {
   const db = demoData('2026-12-24');
-  await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.groups, public.settings, private.log restart identity cascade');
+  await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.trips, public.groups, public.settings, private.log restart identity cascade');
   await save('admin', diff(EMPTY, db));
   for (const { user } of ACCOUNTS) {
     const who = user.role;
     await pg.query('update public.accounts set person = $1 where id = $2', [user.person, uuid(ids[who])]);
     const rows = (await pull(who)).rows, mine = visible(db, user);
-    for (const t of TABLES) assert.deepEqual(rows[t], byId<{ id: string }>(mine[t]), `${user.id} ${t}`);
+    for (const t of TABLES) assert.deepEqual(byId(rows[t]), byId<{ id: string }>(mine[t]), `${user.id} ${t}`);
     for (const p of mine.projects) for (const over of [{ note: 'x' }, { tech: 'kt5' }, { company: 'Tên khác' }, { helpers: ['kt6'] }, { shared: !p.shared }]) {
       const [c] = edit(p.id, over, db);
       if (!c) continue;
@@ -520,7 +558,7 @@ test('khoá khôi phục: quản trị đặt, người quản lý dự án dùn
 });
 
 test('dựng lại công ty từ file: đủ dữ liệu, chạy lại lần hai không nhân đôi', async () => {
-  await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.groups, public.settings, private.log restart identity cascade');
+  await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.trips, public.groups, public.settings, private.log restart identity cascade');
   const { stored } = await newKey(), asked: Record<string, string>[] = [];
   let broken = true;
   const send = (async (url: string, init: { body?: string }) => {

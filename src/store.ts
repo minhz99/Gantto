@@ -16,7 +16,7 @@ const KEY = 'quan-ly-du-an/v1';
 export const REMOTE = !!CLOUD;
 /** Thư viện Supabase chỉ được tải ở bản dựng cho Supabase. Chế độ trình duyệt không bao giờ gọi tới. */
 export const backend: Promise<Backend> = __DEMO__ ? import('./demo').then(m => m.demo) : __CLOUD__ ? import('./cloud').then(m => m.cloud) : new Promise<never>(() => {});
-const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [], settings: [] };
+const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [] };
 
 export interface State {
   db: Db; history: Change[][];

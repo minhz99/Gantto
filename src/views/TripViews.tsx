@@ -1,0 +1,113 @@
+import { useMemo, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import '../trips.css';
+import { useDrag } from '../drag';
+import * as L from '../logic';
+import type { Span } from '../period';
+import { settingsOf, worksOf } from '../settings';
+import { newId, update, useAccess, useStore } from '../store';
+import { lanes } from '../timeline';
+import { blankTrip, busyWith, moveTrip, saveTrip, stateOf, toneOf, visitsOf, workNames, type State, type Visit } from '../trips';
+import { briefName, dm } from '../ui';
+import { openTrip, whenOf } from './TripForm';
+
+const GROUPS: [State, string][] = [['done', 'Đã thực hiện'], ['firm', 'Kế hoạch chính thức'], ['plan', 'Kế hoạch dự kiến']];
+
+/** Mọi chuyến kèm người bị trùng lịch, lọc theo chữ tìm. */
+function useVisits(find: string) {
+  const { db, others } = useStore();
+  const all = useMemo(() => visitsOf(db, others), [db, others]);
+  const bad = useMemo(() => new Map(all.map(v => [v.id, new Set(v.people.filter(c => busyWith(db, all, c.person, v)).map(c => c.person))])), [db, all]);
+  const names = useMemo(() => new Map(db.people.map(p => [p.id, p])), [db.people]);
+  const words = find.trim().toLowerCase();
+  const shown = words ? all.filter(v => [v.title, v.place, ...v.people.map(c => names.get(c.person)?.name ?? '')].join(' ').toLowerCase().includes(words)) : all;
+  return { db, shown, bad, names };
+}
+type Names = ReturnType<typeof useVisits>['names'];
+const crew = (v: Visit, names: Names, bad?: Set<string>) => v.people.flatMap(c => {
+  const p = names.get(c.person);
+  return p ? [<span key={c.person} className={bad?.has(c.person) ? 'red' : ''}>{p.short}{c.role && ` (${c.role})`}</span>] : [];
+}).flatMap((x, i): ReactNode[] => (i ? [', ', x] : [x]));
+
+const press = (run: () => void) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(); } };
+
+/** `others` là kèm các việc không phải chuyến đi, cho lịch theo người. */
+export function Legend({ others }: { others?: boolean }) {
+  const { db } = useStore();
+  return <p className="legend">
+    {worksOf(settingsOf(db)).map(w => <span key={w.key}><i className={`w-${w.color}`} />{w.name}</span>)}<span><i className="w-many" />Nhiều việc</span>
+    <span><i className="s-done" />Đã đi</span><span><i className="s-firm" />Chính thức</span><span><i className="s-plan" />Dự kiến</span>
+    {others && Object.entries(L.KINDS).filter(([k]) => k !== 'khaosat' && k !== 'hientruong').map(([k, v]) => <span key={k}><i className={'k-' + k} />{v.label}</span>)}</p>;
+}
+
+export function TripCalendar({ span: { start, end }, find }: { span: Span; find: string }) {
+  const access = useAccess();
+  const { db, shown, bad, names } = useVisits(find);
+  const s = settingsOf(db), now = L.today();
+  const { live, grab, dragged } = useDrag<Visit>((v, from, to) => update(d => moveTrip(d, v, v.from && from ? L.addDays(v.from, L.diffDays(from.day, to.day)) : to.day, null, () => newId('c'))));
+  const target = live?.to && { from: live.item.from && live.from ? L.addDays(live.item.from, L.diffDays(live.from.day, live.to.day)) : live.to.day, days: live.item.from ? L.diffDays(live.item.from, live.item.to) : 0 };
+  const over = (d: string) => !!target && d >= target.from && d <= L.addDays(target.from, target.days);
+  const undated = shown.filter(v => !v.from).sort((a, b) => a.month.localeCompare(b.month));
+  const chip = (v: Visit, cls = '', style?: CSSProperties) => {
+    const clash = bad.get(v.id);
+    return (
+      <div key={v.id} role="button" tabIndex={0} data-trip={v.id} style={style} className={`trip ${toneOf(v, s)} s-${stateOf(v, now)}${clash?.size ? ' bad' : ''}${live?.item.id === v.id ? ' held' : ''}${cls}`}
+        title={[`${v.title}${v.place && `, ${v.place}`}`, whenOf(v), workNames(v, s)].filter(Boolean).join('\n')}
+        onPointerDown={(e: PointerEvent) => { if (access.edit) grab(e, v); }} onClick={() => { if (!dragged()) openTrip(v); }} onKeyDown={press(() => openTrip(v))}>
+        <b>{briefName(v.title)}{v.place && <em> {v.place}</em>}</b><span>{!v.from && `Tháng ${Number(v.month.slice(5))}: `}{crew(v, names, clash)}</span>
+      </div>
+    );
+  };
+  const weeks = L.range(start, end).filter(d => L.weekday(d) === 1);
+  return (
+    <>
+      {undated.length > 0 && <div className="trip-tray"><b>Chưa có ngày</b>{undated.map(v => chip(v))}</div>}
+      <div className="trip-scroll" tabIndex={0} role="region" aria-label="Lịch công tác">
+        <div className={live ? 'trip-cal dragging' : 'trip-cal'}>
+          <div className="trip-days">{['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'].map(d => <span key={d}>{d}</span>)}</div>
+          {weeks.map(w => {
+            const last = L.addDays(w, 6);
+            const list = shown.filter(v => v.from && v.from <= last && v.to >= w).map(v => ({ v, a: Math.max(0, L.diffDays(w, v.from)), b: Math.min(6, L.diffDays(w, v.to)) })).sort((x, y) => x.a - y.a || y.b - x.b);
+            const lane = lanes(list.map(x => ({ left: x.a, right: x.b + 1 })));
+            return (
+              <div className="trip-week" key={w} style={{ gridTemplateRows: `28px repeat(${Math.max(1, ...lane.map(n => n + 1))}, auto) 14px` }}>
+                {L.range(w, last).map((d, i) => (
+                  <button type="button" key={d} data-day={d} disabled={!access.edit} aria-label={`Thêm chuyến ngày ${dm(d)}`} style={{ gridColumn: i + 1 }} onClick={() => openTrip(blankTrip(d))}
+                    className={`trip-day${L.weekday(d) % 6 ? '' : ' off'}${d === now ? ' now' : d < now ? ' past' : ''}${over(d) ? ' over' : ''}`}><span>{!i || d.endsWith('-01') ? dm(d) : Number(d.slice(8))}</span></button>
+                ))}
+                {list.map(({ v, a, b }, i) => chip(v, `${v.from < w ? ' cut-l' : ''}${v.to > last ? ' cut-r' : ''}`, { gridColumn: `${a + 1} / ${b + 2}`, gridRow: lane[i] + 2 }))}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function TripList({ find }: { find: string }) {
+  const access = useAccess();
+  const { db, shown, bad, names } = useVisits(find);
+  const s = settingsOf(db), now = L.today();
+  /** Chuyến đã đi chỉ hiện gần đây, bấm để xem xa hơn. */
+  const [back, setBack] = useState(31);
+  const since = L.addDays(now, -back);
+  const settle = (v: Visit) => update(d => saveTrip(d, v, { ...v, firm: true }, () => newId('c')));
+  const groups = GROUPS.map(([k, name]) => {
+    const list = shown.filter(v => stateOf(v, now) === k).sort((a, b) => (a.from || `${a.month}-99`).localeCompare(b.from || `${b.month}-99`));
+    const recent = k === 'done' && !find.trim() ? list.filter(v => v.to >= since) : list;
+    return { k, name, list: recent, more: list.length - recent.length };
+  }).filter(g => g.list.length || g.more);
+  if (!groups.length) return <p className="empty-note">Chưa có chuyến nào</p>;
+  return <>{groups.map(g => (
+    <section key={g.k} className="panel trip-list">
+      <div className="panel-head"><h2 className={`t-${g.k}`}>{g.name}</h2><span className="count-pill">{g.list.length}</span>{g.more > 0 && <button type="button" onClick={() => setBack(back + 180)}>Xem cũ hơn</button>}</div>
+      <table className="trips"><thead><tr><th>Ngày</th><th>Khách hàng</th><th>Nơi đến</th><th>Người đi</th><th>Loại việc</th><th /></tr></thead>
+        <tbody>{g.list.map(v => (
+          <tr key={v.id} data-trip={v.id}>
+            <td>{whenOf(v)}</td><td><button type="button" className="link" onClick={() => openTrip(v)}>{v.title}</button></td><td>{v.place}</td><td>{crew(v, names, bad.get(v.id))}</td>
+            <td>{v.works.length > 0 && <span className={`trip-tag ${toneOf(v, s)}`}>{workNames(v, s)}</span>}</td>
+            <td>{g.k === 'plan' && v.from && access.edit && <button type="button" onClick={() => settle(v)}>Chốt</button>}</td>
+          </tr>))}</tbody></table>
+    </section>
+  ))}</>;
+}

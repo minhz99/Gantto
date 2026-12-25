@@ -81,7 +81,7 @@ export function Overview() {
 
   // Phân bổ lượt phân công trong khoảng đang xem theo loại việc
   const mix = span ?? { start: weekStart, end: weekEnd };
-  const weekAssignments = db.assignments.filter(a => a.date >= mix.start && a.date <= mix.end);
+  const weekAssignments = L.withTrips(db).assignments.filter(a => a.date >= mix.start && a.date <= mix.end);
   const kindCounts = (Object.keys(L.KINDS) as Kind[]).map(k => ({
     kind: k,
     label: L.KINDS[k].label,

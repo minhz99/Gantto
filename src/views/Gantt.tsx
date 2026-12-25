@@ -5,7 +5,7 @@ import { editProject, movable, projectMenu, shiftStep, stepMenu } from '../actio
 import { openMenu } from '../menu';
 import type { Span } from '../period';
 import { store, usePersonal, useStored } from '../personal';
-import { newSteps, settingsOf } from '../settings';
+import { settingsOf } from '../settings';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, lanes, num, ticks, zoom, type View } from '../timeline';
 import type { Stage } from '../types';
@@ -131,7 +131,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
     if (r) return openMenu(e, r.company, projectMenu(db, access, r, { day, go: () => goTo(r) }));
     const wide = (days: number) => () => setChosen(zoom({ ...view, at: day ? num(day) - view.days / 2 : view.at }, days / view.days, 0.5));
     openMenu(e, day ? dmy(day) : 'Timeline', [
-      access.edit && { label: day ? `Thêm dự án ký ngày ${dmy(day)}` : 'Thêm dự án', run: () => editProject({ ...L.blankProject(), milestones: newSteps(settingsOf(db)), signed: day ?? now }) },
+      access.edit && { label: day ? `Thêm dự án ký ngày ${dmy(day)}` : 'Thêm dự án', run: () => editProject(L.newProject(settingsOf(db), day ?? now)) },
       '-',
       { label: 'Xem 1 tháng', run: wide(31) }, { label: 'Xem 3 tháng', run: wide(92) }, { label: 'Xem 1 năm', run: wide(366) }, { label: 'Xem 3 năm', run: wide(1096) },
       '-',

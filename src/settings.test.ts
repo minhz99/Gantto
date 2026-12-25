@@ -2,7 +2,7 @@ import { assert, test } from 'vitest';
 import { mayChange } from './access';
 import { credit } from './attendance';
 import { diff } from './changes';
-import { addProduct, blankProject, validate } from './logic';
+import { addProduct, blankProject, newProject, validate } from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
 import { DEFAULTS, EARLIER, isOver, newSteps, settingsError, settingsOf } from './settings';
@@ -58,4 +58,9 @@ test('hai mục có sẵn trước đây thành mục tự đặt, không mất 
 test('chỉ quản trị đổi được cài đặt', () => {
   const [c] = diff(seed, { ...seed, settings: [{ ...seed.settings[0], trip: 2 }] });
   assert.deepEqual((['admin', 'dieuphoi', 'nhanvien'] as const).map(role => mayChange({ role, person: 'a' }, c, c.before)), [true, false, false]);
+});
+
+test('dự án mới mặc định công khai, dữ liệu cũ thiếu quyền xem thì không tự mở', () => {
+  assert.isTrue(newProject(DEFAULTS, '2026-12-25').shared);
+  assert.isFalse(blankProject().shared);
 });
