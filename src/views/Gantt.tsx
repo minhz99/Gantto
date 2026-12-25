@@ -1,10 +1,10 @@
-import { Fragment, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { Fragment, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import '../gantt.css';
 import * as L from '../logic';
 import { editProject, movable, projectMenu, shiftStep, stepMenu } from '../actions';
 import { openMenu } from '../menu';
 import type { Span } from '../period';
-import { usePersonal } from '../personal';
+import { store, usePersonal, useStored } from '../personal';
 import { newSteps, settingsOf } from '../settings';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, lanes, num, ticks, zoom, type View } from '../timeline';
@@ -23,13 +23,16 @@ const hue = (s: { key: string }) => HUES[L.kindOf(s)] ?? 'khac';
 /** Những màu mà chỉ nhìn chú giải thì chưa biết là mốc nào, nên nhãn luôn phải có tên. */
 const shared = (s: { key: string }) => ['khac', 'duyet'].includes(hue(s));
 const LANE = 24, HEAD = 26;
+/** Kiểu gọn hay đầy đủ, nhớ trên từng máy. */
+const DENSE = 'quan-ly-du-an/tien-do';
 /** Bề rộng chữ ước lượng, đủ để tránh các nhãn đè nhau. */
 const textWidth = (s: string) => s.length * 6.7 + 8;
 
 /** Ngày của mốc để vẽ: khoảng thì có đầu và cuối, mốc xong thì lấy ngày xong. */
 
-/** Không có `open` là chỉ xem: không bấm được gì trong biểu đồ. */
-export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; open?: (id: string) => void; fresh?: number; span?: Span | null }) {
+/** Không có `open` là chỉ xem: không bấm được gì trong biểu đồ, và luôn vẽ đầy đủ. `tools` nằm cạnh các nút của thanh thời gian. */
+export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row[]; open?: (id: string) => void; fresh?: number; span?: Span | null; tools?: ReactNode }) {
+  const dense = useStored(DENSE) !== 'day-du' && !!open;
   const { db } = useStore();
   const access = useAccess();
   const now = L.today(), today = num(now);
@@ -156,14 +159,15 @@ export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; ope
       return { s, from, to, isRange, when, full: `${s.name} ${when}`, x: isRange ? x : px(num(to) + 0.5) - 7, w: isRange ? w : 14 };
     });
     // Làn của mỗi mốc và chiều cao dòng đứng yên khi kéo hay co giãn. Chỉ xếp lại khi bấm "Làm mới", hoặc khi có mốc chưa được xếp.
-    let place = placed.get(id);
-    if (!place || items.some(i => !place!.lane.has(i.s.key))) {
+    let place = dense ? { lane: new Map<string, number>(), count: 1 } : placed.get(id);
+    if (!dense && (!place || items.some(i => !place!.lane.has(i.s.key)))) {
       const pack = (text: (i: (typeof items)[number]) => string) => lanes(items.map(i => ({ left: i.x, right: i.x + i.w + textWidth(text(i)) + 4 })));
       let lane = pack(i => i.full);
       if (Math.max(...lane) > 3) lane = pack(i => i.when);
       place = { lane: new Map(items.map((i, n) => [i.s.key, lane[n]])), count: Math.max(1, ...lane.map(n => n + 1)) };
       placed.set(id, place);
     }
+    if (!place) return null;
     // Nhãn đủ tên và ngày. Chật thì rút còn ngày, quá chật thì ẩn, xem bằng cách rê chuột.
     const marks = [...L.groupBy(items.filter(i => i.x + i.w > 0 && i.x < width), i => String(place.lane.get(i.s.key))).values()].flatMap(row => {
       row.sort((a, b) => a.x - b.x);
@@ -183,7 +187,7 @@ export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; ope
     const dueText = due?.plan ? `${due.product ? due.name : 'Hạn'} ${dm(due.plan)}` : '', dueFlip = dueX + textWidth(dueText) + 8 > width;
     const signX = r.signed ? px(num(r.signed)) : -1, signText = `Ký ${dm(r.signed)}`;
     return (
-      <div className="gtrack" style={{ height: HEAD + place.count * LANE + 8 }}>
+      <div className="gtrack" style={{ height: HEAD + place.count * LANE + (dense ? 2 : 8) }}>
         {start && end && bar(num(start), num(end) + 1, 'pg-bar' + (paused ? ' paused' : ''))}
         {over && !closed && bar(num(due.plan) + 1, today + 1, 'pg-over')}
         {today >= view.at && today <= view.at + view.days && <i className="nowline" style={{ left: px(today + 0.5) }} />}
@@ -223,6 +227,7 @@ export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; ope
     // Mỗi sản phẩm thêm mốc gấp nhất của nó, để hạn sắp tới không bị mốc trễ khác che.
     const urgent = new Set(r.products.map(x => L.dueSteps(db, r, now, 14).find(s => s.product === x.id && L.kindOf(s) !== 'han')?.key));
     const main = steps.filter(s => !s.product || (!expanded && (s.key === r.next?.key || urgent.has(s.key))));
+    const next = !closed && !paused && r.next && <div className={'pg-next' + (r.next.state === 'late' ? ' red' : '')}>{r.next.name}{r.next.plan ? `: ${leftText(r.next.plan, now).toLowerCase()}` : ': chưa đặt ngày'}</div>;
     const ready = r.products.filter(x => L.productDone(r, x.id)).length;
     return (
       <Fragment key={r.id}>
@@ -230,11 +235,14 @@ export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; ope
           <div className="gname">
             {many && <button type="button" className="expand" aria-expanded={expanded} aria-label={`Sản phẩm của ${r.company}`}
               onClick={() => setShownProducts(expanded ? shownProducts.filter(x => x !== r.id) : [...shownProducts, r.id])}>{expanded ? '−' : '+'}</button>}
-            <div>
+            {dense ? <div>
+              <div className="pg-top"><button type="button" className="link" title={r.company} onClick={() => open?.(r.id)}>{r.company}</button>{group !== 'tech' && r.tech && <small title={name(r.tech)}>{db.people.find(p => p.id === r.tech)?.short}</small>}</div>
+              <div className="pg-sub"><span className={'tag s-' + r.stage}>{L.STAGE[r.stage]}</span>{next || (many && <span className="pg-next">{ready}/{r.products.length} sản phẩm</span>)}</div>
+            </div> : <div>
               {open ? <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button> : <b>{r.company}</b>}
               <div className="gmeta"><span className={'tag s-' + r.stage}>{L.STAGE[r.stage]}</span>{group !== 'tech' && <span>{name(r.tech)}</span>}{L.waited(r, now) !== null && r.waiting && <span className="tag wait">{L.WAITING[r.waiting]} {L.waited(r, now)} ngày</span>}{many && <span className="done-pill">{ready}/{r.products.length} sản phẩm</span>}</div>
-              {!closed && !paused && r.next && <div className={'pg-next' + (r.next.state === 'late' ? ' red' : '')}>{r.next.name}{r.next.plan ? `: ${leftText(r.next.plan, now).toLowerCase()}` : ': chưa đặt ngày'}</div>}
-            </div>
+              {next}
+            </div>}
           </div>
           {track(`${r.id}|${expanded}`, r, main, expanded ? undefined : due, dues.at(-1)?.plan || last)}
         </div>
@@ -254,19 +262,24 @@ export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; ope
 
   return (
     <>
-      <TimeBar all={all} view={view} home={home} onChange={setChosen} />
+      <TimeBar all={all} view={view} home={home} onChange={setChosen}>
+        <select aria-label="Nhóm theo" value={group} onChange={e => setGroup(e.target.value as Group)}>
+          <option value="none">Không nhóm, gấp nhất ở trên</option><option value="tech">Nhóm theo người phụ trách</option><option value="stage">Nhóm theo giai đoạn</option>
+        </select>
+        <div className="seg" role="group" aria-label="Độ cao dòng">
+          {([['gon', 'Gọn'], ['day-du', 'Đầy đủ']] as const).map(([k, label]) => <button type="button" key={k} aria-pressed={dense === (k === 'gon')} onClick={() => store(DENSE, k)}>{label}</button>)}
+        </div>
+        {tools}
+      </TimeBar>
       <div className="pg-tools">
         <p className="legend">
           <span><i className="pg-key" />Ký đến thời hạn</span><span><i className="pg-key over" />Quá hạn</span>
           <span><i className="c-khaosat" />Khảo sát</span><span><i className="c-mem" />Gửi BC</span><span><i className="c-cung" />In BC</span>{rows.some(r => r.milestones.some(m => hue(m) === 'duyet')) && <span><i className="c-duyet" />Nghiệm thu</span>}<span><i className="c-khac" />Mốc khác</span>
           <span><i className="c-khac done" />Đã xong</span><span><i className="c-khac todo" />Chưa xong</span><span><i className="late" />Trễ</span>
         </p>
-        <select aria-label="Nhóm theo" value={group} onChange={e => setGroup(e.target.value as Group)}>
-          <option value="none">Không nhóm, gấp nhất ở trên</option><option value="tech">Nhóm theo người phụ trách</option><option value="stage">Nhóm theo giai đoạn</option>
-        </select>
       </div>
       <div className="scroll" tabIndex={0} role="region" aria-label="Tiến độ dự án" hidden={!rows.length}>
-        <div className="gantt pan" style={{ minWidth: 860 }} onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd} onContextMenu={onMenu}>
+        <div className={dense ? 'gantt pan dense' : 'gantt pan'} style={{ minWidth: 860 }} onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd} onContextMenu={onMenu}>
           <div className="grow ghead">
             <div className="gname">Dự án</div>
             <div className="gtrack" ref={head}>

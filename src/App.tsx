@@ -87,6 +87,11 @@ export function App() {
       <div className="top">
         <div className="bar">
           <h1>Gantto</h1>
+          <nav aria-label="Các phần">
+            {tabs.map(([id, label]) => (
+              <a key={id} href={'#' + id} aria-current={id === shown[0] ? 'page' : undefined}>{label}</a>
+            ))}
+          </nav>
           <div className="actions">
             {user && <span className="whoami">{user.name}</span>}
             {DESKTOP && user && <UpdateButton admin={access.admin} unsaved={unsaved > 0} ask={ask} />}
@@ -96,11 +101,6 @@ export function App() {
             <button type="button" onClick={() => setSettings('man-hinh')}>Cài đặt</button>
           </div>
         </div>
-        <nav aria-label="Các phần">
-          {tabs.map(([id, label]) => (
-            <a key={id} href={'#' + id} aria-current={id === shown[0] ? 'page' : undefined}>{label}</a>
-          ))}
-        </nav>
       </div>
       <main>
         {(!online || !persistent) && <p className="notice bad" role="status">
