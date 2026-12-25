@@ -3,6 +3,7 @@
   "description": "Giao diện chỉ được cài bản cập nhật có chữ ký, gọi API quản lý của Supabase và mở trang Supabase. Không được đụng tới file hay chương trình khác trên máy.",
   "windows": ["main"],
   "permissions": [
+    "updater:allow-check",
     "updater:allow-download-and-install",
     { "identifier": "http:default", "allow": [{ "url": "https://api.supabase.com/v1/*" }] },
     { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://supabase.com/dashboard/*" }] }

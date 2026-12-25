@@ -6,7 +6,6 @@ import { TABLES, type Change, type Item, type Table } from './changes';
 import { blankProject } from './logic';
 import type { Notices } from './notices';
 import type { Db } from './types';
-import type { Installer, Release } from './update';
 
 const POLL_MS = 60_000; // phòng khi kênh báo thay đổi bị đứt mà không hay
 const db = createClient(CLOUD?.url || 'http://chua-cau-hinh.invalid', CLOUD?.key || 'chua-cau-hinh', { auth: { detectSessionInUrl: false } });
@@ -49,9 +48,11 @@ async function self(): Promise<User | null> {
   return row?.active ? account(row) : null;
 }
 
+/** Bản nâng cấp mới nhất mà database đã có. */
+export const schemaVersion = () => run<string>(db.rpc('schema_version'));
 /** Database có đủ cho bản ứng dụng này không. Database mới hơn ứng dụng thì vẫn dùng được. */
 async function upToDate(): Promise<boolean> {
-  try { return (await run<string>(db.rpc('schema_version'))) >= __SCHEMA__; } catch (e) {
+  try { return (await schemaVersion()) >= __SCHEMA__; } catch (e) {
     if (e instanceof ApiError && e.status === 422) return false;
     throw e;
   }
@@ -145,32 +146,3 @@ export const cloud: Backend = {
     return r.ok && (await r.json() as { disable_signup?: boolean }).disable_signup === false;
   },
 };
-
-// ---------- Bản cài mới của ứng dụng .exe ----------
-// Kho riêng tư: ai có tài khoản đang hoạt động thì tải được, chỉ quản trị đăng được. Ứng dụng chỉ cài file có đúng chữ ký.
-
-const STORE = 'ban-cai', LATEST = 'latest.json';
-
-/** Bản đang phát hành, null là chưa có bản nào. */
-export async function latestRelease(): Promise<Release | null> {
-  const { data, error } = await db.storage.from(STORE).download(LATEST, {}, { cache: 'no-store' });
-  if (data) return JSON.parse(await data.text()) as Release;
-  if (error && !('status' in error)) throw new ApiError(0, OFFLINE);
-  return null;
-}
-export async function updateSource(): Promise<{ url: string; headers: [string, string][] }> {
-  const { data } = await db.auth.getSession();
-  return { url: `${CLOUD?.url}/storage/v1/object/authenticated/${STORE}/${LATEST}`, headers: [['apikey', CLOUD?.key ?? ''], ['Authorization', `Bearer ${data.session?.access_token ?? ''}`]] };
-}
-export async function publishRelease({ version, exe, signature }: Installer): Promise<Release> {
-  const file = `${version}.exe`, store = db.storage.from(STORE);
-  const put = async (name: string, body: Blob, contentType: string) => {
-    const { error } = await store.upload(name, body, { upsert: true, contentType, cacheControl: '0' });
-    if (error) throw new ApiError(422, 'status' in error ? 'Không đăng được bản mới. Hãy dùng tài khoản quản trị.' : OFFLINE);
-  };
-  const release: Release = { version, pub_date: new Date().toISOString(), platforms: { 'windows-x86_64': { signature, url: `${CLOUD?.url}/storage/v1/object/authenticated/${STORE}/${file}` } } };
-  // File cài lên trước, để không máy nào thấy bản mới mà chưa tải được.
-  await put(file, new Blob([exe as Uint8Array<ArrayBuffer>]), 'application/octet-stream');
-  await put(LATEST, new Blob([JSON.stringify(release)]), 'application/json');
-  return release;
-}

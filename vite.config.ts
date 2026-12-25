@@ -5,7 +5,9 @@ import { defineConfig } from 'vite';
 /** Hai bản dựng nối thẳng Supabase: `--mode app` cho ứng dụng .exe, `--mode web` cho trang chỉ xem. */
 function cloud(mode: string) {
   if (mode !== 'app' && mode !== 'web') return null;
-  const saved = JSON.parse(fs.readFileSync(new URL('./supabase/project.json', import.meta.url), 'utf8'));
+  // Bộ cài .exe dùng chung cho mọi công ty nên không mang theo địa chỉ nào. QLDA_BUILT_IN chỉ dành cho bản dựng riêng,
+  // để máy đang dùng bản cũ giữ được kết nối.
+  const saved = mode === 'app' && !process.env.QLDA_BUILT_IN ? { url: '', key: '' } : JSON.parse(fs.readFileSync(new URL('./supabase/project.json', import.meta.url), 'utf8'));
   const url = process.env.QLDA_SUPABASE_URL ?? saved.url, key = process.env.QLDA_SUPABASE_KEY ?? saved.key;
   if (key && !key.startsWith('sb_publishable_')) throw new Error('supabase/project.json chỉ được chứa khoá công khai, bắt đầu bằng sb_publishable_.');
   return { target: mode, url, key, fixed: mode === 'web' || !!process.env.QLDA_SUPABASE_URL };

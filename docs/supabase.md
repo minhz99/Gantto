@@ -28,6 +28,6 @@ Quản trị vào **Tài khoản**, thêm tài khoản rồi gửi **Mã công t
 
 ## Dựng và phát hành
 
-- **Ứng dụng .exe:** GitHub, **Actions**, "Dựng ứng dụng Windows", **Run workflow**, rồi tải ở mục Artifacts. Một bộ cài dùng cho mọi công ty.
+- **Ứng dụng .exe:** xem "Phát hành bản mới" trong README. Một bộ cài dùng cho mọi công ty.
 - **Trang web chung:** điền `supabase/project.json`, `npm run build:web` rồi đưa `dist-web/` lên một nơi chứa web tĩnh có HTTPS.
 - **TV:** tạo một tài khoản **Nhân viên** không gắn với ai trong Nhân sự, đăng nhập trên trang web, bấm **Chiếu lên TV**.

@@ -13,10 +13,10 @@ test('ứng dụng .exe chỉ nối được tới Supabase, và repo chỉ có 
 
 test('cập nhật phải có chữ ký, giao diện không có quyền nào khác trên máy', () => {
   const conf = read('./tauri.conf.json'), { pubkey, endpoints } = conf.plugins.updater;
-  assert.isUndefined(endpoints, 'địa chỉ lấy theo công ty đang dùng');
+  assert.deepEqual(endpoints, ['https://raw.githubusercontent.com/minhz99/quan-ly-du-an-cai-dat/main/latest.json']);
   assert.match(Buffer.from(pubkey, 'base64').toString(), /^untrusted comment: minisign public key/);
   assert.isTrue(conf.bundle.createUpdaterArtifacts);
-  assert.deepEqual(read('./capabilities/default.json').permissions, ['updater:allow-download-and-install',
+  assert.deepEqual(read('./capabilities/default.json').permissions, ['updater:allow-check', 'updater:allow-download-and-install',
     { identifier: 'http:default', allow: [{ url: 'https://api.supabase.com/v1/*' }] },
     { identifier: 'opener:allow-open-url', allow: [{ url: 'https://supabase.com/dashboard/*' }] }]);
   assert.equal(conf.version, read('../package.json').version);

@@ -36,11 +36,11 @@ Bộ cài .exe dựng bằng GitHub Actions, workflow "Dựng ứng dụng Windo
 
 ### Phát hành bản mới
 
-1. Tăng phiên bản ở `package.json`, `src-tauri/Cargo.toml` và `src-tauri/tauri.conf.json`, rồi tải gói `.zip` ở mục Artifacts của lần chạy.
-2. Trong ứng dụng, quản trị bấm **Cập nhật**, chọn gói `.zip` ở phần "Phát hành bản mới".
-3. Các máy khác thấy số phiên bản mới trên nút **Cập nhật** trong vòng một giờ hoặc khi mở lại ứng dụng.
+1. Tăng phiên bản ở `package.json`, `src-tauri/Cargo.toml` và `src-tauri/tauri.conf.json`, gộp vào `main`. GitHub Actions dựng, ký rồi để kết quả ở nhánh `phat-hanh` của repo này.
+2. Xem lại rồi đưa nội dung nhánh đó sang kho công khai `quan-ly-du-an-cai-dat`. Kho này chỉ có bộ cài, `latest.json` và README, không có mã nguồn.
+3. Mọi máy thấy số phiên bản mới trên nút **Cập nhật** trong vòng một giờ hoặc khi mở lại ứng dụng, bấm **Cập nhật ngay** là xong. Bản cần nâng cấp database thì quản trị thấy trước, nhân viên thấy sau khi quản trị nâng cấp xong.
 
-Bản cài nằm trong kho riêng `ban-cai` trên Supabase. Ứng dụng từ chối file không có đúng chữ ký. Mất khoá bí mật thì phải cài tay một bản mang khoá mới.
+`scripts/release.mjs` dừng lại nếu bộ cài mang theo địa chỉ hoặc khoá của một công ty. Bản dựng từ pull request thì có địa chỉ trong `supabase/project.json`, chỉ để dùng nội bộ. Ứng dụng từ chối file không có đúng chữ ký. Mất khoá bí mật thì phải cài tay một bản mang khoá mới.
 
 ## Tài khoản và quyền
 
