@@ -1,7 +1,7 @@
 import { assert, test } from 'vitest';
 import { EARLIER } from './settings';
 import * as A from './attendance';
-import { conflicts, dutyScore, validate } from './logic';
+import { conflicts, validate } from './logic';
 import { makeSeed } from './seed';
 import type { Db, Duty, Kind, Place, Shift } from './types';
 
@@ -21,21 +21,21 @@ test('công ngày thường: văn phòng 1, công tác 1,1, nửa ngày một n�
   assert.deepEqual(t, { person: 'a', score: 2.65, away: 1.5, leave: 1 });
 });
 
-test('thứ 7 giữ cách tính cũ và không bị ngày thường làm sai', () => {
+test('thứ 7 tính theo mức riêng, ca nhập từ trước vẫn được cộng', () => {
   const db = base([duty('2026-12-05', 'CT'), duty('2026-12-05', 'VP1', 'C'), duty('2026-12-01', 'CT')]);
   assert.equal(A.totals(db, '2026-12').get('a')?.score, 2.05);
-  assert.equal(dutyScore(db, '2026-12')[0].score, 1.5);
 });
 
-test('ghi đè đúng buổi, xoá được, không đụng thứ 7', () => {
+test('ghi đè đúng buổi, xoá được, thứ 7 như mọi ngày', () => {
   const sat = duty('2026-12-05', 'VP1');
   const cells = ['2026-12-01', '2026-12-05'].map(date => ({ person: 'a', date }));
   let db = A.setMarks(base([sat]), cells, ['S', 'C'], 'VP', id);
-  assert.equal(db.duties.length, 3);
-  assert.equal(A.setMarks(db, cells, ['S', 'C'], 'VP', id).duties.length, 3, 'ghi lại không nhân đôi');
+  assert.equal(db.duties.length, 4);
+  assert.ok(db.duties.includes(sat), 'ca văn phòng cũ giữ nguyên khi chấm văn phòng');
+  assert.equal(A.setMarks(db, cells, ['S', 'C'], 'VP', id).duties.length, 4, 'ghi lại không nhân đôi');
   db = A.setMarks(db, cells, ['C'], 'CT', id);
   assert.deepEqual(db.duties.filter(d => d.date === '2026-12-01').map(d => d.shift + d.place).sort(), ['CCT', 'SVP']);
-  assert.deepEqual(A.setMarks(db, cells, ['S', 'C'], '', id).duties, [sat]);
+  assert.deepEqual(A.setMarks(db, cells, ['S', 'C'], '', id).duties, []);
 });
 
 test('điền theo lịch: chỉ ngày trống, thứ 2 đến thứ 6, không quá hôm nay', () => {

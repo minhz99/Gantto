@@ -32,7 +32,7 @@ export function ImportOld({ onClose, onDone }: { onClose: () => void; onDone?: (
     const error = validate(result.db);
     if (error) { setMsg(error); return; }
     const a = result.added;
-    setDone(`Đã thêm ${a.projects} dự án, ${a.people} người, ${a.assignments} lượt đi và ${a.duties} ca trực.`);
+    setDone(`Đã thêm ${a.projects} dự án, ${a.people} người, ${a.assignments} lượt đi và ${a.duties} buổi công.`);
     replaceAll(result.db);
     onDone?.();
   };
@@ -42,7 +42,7 @@ export function ImportOld({ onClose, onDone }: { onClose: () => void; onDone?: (
   return (
     <Modal title="Nhập từ hai file Excel cũ" onClose={onClose}>
       <div className="body">
-        <Field label="File quản lý dự án và file trực thứ 7" wide>
+        <Field label="File quản lý dự án và file lịch thứ 7" wide>
           <input type="file" multiple accept=".xlsx,.xlsm" onChange={e => void open(e.target.files)} />
         </Field>
         {msg && <p role="status">{msg}</p>}
@@ -50,7 +50,7 @@ export function ImportOld({ onClose, onDone }: { onClose: () => void; onDone?: (
           <Field label="Lấy từ năm" wide><select value={from} onChange={e => { setFrom(+e.target.value); setChoice({}); }}>
             {years.map(y => <option key={y} value={y}>{y}</option>)}
           </select></Field>
-          <p><b>Sẽ thêm:</b> {result.added.projects} dự án ({result.added.open} chưa xong), {result.added.people} người, {result.added.assignments} lượt đi, {result.added.duties} ca trực thứ 7.
+          <p><b>Sẽ thêm:</b> {result.added.projects} dự án ({result.added.open} chưa xong), {result.added.people} người, {result.added.assignments} lượt đi, {result.added.duties} buổi công thứ 7.
             {result.skipped > 0 && ` Bỏ qua ${result.skipped} dự án đã có.`}</p>
           {uses.some(u => !u.sure) && <>
             <h3>Kiểm tra tên viết tắt</h3>

@@ -136,7 +136,7 @@ export async function readOldFiles(files: ArrayBuffer[]): Promise<OldData> {
   for (const file of files) {
     const book = await readWorkbook(file, n => ['Thoi han du an', 'Thong tin', 'Lịch CT', 'Nhân sự'].includes(n) || /^T\d{1,2}$/.test(n));
     const main = book.get('Thoi han du an'), months = [...book.values()].filter(s => /^T\d/.test(s.name));
-    if (!main && !months.length) throw new ExcelError('Không thấy trang "Thoi han du an" hay các trang T1 đến T12. Hãy chọn đúng hai file quản lý dự án và trực thứ 7.');
+    if (!main && !months.length) throw new ExcelError('Không thấy trang "Thoi han du an" hay các trang T1 đến T12. Hãy chọn đúng hai file quản lý dự án và lịch thứ 7.');
     if (main) {
       out.projects.push(...readProjects(main, book.get('Thong tin'), out.warnings));
       const staff = book.get('Nhân sự'), plan = book.get('Lịch CT');

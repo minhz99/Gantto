@@ -164,9 +164,9 @@ tr:last-child > * { border-bottom: 0 }
 thead th { position: sticky; top: 0; z-index: 2; background: var(--zone); font-size: 13.5px; font-weight: 600; white-space: nowrap }
 tbody tr:hover > td { background: var(--zone-soft) }
 td.name { min-width: 230px }
-.plan .name, .duty .name { position: sticky; left: 0; z-index: 1; background: var(--card); font-weight: 600; min-width: 145px; border-right: 1px solid var(--line) }
-.plan thead .name, .duty thead .name { z-index: 3; background: var(--zone) }
-.plan tbody tr:hover > th.name, .duty tbody tr:hover > th.name { background: var(--zone-soft) }
+.plan .name { position: sticky; left: 0; z-index: 1; background: var(--card); font-weight: 600; min-width: 145px; border-right: 1px solid var(--line) }
+.plan thead .name { z-index: 3; background: var(--zone) }
+.plan tbody tr:hover > th.name { background: var(--zone-soft) }
 .plan td, .plan thead th:not(.name) { padding: 2px; border-right: 1px solid var(--line); min-width: 92px; height: 48px }
 .plan thead th:not(.name) { text-align: center }
 .plan .sun { background: var(--zone-soft) }
@@ -191,28 +191,7 @@ td.name { min-width: 230px }
 .s-tamdung { background: light-dark(#ffe3a3, #5c4300) }
 .s-xong { background: light-dark(#e3e6ee, #2b3248) }
 
-.duty td { min-width: 168px; vertical-align: top }
-.duty .first > * { border-top: 2px solid var(--line) }
-.duty select { min-height: 36px; padding: 4px 8px; font-size: 14px; color: var(--mute) }
-.pill { min-height: 34px; padding: 4px 10px; margin: 0 6px 6px 0; background: var(--zone); border-color: transparent; font-size: 13.5px; border-radius: 999px }
-.pill.bad { background: var(--redbg); color: var(--red); border-color: var(--red) }
 
-/* Saturday Duty Score Cards */
-.scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px }
-.score-card { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--zone-soft) }
-.score-card.short { background: var(--redbg); border-color: light-dark(#f5b5bc, #7a2631) }
-.score-card.ok { background: var(--card) }
-.score-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px }
-.score-top span { font-weight: 500; font-size: 14.5px }
-.score-top b { font-size: 18px; font-variant-numeric: tabular-nums }
-.score-card.short .score-top b { color: var(--red) }
-.score-track { position: relative; height: 8px; background: var(--line); border-radius: 999px; overflow: visible }
-.score-track i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--green) }
-.score-card.short .score-track i { background: var(--red) }
-.score-track em { position: absolute; inset: -3px auto -3px 0; width: 2px; background: var(--ink); border-radius: 1px }
-.score-meta { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--mute) }
-.score-card.short .score-meta { color: var(--red); font-weight: 600 }
-.score-card.ok .score-meta .state-ok { color: var(--green); font-weight: 600 }
 
 /* Segmented Controls & Legend */
 .seg { display: flex; flex-wrap: wrap; gap: 4px; background: var(--card); border: 1px solid var(--line); padding: 4px; border-radius: 9px; justify-self: start; box-shadow: var(--shadow-sm) }
@@ -390,7 +369,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .bar, nav, main { padding-inline: 14px }
   .chart-axis, .load li { grid-template-columns: 112px 1fr 56px; gap: 8px }
   .load-name { font-size: 13.5px }
-  .plan .name, .duty .name { min-width: 104px; max-width: 104px; font-size: 13px; padding: 6px 8px }
+  .plan .name { min-width: 104px; max-width: 104px; font-size: 13px; padding: 6px 8px }
   td.name { min-width: 180px }
   .tools > select { flex: 1 1 140px }
   .seg { max-width: 100%; flex-wrap: nowrap; overflow-x: auto }
