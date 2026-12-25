@@ -45,8 +45,9 @@ button:disabled { opacity: .5; cursor: default }
 .link:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px }
 
 .top { background: linear-gradient(135deg, #1038c7 0%, #194bf0 100%); color: #fff; box-shadow: 0 2px 10px rgba(16, 56, 199, .18) }
-.bar, nav, main { max-width: 1400px; margin: auto; padding-inline: 20px }
-.bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 14px 8px; flex-wrap: wrap }
+.bar, main { max-width: 1680px; margin: auto; padding-inline: 20px }
+/* Màn hình rộng thì tên, các trang và nút nằm chung một hàng. Hẹp thì các trang xuống hàng dưới. */
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 6px 20px; padding-block: 9px; flex-wrap: wrap }
 .actions { display: flex; gap: 8px }
 .bell b { margin-left: 7px; padding: 1px 7px; border-radius: 10px; background: #fff; color: #b3121f; font-size: 13px }
 .update { display: grid; gap: 10px; justify-items: start }
@@ -61,24 +62,24 @@ button:disabled { opacity: .5; cursor: default }
 .notices section + section { margin-top: 18px }
 .actions > button { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .36); color: #fff }
 .actions > button:hover:not(:disabled) { background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .65) }
-nav { display: flex; overflow-x: auto; gap: 4px }
+nav { display: flex; overflow-x: auto; gap: 4px; margin-right: auto; align-self: flex-end; margin-bottom: -9px }
 nav a { flex: none; color: rgba(255, 255, 255, .88); text-decoration: none; padding: 10px 15px; border-radius: 8px 8px 0 0; font-weight: 500; transition: background-color .15s ease, color .15s ease }
 nav a:hover:not([aria-current]) { background: rgba(255, 255, 255, .12); color: #fff }
 nav a[aria-current] { background: var(--bg); color: var(--ink); font-weight: 600 }
 .top :focus-visible { outline-color: #fff; outline-offset: -3px }
-main { padding-block: 18px 56px; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) }
+main { padding-block: 16px 56px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) }
 
 .notice { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--mute); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; box-shadow: var(--shadow-sm) }
 .notice-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--link) }
 
 /* Dashboard KPI Cards */
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px }
-.stats .stat-card { color: inherit; text-decoration: none; display: grid; gap: 4px; background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--brand); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow-sm); transition: box-shadow .15s ease, transform .15s ease }
+.stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px }
+.stats .stat-card { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--brand); border-radius: var(--radius); padding: 9px 14px; box-shadow: var(--shadow-sm); transition: box-shadow .15s ease, transform .15s ease }
 .stats .stat-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px) }
 .stats .stat-card.warn-accent { border-top-color: var(--amber) }
 .stats .stat-card.bad { border-top-color: var(--red); background: linear-gradient(180deg, var(--redbg) 0%, var(--card) 58%) }
-.stats b { display: block; font-size: 36px; line-height: 1.08; font-variant-numeric: tabular-nums; letter-spacing: -.02em }
-.stats span { font-size: 14px; color: var(--mute) }
+.stats b { flex: none; font-size: 30px; line-height: 1.08; font-variant-numeric: tabular-nums; letter-spacing: -.02em }
+.stats span { font-size: 13.5px; line-height: 1.3; color: var(--mute) }
 .stats .bad b { color: var(--red) }
 
 /* Dashboard Layout & Cards */
@@ -222,7 +223,8 @@ td.name { min-width: 230px }
 .heat-legend .h4 { background: light-dark(#0b2ba6, #7f9bff) }
 
 /* Gantt Chart */
-.grow { display: grid; grid-template-columns: 280px minmax(0, 1fr); border-bottom: 1px solid var(--line); transition: background-color .12s ease }
+.gantt { --gname: 280px }
+.grow { display: grid; grid-template-columns: var(--gname) minmax(0, 1fr); border-bottom: 1px solid var(--line); transition: background-color .12s ease }
 .grow:hover:not(.ghead) { background: var(--zone-soft) }
 .gantt > .grow:last-child { border-bottom: 0 }
 .gname { position: sticky; left: 0; z-index: 2; background: var(--card); border-right: 1px solid var(--line); padding: 7px 12px 7px 8px; display: flex; gap: 8px; align-items: center; font-size: 14.5px; line-height: 1.35 }
@@ -267,7 +269,8 @@ td.name { min-width: 230px }
 .legend .mark { width: 11px; height: 11px; border-radius: 2px }
 
 .card em { font-style: normal; font-weight: 600; color: var(--link) }
-.card.late em { color: var(--red) }
+.card em.near { color: var(--amber) }
+.card em.bad { color: var(--red) }
 
 /* Kanban Board */
 .board { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden }
@@ -342,6 +345,10 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .cols { grid-template-columns: minmax(0, 1fr) }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
+@media (max-width: 1240px) {
+  nav { order: 1; flex: 1 0 100%; margin-right: 0 }
+}
+@media (min-width: 961px) and (max-width: 1240px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
 @media (max-width: 800px) {
   .brow { grid-template-columns: minmax(0, 1fr) }
   .bhead { display: none }
@@ -354,7 +361,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 @media (max-width: 520px) {
   .ms li > .field:first-child { grid-column: 1/-1 }
   .ms li > * { grid-column: span 3 }
-  .grow { grid-template-columns: 160px minmax(0, 1fr) }
+  .gantt { --gname: 160px }
   .gname { font-size: 13px; padding: 6px }
   .member .gname { padding-left: 14px }
   .grid { grid-template-columns: minmax(0, 1fr) }
@@ -367,7 +374,10 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .product-head { grid-template-columns: 1fr 1fr }
   .product-head > .field:first-child { grid-column: 1/-1 }
   .product-head > .danger { justify-self: start }
-  .bar, nav, main { padding-inline: 14px }
+  .bar, main { padding-inline: 14px }
+  .actions { flex-wrap: nowrap; white-space: nowrap }
+  .actions > button { padding-inline: 10px; font-size: 14.5px }
+  .actions .whoami { display: none }
   .chart-axis, .load li { grid-template-columns: 112px 1fr 56px; gap: 8px }
   .load-name { font-size: 13.5px }
   .plan .name { min-width: 104px; max-width: 104px; font-size: 13px; padding: 6px 8px }
@@ -433,7 +443,7 @@ fieldset .check { padding-block: 3px }
 .check span small { line-height: 1.2 }
 .load-name, .donut-legend a { color: inherit; text-decoration: none }
 .load-name:hover, .donut-legend a:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px }
-table:not([class]) td:not(.name) { white-space: nowrap }
+table:not([class]) td:not(.name), .projects td:not(.name) { white-space: nowrap }
 .settings + .settings { margin-top: 16px }
 details.danger-zone { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px }
 .danger-zone summary { cursor: pointer; font-weight: 500; color: var(--mute) }

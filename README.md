@@ -10,7 +10,7 @@ Cài cho công ty mới, thêm máy nhân viên, nâng cấp và sao lưu: [docs
 
 ## Chức năng
 
-- **Tổng quan:** dự án quá hạn và sắp đến hạn, số dự án mỗi người phụ trách, dự án đang chờ bên khác, trùng lịch, ai đi đâu hôm nay.
+- **Tổng quan:** việc trễ, hôm nay, 7 ngày tới và 8 đến 14 ngày, đánh dấu xong ngay trong danh sách; hôm nay ai làm gì, ai đang trống; dự án đang chờ, trùng lịch và các biểu đồ.
 - **Dự án:** ngày ký, thời hạn, mốc có sẵn và mốc thêm tay, sản phẩm bàn giao có hạn riêng, số liệu cần xin, người phụ trách và hỗ trợ, khách hàng, thông tin thêm do công ty tự đặt. Xem theo Tiến độ dự án (dòng thời gian kéo không giới hạn), theo việc của từng người hoặc dạng bảng.
 - **Điều phối:** phân công cả nhóm theo ngày, cảnh báo trùng trước khi lưu. Xem theo người, theo dự án hoặc tải công việc theo tuần.
 - **Chấm công:** bảng cả tháng, ghi theo ngày hoặc nửa ngày, điền nhanh từ lịch điều phối, lọc theo ngày trong tuần.

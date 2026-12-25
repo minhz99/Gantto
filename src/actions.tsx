@@ -43,6 +43,10 @@ export const movable = (access: Access, p: Project, s: L.Step) => s.state !== 'd
 
 const stepName = (p: Project, m: Milestone) => [m.name, p.products.find(x => x.id === m.product)?.name].filter(Boolean).join(', ');
 
+/** Mốc đánh dấu xong được ngay từ danh sách: thời hạn và ngày ký thì không. */
+export const finishable = (access: Access, p: Project, s: L.Step) => access.own(p) && p.milestones.some(m => m.key === s.key && !m.done);
+export const finish = (p: Project, s: L.Step) => setStep(p.id, s.key, m => ({ ...m, done: L.doneDay(m, L.today()) }));
+
 /** `day` là ngày đang trỏ trên dòng thời gian, `go` đưa dòng thời gian tới dự án. */
 export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { day?: string; go?: () => void } = {}): Entry[] {
   const own = access.own(p), left = p.milestones.filter(m => !m.done), when = day ? dmy(day) : '';

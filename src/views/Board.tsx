@@ -3,6 +3,7 @@ import { useStore } from '../store';
 import { isOver, settingsOf } from '../settings';
 import type { ReactNode } from 'react';
 import type { Stage } from '../types';
+import { urgency } from '../track';
 import { leftText } from '../ui';
 import type { Row } from './Projects';
 
@@ -25,7 +26,7 @@ export function Board({ rows, person, filtered, open }: {
   const card = (r: Row & { lead: boolean; helps?: boolean }) => (
     <button type="button" key={r.id} data-project={r.id} className={'card' + (r.next?.state === 'late' ? ' late' : '') + (r.lead ? '' : ' join')} onClick={() => open(r.id)}>
       <b>{r.company}</b>
-      {r.next && <span>{r.next.name}{r.next.plan && <em>{leftText(r.next.plan, now)}</em>}</span>}
+      {r.next && <span>{r.next.name}{r.next.plan && <em className={urgency(r.next.plan, now)}>{leftText(r.next.plan, now)}</em>}</span>}
       {!r.lead && <small>{r.helps ? 'Hỗ trợ' : 'Tham gia'}</small>}
     </button>
   );

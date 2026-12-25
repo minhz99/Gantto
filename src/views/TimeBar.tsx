@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { today } from '../logic';
 import { around, dayOf, fit, follow, MIN_DAYS, num, ticks, zoom, type View } from '../timeline';
 import { dmy } from '../ui';
@@ -45,7 +45,7 @@ export function useWheel(ref: RefObject<HTMLElement | null>, view: View, onChang
 
 /** Thanh ngang của dòng thời gian. Khung xanh là phần đang xem: nắm khung để kéo đi, chạm mép thì thời gian tự trôi tiếp, không có điểm cuối.
     Kéo hai mép khung hoặc lăn chuột để co giãn. Kéo chỗ ngoài khung để trượt cả dải, bấm vào đó để nhảy tới. */
-export function TimeBar({ all, view, home, onChange }: { all: View; view: View; home: View; onChange: (v: View) => void }) {
+export function TimeBar({ all, view, home, onChange, children }: { all: View; view: View; home: View; onChange: (v: View) => void; children?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const width = useWidth(ref, 900);
   const [kept, setKept] = useState(() => around(view));
@@ -142,6 +142,7 @@ export function TimeBar({ all, view, home, onChange }: { all: View; view: View; 
     <div className="tl">
       <div className="tl-head">
         <strong>{label}</strong>
+        {children}
         <button type="button" onClick={() => jump(home)}>Hiện tại</button>
         <button type="button" onClick={() => jump(fit(all))}>Toàn bộ</button>
       </div>
