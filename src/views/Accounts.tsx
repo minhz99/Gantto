@@ -3,7 +3,7 @@ import { ROLES, type Role } from '../access';
 import { CLOUD, type Account } from '../backend';
 import { backend, useStore } from '../store';
 import { codeOf } from '../connection';
-import { DOWNLOAD } from '../external';
+import { invite } from '../invite';
 import { Copy, Field, Modal } from '../ui';
 import { useSubmit } from './Gate';
 
@@ -11,12 +11,6 @@ const CHOICES = Object.keys(ROLES) as Role[];
 const NEW: Account = { id: '', username: '', name: '', role: 'nhanvien', person: '', active: true, mustChange: true };
 
 const MANAGER: Account = { ...NEW, role: 'dieuphoi' };
-
-const invite = (u: Account, password: string, code: string) => `Chào ${u.name}, đây là tài khoản phần mềm Quản lý dự án của bạn.
-1. Tải và cài phần mềm: ${DOWNLOAD}
-2. Mở phần mềm, bấm "Vào công ty đã có", dán mã công ty: ${code}
-3. Đăng nhập bằng email ${u.username.trim().toLowerCase()}, mật khẩu tạm ${password}
-4. Đặt mật khẩu mới khi được hỏi. Mật khẩu tạm chỉ dùng được trong 7 ngày.`;
 
 export function Accounts() {
   const { db, user } = useStore();

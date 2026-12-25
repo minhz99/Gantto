@@ -2,10 +2,12 @@
 import { createClient, FunctionsHttpError, isAuthRetryableFetchError } from '@supabase/supabase-js';
 import type { Role } from './access';
 import { ApiError, CLOUD, type Account, type Backend, type Snapshot } from './backend';
+import type { Staff } from './backup';
 import { TABLES, type Change, type Item, type Table } from './changes';
 import { blankProject } from './logic';
 import type { Notices } from './notices';
 import type { Db } from './types';
+import type { BackupKey } from './vault';
 
 const POLL_MS = 60_000; // phòng khi kênh báo thay đổi bị đứt mà không hay
 const db = createClient(CLOUD?.url || 'http://chua-cau-hinh.invalid', CLOUD?.key || 'chua-cau-hinh', { auth: { detectSessionInUrl: false } });
@@ -141,6 +143,9 @@ export const cloud: Backend = {
   snapshots: () => run<Snapshot[]>(db.rpc('snapshots')),
   async takeSnapshot(before) { await run(db.rpc('take_snapshot', { before })); },
   readSnapshot: wanted => run<unknown>(db.rpc('read_snapshot', { wanted })),
+  backupKey: () => run<BackupKey | null>(db.rpc('backup_key')),
+  async setBackupKey(k) { await run(db.rpc('set_backup_key', k)); },
+  backupStaff: () => run<Staff[]>(db.rpc('backup_accounts')),
   async openSignup() {
     const r = await fetch(`${CLOUD?.url}/auth/v1/settings`, { headers: { apikey: CLOUD?.key ?? '' } });
     return r.ok && (await r.json() as { disable_signup?: boolean }).disable_signup === false;

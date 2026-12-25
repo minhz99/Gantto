@@ -11,7 +11,7 @@ export interface Sources { migrations: { name: string; sql: string }[]; accounts
 export interface Admin { name: string; email: string; password: string }
 export interface Remote { ref: string; name: string; status: string }
 
-export const STEPS = { project: 'Tạo dự án Supabase', health: 'Chờ Supabase sẵn sàng', tables: 'Tạo bảng và phân quyền', accounts: 'Cài phần quản lý tài khoản', admin: 'Tạo tài khoản quản trị', lock: 'Khoá đăng ký tự do' };
+export const STEPS = { project: 'Tạo dự án Supabase', health: 'Chờ Supabase sẵn sàng', tables: 'Tạo bảng và phân quyền', accounts: 'Cài phần quản lý tài khoản', admin: 'Tạo tài khoản quản trị', lock: 'Khoá đăng ký tự do', data: 'Đưa dữ liệu vào', staff: 'Tạo lại tài khoản nhân viên' };
 export type StepName = keyof typeof STEPS;
 
 export function apiCall(token: string, send: typeof fetch): Call {

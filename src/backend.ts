@@ -1,7 +1,9 @@
 // Những gì store.ts cần từ nơi lưu dùng chung. Bản đang dùng là cloud.ts (Supabase).
 import type { User } from './access';
 import type { Change } from './changes';
+import type { Staff } from './backup';
 import { savedLink } from './connection';
+import type { BackupKey } from './vault';
 import type { Notices } from './notices';
 import type { Db } from './types';
 
@@ -55,6 +57,11 @@ export interface Backend {
   /** `before`: chụp ngay trước khi khôi phục. */
   takeSnapshot(before: boolean): Promise<void>;
   readSnapshot(id: number): Promise<unknown>;
+  /** Khoá của công ty để mã hoá file sao lưu, null là chưa tạo. */
+  backupKey(): Promise<BackupKey | null>;
+  setBackupKey(k: BackupKey): Promise<void>;
+  /** Tài khoản đang dùng, đi kèm file sao lưu. */
+  backupStaff(): Promise<Staff[]>;
   /** Người lạ có tự đăng ký được không. */
   openSignup(): Promise<boolean>;
 }

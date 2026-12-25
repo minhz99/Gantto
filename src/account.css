@@ -43,3 +43,6 @@
 .notices > .set { margin-bottom: 14px }
 .reminder { display: grid; gap: 12px }
 @media (max-width: 520px) { .due-pop { right: 14px; bottom: 14px } }
+.issued.key { font-size: 19px; letter-spacing: .02em; text-align: center; overflow-wrap: anywhere }
+.backup .row > p { flex: 1 1 240px; margin: 0; overflow-wrap: anywhere }
+.no-manager + * { margin-top: 0 }

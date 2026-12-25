@@ -1,0 +1,44 @@
+// Dựng lại công ty từ file sao lưu trên một dự án Supabase vừa cài: đưa dữ liệu vào, rồi tạo lại tài khoản với mật khẩu tạm.
+// Chạy lại được khi hỏng giữa chừng: phần đã có thì bỏ qua.
+import type { Restored, Staff } from './backup';
+import { diff, type Change } from './changes';
+import type { Link } from './connection';
+import type { Db } from './types';
+
+export interface Invited { staff: Staff; /** Rỗng khi không tạo được. */ password: string; error: string }
+const BATCH = 400;
+
+export async function revive(link: Link, admin: { email: string; password: string }, { db, staff, key }: Restored, send: typeof fetch,
+  on: (step: 'data' | 'staff') => void, wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms))): Promise<Invited[]> {
+  let token = '';
+  const call = async (path: string, body?: unknown): Promise<any> => {
+    // Dự án mới tạo cần một lúc mới thấy bảng và hàm mới.
+    for (let i = 0; ; i++) {
+      const r = await send(`${link.url}${path}`, { method: body ? 'POST' : 'GET', headers: { apikey: link.key, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }).catch(() => null);
+      const data = await r?.json().catch(() => null) as any;
+      if (r?.ok) return data;
+      if (i < 6 && (!r || r.status === 404 || r.status === 429 || r.status >= 500)) { await wait(3000); continue; }
+      throw new Error(data?.error ?? data?.message ?? data?.msg ?? 'Không kết nối được Supabase. Kiểm tra mạng rồi thử lại.');
+    }
+  };
+  token = (await call('/auth/v1/token?grant_type=password', { email: admin.email.trim().toLowerCase(), password: admin.password })).access_token;
+
+  on('data');
+  const { rows } = await call('/rest/v1/rpc/pull', {}) as { rows: Omit<Db, 'version'> };
+  const changes: Change[] = diff({ version: 2, ...rows }, db).filter(c => c.after);
+  for (let i = 0; i < changes.length; i += BATCH) await call('/rest/v1/rpc/save', { changes: changes.slice(i, i + BATCH) });
+  if (key) await call('/rest/v1/rpc/set_backup_key', key);
+
+  on('staff');
+  const have = await call('/rest/v1/accounts?select=id,username,role') as { id: string; username: string; role: string }[];
+  const out: Invited[] = [];
+  for (const s of staff) {
+    const old = have.find(a => a.username === s.username);
+    if (s.role === 'admin' || old?.role === 'admin') continue; // quản trị mới đã tạo lúc cài
+    try {
+      const { password } = await call('/functions/v1/accounts', old ? { reset: old.id } : s);
+      out.push({ staff: s, password, error: '' });
+    } catch (e) { out.push({ staff: s, password: '', error: (e as Error).message }); }
+  }
+  return out;
+}

@@ -7,6 +7,8 @@ import { diff, type Change } from '../src/changes';
 import { ACCOUNTS, demoData, noticesFor, visible } from '../src/demo';
 import { mayChange } from '../src/access';
 import { makeSeed } from '../src/seed';
+import { revive } from '../src/revive';
+import { newKey } from '../src/vault';
 import type { Db } from '../src/types';
 import { STUBS } from './stubs';
 
@@ -481,4 +483,49 @@ test('bản xem thử báo cho đúng người', () => {
   const db = demoData('2026-12-24'), p = db.projects.find(x => x.id === 'p14')!, at = '';
   const log = [{ seq: 1, at, who: 'quan-ly', before: { ...p, helpers: [] }, after: p }, { seq: 2, at, who: 'quan-ly', before: p, after: { ...p, note: 'x' } }];
   assert.deepEqual(ACCOUNTS.map(a => noticesFor(log, db, a.user).map(n => n.added)), [[], [], [true]]);
+});
+
+test('khoá khôi phục: quản trị đặt, người quản lý dự án dùng để mã hoá, nhân viên không thấy', async () => {
+  const { stored } = await newKey(), get = async (who: Who) => (await as(who, 'select public.backup_key() as r'))[0].r;
+  assert.isNull(await get('admin'));
+  assert.equal(await code(as('dieuphoi', 'select public.set_backup_key($1, $2)', [stored.pub, stored.wrapped])), '42501');
+  await as('admin', 'select public.set_backup_key($1, $2)', [stored.pub, stored.wrapped]);
+  assert.deepEqual(await get('dieuphoi'), stored);
+  for (const who of ['nhanvien', 'khoa', 'la', 'anon'] as const) {
+    assert.equal(await code(get(who)), '42501', who);
+    assert.equal(await code(as(who, 'select public.backup_accounts()')), '42501', who);
+    assert.equal(await code(as(who, 'select * from private.backup_key')), '42501', who);
+  }
+  const staff = (await as('dieuphoi', 'select public.backup_accounts() as r'))[0].r as { username: string }[];
+  assert.notInclude(staff.map(x => x.username), 'khoa', 'không kèm tài khoản đã khoá');
+  assert.sameMembers(Object.keys(staff[0]), ['username', 'name', 'role', 'person']);
+  await pg.exec('delete from private.backup_key');
+});
+
+test('dựng lại công ty từ file: đủ dữ liệu, chạy lại lần hai không nhân đôi', async () => {
+  await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.groups, public.settings, private.log restart identity cascade');
+  const { stored } = await newKey(), asked: Record<string, string>[] = [];
+  let broken = true;
+  const send = (async (url: string, init: { body?: string }) => {
+    const path = url.replace('https://x', ''), body = JSON.parse(init.body ?? '{}');
+    if (path.startsWith('/auth/v1/token')) return Response.json({ access_token: 't' });
+    if (path.endsWith('/rpc/pull')) return Response.json(await pull('admin'));
+    if (path.endsWith('/rpc/save')) return Response.json(await save('admin', body.changes));
+    if (path.endsWith('/rpc/set_backup_key')) { await as('admin', 'select public.set_backup_key($1, $2)', [body.pub, body.wrapped]); return Response.json(null); }
+    if (path.startsWith('/rest/v1/accounts')) return Response.json([{ id: 'cu', username: 'da-co@vi-du.test', role: 'nhanvien' }]);
+    if (broken) { broken = false; return Response.json({ message: 'chưa sẵn sàng' }, { status: 404 }); }
+    asked.push(body);
+    return body.username === 'loi@vi-du.test' ? Response.json({ error: 'Email không hợp lệ.' }, { status: 422 }) : Response.json({ password: 'tam' });
+  }) as unknown as typeof fetch;
+  const person = (username: string, role: 'admin' | 'nhanvien' = 'nhanvien') => ({ username, name: username, role, person: '' });
+  const from = { db: seed, key: stored, staff: [person('sep@vi-du.test', 'admin'), person('da-co@vi-du.test'), person('moi@vi-du.test'), person('loi@vi-du.test')] };
+  const go = () => revive({ url: 'https://x', key: 'k' }, { email: 'admin@vi-du.test', password: 'p' }, from, send, () => {}, async () => {});
+  const out = await go();
+  assert.deepEqual(out.map(x => [x.staff.username, x.password, x.error]), [['da-co@vi-du.test', 'tam', ''], ['moi@vi-du.test', 'tam', ''], ['loi@vi-du.test', '', 'Email không hợp lệ.']]);
+  assert.deepEqual(asked[0], { reset: 'cu' });
+  const check = async () => { const { rows } = await pull('admin'); for (const t of TABLES) assert.deepEqual(rows[t], byId<{ id: string }>(seed[t]), t); };
+  await check();
+  await go();
+  await check();
+  await pg.exec('delete from private.backup_key');
 });

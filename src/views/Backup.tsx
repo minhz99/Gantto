@@ -1,29 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CLOUD, type Snapshot } from '../backend';
-import { today, validate } from '../logic';
-import { migrate } from '../migrate';
+import { CLOUD, DESKTOP, type Snapshot } from '../backend';
+import { checked, FILE_TYPES, openBackup, type Restored } from '../backup';
+import { download } from '../download';
+import { fileName, folder, forgetFolder, pickFolder, saveToFolder, sealNow } from '../folder';
+import { today } from '../logic';
 import { backend, replaceAll, useStore } from '../store';
 import type { Db } from '../types';
 import { dmy, Field, Modal } from '../ui';
-import { MIN_PASSWORD, seal, unseal } from '../vault';
+import { keyId, type BackupKey } from '../vault';
 import { useSubmit } from './Gate';
+import { RecoveryKey } from './RecoveryKey';
 
 const KINDS: Record<Snapshot['kind'], string> = { auto: 'Tự động', manual: 'Tự bấm', before: 'Trước khi khôi phục' };
 /** Dữ liệu đang chờ xác nhận để thay cho dữ liệu hiện tại. */
 interface Ready { db: Db; from: string }
-
-/** Bản sao lưu cũ chưa có phần cài đặt thì giữ cài đặt đang dùng. */
-function check(raw: unknown, settings: Db['settings']): Db {
-  const old = !!raw && typeof raw === 'object' && !('settings' in raw);
-  const data = migrate(old ? { ...raw, settings } : raw), error = validate(data);
-  if (error) throw new Error(error);
-  return data as Db;
-}
-function save(bytes: Uint8Array<ArrayBuffer>, name: string) {
-  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
-  a.href = url; a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
 
 export function Backup({ onClose }: { onClose: () => void }) {
   const { db, unsaved, notice } = useStore();
@@ -38,7 +28,7 @@ export function Backup({ onClose }: { onClose: () => void }) {
   const [picked, setPicked] = useState(0);
   const open = useSubmit(async () => {
     const s = list?.find(x => x.id === picked);
-    if (s) setReady({ db: check(await (await backend).readSnapshot(s.id), db.settings), from: `Bản sao lưu ${when(s.at)}` });
+    if (s) setReady({ db: checked(await (await backend).readSnapshot(s.id), db.settings), from: `Bản sao lưu ${when(s.at)}` });
   });
 
   if (ready) return <Confirm ready={ready} onBack={() => setReady(null)} onDone={() => { setReady(null); setMsg('Đã khôi phục.'); void load().catch(() => {}); }} />;
@@ -59,8 +49,8 @@ export function Backup({ onClose }: { onClose: () => void }) {
           <div><button type="button" className="primary" disabled={take.busy || unsaved > 0} onClick={() => void take.submit()}>Sao lưu ngay</button></div>
           {first.error}{take.error}{open.error}
         </section>}
-        <SaveFile db={db} onDone={setMsg} />
-        <OpenFile onReady={setReady} />
+        {CLOUD && <Outside db={db} onDone={setMsg} />}
+        <section><h3>Khôi phục từ file</h3><OpenFile settings={db.settings} onOpen={(r, name) => setReady({ db: r.db, from: name })} /></section>
       </div>
     </Modal>
   );
@@ -70,50 +60,63 @@ const when = (at: string) => {
   return `${dmy(today(d))} ${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
 };
 
-function SaveFile({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
-  const [password, setPassword] = useState('');
-  const [again, setAgain] = useState('');
-  const { submit, busy, error } = useSubmit(async () => {
-    if (password !== again) throw new Error('Hai lần nhập mật khẩu không giống nhau.');
-    const name = `sao-luu-${today()}.qlda`;
-    save(await seal(db, password), name);
-    setPassword(''); setAgain('');
-    onDone(`Đã lưu ${name}.`);
+/** Khoá khôi phục, lưu file bằng tay và thư mục tự lưu. */
+function Outside({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
+  const { unsaved } = useStore();
+  const [key, setKey] = useState<BackupKey | null>(null);
+  const [id, setId] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [making, setMaking] = useState(false);
+  const [auto, setAuto] = useState(folder);
+  const use = async (k: BackupKey | null) => { setKey(k); setId(k ? await keyId(k) : ''); };
+  const first = useSubmit(async () => { await use(await (await backend).backupKey()); setLoaded(true); });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void first.submit(); }, []);
+  const toFile = useSubmit(async () => {
+    download(await sealNow(await backend, db), fileName());
+    onDone(`Đã lưu ${fileName()}.`);
   });
+  const toFolder = async () => { setAuto(await saveToFolder(await backend, db)); };
+  const pick = useSubmit(async () => { if (await pickFolder()) await toFolder(); });
   return (
-    <section>
-      <h3>Lưu ra file</h3>
-      <form className="row" onSubmit={submit}>
-        <Field label="Mật khẩu của file"><input required type="password" minLength={MIN_PASSWORD} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>
-        <Field label="Nhập lại mật khẩu"><input required type="password" autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} /></Field>
-        <button disabled={busy}>Lưu file</button>
-        {error}
-      </form>
-    </section>
+    <>
+      <section>
+        <h3>Khoá khôi phục</h3>
+        {loaded && (key ? <div className="row"><p>Mã khoá <b>{id}</b></p><button type="button" onClick={() => setMaking(true)}>Đổi khoá</button></div>
+          : <div className="row"><p className="warn">Chưa có khoá nên chưa lưu được file sao lưu.</p><button type="button" className="primary" onClick={() => setMaking(true)}>Tạo khoá khôi phục</button></div>)}
+        {first.error}
+      </section>
+      <section>
+        <h3>Lưu ra ngoài Supabase</h3>
+        <div className="row">
+          <button type="button" className="primary" disabled={!key || toFile.busy || unsaved > 0} onClick={() => void toFile.submit()}>Lưu file sao lưu</button>
+          {DESKTOP && !auto && <button type="button" disabled={!key || pick.busy} onClick={() => void pick.submit()}>Tự lưu vào thư mục trên máy</button>}
+        </div>
+        {auto && <div className="row">
+          <p>Tự lưu vào <b>{auto.dir}</b>{auto.at && !auto.error && <><br />Lần gần nhất {when(auto.at)}</>}</p>
+          <button type="button" disabled={pick.busy} onClick={() => void pick.submit()}>Đổi thư mục</button>
+          <button type="button" onClick={() => setAuto(forgetFolder())}>Ngừng tự lưu</button>
+        </div>}
+        {auto?.error && <p className="warn" role="alert">Không ghi được vào thư mục này: {auto.error}</p>}
+        {toFile.error}{pick.error}
+      </section>
+      {making && <RecoveryKey replacing={!!key} onClose={() => setMaking(false)} onDone={k => { setMaking(false); void use(k); onDone('Đã đặt khoá khôi phục.'); if (auto) void toFolder(); }} />}
+    </>
   );
 }
 
-function OpenFile({ onReady }: { onReady: (r: Ready) => void }) {
-  const { settings } = useStore().db;
+/** Chọn file và gõ khoá, dùng cho lúc khôi phục và lúc dựng lại công ty. */
+export function OpenFile({ settings, label = 'Mở file', onOpen }: { settings: Db['settings']; label?: string; onOpen: (r: Restored, name: string) => void }) {
   const [file, setFile] = useState<File | null>(null);
-  const [password, setPassword] = useState('');
-  const { submit, busy, error } = useSubmit(async () => {
-    if (!file) return;
-    const bytes = await file.arrayBuffer();
-    // Bản sao cũ là chữ JSON, không có mật khẩu.
-    const plain = new Uint8Array(bytes)[0] === 0x7b;
-    onReady({ db: check(plain ? JSON.parse(new TextDecoder().decode(bytes)) : await unseal(bytes, password), settings), from: file.name });
-  });
+  const [secret, setSecret] = useState('');
+  const { submit, busy, error } = useSubmit(async () => { if (file) onOpen(await openBackup(await file.arrayBuffer(), secret, settings), file.name); });
   return (
-    <section>
-      <h3>Khôi phục từ file</h3>
-      <form className="row" onSubmit={submit}>
-        <Field label="File sao lưu"><input required type="file" accept=".qlda,.json" onChange={e => setFile(e.target.files?.[0] ?? null)} /></Field>
-        <Field label="Mật khẩu của file"><input type="password" autoComplete="off" value={password} onChange={e => setPassword(e.target.value)} /></Field>
-        <button disabled={busy || !file}>Mở file</button>
-        {error}
-      </form>
-    </section>
+    <form className="row" onSubmit={submit}>
+      <Field label="File sao lưu"><input required type="file" accept={FILE_TYPES} onChange={e => setFile(e.target.files?.[0] ?? null)} /></Field>
+      <Field label="Khoá khôi phục, hoặc mật khẩu của file cũ"><input type="password" autoComplete="off" value={secret} onChange={e => setSecret(e.target.value)} /></Field>
+      <button disabled={busy || !file}>{busy ? 'Đang mở' : label}</button>
+      {error}
+    </form>
   );
 }
 

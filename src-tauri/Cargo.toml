@@ -15,6 +15,9 @@ serde_json = "1" # tauri::generate_context! cần để nhúng cấu hình của
 tauri-plugin-notification = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-persisted-scope = "2"
 
 [profile.release]
 strip = true

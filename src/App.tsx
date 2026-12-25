@@ -7,6 +7,7 @@ import { Modal } from './ui';
 import { Accounts } from './views/Accounts';
 import { Attendance } from './views/Attendance';
 import { Bell } from './views/Bell';
+import { AutoBackup } from './views/AutoBackup';
 import { Backup } from './views/Backup';
 import { PasswordForm } from './views/Gate';
 import { Overview } from './views/Overview';
@@ -96,6 +97,7 @@ export function App() {
           {online ? 'Trình duyệt không cho lưu. Thay đổi sẽ mất khi bạn đóng trang.'
             : `Mất kết nối máy chủ, đang thử lại.${unsaved ? ` Còn ${unsaved} thay đổi chưa lưu, đừng đóng trang.` : ''}`}
         </p>}
+        <AutoBackup open={backup} onOpen={() => setBackup(true)} />
         <View />
       </main>
       {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}
