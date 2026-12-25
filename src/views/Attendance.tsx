@@ -18,6 +18,8 @@ const HALVES = { ngay: ['Cả ngày', ['S', 'C']], sang: ['Buổi sáng', ['S']]
 export function Attendance() {
   const [month, setMonth] = useState(L.today().slice(0, 7));
   const [only, setOnly] = useState<number | null>(null);
+  // Luôn tắt khi mới vào trang, để không chấm nhầm cho người khác.
+  const [others, setOthers] = useState(false);
   return (
     <>
       <div className="tools">
@@ -28,15 +30,16 @@ export function Attendance() {
           {WEEK.map(n => <button type="button" key={n} aria-pressed={only === n} onClick={() => setOnly(n)}>{n ? `Thứ ${n + 1}` : 'Chủ nhật'}</button>)}
         </div>
       </div>
-      <Month month={month} only={only} />
+      <Month month={month} only={only} others={others} setOthers={setOthers} />
     </>
   );
 }
 
-function Month({ month, only }: { month: string; only: number | null }) {
-  const { db } = useStore();
+function Month({ month, only, others, setOthers }: { month: string; only: number | null; others: boolean; setOthers: (on: boolean) => void }) {
+  const { db, user } = useStore();
   const s = settingsOf(db);
-  const { edit, sees, duty } = useAccess();
+  const access = useAccess(), { edit, sees } = access, all = edit && others;
+  const duty = (person: string) => access.duty(person) && (all || person === user?.person);
   const [mark, setMark] = useState<A.Mark | ''>('VP');
   const [half, setHalf] = useState<keyof typeof HALVES>('ngay');
   const [dept, setDept] = useState<'' | Dept>('');
@@ -67,9 +70,10 @@ function Month({ month, only }: { month: string; only: number | null }) {
   const canFill = `${month}-01` <= now;
   return (
     <>
-      {people.some(p => duty(p.id)) && (
-        <div className="tools">
-          <div className="seg" role="group" aria-label="Loại công sẽ ghi">
+      {(edit || people.some(p => duty(p.id))) && (
+        <div className={all ? 'tools att-tools on' : 'tools att-tools'}>
+          {edit && <button type="button" role="switch" aria-checked={others} className="switch" onClick={() => setOthers(!others)}><i />Chấm cho người khác</button>}
+          {people.some(p => duty(p.id)) && <><div className="seg" role="group" aria-label="Loại công sẽ ghi">
             {(Object.entries(A.MARKS) as [A.Mark, string][]).map(([k, label]) => (
               <button type="button" key={k} aria-pressed={mark === k} onClick={() => setMark(k)}>{label}</button>
             ))}
@@ -77,14 +81,14 @@ function Month({ month, only }: { month: string; only: number | null }) {
           </div>
           <select aria-label="Ghi cho buổi nào" value={half} onChange={e => setHalf(e.target.value as keyof typeof HALVES)}>
             {Object.entries(HALVES).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
-          </select>
-          {edit && <button type="button" disabled={!canFill} onClick={() => update(d => A.fillFromSchedule(d, month, now, () => newId('d')))}>Điền ngày trống theo lịch</button>}
+          </select></>}
+          {all && <button type="button" disabled={!canFill} onClick={() => update(d => A.fillFromSchedule(d, month, now, () => newId('d')))}>Điền ngày trống theo lịch</button>}
         </div>
       )}
       <div className="tools">
-        <select aria-label="Lọc khối" value={dept} onChange={e => setDept(e.target.value as '' | Dept)}>
+        {edit && <select aria-label="Lọc khối" value={dept} onChange={e => setDept(e.target.value as '' | Dept)}>
           <option value="">Mọi khối</option><option value="KT">{s.tech}</option><option value="KD">{s.sales}</option>
-        </select>
+        </select>}
         <ul className="att-key">
           <li><i className="att-VP">VP</i>Văn phòng</li><li><i className="att-CT">CT</i>Công tác</li><li><i className="att-NP">P</i>Nghỉ phép</li>
         </ul>
@@ -98,7 +102,7 @@ function Month({ month, only }: { month: string; only: number | null }) {
               const text = <>{wd(d)}<small>{Number(d.slice(8))}</small></>;
               return (
                 <th key={d} className={d === now ? 'now' : only === null && L.weekday(d) % 6 === 0 ? 'off' : ''}>
-                  {edit ? <button type="button" aria-label={`Ghi cho mọi người ngày ${dm(d)}`} onClick={() => paint(people.filter(p => p.active).map(p => ({ person: p.id, date: d })))}>{text}</button> : <span>{text}</span>}
+                  {all ? <button type="button" aria-label={`Ghi cho mọi người ngày ${dm(d)}`} onClick={() => paint(people.filter(p => p.active).map(p => ({ person: p.id, date: d })))}>{text}</button> : <span>{text}</span>}
                 </th>
               );
             })}
@@ -106,7 +110,7 @@ function Month({ month, only }: { month: string; only: number | null }) {
           <tbody>{people.map((p, row) => {
             const t = totals.get(p.id);
             return (
-              <tr key={p.id}>
+              <tr key={p.id} className={duty(p.id) ? 'mine' : ''}>
                 <th className="name" scope="row" data-person={p.id}>{p.name}</th>
                 <td className="sum"><b>{num(t?.score ?? 0)}</b></td><td className="sum">{num(t?.away ?? 0)}</td><td className="sum">{num(t?.leave ?? 0)}</td>
                 {days.map((date, col) => {

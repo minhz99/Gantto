@@ -40,6 +40,7 @@ export function Schedule() {
         {access.edit && <button type="button" className="primary" onClick={() => setDraft({ people: [], from: now, to: now })}>Phân công nhóm</button>}
       </div>
       {!heat && <p className="legend">{kinds.filter(([, v]) => view === 'person' || v.project).map(([k, v]) => <span key={k}><i className={'k-' + k} />{v.label}</span>)}
+        <span><i className="k-khaosat auto" />Khảo sát theo mốc dự án</span>
         {view === 'project' && <><span><i className="mark done" />Mốc đã xong</span><span><i className="mark todo" />Mốc chưa xong</span><span><i className="mark late" />Mốc trễ</span></>}</p>}
       {view === 'person' && !heat && <ByPerson span={span} find={q} open={setDraft} />}
       {view === 'project' && <ByProject span={span} find={q} open={setDraft} />}

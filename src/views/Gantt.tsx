@@ -27,10 +27,6 @@ const LANE = 24, HEAD = 26;
 const textWidth = (s: string) => s.length * 6.7 + 8;
 
 /** Ngày của mốc để vẽ: khoảng thì có đầu và cuối, mốc xong thì lấy ngày xong. */
-const extent = (s: L.Step) => {
-  const to = s.done && (!s.from || s.done >= s.from) ? s.done : s.plan;
-  return { from: s.from && s.from <= to ? s.from : to, to };
-};
 
 /** Không có `open` là chỉ xem: không bấm được gì trong biểu đồ. */
 export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; open?: (id: string) => void; fresh?: number; span?: Span | null }) {
@@ -148,13 +144,13 @@ export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; ope
   /** Vẽ một dòng: thanh từ ngày ký đến hạn, và các mốc xếp làn bên dưới. */
   const track = (id: string, r: Row, list: L.Step[], due: L.Step | undefined, end: string | undefined) => {
     const paused = r.stage === 'tamdung', closed = r.stage === 'xong';
-    const first = list.filter(s => s.done || s.plan).map(s => extent(s).from).sort()[0], start = r.signed || first;
+    const first = list.filter(s => s.done || s.plan).map(s => L.extent(s).from).sort()[0], start = r.signed || first;
     const bar = (a: number, b: number, cls: string) => {
       const x = Math.max(0, px(a)), w = Math.min(width, px(b)) - x;
       return w > 0 && <i className={cls} style={{ left: x, width: w }} />;
     };
     const items = list.filter(s => !L.isEdge(s) && (s.done || s.plan)).map(s => {
-      const { from, to } = extent(s), isRange = from !== to;
+      const { from, to } = L.extent(s), isRange = from !== to;
       const x = px(num(from)), w = Math.max(isRange ? 12 : 0, px(num(to) + 1) - x);
       const when = isRange ? `${dm(from)} – ${dm(to)}` : dm(to);
       return { s, from, to, isRange, when, full: `${s.name} ${when}`, x: isRange ? x : px(num(to) + 0.5) - 7, w: isRange ? w : 14 };
@@ -188,7 +184,6 @@ export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; ope
     const signX = r.signed ? px(num(r.signed)) : -1, signText = `Ký ${dm(r.signed)}`;
     return (
       <div className="gtrack" style={{ height: HEAD + place.count * LANE + 8 }}>
-        {major.map(t => t.x > 0 && <i key={t.label} className="pg-line" style={{ left: `${t.x}%` }} />)}
         {start && end && bar(num(start), num(end) + 1, 'pg-bar' + (paused ? ' paused' : ''))}
         {over && !closed && bar(num(due.plan) + 1, today + 1, 'pg-over')}
         {today >= view.at && today <= view.at + view.days && <i className="nowline" style={{ left: px(today + 0.5) }} />}
@@ -221,7 +216,7 @@ export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; ope
     const paused = r.stage === 'tamdung', closed = r.stage === 'xong', many = r.products.length > 0;
     const expanded = many && shownProducts.includes(r.id);
     const steps = r.steps.map(s => (!isDragged(r, s) || !drag ? s : { ...s, plan: L.addDays(s.plan, drag.days), from: s.from && L.addDays(s.from, drag.days) }));
-    const last = steps.filter(s => s.done || s.plan).map(s => extent(s).to).sort().at(-1);
+    const last = steps.filter(s => s.done || s.plan).map(s => L.extent(s).to).sort().at(-1);
     const dues = steps.filter(s => L.kindOf(s) === 'han' && s.plan).sort((a, b) => a.plan.localeCompare(b.plan));
     // Thu gọn: chỉ mốc chung, việc kế tiếp và hạn gần nhất chưa xong, để hợp đồng nhiều báo cáo vẫn đọc được.
     const due = dues.find(s => s.state !== 'done') ?? dues.at(-1);
@@ -249,7 +244,7 @@ export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; ope
           return (
             <div className="grow pg member" key={x.id} data-row={r.id}>
               <div className="gname">{x.name}{L.productDone(r, x.id) && <small>Đã giao</small>}</div>
-              {track(`${r.id}|${x.id}`, r, plain, han && { ...han, name: 'Hạn', product: x.id }, han?.plan || own.map(s => extent(s).to).filter(Boolean).sort().at(-1))}
+              {track(`${r.id}|${x.id}`, r, plain, han && { ...han, name: 'Hạn', product: x.id }, han?.plan || own.map(s => L.extent(s).to).filter(Boolean).sort().at(-1))}
             </div>
           );
         })}
@@ -275,9 +270,13 @@ export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; ope
           <div className="grow ghead">
             <div className="gname">Dự án</div>
             <div className="gtrack" ref={head}>
-              {major.map(t => <span key={t.label + t.x} className="pg-month" style={{ left: `${t.x}%` }}>{t.label}</span>)}
-              {minor.map(t => <span key={t.x} className="pg-week" style={{ left: `${t.x}%` }}>{t.label}</span>)}
+              {major.map(t => <span key={t.n} className="pg-month" style={{ left: `${t.x}%` }}>{t.label}</span>)}
+              {minor.map(t => <span key={t.n} className="pg-week" style={{ left: `${t.x}%` }}>{t.label}</span>)}
             </div>
+          </div>
+          <div className="pg-grid" aria-hidden="true">
+            {minor.map(t => <i key={t.n} className="week" style={{ left: `${t.x}%` }} />)}
+            {major.map(t => t.x > 0 && <i key={t.n} style={{ left: `${t.x}%` }} />)}
           </div>
           {groups.filter(g => g[2].length).map(([k, label, list]) => (
             <Fragment key={k}>

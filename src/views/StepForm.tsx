@@ -3,7 +3,7 @@ import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { settingsOf } from '../settings';
 import type { Milestone, Settings } from '../types';
-import { DateInput, dmy, Field, Modal } from '../ui';
+import { DateInput, dm, Field, Modal } from '../ui';
 
 /** Chỉ giữ `from` khi mốc kéo dài nhiều ngày. */
 export const cleanStep = ({ from, ...m }: Milestone): Milestone => (from && from !== m.plan ? { ...m, from } : m);
@@ -28,11 +28,11 @@ export function AfterSigned({ signed, value, off, onChange }: { signed: string; 
   );
 }
 
-/** Đến ngày đi theo Từ ngày cho tới khi người dùng sửa nó khác đi. Mốc đã xong thì ngày xong theo ngày cuối. */
+/** Đến ngày đi theo Từ ngày cho tới khi người dùng sửa nó khác đi. Mốc đã xong thì ngày xong theo ngày cuối, trừ khi đã ghi là xong trễ. */
 export function StepDates({ value: m, onChange }: { value: Milestone; onChange: (m: Milestone) => void }) {
   const [many, setMany] = useState(() => !!m.from && m.from !== m.plan);
   const start = m.from || m.plan;
-  const put = (part: { from?: string; plan: string }) => onChange({ ...m, ...part, ...(m.done && part.plan ? { done: part.plan } : {}) });
+  const put = (part: { from?: string; plan: string }) => onChange({ ...m, ...part, ...(m.done && part.plan && !(m.plan && m.done > m.plan) ? { done: L.doneDay({ plan: part.plan }, L.today()) } : {}) });
   const setStart = (from: string) => put({ from, plan: !many || (m.plan && from && m.plan < from) ? from : m.plan });
   return (
     <>
@@ -64,10 +64,11 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
         <fieldset className="locked" disabled={!can}><div className="body grid">
           <p className="wide">{p?.company}</p>
           <StepDates value={m} onChange={setM} />
-          <label className="check wide"><input type="checkbox" checked={!!m.done} onChange={e => setM({ ...m, done: e.target.checked ? L.today() : '' })} />Đã xong{m.done && ` ${dmy(m.done)}`}</label>
+          <label className="check wide"><input type="checkbox" checked={!!m.done} onChange={e => setM({ ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />Đã xong</label>
+          {m.done && <Field label="Ngày xong"><DateInput required value={m.done} onChange={done => done && setM({ ...m, done })} /></Field>}
         </div></fieldset>
         {can && <footer>
-          {!m.done && <button type="button" onClick={() => save({ ...m, done: L.today() })}>Xong hôm nay</button>}
+          {!m.done && <button type="button" onClick={() => save({ ...m, done: L.doneDay(m, L.today()) })}>Đã xong ngày {dm(L.doneDay(m, L.today()))}</button>}
           <button className="primary">Lưu</button>
         </footer>}
       </form>

@@ -78,7 +78,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
         <ul className="steps">
           {list.map(m => (
             <li key={m.key}>
-              <input type="checkbox" className="tick" checked={!!m.done} aria-label={`Đã xong ${m.name}`} title={m.done ? `Xong ngày ${dmy(m.done)}` : 'Đánh dấu đã xong'} onChange={e => setStep(m, { ...m, done: e.target.checked ? L.today() : '' })} />
+              <input type="checkbox" className="tick" checked={!!m.done} aria-label={`Đã xong ${m.name}`} title={m.done ? `Xong ngày ${dmy(m.done)}` : 'Đánh dấu đã xong'} onChange={e => setStep(m, { ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />
               <Field label="Tên mốc"><input required value={m.name} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
               <StepDates value={m} onChange={v => setStep(m, v)} />
               <button type="button" className="danger" aria-label={`Xoá mốc ${m.name}`} title="Xoá mốc" onClick={() => set('milestones', p.milestones.filter(x => x !== m))}>✕</button>

@@ -5,7 +5,7 @@ import type { Staff } from './backup';
 import { savedLink } from './connection';
 import type { BackupKey } from './vault';
 import type { Notices } from './notices';
-import type { Db } from './types';
+import type { Db, Site } from './types';
 
 declare global {
   /** Khác null khi bản này được dựng để nối Supabase, xem vite.config.ts. */
@@ -38,6 +38,8 @@ export interface Backend {
   me(): Promise<{ user: User | null; upgrade: boolean }>;
   /** `since` và `base` là bản đang có, để chỉ phải tải phần mới. */
   load(since: number, base: Db): Promise<{ seq: number; db: Db }>;
+  /** Mốc khảo sát của mọi dự án, kể cả dự án tài khoản này không được xem. */
+  surveys(): Promise<Site[]>;
   save(changes: Change[]): Promise<{ from: number; seq: number; saved: Change[] }>;
   /** Trả về hàm ngừng nghe. */
   listen(on: Listener): () => void;

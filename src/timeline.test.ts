@@ -22,6 +22,10 @@ test('vạch chia theo độ rộng', () => {
   assert.deepEqual(ticks({ at, days: 1500 }, 700).minor, []);
   assert.deepEqual(ticks({ at, days: 10950 }, 900).major.map(t => t.label).slice(-5), ['2035', '2040', '2045', '2050', '2055']);
   assert.include(ticks({ at, days: 3000 }, 700).major.map(t => t.label), '2028');
+  for (let days = 14; days < 3660; days *= 1.3) for (const list of Object.values(ticks({ at: at + 0.37, days }, 900))) {
+    assert.lengthOf(new Set(list.map(t => t.n)), list.length, `khoá của vạch trùng nhau khi xem ${days} ngày`);
+    for (const [i, t] of list.entries()) if (i) assert.isAbove((t.x - list[i - 1].x) * 9, 19, `vạch quá sát nhau khi xem ${days} ngày`);
+  }
 });
 
 test('nhãn chồng nhau thì xuống làn dưới', () => {

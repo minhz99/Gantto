@@ -4,10 +4,10 @@ import type { BackupKey } from './vault';
 import { leads, mayChange, type User } from './access';
 import { ApiError, type Account, type Backend, type Snapshot } from './backend';
 import { apply, ConflictError, merge, same, type Change, type Item } from './changes';
-import { addDays, today } from './logic';
+import { addDays, kindOf, today } from './logic';
 import type { Dates, Notice } from './notices';
 import { makeSeed } from './seed';
-import type { Db, Project } from './types';
+import type { Db, Project, Site } from './types';
 
 const account = (id: string, name: string, role: User['role'], person: string): User => ({ id, name, role, person, username: `${id}@vi-du.vn`, mustChange: false });
 export const ACCOUNTS = [
@@ -35,6 +35,13 @@ export function visible(db: Db, u: User): Db {
     duties: db.duties.filter(d => d.person === u.person),
   };
 }
+
+/** Như hàm surveys() trong database. */
+export const surveysOf = (db: Db): Site[] => db.projects.map(({ id, company, tech, helpers, status, milestones }) => ({
+  id, company, tech, helpers,
+  milestones: milestones.filter(m => kindOf(m) === 'khaosat' && (m.done || (m.plan && status !== 'tamdung')))
+    .map(({ from = '', plan, done }) => ({ key: 'khaosat', from, plan, done })),
+})).filter(p => p.milestones.length);
 
 interface Log { seq: number; at: string; who: string; before: Project | null; after: Project }
 const involved = (p: Project, person: string) => p.tech === person || p.sales === person || p.helpers.includes(person);
@@ -75,6 +82,7 @@ const off = () => Promise.reject(new ApiError(405, 'Bản xem thử không có p
 export const demo: Backend = {
   me: async () => ({ user: me, upgrade: false }),
   load: async () => ({ seq, db: visible(db, who()) }),
+  surveys: async () => { who(); return surveysOf(db); },
   async save(changes) {
     const u = who(), from = seq, saved: Change[] = [];
     for (const c of changes) {

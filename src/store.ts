@@ -10,7 +10,7 @@ import { today, validate } from './logic';
 import { migrate } from './migrate';
 import { keep, kept } from './outbox';
 import { makeSeed } from './seed';
-import type { Db, Project } from './types';
+import type { Db, Project, Site } from './types';
 
 const KEY = 'quan-ly-du-an/v1';
 export const REMOTE = !!CLOUD;
@@ -20,6 +20,8 @@ const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], dutie
 
 export interface State {
   db: Db; history: Change[][];
+  /** Mốc khảo sát của những dự án tài khoản này không được xem. */
+  others: Site[];
   /** Chế độ trình duyệt: có lưu được không. */
   persistent: boolean;
   /** Chế độ dùng chung. */
@@ -41,7 +43,7 @@ function writeLocal(db: Db): boolean {
 }
 
 function start(): State {
-  const common = { history: [], user: null, online: true, unsaved: 0, notice: '', safe: true };
+  const common = { history: [], others: [], user: null, online: true, unsaved: 0, notice: '', safe: true };
   if (REMOTE) return { ...common, db: EMPTY, persistent: true, phase: 'loading' };
   const saved = readLocal();
   const db = saved ?? makeSeed(today());
@@ -68,6 +70,7 @@ let seq = -1;
 let queue: Change[][] = []; // đã hiện trên màn hình, chưa được máy chủ xác nhận
 let sending = false;
 let stop: (() => void) | null = null; // ngừng nghe thay đổi
+let partial = false; // tài khoản chỉ thấy một phần dự án
 let owner = ''; // hàng chờ thuộc về ai, để không gửi nhầm dưới tên người khác
 
 /** Hàng chờ đổi thì bản trên máy đổi theo. Bản xem thử không lưu gì. */
@@ -87,11 +90,12 @@ function rebase(extra: Partial<State> = {}) {
 }
 
 async function pull() {
-  const r = await (await backend).load(seq, base);
+  const b = await backend, [r, sites] = await Promise.all([b.load(seq, base), partial ? b.surveys() : []]);
   if (r.seq < seq) return;
   base = r.db;
   seq = r.seq;
-  rebase({ online: true });
+  const mine = new Set(base.projects.map(p => p.id));
+  rebase({ online: true, others: sites.filter(p => !mine.has(p.id)) });
 }
 
 const signedOut = () => { stop?.(); stop = null; set({ phase: 'login', user: null }); };
@@ -147,9 +151,10 @@ export async function connect() {
     const { user, upgrade } = await (await backend).me();
     if (upgrade) return set({ phase: 'upgrade', user });
     if (!user) return signedOut();
-    if (owner && owner !== user.id) { queue = []; base = EMPTY; seq = -1; set({ db: EMPTY, history: [], unsaved: 0 }); }
+    if (owner && owner !== user.id) { queue = []; base = EMPTY; seq = -1; set({ db: EMPTY, others: [], history: [], unsaved: 0 }); }
     const first = owner !== user.id;
     owner = user.id;
+    partial = user.role === 'nhanvien';
     if (user.mustChange) return set({ user, phase: 'ready' });
     if (first && !__DEMO__) queue = kept(owner); // lần trước đóng phần mềm khi chưa gửi hết
     await pull();
@@ -165,7 +170,7 @@ export async function logout() {
   await (await backend).logout();
   signedOut();
   // Máy dùng chung: không để dữ liệu của người vừa thoát nằm lại trong bộ nhớ.
-  if (!queue.length) { base = EMPTY; seq = -1; owner = ''; set({ db: EMPTY, history: [] }); }
+  if (!queue.length) { base = EMPTY; seq = -1; owner = ''; set({ db: EMPTY, others: [], history: [] }); }
 }
 
 if (CLOUD?.url) {

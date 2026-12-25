@@ -1,6 +1,6 @@
 // Quy tắc nghiệp vụ. Không đụng tới giao diện hay nơi lưu dữ liệu, nên kiểm thử được bằng máy.
 import { DEFAULTS, settingsError } from './settings';
-import type { Assignment, Conflict, Db, Duty, Kind, Milestone, Place, Project, Settings, Stage, Status } from './types';
+import type { Assignment, Conflict, Db, Duty, Kind, Milestone, Place, Project, Settings, Site, Stage, Status } from './types';
 
 export const STAGE: Record<Stage, string> = {
   sap: 'Sắp làm', lam: 'Đang làm', viet: 'Đang viết báo cáo', duyet: 'Chờ nghiệm thu', tamdung: 'Tạm dừng', xong: 'Hoàn thành',
@@ -182,6 +182,34 @@ export const deadlineState = (p: Project, now: string): '' | 'qua' | 'sap' => {
 
 /** `from` khác rỗng là một khoảng, kết thúc ở `plan`. */
 export interface Step { key: string; name: string; product: string; from: string; plan: string; done: string; state: 'done' | 'late' | 'todo' }
+
+/** Những ngày một mốc chiếm: đến ngày xong nếu đã xong, không thì đến ngày dự kiến. */
+export const extent = (s: { from?: string; plan: string; done: string }) => {
+  const to = s.done && (!s.from || s.done >= s.from) ? s.done : s.plan;
+  return { from: s.from && s.from <= to ? s.from : to, to };
+};
+/** Tích "đã xong" thì ngày xong là ngày của mốc, vì thường việc xong rồi mới tích. Mốc chưa tới ngày hoặc chưa có ngày thì là hôm nay. */
+export const doneDay = (m: { plan: string }, now: string) => (m.plan && m.plan < now ? m.plan : now);
+
+const SURVEY = 'moc:';
+/** Ô khảo sát suy ra từ mốc của dự án, không phải lịch người dùng đã xếp. */
+export const isSurvey = (a: { id: string }) => a.id.startsWith(SURVEY);
+/** Mốc khảo sát thành lịch của người phụ trách và người hỗ trợ. Chỉ để hiện, không lưu. Ngày nào đã xếp tay khảo sát cho đúng dự án đó thì thôi. */
+export function surveyWork(sites: Site[], assigned: Assignment[], start: string, end: string): Assignment[] {
+  const have = new Set(assigned.filter(a => a.kind === 'khaosat').map(a => `${a.person} ${a.project} ${a.date}`)), out: Assignment[] = [];
+  for (const p of sites) for (const m of p.milestones) {
+    if (kindOf(m) !== 'khaosat' || !(m.done || (m.plan && p.status !== 'tamdung'))) continue;
+    const { from, to } = extent(m), a = from > start ? from : start, b = to < end ? to : end;
+    if (a > b) continue;
+    for (const date of range(a, b)) for (const person of new Set([p.tech, ...p.helpers])) {
+      const key = `${person} ${p.id} ${date}`;
+      if (!person || have.has(key)) continue;
+      have.add(key);
+      out.push({ id: `${SURVEY}${p.id}:${person}:${date}`, person, date, kind: 'khaosat', project: p.id });
+    }
+  }
+  return out;
+}
 
 /** Ngày ký và thời hạn không phải là mốc công việc. */
 export const isEdge = (s: { key: string }) => s.key === 'ky' || kindOf(s) === 'han';

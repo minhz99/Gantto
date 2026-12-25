@@ -35,12 +35,13 @@ export function follow(strip: View, v: View): View {
   return days === strip.days && inside === strip.at ? strip : { at: inside, days };
 }
 
-export interface Tick { x: number; label: string }
+/** `n` là ngày của vạch, không trùng nhau nên dùng làm khoá khi vẽ. Nhãn thì có thể trùng: năm nào cũng có T3. */
+export interface Tick { n: number; x: number; label: string }
 /** Vạch chia theo bề rộng thật: `major` là tháng hoặc năm, `minor` là ngày hoặc đầu tuần. */
 export function ticks(v: View, width: number): { major: Tick[]; minor: Tick[] } {
   const day = width / v.days, month = day * 30.4;
   const x = (d: string) => ((num(d) - v.at) / v.days) * 100;
-  const every = month >= 24 ? 1 : month >= 10 ? 3 : month >= 3.6 ? 12 : 60;
+  const every = month >= 34 ? 1 : month >= 12 ? 3 : month >= 3.6 ? 12 : 60;
   const major: Tick[] = [], minor: Tick[] = [], last = v.at + v.days;
   for (let m = dayOf(v.at).slice(0, 7); num(`${m}-01`) < last; m = addMonths(m, 1)) {
     const n = Number(m.slice(5)), past = (Number(m.slice(0, 4)) * 12 + n - 1) % every, first = num(`${m}-01`) < v.at;
@@ -48,12 +49,12 @@ export function ticks(v: View, width: number): { major: Tick[]; minor: Tick[] } 
     // Tháng đầu bị cắt thì nhãn dời vào mép trái, trừ khi sẽ đè lên nhãn kế tiếp.
     const next = addMonths(m, every - past);
     if (first && (num(`${next}-01`) - v.at) * day < 100) continue;
-    major.push({ x: Math.max(0, x(`${m}-01`)), label: every >= 12 ? m.slice(0, 4)
+    major.push({ n: num(`${m}-01`), x: Math.max(0, x(`${m}-01`)), label: every >= 12 ? m.slice(0, 4)
       : month >= 84 ? `Tháng ${n}/${m.slice(0, 4)}` : n === 1 || (!major.length && month * every >= 44) ? `${n}/${m.slice(month * every >= 52 ? 0 : 2, 4)}` : `T${n}` });
   }
   const step = day >= 20 ? 1 : day >= 3.6 ? 7 : 0;
   // 2000-01-03 là thứ 2.
-  if (step) for (let n = step === 1 ? Math.ceil(v.at) : Math.ceil((v.at - 2) / 7) * 7 + 2; n < last; n += step) minor.push({ x: x(dayOf(n)), label: String(Number(dayOf(n).slice(8))) });
+  if (step) for (let n = step === 1 ? Math.ceil(v.at) : Math.ceil((v.at - 2) / 7) * 7 + 2; n < last; n += step) minor.push({ n, x: x(dayOf(n)), label: String(Number(dayOf(n).slice(8))) });
   return { major, minor };
 }
 
