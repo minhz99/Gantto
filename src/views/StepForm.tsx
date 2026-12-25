@@ -3,7 +3,7 @@ import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { settingsOf } from '../settings';
 import type { Milestone, Settings } from '../types';
-import { DateInput, Field, Modal } from '../ui';
+import { DateInput, dmy, Field, Modal } from '../ui';
 
 /** Chỉ giữ `from` khi mốc kéo dài nhiều ngày. */
 export const cleanStep = ({ from, ...m }: Milestone): Milestone => (from && from !== m.plan ? { ...m, from } : m);
@@ -64,6 +64,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
         <fieldset className="locked" disabled={!can}><div className="body grid">
           <p className="wide">{p?.company}</p>
           <StepDates value={m} onChange={setM} />
+          <label className="check wide"><input type="checkbox" checked={!!m.done} onChange={e => setM({ ...m, done: e.target.checked ? L.today() : '' })} />Đã xong{m.done && ` ${dmy(m.done)}`}</label>
         </div></fieldset>
         {can && <footer>
           {!m.done && <button type="button" onClick={() => save({ ...m, done: L.today() })}>Xong hôm nay</button>}

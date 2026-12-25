@@ -51,7 +51,10 @@
 .pg-step.flip, .pg-due.flip { flex-direction: row-reverse }
 .pg-step > i { flex: none; height: 14px; border: 2px solid var(--c); border-radius: 50%; background: color-mix(in srgb, var(--c) 22%, var(--card)) }
 .pg-step.range > i { height: 16px; border-radius: 4px }
-.pg-step.done > i { background: var(--c) }
+.pg-step.done > i { background: var(--c); display: grid; place-content: center }
+/* Dấu tích ở mốc đã xong. */
+.pg-step.done > i::after, .legend .done::after { content: ''; width: 4px; height: 7px; margin-top: -2px; border: solid var(--card); border-width: 0 2px 2px 0; transform: rotate(45deg) }
+.pg-tools .legend .done { display: inline-grid; place-content: center }
 .pg-step.late > i { border-color: var(--red); background: var(--redbg) }
 .pg-step.late span, .pg-due.late span { color: var(--red); font-weight: 600 }
 .pg-step span, .pg-due span { border-radius: 4px; padding: 0 2px; background: color-mix(in srgb, var(--card) 85%, transparent) }

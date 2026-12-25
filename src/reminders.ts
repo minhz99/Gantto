@@ -15,6 +15,9 @@ export interface Prefs {
 }
 export const DEFAULTS: Prefs = { on: true, days: 7, time: '08:00', late: true, all: false };
 export const MAX_DAYS = 90;
+export const prefsKey = (user: string) => `quan-ly-du-an/thong-bao/${user}`;
+/** Hôm nay đã báo chưa. */
+export const shownKey = (user: string) => `quan-ly-du-an/da-bao/${user}`;
 
 export function readPrefs(text: string | null): Prefs {
   try {

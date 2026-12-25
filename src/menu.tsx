@@ -1,5 +1,6 @@
 // Menu chuột phải và hộp thoại mở từ menu. Cả ứng dụng chỉ có một chỗ hiện, là <MenuHost /> trong App.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { pageZoom } from './personal';
 
 export interface Action {
   label: string; run?: () => void;
@@ -59,7 +60,8 @@ function Menu({ x, y, title, items, onClose }: Shown & { onClose: () => void }) 
   // Luôn nằm trọn trong cửa sổ, kể cả khi mở danh sách dài hơn.
   useLayoutEffect(() => {
     const box = ref.current?.getBoundingClientRect();
-    if (box) setPos({ left: Math.max(8, Math.min(x, innerWidth - box.width - 8)), top: Math.max(8, Math.min(y, innerHeight - box.height - 8)) });
+    const z = pageZoom();
+    if (box) setPos({ left: Math.max(8, Math.min(x, innerWidth - box.width - 8)) / z, top: Math.max(8, Math.min(y, innerHeight - box.height - 8)) / z });
     ref.current?.focus();
   }, [x, y, path]);
   useEffect(() => {

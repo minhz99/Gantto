@@ -44,6 +44,10 @@ export interface Backend {
   login(username: string, password: string): Promise<void>;
   logout(): Promise<void>;
   password(current: string, next: string): Promise<void>;
+  /** Báo lỗi nếu không đúng mật khẩu của người đang đăng nhập. */
+  check(password: string): Promise<void>;
+  /** Đăng xuất tài khoản này ở mọi máy khác. */
+  leaveOthers(): Promise<void>;
   /** Hỏi lại mật khẩu, để máy bỏ quên đang mở không chuyển được. */
   handOver(to: string, password: string): Promise<void>;
   users(): Promise<Account[]>;

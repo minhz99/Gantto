@@ -4,7 +4,7 @@ import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { isOver, settingsOf } from '../settings';
 import type { Milestone, OwnField, Product, Project, Status } from '../types';
-import { DateInput, Field, Modal } from '../ui';
+import { dmy, DateInput, Field, Modal } from '../ui';
 import { GroupsForm } from './GroupsForm';
 import { PeoplePicker } from './PeoplePicker';
 import { DataList } from './DataList';
@@ -78,6 +78,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
         <ul className="steps">
           {list.map(m => (
             <li key={m.key}>
+              <input type="checkbox" className="tick" checked={!!m.done} aria-label={`Đã xong ${m.name}`} title={m.done ? `Xong ngày ${dmy(m.done)}` : 'Đánh dấu đã xong'} onChange={e => setStep(m, { ...m, done: e.target.checked ? L.today() : '' })} />
               <Field label="Tên mốc"><input required value={m.name} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
               <StepDates value={m} onChange={v => setStep(m, v)} />
               <button type="button" className="danger" aria-label={`Xoá mốc ${m.name}`} title="Xoá mốc" onClick={() => set('milestones', p.milestones.filter(x => x !== m))}>✕</button>

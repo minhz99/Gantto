@@ -2,16 +2,18 @@ import { useEffect, useState } from 'react';
 import { DESKTOP } from './backend';
 import { personMenu, projectMenu } from './actions';
 import { MenuHost, openMenu } from './menu';
-import { dismiss, logout, REMOTE, undo, useAccess, useStore } from './store';
-import { Modal } from './ui';
+import { personal } from './personal';
+import { dismiss, REMOTE, undo, useAccess, useStore } from './store';
+import { remember } from './support';
 import { Accounts } from './views/Accounts';
 import { Attendance } from './views/Attendance';
 import { Bell } from './views/Bell';
 import { AutoBackup } from './views/AutoBackup';
 import { Backup } from './views/Backup';
-import { PasswordForm } from './views/Gate';
+import { Lock } from './views/Lock';
 import { Overview } from './views/Overview';
 import { People } from './views/People';
+import { PersonalSettings, type Group } from './views/Personal';
 import { Projects } from './views/Projects';
 import { Schedule } from './views/Schedule';
 import { Settings } from './views/Settings';
@@ -24,16 +26,19 @@ const TABS = [
   ['cham-cong', 'Chấm công', Attendance],
   ['tai-khoan', 'Tài khoản', Accounts],
   ['nhan-su', 'Nhân sự', People],
-  ['cai-dat', 'Cài đặt', Settings],
+  ['cai-dat', 'Cài đặt công ty', Settings],
 ] as const;
-const current = () => TABS.find(t => t[0] === location.hash.slice(1).split('/')[0]) ?? TABS[0];
+const current = () => TABS.find(t => t[0] === (location.hash.slice(1).split('/')[0] || personal().start)) ?? TABS[0];
 
 export function App() {
   const { db, history, persistent, user, online, unsaved, notice } = useStore();
   const access = useAccess();
   const [tab, setTab] = useState(current);
   const [backup, setBackup] = useState(false);
-  const [password, setPassword] = useState(false);
+  /** Nhóm đang mở trong cài đặt cá nhân. */
+  const [settings, setSettings] = useState<Group | null>(null);
+  const [ask, setAsk] = useState(0);
+  useEffect(() => remember(notice), [notice]);
   useEffect(() => {
     const f = () => setTab(current());
     addEventListener('hashchange', f);
@@ -77,12 +82,11 @@ export function App() {
           <h1>Projanto</h1>
           <div className="actions">
             {user && <span className="whoami">{user.name}</span>}
-            {DESKTOP && user && <UpdateButton admin={access.admin} unsaved={unsaved > 0} />}
-            {user?.person && access.projects && <Bell user={user} />}
+            {DESKTOP && user && <UpdateButton admin={access.admin} unsaved={unsaved > 0} ask={ask} />}
+            {user?.person && access.projects && <Bell user={user} onSettings={() => setSettings('thong-bao')} />}
             <button type="button" onClick={undo} disabled={!history.length}>Hoàn tác</button>
             {access.admin && <button type="button" onClick={() => setBackup(true)}>Sao lưu</button>}
-            {user && <button type="button" onClick={() => setPassword(true)}>Đổi mật khẩu</button>}
-            {user && <button type="button" onClick={() => void logout()} disabled={unsaved > 0}>Đăng xuất</button>}
+            <button type="button" onClick={() => setSettings('man-hinh')}>Cài đặt</button>
           </div>
         </div>
         <nav aria-label="Các phần">
@@ -101,7 +105,8 @@ export function App() {
         <View />
       </main>
       {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}
-      {password && <Modal title="Đổi mật khẩu" onClose={() => setPassword(false)}><div className="body"><PasswordForm onDone={() => setPassword(false)} /></div></Modal>}
+      {settings && <PersonalSettings user={user} at={settings} tabs={tabs.map(([id, label]) => ({ id, label }))} onClose={() => setSettings(null)} onUpdate={() => { setSettings(null); setAsk(ask + 1); }} />}
+      {user && REMOTE && <Lock name={user.name} unsaved={unsaved > 0} />}
       <MenuHost />
       {backup && <Backup onClose={() => setBackup(false)} />}
     </>

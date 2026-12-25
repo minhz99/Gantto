@@ -96,6 +96,8 @@ export const demo: Backend = {
   notices: async () => ({ seen: seen[who().id] ?? 0, list: noticesFor(log, db, who()) }),
   seen: async upto => { seen[who().id] = upto; },
   password: off,
+  check: async () => {},
+  leaveOthers: async () => {},
   async handOver(to) {
     admin();
     if (!accounts.some(a => a.id === to && a.active && !a.mustChange)) throw new ApiError(409, 'Chỉ chuyển được cho người đang dùng tài khoản và đã đổi mật khẩu tạm.');

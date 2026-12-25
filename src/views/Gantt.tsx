@@ -4,6 +4,7 @@ import * as L from '../logic';
 import { editProject, movable, projectMenu, shiftStep, stepMenu } from '../actions';
 import { openMenu } from '../menu';
 import type { Span } from '../period';
+import { usePersonal } from '../personal';
 import { newSteps, settingsOf } from '../settings';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, lanes, num, ticks, zoom, type View } from '../timeline';
@@ -38,7 +39,8 @@ export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; ope
   const now = L.today(), today = num(now);
   // Chọn tháng, quý, năm thì khung nhảy tới đó. Sau đó vẫn kéo và co giãn tự do.
   const spanView: View | null = span && { at: num(span.start), days: num(span.end) + 1 - num(span.start) };
-  const home: View = spanView ?? { at: today - 30, days: 120 };
+  const { span: days } = usePersonal();
+  const home: View = spanView ?? { at: today - days / 4, days };
   const [chosen, setChosen] = useState<View | null>(null);
   const spanKey = span ? span.start + span.end : '', [shownSpan, setShownSpan] = useState(spanKey);
   if (shownSpan !== spanKey) { setShownSpan(spanKey); setChosen(null); }
@@ -262,7 +264,7 @@ export function Gantt({ rows, open, fresh = 0, span = null }: { rows: Row[]; ope
         <p className="legend">
           <span><i className="pg-key" />Ký đến thời hạn</span><span><i className="pg-key over" />Quá hạn</span>
           <span><i className="c-khaosat" />Khảo sát</span><span><i className="c-mem" />Gửi BC</span><span><i className="c-cung" />In BC</span>{rows.some(r => r.milestones.some(m => hue(m) === 'duyet')) && <span><i className="c-duyet" />Nghiệm thu</span>}<span><i className="c-khac" />Mốc khác</span>
-          <span><i className="c-khac todo" />Chưa xong</span><span><i className="late" />Trễ</span>
+          <span><i className="c-khac done" />Đã xong</span><span><i className="c-khac todo" />Chưa xong</span><span><i className="late" />Trễ</span>
         </p>
         <select aria-label="Nhóm theo" value={group} onChange={e => setGroup(e.target.value as Group)}>
           <option value="none">Không nhóm, gấp nhất ở trên</option><option value="tech">Nhóm theo người phụ trách</option><option value="stage">Nhóm theo giai đoạn</option>
