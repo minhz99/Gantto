@@ -1,60 +1,33 @@
-# Cài Supabase cho phần mềm
+# Cài đặt cho một công ty
 
-Làm một lần. Không gửi mật khẩu database và khoá bí mật (`sb_secret_...`) cho ai, kể cả trong chat hay trong repo.
+Mỗi công ty dùng một dự án Supabase riêng. Mọi bước làm trong ứng dụng .exe, không phải chạy SQL.
 
-## 1. Tạo dự án
+## Công ty mới
 
-1. Vào <https://supabase.com/dashboard>, đăng ký bằng email công ty.
-2. Bấm **New project**, đặt tên, chọn vùng **Southeast Asia (Singapore)**, tạo mật khẩu database và cất vào nơi an toàn.
+1. Mở ứng dụng, chọn **Cài đặt cho công ty mới**.
+2. Bấm **Tạo tài khoản Supabase** nếu chưa có, rồi **Lấy mã truy cập** và dán mã `sbp_...` vào ô.
+3. Chọn **Tạo dự án mới** hoặc một dự án có sẵn, điền tài khoản quản trị, bấm **Cài đặt**.
+4. Xong thì bấm **Xoá mã truy cập trên Supabase** để thu hồi mã.
 
-## 2. Tạo bảng và phân quyền
+Ứng dụng tự tạo bảng và phân quyền, hàm `accounts`, tài khoản quản trị, tắt đăng ký tự do và kênh Realtime công khai. Mã truy cập chỉ nằm trong bộ nhớ lúc cài, không lưu lại. Ứng dụng không đọc và không dùng khoá bí mật `sb_secret_`.
 
-Mở **SQL Editor**. Với từng file dưới đây, theo đúng thứ tự: dán toàn bộ nội dung rồi bấm **Run**. Mỗi file chỉ chạy một lần.
+## Máy của nhân viên
 
-1. [`20261224160000_khoi_tao.sql`](../supabase/migrations/20261224160000_khoi_tao.sql)
-2. [`20261224161000_quyen_xem.sql`](../supabase/migrations/20261224161000_quyen_xem.sql)
-3. [`20261225010000_tien_do_khach_hang.sql`](../supabase/migrations/20261225010000_tien_do_khach_hang.sql)
-4. [`20261225020000_san_pham_thong_bao.sql`](../supabase/migrations/20261225020000_san_pham_thong_bao.sql)
-5. [`20261225030000_cho_va_so_lieu.sql`](../supabase/migrations/20261225030000_cho_va_so_lieu.sql)
-6. [`20261225040000_cap_nhat_ung_dung.sql`](../supabase/migrations/20261225040000_cap_nhat_ung_dung.sql)
+Quản trị vào **Tài khoản**, thêm tài khoản rồi gửi **Mã công ty**, email và mật khẩu tạm. Nhân viên mở ứng dụng, chọn **Vào công ty đã có**, dán mã rồi đăng nhập. Mã chỉ chứa địa chỉ và khoá công khai.
 
-Đã cài từ trước thì chỉ chạy file mới, **trước khi** cài bản ứng dụng mới.
+## Nâng cấp
 
-## 3. Khoá đăng ký tự do
-
-Trong **Authentication**, phần cấu hình đăng ký, tắt **Allow new users to sign up**. Nếu quên thì người lạ đăng ký được nhưng vẫn không thấy dữ liệu, vì chưa được cấp quyền.
-
-Trong **Realtime**, phần **Settings**, tắt **Allow public access**.
-
-## 4. Tạo quản trị đầu tiên
-
-1. **Authentication**, **Users**, **Add user**, **Create new user**: nhập email và mật khẩu, chọn tự xác nhận email.
-2. **SQL Editor**, chạy lệnh sau với đúng email đó:
-
-```sql
-select private.make_admin('email-cua-ban');
-```
-
-## 5. Cài hàm tạo tài khoản
-
-Trong **Edge Functions**, tạo hàm mới tên đúng là `accounts`, dán nội dung [`supabase/functions/accounts/index.ts`](../supabase/functions/accounts/index.ts) rồi deploy. Khoá bí mật do Supabase tự cấp cho hàm, không phải nhập.
-
-## 6. Nối phần mềm
-
-Lấy **Project URL** và **Publishable key** (bắt đầu bằng `sb_publishable_`) trong phần API Keys, điền vào `supabase/project.json`. Hai giá trị này được phép công khai, vì quyền đọc dữ liệu do Postgres quyết định.
-
-Để biết đã cài đủ chưa, đăng nhập trong ứng dụng bằng tài khoản quản trị:
-
-- "Supabase chưa cài đủ": còn thiếu file SQL ở bước 2.
-- "Tài khoản chưa được cấp quyền": chưa chạy lệnh ở bước 4.
-- Tạo tài khoản mà báo không gọi được hàm accounts: xem lại bước 5.
-
-## 7. Dựng và phát hành
-
-- **Ứng dụng .exe:** GitHub, **Actions**, "Dựng ứng dụng Windows", **Run workflow**, rồi tải ở mục Artifacts. Bộ cài chưa ký số nên Windows có thể cảnh báo khi mở lần đầu.
-- **Trang web chung:** `npm run build:web` rồi đưa thư mục `dist-web/` lên một nơi chứa web tĩnh có HTTPS. Supabase không chứa trang web.
-- **TV:** tạo một tài khoản **Nhân viên** không gắn với ai trong Nhân sự, đăng nhập trên trang web, bấm **Chiếu lên TV**. Chỉ hiện các dự án để Công khai, không có thông tin khách hàng.
+Ứng dụng mới cần thêm bảng thì quản trị thấy màn hình **Nâng cấp cơ sở dữ liệu** khi mở: dán mã truy cập rồi bấm **Nâng cấp**. Dữ liệu giữ nguyên. Nơi trước đây chạy SQL bằng tay cũng nâng cấp được theo cách này.
 
 ## Sao lưu
 
-Gói miễn phí không tự sao lưu và tạm dừng dự án sau một tuần không dùng. Quản trị có thể tải bản sao trong phần mềm, nút **Sao lưu**.
+- Database tự chụp một bản lúc 1 giờ sáng giờ Việt Nam nếu có thay đổi, giữ 30 bản gần nhất. Trước mỗi lần khôi phục cũng chụp một bản.
+- **Lưu ra file** tạo file `.qlda` khoá bằng mật khẩu. Quên mật khẩu thì không mở được.
+- Bản sao không gồm tài khoản đăng nhập. Bản trên Supabase nằm cùng dự án, nên hãy lưu thêm ra file để phòng khi mất cả dự án.
+- Gói miễn phí của Supabase tạm dừng dự án sau một thời gian không dùng, phải bật lại trên trang Supabase.
+
+## Dựng và phát hành
+
+- **Ứng dụng .exe:** GitHub, **Actions**, "Dựng ứng dụng Windows", **Run workflow**, rồi tải ở mục Artifacts. Một bộ cài dùng cho mọi công ty.
+- **Trang web chung:** điền `supabase/project.json`, `npm run build:web` rồi đưa `dist-web/` lên một nơi chứa web tĩnh có HTTPS.
+- **TV:** tạo một tài khoản **Nhân viên** không gắn với ai trong Nhân sự, đăng nhập trên trang web, bấm **Chiếu lên TV**.

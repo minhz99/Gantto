@@ -8,7 +8,7 @@ function cloud(mode: string) {
   const saved = JSON.parse(fs.readFileSync(new URL('./supabase/project.json', import.meta.url), 'utf8'));
   const url = process.env.QLDA_SUPABASE_URL ?? saved.url, key = process.env.QLDA_SUPABASE_KEY ?? saved.key;
   if (key && !key.startsWith('sb_publishable_')) throw new Error('supabase/project.json chỉ được chứa khoá công khai, bắt đầu bằng sb_publishable_.');
-  return { target: mode, url, key };
+  return { target: mode, url, key, fixed: mode === 'web' || !!process.env.QLDA_SUPABASE_URL };
 }
 
 // base tương đối để bản dựng chạy được ở bất kỳ đường dẫn nào.
@@ -19,7 +19,9 @@ const guard = (url: string) => ({
     content: `default-src 'self'; img-src 'self' data:; connect-src 'self' ${url} ${url.replace(/^http/, 'ws')}; object-src 'none'; base-uri 'none'; form-action 'none'` } }],
 });
 
+const schema = fs.readdirSync(new URL('./supabase/migrations/', import.meta.url)).sort().at(-1)!.replace('.sql', '');
+
 export default defineConfig(({ mode }) => {
   const c = cloud(mode);
-  return { base: './', plugins: [react(), ...(c?.target === 'web' && c.url ? [guard(c.url)] : [])], define: { __CLOUD__: JSON.stringify(c), __VERSION__: JSON.stringify(JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) }, build: { assetsInlineLimit: 0, ...(c ? { outDir: `dist-${mode}` } : {}) } };
+  return { base: './', plugins: [react(), ...(c?.target === 'web' && c.url ? [guard(c.url)] : [])], define: { __CLOUD__: JSON.stringify(c), __SCHEMA__: JSON.stringify(schema), __VERSION__: JSON.stringify(JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) }, build: { assetsInlineLimit: 0, ...(c ? { outDir: `dist-${mode}` } : {}) } };
 });

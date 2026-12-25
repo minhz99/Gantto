@@ -23,7 +23,7 @@ export interface State {
   /** Chế độ trình duyệt: có lưu được không. */
   persistent: boolean;
   /** Chế độ dùng chung. */
-  phase: 'loading' | 'setup' | 'setup-elsewhere' | 'login' | 'ready' | 'unreachable';
+  phase: 'loading' | 'setup' | 'setup-elsewhere' | 'upgrade' | 'login' | 'ready' | 'unreachable';
   user: User | null; online: boolean; unsaved: number; notice: string;
 }
 
@@ -140,6 +140,7 @@ async function listen() {
 export async function connect() {
   try {
     const { user, setup } = await (await backend).me();
+    if (setup === 'upgrade') return set({ phase: 'upgrade', user });
     if (setup) return set({ phase: setup === 'here' ? 'setup' : 'setup-elsewhere', user: null });
     if (!user) return signedOut();
     if (owner && owner !== user.id) { queue = []; base = EMPTY; seq = -1; set({ db: EMPTY, history: [], unsaved: 0 }); }
@@ -161,7 +162,7 @@ export async function logout() {
   if (!queue.length) { base = EMPTY; seq = -1; owner = ''; set({ db: EMPTY, history: [] }); }
 }
 
-if (REMOTE) {
+if (REMOTE && (!CLOUD || CLOUD.url)) {
   void connect();
   addEventListener('beforeunload', e => { if (queue.length) e.preventDefault(); });
 }

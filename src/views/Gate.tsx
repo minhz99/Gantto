@@ -3,10 +3,12 @@ import '../account.css';
 import { App } from '../App';
 import { today } from '../logic';
 import { makeSeed } from '../seed';
-import { CLOUD } from '../backend';
+import { CLOUD, DESKTOP } from '../backend';
+import { forgetLink } from '../connection';
 import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore, VIEW_ONLY } from '../store';
 import { Field } from '../ui';
 import { ImportOld } from './ImportOld';
+import { Start, Upgrade } from './Start';
 import { Tv } from './Tv';
 
 /** Quyết định hiện gì trước khi vào phần mềm: tạo quản trị, đăng nhập, đổi mật khẩu, chọn dữ liệu ban đầu. */
@@ -14,11 +16,12 @@ export function Gate() {
   const { phase, user, db, unsaved } = useStore();
   const [started, setStarted] = useState(false);
   if (!REMOTE) return <App />;
-  if (CLOUD && !CLOUD.url) return <Panel title="Chưa nối với Supabase" />;
+  if (CLOUD && !CLOUD.url) return <Start />;
   if (phase === 'loading') return <Panel title="Đang mở..." />;
   if (phase === 'unreachable') return <Panel title="Không kết nối được máy chủ" />;
   if (phase === 'setup-elsewhere') return <Panel title="Phần mềm chưa có tài khoản" />;
   if (phase === 'setup') return <Setup />;
+  if (phase === 'upgrade') return <Upgrade />;
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
   if (user.mustChange) return (
     <Panel title="Đặt mật khẩu mới"><PasswordForm onDone={() => void connect()} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
@@ -31,7 +34,7 @@ export function Gate() {
   return <App />;
 }
 
-function Panel({ title, children }: { title: string; children?: ReactNode }) {
+export function Panel({ title, children }: { title: string; children?: ReactNode }) {
   return <main className="gate"><section className="panel"><h1>{title}</h1>{children}</section></main>;
 }
 
@@ -90,6 +93,7 @@ function Login({ unsaved }: { unsaved: number }) {
         {error}
         <button className="primary" disabled={busy}>Đăng nhập</button>
       </form>
+      {DESKTOP && <button type="button" className="link" onClick={() => { forgetLink(); location.reload(); }}>Đổi công ty</button>}
     </Panel>
   );
 }

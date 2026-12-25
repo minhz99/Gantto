@@ -9,12 +9,13 @@ const said = (e: unknown, other: string) => (e instanceof ApiError ? e.message :
 
 /** Tải bản mới, kiểm tra chữ ký rồi chạy bộ cài. Windows đóng ứng dụng và mở lại bản mới. */
 async function install(progress: (part: number) => void) {
-  const { check } = await import('@tauri-apps/plugin-updater');
-  const headers = await (await cloud()).updateHeaders();
-  const update = await check({ headers, timeout: 30_000 });
-  if (!update) throw new ApiError(422, 'Chưa tải được bản mới. Hãy thử lại sau ít phút.');
+  const [{ invoke }, { Update }, { updateSource }] = await Promise.all([import('@tauri-apps/api/core'), import('@tauri-apps/plugin-updater'), cloud()]);
+  const { url, headers } = await updateSource();
+  const rid = await invoke<number | null>('find_update', { url, headers });
+  if (rid === null) throw new ApiError(422, 'Chưa tải được bản mới. Hãy thử lại sau ít phút.');
   let total = 0, got = 0;
-  await update.downloadAndInstall(e => {
+  // Chỉ cần mã tham chiếu, các trường còn lại để hiển thị.
+  await new Update({ rid, currentVersion: __VERSION__, version: '', rawJson: {} }).downloadAndInstall(e => {
     if (e.event === 'Started') total = e.data.contentLength ?? 0;
     else if (e.event === 'Progress') { got += e.data.chunkLength; progress(total ? got / total : 0); }
     else progress(1);

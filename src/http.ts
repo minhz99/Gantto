@@ -13,6 +13,10 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
 
 export const http: Backend = {
   openSignup: async () => false,
+  // Máy chủ tại chỗ tự sao lưu ra file mỗi ngày.
+  snapshots: async () => [],
+  takeSnapshot: async () => {},
+  readSnapshot: async () => null,
   // Máy chủ tại chỗ chỉ nhắc hạn, không có phần thay đổi.
   notices: async () => ({ seen: 0, list: [] }),
   seen: async () => {},
