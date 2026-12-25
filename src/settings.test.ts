@@ -6,7 +6,7 @@ import { addProduct, blankProject, validate } from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
 import { DEFAULTS, EARLIER, isOver, newSteps, settingsError, settingsOf } from './settings';
-import type { Duty, Place } from './types';
+import type { Duty, Place, Project, Settings } from './types';
 
 const seed = makeSeed('2026-12-24');
 const duty = (date: string, place: Place): Duty => ({ id: 'd', person: 'a', date, place, shift: 'S' });
@@ -36,11 +36,23 @@ test('dự án mới và sản phẩm thêm dùng mốc của công ty', () => {
 test('cài đặt sai thì không nhận', () => {
   assert.equal(settingsError(DEFAULTS), '');
   assert.equal(settingsError(EARLIER), '');
-  for (const over of [{ tech: ' ' }, { max: -1 }, { max: 1.5 }, { trip: 11 }, { trip: NaN }, { audit: 'x'.repeat(61) }, { steps: [{ key: 'a@b', name: 'x', range: false }] },
+  for (const over of [{ tech: ' ' }, { max: -1 }, { max: 1.5 }, { trip: 11 }, { trip: NaN }, { audit: 'x'.repeat(61) }, { fields: [{ key: 'a', name: ' ', kind: 'chu' }] }, { fields: [{ key: 'a', name: 'x', kind: 'khác' }] }, { fields: [EARLIER.fields[0], EARLIER.fields[0]] }, { steps: [{ key: 'a@b', name: 'x', range: false }] },
     { steps: [{ key: 'a', name: ' ', range: false }] }, { steps: [DEFAULTS.steps[0], DEFAULTS.steps[0]] }]) {
-    assert.notEqual(settingsError({ ...DEFAULTS, ...over }), '', JSON.stringify(over));
+    assert.notEqual(settingsError({ ...DEFAULTS, ...over } as Settings), '', JSON.stringify(over));
     assert.notEqual(validate({ ...seed, settings: [{ ...DEFAULTS, ...over }] }), '');
   }
+});
+
+test('hai mục có sẵn trước đây thành mục tự đặt, không mất giá trị', () => {
+  const { fields: _f, ...s } = EARLIER, strip = ({ extra: _e, ...p }: Project) => p;
+  const one = { ...blankProject(), id: 'a', company: 'A', copies: 5, auditYear: '2023', auditBy: 'B' };
+  const many = { ...one, id: 'b', copies: 0, firstAudit: true, products: [{ id: 's1', name: 'X', deadline: '', copies: 3 }, { id: 's2', name: 'Y', deadline: '', copies: 0 }] };
+  const db = migrate({ ...seed, settings: [{ ...s, audit: 'Lần trước' }], projects: [strip(one), strip(many)], assignments: [] }) as typeof seed;
+  assert.deepEqual(db.settings[0].fields.map(x => x.name), ['Số quyển báo cáo cần in', 'Lần trước']);
+  assert.deepEqual(db.projects.map(p => p.extra), [{ copies: '5', lantruoc: '2023, B' }, { copies: 'X: 3', lantruoc: 'Lần đầu' }]);
+  assert.equal(validate(db), '');
+  assert.deepEqual(migrate(db), db, 'chạy lại không đổi gì');
+  assert.notEqual(validate({ ...db, projects: [{ ...one, extra: { a: 1 } }] }), '');
 });
 
 test('chỉ quản trị đổi được cài đặt', () => {

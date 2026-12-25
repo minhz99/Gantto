@@ -3,7 +3,7 @@ import { CLOUD } from '../backend';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { isOver, settingsOf } from '../settings';
-import type { Milestone, Product, Project, Status } from '../types';
+import type { Milestone, OwnField, Product, Project, Status } from '../types';
 import { DateInput, DeleteButton, Field, Modal } from '../ui';
 import { GroupsForm } from './GroupsForm';
 import { PeoplePicker } from './PeoplePicker';
@@ -12,7 +12,18 @@ import { AfterSigned, cleanStep, openStep, StepDates } from './StepForm';
 
 const STATUSES = Object.entries(L.STATUS) as [Status, string][];
 
-const count = (v: string) => Math.max(0, Math.trunc(Number(v)) || 0);
+/** Ô nhập của một mục công ty tự đặt. Giá trị cũ không hợp với kiểu mới thì vẫn hiện như chữ, để không bị giấu mất. */
+function OwnInput({ field, value, onChange }: { field: OwnField; value: string; onChange: (v: string) => void }) {
+  if (field.kind === 'co' && ['', '1'].includes(value)) return <label className="check"><input type="checkbox" checked={value === '1'} onChange={e => onChange(e.target.checked ? '1' : '')} />{field.name}</label>;
+  const plain = field.kind === 'ngay' ? !/^(\d{4}-\d{2}-\d{2})?$/.test(value) : field.kind !== 'so' || !Number.isFinite(Number(value));
+  return (
+    <Field label={field.name}>
+      {plain ? <input maxLength={2000} value={value} onChange={e => onChange(e.target.value)} />
+        : field.kind === 'ngay' ? <DateInput value={value} onChange={onChange} />
+          : <input type="number" step="any" value={value} onChange={e => onChange(e.target.value)} />}
+    </Field>
+  );
+}
 
 export function ProjectForm({ initial, onClose }: { initial: Project; onClose: () => void }) {
   const { db } = useStore();
@@ -26,7 +37,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   const setStep = (old: Milestone, v: Milestone) => set('milestones', p.milestones.map(m => (m === old ? v : m)));
   const setProduct = (id: string, v: Partial<Product>) => set('products', p.products.map(x => (x.id === id ? { ...x, ...v } : x)));
   const many = p.products.length > 0;
-  const text = (k: 'company' | 'industry' | 'address' | 'contact' | 'phone' | 'auditBy') =>
+  const text = (k: 'company' | 'industry' | 'address' | 'contact' | 'phone') =>
     <input value={p[k].replace(/\n+/g, ', ')} required={k === 'company'} data-first={k === 'company' && !initial.id ? true : undefined} type={k === 'phone' ? 'tel' : 'text'} onChange={e => set(k, e.target.value)} />;
   const date = (k: 'signed' | 'deadline' | 'waitingSince') =>
     <DateInput value={p[k]} onChange={d => set(k, d)} />;
@@ -38,7 +49,6 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   );
   const load = p.tech ? db.projects.filter(x => x.id !== p.id && L.isWorking(x) && x.tech === p.tech).length + (L.isWorking(p) ? 1 : 0) : 0;
   const lateSign = p.signed && p.deadline && p.deadline < p.signed || p.products.some(x => x.deadline && x.deadline < p.signed);
-  const badYear = !/^(\d{4})?$/.test(p.auditYear);
   const free = (chosen: string[]) => db.people.filter(x => (x.active || chosen.includes(x.id)) && x.id !== p.tech && x.id !== p.sales);
   const days = db.people
     .map(x => ({ name: x.name, n: new Set(db.assignments.filter(a => a.project === p.id && a.person === x.id).map(a => a.date)).size }))
@@ -46,7 +56,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   const save = (e: FormEvent) => {
     e.preventDefault();
     const next = { ...p, company: p.company.trim(), milestones: p.milestones.map(cleanStep), helpers: p.helpers.filter(x => x !== p.tech && x !== p.sales) };
-    if (!next.company || next.products.some(x => !x.name.trim()) || lateSign || badYear || p.milestones.some(L.badRange)) return;
+    if (!next.company || next.products.some(x => !x.name.trim()) || lateSign || p.milestones.some(L.badRange)) return;
     update(d => ({
       ...d,
       projects: next.id ? d.projects.map(x => (x.id === next.id ? next : x)) : [...d.projects, { ...next, id: newId('p') }],
@@ -102,7 +112,6 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
                     <Field label="Tên sản phẩm"><input required value={x.name} onChange={e => setProduct(x.id, { name: e.target.value })} /></Field>
                     <Field label="Thời hạn"><DateInput value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} /></Field>
                     <AfterSigned signed={p.signed} value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} />
-                    {s.copies && <Field label="Số quyển cần in"><input type="number" min={0} step={1} value={x.copies || ''} onChange={e => setProduct(x.id, { copies: count(e.target.value) })} /></Field>}
                     <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>
                   </div>
                   <details open={p.products.length <= 3 || !x.name}><summary>Các mốc</summary>{steps(x.id)}</details>
@@ -136,18 +145,14 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
             </>}
             <h3 className="wide">Khách hàng</h3>
             <Field label="Ngành nghề">{text('industry')}</Field>
-            {!many && s.copies && <Field label="Số quyển báo cáo cần in"><input type="number" min={0} step={1} value={p.copies || ''} onChange={e => set('copies', count(e.target.value))} /></Field>}
             <Field label="Địa chỉ" wide>{text('address')}</Field>
             <Field label="Người liên hệ">{text('contact')}</Field>
             <Field label="Số điện thoại">{text('phone')}</Field>
-            {s.audit && <Field label={s.audit} wide><select value={p.firstAudit ? 'first' : 'again'} onChange={e => setP({ ...p, firstAudit: e.target.value === 'first', ...(e.target.value === 'first' ? { auditYear: '', auditBy: '' } : {}) })}>
-              <option value="again">Đã từng làm</option><option value="first">Làm lần đầu</option>
-            </select></Field>}
-            {s.audit && !p.firstAudit && <>
-              <Field label="Năm làm gần nhất"><input inputMode="numeric" maxLength={4} value={p.auditYear} onChange={e => set('auditYear', e.target.value.trim())} /></Field>
-              <Field label="Công ty đã làm">{text('auditBy')}</Field>
-              {badYear && <p className="warn wide">Năm phải có bốn chữ số.</p>}
-            </>}
+            {s.fields.length > 0 && <h3 className="wide">Thông tin thêm</h3>}
+            {s.fields.map(f => <OwnInput key={f.key} field={f} value={p.extra[f.key] ?? ''} onChange={v => {
+              const { [f.key]: _, ...rest } = p.extra;
+              set('extra', v ? { ...rest, [f.key]: v } : rest);
+            }} />)}
             <Field label="Ghi chú" wide><textarea rows={3} value={p.note} onChange={e => set('note', e.target.value)} /></Field>
             {days.length > 0 && <p className="wide hint">Số ngày trong lịch: {days.map(x => `${x.name} ${x.n}`).join(', ')}</p>}
           </div></fieldset>

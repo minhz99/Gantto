@@ -1,8 +1,8 @@
 // Chuyển dữ liệu bản cũ (chưa có mốc dự án, chưa có quyền xem) sang bản hiện tại, để không mất những gì đã nhập.
 import { addDays, blankProject, defaultMilestones, today } from './logic';
 import { makeSeed } from './seed';
-import { EARLIER } from './settings';
-import type { Project, Status } from './types';
+import { EARLIER, oldExtra, oldFields } from './settings';
+import type { Project, Settings, Status } from './types';
 
 interface ProjectV1 extends Omit<Project, 'milestones' | 'status'> {
   status: string; fileDate?: string; reportDate?: string; printDate?: string;
@@ -11,11 +11,16 @@ const STATUS: Record<string, Status> = { chuanbi: 'sap', hientruong: 'lam', baoc
 
 const { shared, viewers, helpers, phone, auditYear, auditBy, firstAudit, copies, products, waiting, waitingSince, data } = blankProject();
 /** Điền các trường thêm về sau mà dữ liệu cũ chưa có. Chưa có quyền xem thì coi là chưa cho ai xem thêm. */
-export const upgrade = <T extends object>(p: T) => ({ shared, viewers, helpers, phone, auditYear, auditBy, firstAudit, copies, products, waiting, waitingSince, data, ...p });
+export function upgrade<T extends object>(p: T) {
+  const full = { shared, viewers, helpers, phone, auditYear, auditBy, firstAudit, copies, products, waiting, waitingSince, data, ...p };
+  return { extra: Array.isArray(full.products) ? oldExtra(full) : {}, ...full };
+}
+export const upgradeSettings = <T extends Partial<Settings>>(s: T) => ({ fields: oldFields({ copies: s.copies ?? false, audit: s.audit ?? '' }), ...s });
 
 export function migrate(input: unknown): unknown {
-  const db = input as { version?: number; projects?: ProjectV1[] } | null;
-  if (!Array.isArray(db?.projects)) return input;
+  const raw = input as { version?: number; projects?: ProjectV1[]; settings?: Settings[] } | null;
+  if (!Array.isArray(raw?.projects)) return input;
+  const db = { ...raw, projects: raw.projects, ...(Array.isArray(raw.settings) ? { settings: raw.settings.map(upgradeSettings) } : {}) };
   if (db.version !== 1) return { groups: [], settings: [EARLIER], ...db, projects: db.projects.map(upgrade) };
   const sample = makeSeed(today()).projects;
   return {

@@ -37,7 +37,7 @@ export function insertStep(list: Milestone[], m: Milestone): Milestone[] {
 export const blankProject = (): Project => ({
   id: '', code: '', company: '', type: '', status: 'auto', tech: '', sales: '', helpers: [], signed: '', deadline: '',
   milestones: defaultMilestones(), products: [], industry: '', address: '', contact: '', phone: '', auditYear: '', auditBy: '', firstAudit: false,
-  copies: 0, note: '', toe: 0, proposed: '', applied: '', shared: false, viewers: [],
+  copies: 0, note: '', extra: {}, toe: 0, proposed: '', applied: '', shared: false, viewers: [],
   waiting: '', waitingSince: '', data: [],
 });
 /** Khoảng thời gian thiếu ngày cuối, hoặc ngày cuối sớm hơn ngày đầu. */
@@ -303,6 +303,7 @@ export function validate(input: unknown): string {
     && optDay(p.signed) && optDay(p.deadline)
     && typeof p.shared === 'boolean' && ids(p.viewers) && ids(p.helpers)
     && typeof p.firstAudit === 'boolean' && Number.isInteger(p.copies) && p.copies >= 0 && /^(\d{4})?$/.test(p.auditYear)
+    && !!p.extra && typeof p.extra === 'object' && !Array.isArray(p.extra) && Object.entries(p.extra).every(([k, v]) => k && k.length <= 60 && str(v) && v.length <= 2000)
     && Array.isArray(p.milestones) && new Set(p.milestones.map(m => m?.key)).size === p.milestones.length
     && p.milestones.every(m => m && str(m.key) && str(m.name) && optDay(m.plan) && optDay(m.done) && optDay(m.from) && !badRange(m))
     && Array.isArray(p.products) && new Set(p.products.map(x => x?.id)).size === p.products.length
