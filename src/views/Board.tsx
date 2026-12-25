@@ -23,7 +23,7 @@ export function Board({ rows, person, filtered, open }: {
   }).filter(p => p.mine.length || !filtered);
   const orphans = person ? [] : active.filter(r => !r.tech);
   const card = (r: Row & { lead: boolean; helps?: boolean }) => (
-    <button type="button" key={r.id} className={'card' + (r.next?.state === 'late' ? ' late' : '') + (r.lead ? '' : ' join')} onClick={() => open(r.id)}>
+    <button type="button" key={r.id} data-project={r.id} className={'card' + (r.next?.state === 'late' ? ' late' : '') + (r.lead ? '' : ' join')} onClick={() => open(r.id)}>
       <b>{r.company}</b>
       {r.next && <span>{r.next.name}{r.next.plan && <em>{leftText(r.next.plan, now)}</em>}</span>}
       {!r.lead && <small>{r.helps ? 'Hỗ trợ' : 'Tham gia'}</small>}
@@ -33,8 +33,8 @@ export function Board({ rows, person, filtered, open }: {
     const paused = mine.filter(r => r.stage === 'tamdung');
     return (
       <div className="brow" key={key}>
-        <div className="bname"><b>{title}</b>{sub}
-          {paused.map(r => <small key={r.id}>Tạm dừng: <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button></small>)}</div>
+        <div className="bname" data-person={key || undefined}><b>{title}</b>{sub}
+          {paused.map(r => <small key={r.id} data-project={r.id}>Tạm dừng: <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button></small>)}</div>
         {COLS.map(c => {
           const list = mine.filter(r => r.stage === c).sort((a, b) => Number(b.lead) - Number(a.lead));
           return <div key={c} className={list.length ? '' : 'none'}><h3>{L.STAGE[c]}</h3>{list.map(card)}</div>;

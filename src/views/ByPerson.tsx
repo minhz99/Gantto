@@ -1,4 +1,6 @@
+import { dayMenu } from '../actions';
 import * as L from '../logic';
+import { openMenu } from '../menu';
 import { useAccess, useStore } from '../store';
 import { settingsOf } from '../settings';
 import type { Assignment } from '../types';
@@ -32,13 +34,14 @@ export function ByPerson({ start, weeks, open }: Omit<ViewProps, 'open'> & Parti
         </tr></thead>
         <tbody>{people.map(p => (
           <tr key={p.id}>
-            <th className="name" scope="row">{p.name}</th>
+            <th className="name" scope="row" data-person={p.id}>{p.name}</th>
             {days.map(d => {
               const items = cells.get(p.id + d) ?? [];
               const isBad = bad.has(p.id + d);
               const said = items.map(a => `${L.KINDS[a.kind].label} ${company(a.project)}`).join(', ') || 'trống';
               return (
-                <td key={d} className={(L.weekday(d) === 0 ? 'sun ' : '') + (isBad ? 'clash' : '')}>
+                <td key={d} onContextMenu={e => open && openMenu(e, `${p.name}, ${wd(d)} ${dm(d)}`, dayMenu(db, access, p, d))}
+                  className={(L.weekday(d) === 0 ? 'sun ' : '') + (isBad ? 'clash' : '')}>
                   <button type="button" disabled={!open} title={`${wd(d)} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`} aria-label={`${p.name} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`}
                     onClick={() => open?.({ people: [p.id], from: d, to: d })}>
                     {items.map(a => <span key={a.id} className={'chip k-' + a.kind}>{!dense && <><b>{L.KINDS[a.kind].short}</b>{brief(a.project)}</>}</span>)}

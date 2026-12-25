@@ -124,7 +124,7 @@ export function Overview() {
               {load.map(p => {
                 const over = isOver(s, p.n);
                 return (
-                  <li key={p.id} className={over ? 'over' : ''}>
+                  <li key={p.id} data-person={p.id} className={over ? 'over' : ''}>
                     <span className="load-name" title={p.name}>{p.name}</span>
                     <span className="track" role="img" aria-label={`${p.name}: ${p.n}${s.max ? ` trên tối đa ${s.max}` : ''} dự án${over ? ', vượt mức' : ''}`}>
                       {ticks.map(t => t > 0 && t < max && (
@@ -234,7 +234,7 @@ export function Overview() {
               <span className={`count-pill${soon.some(p => p.steps[0].state === 'late') ? ' bad' : ''}`}>{soon.reduce((n, p) => n + p.steps.length, 0)}</span>
             </div>
             {soon.length ? <ul className="list" tabIndex={0} aria-label="Mốc trễ hoặc đến trong 14 ngày">{soon.map(p => (
-              <li key={p.id} className="soon">
+              <li key={p.id} data-project={p.id} className="soon">
                 <div><b>{p.company}</b> <small>{name(p.tech)}</small></div>
                 {p.steps.map(s => <div key={s.key} className="soon-step"><span>{s.name}</span><span className={s.state === 'late' ? 'tag bad' : 'tag'}>{leftText(s.plan, now)}</span></div>)}
               </li>
@@ -247,7 +247,7 @@ export function Overview() {
               <span className="count-pill">{waiting.length}</span>
             </div>
             <ul className="list">{waiting.map(p => (
-              <li key={p.id}>
+              <li key={p.id} data-project={p.id}>
                 <div><b>{p.company}</b><small>{p.who}, {name(p.tech)}{L.missingData(p) > 0 && `, thiếu ${L.missingData(p)} số liệu`}</small></div>
                 <span className="tag wait">{p.days} ngày</span>
               </li>
@@ -260,7 +260,7 @@ export function Overview() {
               <span className={`count-pill${clashes.length ? ' bad' : ''}`}>{clashes.length}</span>
             </div>
             {clashes.length ? <ul className="list">{clashes.slice(0, 8).map(c => (
-              <li key={c.person + c.date}>
+              <li data-person={c.person} key={c.person + c.date}>
                 <div><b>{name(c.person)}</b><small>{REASON[c.reason]}</small></div>
                 <span className="tag bad">{wd(c.date)} {dm(c.date)}</span>
               </li>
@@ -274,7 +274,7 @@ export function Overview() {
               <span className="count-pill">{todayWork.length}</span>
             </div>
             {todayWork.length ? <ul className="list">{todayWork.map(a => (
-              <li key={a.id}>
+              <li data-person={a.person} key={a.id}>
                 <div><b>{name(a.person)}</b><small>{company(a.project)}</small></div>
                 <span className={'tag k-' + a.kind}>{L.KINDS[a.kind].label}</span>
               </li>

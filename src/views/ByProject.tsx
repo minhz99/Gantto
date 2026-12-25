@@ -1,6 +1,8 @@
 import { Fragment, useState } from 'react';
+import { workMenu } from '../actions';
 import * as L from '../logic';
-import { useStore } from '../store';
+import { openMenu } from '../menu';
+import { useAccess, useStore } from '../store';
 import type { Assignment, Project } from '../types';
 import { dm, dmy, wd } from '../ui';
 import { ProjectForm } from './ProjectForm';
@@ -8,6 +10,7 @@ import type { ViewProps } from './Schedule';
 
 export function ByProject({ start, weeks, open }: ViewProps) {
   const { db } = useStore();
+  const access = useAccess();
   const [shown, setShown] = useState<string[]>([]);
   const [edit, setEdit] = useState<Project | null>(null);
   const now = L.today();
@@ -24,7 +27,7 @@ export function ByProject({ start, weeks, open }: ViewProps) {
   const ticks = L.range(start, last).filter(d => weeks <= 2 || L.weekday(d) === 1);
 
   // Gộp theo ngày: mỗi ngày một ô, ghi số người.
-  const blocks = (list: Assignment[], click: (date: string, items: Assignment[]) => void) =>
+  const blocks = (p: Project, list: Assignment[], click: (date: string, items: Assignment[]) => void) =>
     [...new Set(list.map(a => a.date))].map(date => {
       const items = list.filter(a => a.date === date);
       const people = new Set(items.map(a => a.person));
@@ -32,7 +35,8 @@ export function ByProject({ start, weeks, open }: ViewProps) {
       const said = `${wd(date)} ${dm(date)}: ${items.map(a => `${person(a.person)} (${L.KINDS[a.kind].label.toLowerCase()})`).join(', ')}${clash ? '. Trùng lịch' : ''}`;
       return (
         <button type="button" key={date} className={`block k-${items[0].kind}${clash ? ' clash' : ''}`} title={said} aria-label={said}
-          style={{ left: pct(L.diffDays(start, date)), width: pct(1) }} onClick={() => click(date, items)}>
+          style={{ left: pct(L.diffDays(start, date)), width: pct(1) }} onClick={() => click(date, items)}
+          onContextMenu={e => openMenu(e, `${p.company}, ${wd(date)} ${dm(date)}`, workMenu(db, access, p, date, items))}>
           {weeks <= 4 && people.size}
         </button>
       );
@@ -69,7 +73,7 @@ export function ByProject({ start, weeks, open }: ViewProps) {
           const team = db.people.filter(x => work.some(a => a.person === x.id));
           return (
             <Fragment key={p.id}>
-              <div className="grow">
+              <div className="grow" data-project={p.id}>
                 <div className="gname">
                   <button type="button" className="expand" aria-expanded={isShown} aria-label={`Thành viên của ${p.company}`}
                     onClick={() => setShown(isShown ? shown.filter(x => x !== p.id) : [...shown, p.id])}>{isShown ? '−' : '+'}</button>
@@ -82,18 +86,18 @@ export function ByProject({ start, weeks, open }: ViewProps) {
                 <div className="gtrack" style={grid}>
                   {bar && <i className={'gbar' + (state === 'qua' ? ' late' : '')} style={{ left: pct(L.diffDays(start, from)), width: pct(L.diffDays(from, to) + 1) }} />}
                   {nowLine}
-                  {blocks(work, date => open({ people: [], from: date, to: date, project: p.id }))}
+                  {blocks(p, work, date => open({ people: [], from: date, to: date, project: p.id }))}
                   {marks.map(s => <i key={s.key} className={'mark ' + s.state} style={{ left: pct(L.diffDays(start, s.at) + 0.5) }}
                     role="img" aria-label={`${s.name} ${dmy(s.at)}`} title={`${s.name}: ${s.done ? 'xong' : 'dự kiến'} ${dmy(s.at)}`} />)}
                   {p.due >= start && p.due <= last && <i className={'due' + (state === 'qua' ? ' late' : '')} title={`Thời hạn ${dmy(p.due)}`} style={{ left: pct(L.diffDays(start, p.due) + 1) }} />}
                 </div>
               </div>
               {isShown && team.map(x => (
-                <div className="grow member" key={x.id}>
+                <div className="grow member" key={x.id} data-person={x.id}>
                   <div className="gname">{x.name}{x.id === p.tech && <small>Phụ trách</small>}</div>
                   <div className="gtrack" style={grid}>
                     {nowLine}
-                    {blocks(work.filter(a => a.person === x.id), date => open({ people: [x.id], from: date, to: date }))}
+                    {blocks(p, work.filter(a => a.person === x.id), date => open({ people: [x.id], from: date, to: date }))}
                   </div>
                 </div>
               ))}

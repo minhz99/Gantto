@@ -10,31 +10,36 @@ export const dayOf = (n: number) => addDays(EPOCH, Math.floor(n));
 export interface View { at: number; days: number }
 export const MIN_DAYS = 14;
 
-/** Giữ khung nằm trong phạm vi `all`. */
-export function fit(v: View, all: View): View {
-  const days = Math.min(Math.max(v.days, Math.min(MIN_DAYS, all.days)), all.days);
-  return { days, at: Math.min(Math.max(v.at, all.at), all.at + all.days - days) };
+export const MAX_DAYS = 3660;
+const FIRST = num('1000-01-01'), LAST = num('9000-01-01');
+
+/** Độ rộng có giới hạn để còn đọc được. Vị trí thì đi bao xa cũng được, chỉ dừng ở nơi lịch không còn viết được năm. */
+export function fit(v: View): View {
+  const days = Math.min(Math.max(v.days, MIN_DAYS), MAX_DAYS);
+  return { days, at: Math.min(Math.max(v.at, FIRST), LAST) };
 }
 /** Co giãn quanh một điểm của khung, 0 là mép trái, 1 là mép phải. Điểm đó đứng yên trên màn hình. */
-export function zoom(v: View, factor: number, point: number, all: View): View {
-  const days = fit({ ...v, days: v.days * factor }, all).days;
-  return fit({ at: v.at + (v.days - days) * point, days }, all);
+export function zoom(v: View, factor: number, point: number): View {
+  const days = fit({ ...v, days: v.days * factor }).days;
+  return fit({ at: v.at + (v.days - days) * point, days });
 }
+/** Dải thời gian quanh khung đang xem, khung luôn nằm giữa. */
+export const around = (v: View): View => ({ at: v.at - v.days, days: v.days * 3 });
 
 export interface Tick { x: number; label: string }
 /** Vạch chia theo bề rộng thật: `major` là tháng hoặc năm, `minor` là ngày hoặc đầu tuần. */
 export function ticks(v: View, width: number): { major: Tick[]; minor: Tick[] } {
   const day = width / v.days, month = day * 30.4;
   const x = (d: string) => ((num(d) - v.at) / v.days) * 100;
-  const every = month >= 24 ? 1 : month >= 10 ? 3 : 12;
+  const every = month >= 24 ? 1 : month >= 10 ? 3 : month >= 3.6 ? 12 : 60;
   const major: Tick[] = [], minor: Tick[] = [], last = v.at + v.days;
   for (let m = dayOf(v.at).slice(0, 7); num(`${m}-01`) < last; m = addMonths(m, 1)) {
-    const n = Number(m.slice(5)), first = num(`${m}-01`) < v.at;
-    if ((n - 1) % every && !(first && every > 1)) continue;
+    const n = Number(m.slice(5)), past = (Number(m.slice(0, 4)) * 12 + n - 1) % every, first = num(`${m}-01`) < v.at;
+    if (past && !(first && every > 1)) continue;
     // Tháng đầu bị cắt thì nhãn dời vào mép trái, trừ khi sẽ đè lên nhãn kế tiếp.
-    const next = addMonths(m, every - ((n - 1) % every));
+    const next = addMonths(m, every - past);
     if (first && (num(`${next}-01`) - v.at) * day < 100) continue;
-    major.push({ x: Math.max(0, x(`${m}-01`)), label: every === 12 ? m.slice(0, 4)
+    major.push({ x: Math.max(0, x(`${m}-01`)), label: every >= 12 ? m.slice(0, 4)
       : month >= 84 ? `Tháng ${n}/${m.slice(0, 4)}` : n === 1 || (!major.length && month * every >= 44) ? `${n}/${m.slice(month * every >= 52 ? 0 : 2, 4)}` : `T${n}` });
   }
   const step = day >= 20 ? 1 : day >= 3.6 ? 7 : 0;
