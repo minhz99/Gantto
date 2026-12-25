@@ -8,7 +8,7 @@ import { dm, leftText, wd } from '../ui';
 
 const REASON = {
   work: 'Có hai việc không làm cùng ngày được',
-  duty: 'Chấm công hoặc trực thứ 7 không khớp lịch',
+  duty: 'Chấm công không khớp lịch',
   shift: 'Ghi hai nơi trong cùng một buổi',
 };
 

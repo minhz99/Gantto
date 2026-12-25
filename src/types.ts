@@ -4,7 +4,7 @@ export type Stage = 'sap' | 'lam' | 'viet' | 'duyet' | 'tamdung' | 'xong';
 /** 'auto' là để phần mềm tự suy ra giai đoạn từ mốc và lịch. */
 export type Status = 'auto' | Stage;
 export type Kind = 'khaosat' | 'hientruong' | 'nghi' | 'trong' | 'dichuyen' | 'baocao' | 'dihoc';
-/** Thứ 7 dùng CT, VP1, VP2. Các ngày khác dùng CT, VP (văn phòng) và NP (nghỉ phép). */
+/** CT công tác, VP văn phòng, NP nghỉ phép. VP1, VP2 chỉ còn ở dữ liệu thứ 7 nhập từ trước. */
 export type Place = 'CT' | 'VP1' | 'VP2' | 'VP' | 'NP';
 export type Shift = 'S' | 'C';
 
@@ -45,11 +45,11 @@ export interface Project {
 }
 /** Một người làm một việc trong một ngày. */
 export interface Assignment { id: string; person: string; date: string; kind: Kind; project: string }
-/** Một buổi công của một người: trực thứ 7 hoặc chấm công ngày khác. */
+/** Một buổi công của một người: sáng hoặc chiều. */
 export interface Duty { id: string; person: string; date: string; place: Place; shift: Shift }
 /** Nhóm người đặt sẵn, để chọn nhanh ai được xem dự án. Sửa nhóm không đổi những dự án đã chọn. */
 export interface Group { id: string; name: string; members: string[] }
-/** Cài đặt của công ty, nhiều nhất một dòng. `max` bằng 0 là không giới hạn. Công tính cho một ngày, riêng thứ 7 tính cho một ca. */
+/** Cài đặt của công ty, nhiều nhất một dòng. `max` bằng 0 là không giới hạn. Công tính cho một ngày, riêng thứ 7 tính cho một buổi. */
 export interface Settings {
   id: string; tech: string; sales: string; max: number;
   steps: { key: string; name: string; range: boolean }[];

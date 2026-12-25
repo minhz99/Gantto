@@ -2,7 +2,6 @@ import { assert, test } from 'vitest';
 import * as L from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
-import { EARLIER } from './settings';
 import type { Assignment, Db, Duty, Kind, Place, Project, Shift, Status } from './types';
 
 const base = (assignments: Assignment[] = [], duties: Duty[] = []): Db => ({
@@ -35,11 +34,12 @@ test('trùng lịch', () => {
   assert.equal(n(work('hientruong', 'p1'), work('hientruong', 'p2', 'b')), 0, 'khác người');
 });
 
-test('trực thứ 7 vướng lịch công tác', () => {
+test('chấm công thứ 7 vướng lịch công tác', () => {
   const n = (a: Assignment[], ...d: Duty[]) => L.conflicts(base(a, d)).length;
   assert.equal(n([work('hientruong', 'p1')], duty('VP1', 'S')), 1);
   assert.equal(n([work('hientruong', 'p1')], duty('CT', 'S')), 0);
   assert.equal(n([work('nghi')], duty('CT', 'S')), 1);
+  assert.equal(n([work('nghi')], duty('NP', 'S')), 0);
   assert.equal(n([], duty('VP1', 'S'), duty('VP2', 'S')), 1);
   assert.equal(n([], duty('VP1', 'S'), duty('VP2', 'C')), 0);
 });
@@ -47,12 +47,6 @@ test('trực thứ 7 vướng lịch công tác', () => {
 test('chỉ báo trùng ở những ngày vừa thêm', () => {
   const db = base([work('hientruong', 'p1'), work('hientruong', 'p2'), work('hientruong', 'p1', 'b')]);
   assert.deepEqual(L.newConflicts(db, [work('hientruong', 'p2', 'b')]).map(c => c.person), ['b']);
-});
-
-test('công trực: công tác 1, văn phòng 0,5, cần nửa số thứ 7', () => {
-  const [a, b] = L.dutyScore({ ...base([], [duty('CT', 'S'), duty('CT', 'C'), duty('VP1', 'S'), duty('VP1', 'S', 'b')]), settings: [EARLIER] }, '2026-05');
-  assert.deepEqual([a.score, a.need, a.ok], [2.5, 2.5, true]);
-  assert.deepEqual([b.score, b.ok], [0.5, false]);
 });
 
 test('tải công việc theo tuần', () => {

@@ -1,5 +1,5 @@
 // Quy tắc nghiệp vụ. Không đụng tới giao diện hay nơi lưu dữ liệu, nên kiểm thử được bằng máy.
-import { DEFAULTS, settingsError, settingsOf } from './settings';
+import { DEFAULTS, settingsError } from './settings';
 import type { Assignment, Conflict, Db, Duty, Kind, Milestone, Place, Project, Settings, Stage, Status } from './types';
 
 export const STAGE: Record<Stage, string> = {
@@ -234,10 +234,7 @@ export const clash = (a: Assignment, b: Assignment) => {
   if (!KINDS[a.kind].away || !KINDS[b.kind].away) return false;
   return a.kind === 'dihoc' || b.kind === 'dihoc' || a.project !== b.project;
 };
-// Trực văn phòng thì không thể đang đi công tác; trực "Công tác" thì chỉ vướng ngày nghỉ hoặc đi học.
-export const dutyClash = (duty: Duty, a: Assignment) =>
-  a.kind === 'nghi' || a.kind === 'dihoc' || (duty.place !== 'CT' && !!KINDS[a.kind].away);
-// Chấm công ngày khác: lịch chỉ ghi theo ngày, nên nửa ngày văn phòng nửa ngày công tác vẫn là khớp.
+// Lịch chỉ ghi theo ngày, nên nửa ngày văn phòng nửa ngày công tác vẫn là khớp.
 const markClash = (marks: Duty[], a: Assignment) => {
   if (a.kind === 'nghi') return marks.some(d => d.place !== 'NP');
   if (!KINDS[a.kind].away) return false;
@@ -258,7 +255,7 @@ export function conflicts(db: Db): Conflict[] {
   const out: Conflict[] = [];
   for (const s of by.values()) {
     const work = s.work.some((a, i) => s.work.slice(i + 1).some(b => clash(a, b)));
-    const duty = s.duty.length > 0 && s.work.some(a => (weekday(s.date) === 6 ? s.duty.some(d => dutyClash(d, a)) : markClash(s.duty, a)));
+    const duty = s.duty.length > 0 && s.work.some(a => markClash(s.duty, a));
     const shift = s.duty.some((d, i) => s.duty.slice(i + 1).some(e => e.shift === d.shift));
     if (work || duty || shift) out.push({ person: s.person, date: s.date, reason: work ? 'work' : duty ? 'duty' : 'shift' });
   }
@@ -274,18 +271,6 @@ export function newConflicts(db: Db, added: Assignment[]) {
 
 export const sameWork = (a: Assignment, b: Assignment) =>
   a.person === b.person && a.date === b.date && a.kind === b.kind && (a.project || '') === (b.project || '');
-
-// Mỗi ca thứ 7 được bao nhiêu công là theo Cài đặt.
-// Đủ công khi đạt ít nhất một nửa số thứ 7 trong tháng.
-export function dutyScore(db: Db, month: string) {
-  const need = saturdays(month).length / 2, set = settingsOf(db);
-  return db.people.filter(p => p.active && p.dept === 'KT').map(p => {
-    const score = db.duties
-      .filter(d => d.person === p.id && d.date.startsWith(month) && weekday(d.date) === 6)
-      .reduce((s, d) => s + (d.place === 'CT' ? set.satTrip : set.satOffice), 0);
-    return { person: p.id, score, need, ok: score >= need };
-  });
-}
 
 // Mức bận của một người trong tuần bắt đầu từ thứ 2 `monday`.
 // Chỉ so trên thứ 2 đến thứ 6; ngày nghỉ được trừ khỏi số ngày có thể làm. Việc cuối tuần đếm riêng.

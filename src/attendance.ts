@@ -12,9 +12,11 @@ export function credit(d: Duty, s: Settings): number {
 }
 
 export const SHIFTS: Shift[] = ['S', 'C'];
-/** Loại công chấm được ngoài thứ 7. */
+/** Loại công chấm được. */
 export const MARKS = { VP: 'Văn phòng', CT: 'Công tác', NP: 'Nghỉ phép' } as const;
 export type Mark = keyof typeof MARKS;
+/** VP1, VP2 là hai văn phòng của ca thứ 7 nhập từ trước, tính như văn phòng. */
+export const markOf = (d: Duty): Mark => (d.place === 'CT' || d.place === 'NP' ? d.place : 'VP');
 
 export interface Total { person: string; score: number; away: number; leave: number }
 /** Tổng tháng của từng người. `away` và `leave` tính bằng ngày, mỗi buổi là nửa ngày. */
@@ -32,20 +34,19 @@ export function totals(db: Db, month: string): Map<string, Total> {
 }
 
 export interface Cell { person: string; date: string }
-/** Ghi `mark` cho các ô, thay những gì đang có ở đúng buổi đó. `mark` rỗng là xoá. Không đụng tới thứ 7. */
+/** Ghi `mark` cho các ô, thay những gì đang có ở đúng buổi đó. `mark` rỗng là xoá. */
 export function setMarks(db: Db, cells: Cell[], shifts: Shift[], mark: Mark | '', id: () => string): Db {
-  const open = cells.filter(c => !isSaturday(c.date));
   const key = (c: Cell, s: Shift) => `${c.person}|${c.date}|${s}`;
-  const target = new Set(open.flatMap(c => shifts.map(s => key(c, s))));
+  const target = new Set(cells.flatMap(c => shifts.map(s => key(c, s))));
   const kept = new Set<string>();
   const duties = db.duties.filter(d => {
     const k = key(d, d.shift);
     if (!target.has(k)) return true;
-    if (d.place !== mark || kept.has(k)) return false;
+    if (markOf(d) !== mark || kept.has(k)) return false;
     kept.add(k);
     return true;
   });
-  if (mark) for (const c of open) for (const shift of shifts) {
+  if (mark) for (const c of cells) for (const shift of shifts) {
     if (!kept.has(key(c, shift))) duties.push({ id: id(), person: c.person, date: c.date, place: mark, shift });
   }
   return { ...db, duties };

@@ -7,32 +7,33 @@ import { newId, update, useAccess, useStore } from '../store';
 import { settingsOf } from '../settings';
 import type { Dept, Duty, Shift } from '../types';
 import { dm, Stepper, useSweep, wd } from '../ui';
-import { Saturday } from './Saturday';
 
 const num = (n: number) => String(n).replace('.', ',');
-const CODE = { VP: 'VP', VP1: 'VP', VP2: 'VP', CT: 'CT', NP: 'P' } as const;
+const CODE: Record<A.Mark, string> = { VP: 'VP', CT: 'CT', NP: 'P' };
+/** Thứ 2 đến Chủ nhật, theo số của `weekday`. */
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const SHIFT_NAME: Record<Shift, string> = { S: 'sáng', C: 'chiều' };
 const HALVES = { ngay: ['Cả ngày', ['S', 'C']], sang: ['Buổi sáng', ['S']], chieu: ['Buổi chiều', ['C']] } as const;
 
 export function Attendance() {
   const [month, setMonth] = useState(L.today().slice(0, 7));
-  const [saturday, setSaturday] = useState(false);
+  const [only, setOnly] = useState<number | null>(null);
   return (
     <>
       <div className="tools">
         <Stepper label={`Tháng ${Number(month.slice(5))}/${month.slice(0, 4)}`} now="Tháng này"
           onPrev={() => setMonth(L.addMonths(month, -1))} onNext={() => setMonth(L.addMonths(month, 1))} onNow={() => setMonth(L.today().slice(0, 7))} />
         <div className="seg" role="group" aria-label="Lọc ngày">
-          <button type="button" aria-pressed={!saturday} onClick={() => setSaturday(false)}>Cả tuần</button>
-          <button type="button" aria-pressed={saturday} onClick={() => setSaturday(true)}>Thứ 7</button>
+          <button type="button" aria-pressed={only === null} onClick={() => setOnly(null)}>Tất cả</button>
+          {WEEK.map(n => <button type="button" key={n} aria-pressed={only === n} onClick={() => setOnly(n)}>{n ? `Thứ ${n + 1}` : 'Chủ nhật'}</button>)}
         </div>
       </div>
-      {saturday ? <Saturday month={month} /> : <Month month={month} openSaturday={() => setSaturday(true)} />}
+      <Month month={month} only={only} />
     </>
   );
 }
 
-function Month({ month, openSaturday }: { month: string; openSaturday: () => void }) {
+function Month({ month, only }: { month: string; only: number | null }) {
   const { db } = useStore();
   const s = settingsOf(db);
   const { edit, sees } = useAccess();
@@ -40,7 +41,7 @@ function Month({ month, openSaturday }: { month: string; openSaturday: () => voi
   const [half, setHalf] = useState<keyof typeof HALVES>('ngay');
   const [dept, setDept] = useState<'' | Dept>('');
   const now = L.today();
-  const days = L.monthDays(month);
+  const days = L.monthDays(month).filter(d => only === null || L.weekday(d) === only);
   const totals = useMemo(() => A.totals(db, month), [db, month]);
   const cells = useMemo(() => L.groupBy(db.duties.filter(d => d.date.startsWith(month)), d => d.person + d.date), [db.duties, month]);
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
@@ -48,7 +49,6 @@ function Month({ month, openSaturday }: { month: string; openSaturday: () => voi
   const paint = (list: A.Cell[]) => update(d => A.setMarks(d, list, [...HALVES[half][1]], mark, () => newId('d')));
   const put = (c: A.Cell, shifts: Shift[], m: A.Mark | '') => update(d => A.setMarks(d, [c], shifts, m, () => newId('d')));
   const cellMenu = (c: A.Cell, has: boolean): Entry[] => {
-    if (A.isSaturday(c.date)) return [{ label: 'Mở bảng thứ 7', run: openSaturday }];
     const marks = Object.entries(A.MARKS) as [A.Mark, string][];
     const part = (label: string, shifts: Shift[]): Entry => ({ label, items: [...marks.map(([m, name]): Entry => ({ label: name, run: () => put(c, shifts, m) })), '-', { label: 'Để trống', run: () => put(c, shifts, '') }] });
     return edit ? [...marks.map(([m, name]): Entry => ({ label: name, run: () => put(c, A.SHIFTS, m) })), '-', part('Chỉ buổi sáng', ['S']), part('Chỉ buổi chiều', ['C']), '-',
@@ -93,12 +93,12 @@ function Month({ month, openSaturday }: { month: string; openSaturday: () => voi
         <table className="att">
           <thead><tr>
             <th className="name">Họ tên</th>
-            <th className="sum">Công</th><th className="sum">Ngày công tác</th><th className="sum">Ngày phép</th>
+            <th className="sum">Công tháng</th><th className="sum">Ngày công tác</th><th className="sum">Ngày phép</th>
             {days.map(d => {
-              const sat = A.isSaturday(d), text = <>{wd(d)}<small>{Number(d.slice(8))}</small></>;
+              const text = <>{wd(d)}<small>{Number(d.slice(8))}</small></>;
               return (
-                <th key={d} className={d === now ? 'now' : L.weekday(d) % 6 === 0 ? 'off' : ''}>
-                  {edit && !sat ? <button type="button" aria-label={`Ghi cho mọi người ngày ${dm(d)}`} onClick={() => paint(people.filter(p => p.active).map(p => ({ person: p.id, date: d })))}>{text}</button> : <span>{text}</span>}
+                <th key={d} className={d === now ? 'now' : only === null && L.weekday(d) % 6 === 0 ? 'off' : ''}>
+                  {edit ? <button type="button" aria-label={`Ghi cho mọi người ngày ${dm(d)}`} onClick={() => paint(people.filter(p => p.active).map(p => ({ person: p.id, date: d })))}>{text}</button> : <span>{text}</span>}
                 </th>
               );
             })}
@@ -110,15 +110,15 @@ function Month({ month, openSaturday }: { month: string; openSaturday: () => voi
                 <th className="name" scope="row" data-person={p.id}>{p.name}</th>
                 <td className="sum"><b>{num(t?.score ?? 0)}</b></td><td className="sum">{num(t?.away ?? 0)}</td><td className="sum">{num(t?.leave ?? 0)}</td>
                 {days.map((date, col) => {
-                  const list = cells.get(p.id + date) ?? [], sat = A.isSaturday(date);
-                  const cls = (L.weekday(date) % 6 === 0 ? 'off' : '') + (bad.has(p.id + date) ? ' clash' : '')
-                    + (box && !sat && row >= box.top && row <= box.bottom && col >= box.left && col <= box.right ? ' swept' : '');
+                  const list = cells.get(p.id + date) ?? [];
+                  const cls = (only === null && L.weekday(date) % 6 === 0 ? 'off' : '') + (bad.has(p.id + date) ? ' clash' : '')
+                    + (box && row >= box.top && row <= box.bottom && col >= box.left && col <= box.right ? ' swept' : '');
                   const label = `${p.name}, ${wd(date)} ${dm(date)}: ${describe(list)}`;
                   return (
                     <td key={date} className={cls} onPointerEnter={() => over(`${row}|${col}`)} onContextMenu={e => openMenu(e, `${p.name}, ${wd(date)} ${dm(date)}`, cellMenu({ person: p.id, date }, list.length > 0))}>
-                      {sat || edit
-                        ? <button type="button" aria-label={label} title={describe(list)} onPointerDown={e => { if (edit) start(e, `${row}|${col}`); }}
-                          onClick={() => (sat ? openSaturday() : paint([{ person: p.id, date }]))}><Marks list={list} /></button>
+                      {edit
+                        ? <button type="button" aria-label={label} title={describe(list)} onPointerDown={e => start(e, `${row}|${col}`)}
+                          onClick={() => paint([{ person: p.id, date }])}><Marks list={list} /></button>
                         : <span title={describe(list)}><Marks list={list} /></span>}
                     </td>
                   );
@@ -137,8 +137,8 @@ const describe = (list: Duty[]) => A.SHIFTS.flatMap(s => list.filter(d => d.shif
 
 /** Hai buổi giống nhau thì một nhãn, khác nhau thì nửa trên là sáng, nửa dưới là chiều. */
 function Marks({ list }: { list: Duty[] }) {
-  const [s, c] = A.SHIFTS.map(x => list.find(d => d.shift === x)?.place);
+  const [s, c] = A.SHIFTS.map(x => list.find(d => d.shift === x)).map(d => d && A.markOf(d));
   if (!s && !c) return null;
-  if (s && c && CODE[s] === CODE[c]) return <i className={`att-${CODE[s] === 'P' ? 'NP' : CODE[s]}`}>{CODE[s]}</i>;
-  return <>{[s, c].map((x, i) => <i key={i} className={x ? `half att-${CODE[x] === 'P' ? 'NP' : CODE[x]}` : 'half'}>{x ? CODE[x] : '–'}</i>)}</>;
+  if (s === c && s) return <i className={`att-${s}`}>{CODE[s]}</i>;
+  return <>{[s, c].map((x, i) => <i key={i} className={x ? `half att-${x}` : 'half'}>{x ? CODE[x] : '–'}</i>)}</>;
 }

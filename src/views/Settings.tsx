@@ -8,7 +8,7 @@ import { Field } from '../ui';
 type Rate = 'office' | 'trip' | 'satOffice' | 'satTrip';
 const RATES: [Rate, string][] = [
   ['office', 'Một ngày văn phòng'], ['trip', 'Một ngày công tác'],
-  ['satOffice', 'Một ca văn phòng thứ 7'], ['satTrip', 'Một ca công tác thứ 7'],
+  ['satOffice', 'Một buổi văn phòng thứ 7'], ['satTrip', 'Một buổi công tác thứ 7'],
 ];
 
 /** Mở lại biểu mẫu mỗi khi cài đặt đổi, để không ghi đè lên bản người khác vừa lưu. */
