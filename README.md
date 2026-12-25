@@ -32,7 +32,15 @@ Nhấp đúp `START.cmd`. File này tự chuẩn bị Node.js, thư viện và b
 | `npm run build:web` | `dist-web/`, trang chỉ xem và chiếu lên TV (`#tv`) | Supabase |
 | `npm run build` | `dist/`, `dist-server/` | Máy chủ tại chỗ, hoặc trình duyệt khi chạy thử |
 
-Bộ cài .exe dựng bằng GitHub Actions, workflow "Dựng ứng dụng Windows".
+Bộ cài .exe dựng bằng GitHub Actions, workflow "Dựng ứng dụng Windows". Lần chạy cần secret `TAURI_SIGNING_PRIVATE_KEY`; khoá công khai tương ứng nằm trong `src-tauri/tauri.conf.json`.
+
+### Phát hành bản mới
+
+1. Tăng phiên bản ở `package.json`, `src-tauri/Cargo.toml` và `src-tauri/tauri.conf.json`, rồi tải gói `.zip` ở mục Artifacts của lần chạy.
+2. Trong ứng dụng, quản trị bấm **Cập nhật**, chọn gói `.zip` ở phần "Phát hành bản mới".
+3. Các máy khác thấy số phiên bản mới trên nút **Cập nhật** trong vòng một giờ hoặc khi mở lại ứng dụng.
+
+Bản cài nằm trong kho riêng `ban-cai` trên Supabase. Ứng dụng từ chối file không có đúng chữ ký. Mất khoá bí mật thì phải cài tay một bản mang khoá mới.
 
 ## Tài khoản và quyền
 

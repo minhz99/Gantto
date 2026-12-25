@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DESKTOP } from './backend';
 import { dismiss, logout, REMOTE, undo, useAccess, useStore } from './store';
 import { Modal } from './ui';
 import { Accounts } from './views/Accounts';
@@ -10,6 +11,7 @@ import { Overview } from './views/Overview';
 import { People } from './views/People';
 import { Projects } from './views/Projects';
 import { Schedule } from './views/Schedule';
+import { UpdateButton } from './views/Update';
 
 const TABS = [
   ['tong-quan', 'Tổng quan', Overview],
@@ -42,6 +44,7 @@ export function App() {
           <h1>Quản lý dự án</h1>
           <div className="actions">
             {user && <span className="whoami">{user.name}</span>}
+            {DESKTOP && user && <UpdateButton admin={access.admin} unsaved={unsaved > 0} />}
             {user?.person && <Bell user={user} />}
             <button type="button" onClick={undo} disabled={!history.length}>Hoàn tác</button>
             {access.admin && <button type="button" onClick={() => setBackup(true)}>Sao lưu</button>}

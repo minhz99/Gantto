@@ -25,6 +25,10 @@ const STUBS = `
   create schema realtime; grant usage on schema realtime to authenticated;
   create table realtime.messages (id serial, extension text, event text, topic text, private boolean);
   alter table realtime.messages enable row level security; grant select on realtime.messages to authenticated;
+  create schema storage; grant usage on schema storage to anon, authenticated, service_role;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint);
+  create table storage.objects (bucket_id text, name text, primary key (bucket_id, name));
+  alter table storage.objects enable row level security; grant all on storage.objects to anon, authenticated;
   create function realtime.topic() returns text language sql stable as $$ select current_setting('test.topic', true) $$;
   create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language sql as
     $$ insert into realtime.messages (extension, event, topic, private) values ('broadcast', event, topic, private) $$;`;
@@ -211,6 +215,20 @@ test('thông báo chỉ tới người phụ trách và người hỗ trợ, ch�
   assert.deepEqual(await fresh(), [], 'rút tên là hết thấy cả thông báo cũ');
   for (const who of ['anon', 'khoa', 'la'] as const) for (const sql of ['select public.notices()', 'select public.seen(1)', 'select * from private.seen', 'select * from private.log']) assert.equal(await code(as(who, sql)), '42501', `${who}: ${sql}`);
   assert.equal(await code(as('nhanvien', 'select * from private.log')), '42501');
+});
+
+test('bản cài mới: tài khoản đang hoạt động tải được, chỉ quản trị đăng được', async () => {
+  const put = "insert into storage.objects values ('ban-cai', 'latest.json')";
+  for (const who of ['nhanvien', 'dieuphoi', 'xem', 'khoa', 'la', 'anon'] as const) assert.equal(await code(as(who, put)), '42501', who);
+  await as('admin', put);
+  assert.equal(await code(as('admin', "insert into storage.objects values ('kho-khac', 'a')")), '42501', 'chỉ đúng một kho');
+  for (const who of ['nhanvien', 'xem', 'dieuphoi'] as const) {
+    assert.lengthOf(await as(who, 'select * from storage.objects'), 1, who);
+    assert.lengthOf(await as(who, "update storage.objects set name = 'x' returning name"), 0, who);
+    assert.lengthOf(await as(who, 'delete from storage.objects returning name'), 0, who);
+  }
+  for (const who of ['khoa', 'la', 'anon'] as const) assert.lengthOf(await as(who, 'select * from storage.objects'), 0, who);
+  assert.deepEqual((await pg.query("select public from storage.buckets where id = 'ban-cai'")).rows, [{ public: false }]);
 });
 
 test('không tự báo cho mình về việc mình làm', async () => {

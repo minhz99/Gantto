@@ -1,37 +1,12 @@
 // Đọc tệp .xlsx/.xlsm ngay trong trình duyệt, không cần thư viện và không gửi tệp đi đâu.
 // Chỉ lấy giá trị đã tính sẵn của từng ô. Macro và định dạng bị bỏ qua.
 
+import { unzip } from './zip';
+
 export type Value = string | number | boolean;
 export interface Sheet { name: string; rows: number; at: (row: number, col: number) => Value | undefined }
 
 export class ExcelError extends Error {}
-
-async function inflate(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
-
-/** Mở gói zip theo mục lục ở cuối tệp. */
-function unzip(buffer: ArrayBuffer): (name: string) => Promise<string | null> {
-  const v = new DataView(buffer), bytes = new Uint8Array(buffer), utf8 = new TextDecoder();
-  let end = buffer.byteLength - 22;
-  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
-  if (end < 0) throw new ExcelError('Đây không phải tệp Excel .xlsx hoặc .xlsm. Tệp đặt mật khẩu cũng không đọc được.');
-  const files = new Map<string, { at: number; size: number; method: number }>();
-  let p = v.getUint32(end + 16, true);
-  for (let i = v.getUint16(end + 10, true); i > 0 && v.getUint32(p, true) === 0x02014b50; i--) {
-    const name = v.getUint16(p + 28, true);
-    files.set(utf8.decode(bytes.subarray(p + 46, p + 46 + name)), { method: v.getUint16(p + 10, true), size: v.getUint32(p + 20, true), at: v.getUint32(p + 42, true) });
-    p += 46 + name + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
-  }
-  return async name => {
-    const f = files.get(name);
-    if (!f) return null;
-    const start = f.at + 30 + v.getUint16(f.at + 26, true) + v.getUint16(f.at + 28, true);
-    const raw = bytes.subarray(start, start + f.size);
-    return utf8.decode(f.method === 0 ? raw : await inflate(raw));
-  };
-}
 
 const ENTITY: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const unescape = (s: string) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex?: string, dec?: string, name?: string) =>
@@ -64,7 +39,9 @@ function readSheet(name: string, xml: string, strings: string[]): Sheet {
 
 /** Đọc các trang mà `wanted` chọn. Tên trang đã bỏ khoảng trắng thừa. */
 export async function readWorkbook(buffer: ArrayBuffer, wanted: (sheet: string) => boolean): Promise<Map<string, Sheet>> {
-  const file = unzip(buffer);
+  const zip = unzip(buffer);
+  if (!zip) throw new ExcelError('Đây không phải tệp Excel .xlsx hoặc .xlsm. Tệp đặt mật khẩu cũng không đọc được.');
+  const file = async (name: string) => { const data = await zip.read(name); return data && new TextDecoder().decode(data); };
   const book = await file('xl/workbook.xml');
   if (!book) throw new ExcelError('Không đọc được danh sách trang trong tệp này.');
   const rels = new Map([...(await file('xl/_rels/workbook.xml.rels') ?? '').matchAll(/<Relationship\s([^>]*)>/g)].map(m => [attr(m[1], 'Id'), attr(m[1], 'Target') ?? '']));
