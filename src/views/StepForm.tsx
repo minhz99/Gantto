@@ -3,7 +3,7 @@ import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { settingsOf } from '../settings';
 import type { Milestone, Settings } from '../types';
-import { Field, Modal } from '../ui';
+import { DateInput, Field, Modal } from '../ui';
 
 /** Bỏ `from` khi để trống, vì có `from` nghĩa là một khoảng. */
 export const cleanStep = ({ from, ...m }: Milestone): Milestone => (from ? { ...m, from } : m);
@@ -37,9 +37,9 @@ export function StepDates({ value: m, signed, onChange }: { value: Milestone; si
         const { from: _, ...day } = m;
         onChange(e.target.value === 'range' ? { ...m, from: m.plan } : day);
       }}><option value="day">Một ngày</option><option value="range">Khoảng ngày</option></select></Field>
-      {isRange ? <Field label="Từ ngày"><input type="date" value={m.from} onChange={e => onChange({ ...m, from: e.target.value })} /></Field> : <AfterSigned signed={signed} value={m.plan} onChange={plan => onChange({ ...m, plan })} />}
-      <Field label={isRange ? 'Đến ngày' : 'Dự kiến'}><input type="date" value={m.plan} onChange={e => onChange({ ...m, plan: e.target.value })} /></Field>
-      <Field label="Ngày xong"><input type="date" value={m.done} onChange={e => onChange({ ...m, done: e.target.value })} /></Field>
+      {isRange ? <Field label="Từ ngày"><DateInput value={m.from ?? ''} onChange={from => onChange({ ...m, from })} /></Field> : <AfterSigned signed={signed} value={m.plan} onChange={plan => onChange({ ...m, plan })} />}
+      <Field label={isRange ? 'Đến ngày' : 'Dự kiến'}><DateInput value={m.plan} onChange={plan => onChange({ ...m, plan })} /></Field>
+      <Field label="Ngày xong"><DateInput value={m.done} onChange={done => onChange({ ...m, done })} /></Field>
       {L.badRange(m) && <p className="warn wide">Ngày cuối phải từ ngày đầu trở đi.</p>}
     </>
   );
@@ -61,7 +61,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
   };
   const can = !!p && access.own(p);
   return (
-    <Modal title={step.name} onClose={onClose}>
+    <Modal guard title={step.name} onClose={onClose}>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); save(m); }}>
         <fieldset className="locked" disabled={!can}><div className="body grid">
           <p className="wide">{p?.company}</p>
@@ -88,11 +88,11 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
     onClose();
   };
   return (
-    <Modal title="Thêm mốc" onClose={onClose}>
+    <Modal guard title="Thêm mốc" onClose={onClose}>
       <form onSubmit={save}>
         <div className="body grid">
           <p className="wide">{p?.company}</p>
-          <Field label="Tên mốc" wide><input required autoFocus value={m.name} onChange={e => setM({ ...m, name: e.target.value })} /></Field>
+          <Field label="Tên mốc" wide><input required data-first value={m.name} onChange={e => setM({ ...m, name: e.target.value })} /></Field>
           <StepDates value={m} signed={p?.signed ?? ''} onChange={setM} />
         </div>
         <footer><button className="primary">Lưu</button></footer>

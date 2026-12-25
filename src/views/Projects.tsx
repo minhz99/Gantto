@@ -22,13 +22,18 @@ export function rowsOf(db: Db, now: string): Row[] {
   }).sort((a, b) => key(a).localeCompare(key(b)));
 }
 
+type Filter = '' | 'open' | 'late' | 'near' | Stage;
+
 export function Projects() {
   const { db } = useStore();
   const access = useAccess();
   const [view, setView] = useState<View>('gantt');
   const [q, setQ] = useState('');
-  const [stage, setStage] = useState<'' | 'open' | Stage>('open');
-  const [person, setPerson] = useState('');
+  // Trang Tổng quan mở trang này kèm bộ lọc: #du-an/<giai đoạn>/<người>.
+  const [, asked = '', askedPerson = ''] = location.hash.split('/');
+  const [stage, setStage] = useState<Filter>(() => (asked in L.STAGE || asked === 'late' || asked === 'near' ? asked as Filter : 'open'));
+  const [person, setPerson] = useState(askedPerson);
+  const [sort, setSort] = useState<{ by: number; down: boolean } | null>(null);
   const [edit, setEdit] = useState<Project | null>(null);
   const now = L.today();
   // Thứ tự chỉ tính lại khi bấm "Làm mới" hoặc đổi góc nhìn, để dự án không nhảy chỗ lúc đang xem hay sửa. Dự án vừa thêm nằm trên cùng.
@@ -39,9 +44,16 @@ export function Projects() {
   const words = q.trim().toLowerCase();
   const rows = rowsOf(db, now)
     .sort((a, b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1))
-    .filter(p => (stage === '' || (stage === 'open' ? p.stage !== 'xong' : p.stage === stage))
+    .filter(p => (stage === '' || (stage === 'open' ? p.stage !== 'xong' : stage === 'late' || stage === 'near' ? L.isOpen(p) && L.deadlineState(p, now) === (stage === 'late' ? 'qua' : 'sap') : p.stage === stage))
       && (!person || p.tech === person || p.sales === person || p.helpers.includes(person) || db.assignments.some(a => a.project === p.id && a.person === person))
       && (!words || `${p.company} ${p.industry}`.toLowerCase().includes(words)));
+  // Bảng: bấm tên cột để xếp, bấm lần nữa để đảo chiều. Ô trống luôn nằm cuối.
+  const cols: [string, (r: Row) => string][] = [['Công ty', r => r.company], ['Loại', r => r.type], ['Giai đoạn', r => String(Object.keys(L.STAGE).indexOf(r.stage))],
+    [settingsOf(db).tech, r => name(r.tech)], [settingsOf(db).sales, r => name(r.sales)], ['Ký ngày', r => r.signed], ['Thời hạn', r => L.dueOf(r)]];
+  const sorted = !sort ? rows : [...rows].sort((a, b) => {
+    const x = cols[sort.by][1](a), y = cols[sort.by][1](b);
+    return !x || !y ? Number(!x) - Number(!y) : x.localeCompare(y, 'vi') * (sort.down ? -1 : 1);
+  });
   const open = (id: string) => setEdit(db.projects.find(p => p.id === id) ?? null);
   return (
     <>
@@ -52,6 +64,8 @@ export function Projects() {
         <input type="search" aria-label="Tìm dự án" placeholder="Tìm công ty, ngành nghề" value={q} onChange={e => setQ(e.target.value)} />
         <select aria-label="Giai đoạn" value={stage} onChange={e => setStage(e.target.value as typeof stage)}>
           <option value="open">Chưa kết thúc</option>
+          <option value="late">Quá hạn</option>
+          <option value="near">Sắp đến hạn</option>
           <option value="">Tất cả giai đoạn</option>
           {(Object.entries(L.STAGE) as [Stage, string][]).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
@@ -67,8 +81,11 @@ export function Projects() {
       {view === 'table' && (
         <div className="scroll" tabIndex={0} role="region" aria-label="Bảng danh sách dự án">
           <table>
-            <thead><tr><th>Công ty</th><th>Loại</th><th>Giai đoạn</th><th>{settingsOf(db).tech}</th><th>{settingsOf(db).sales}</th><th>Ký ngày</th><th>Thời hạn</th></tr></thead>
-            <tbody>{rows.map(p => {
+            <thead><tr>{cols.map(([label], i) => (
+              <th key={i} aria-sort={sort?.by === i ? (sort.down ? 'descending' : 'ascending') : undefined}>
+                <button type="button" className="sort" onClick={() => setSort({ by: i, down: sort?.by === i && !sort.down })}>{label}<i aria-hidden="true">{sort?.by === i ? (sort.down ? '↓' : '↑') : ''}</i></button></th>
+            ))}</tr></thead>
+            <tbody>{sorted.map(p => {
               const s = L.deadlineState(p, now);
               return (
                 <tr key={p.id} data-project={p.id}>

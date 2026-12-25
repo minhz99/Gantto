@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import type { Assignment, Kind } from '../types';
-import { dm, Field, Modal, wd } from '../ui';
+import { DateInput, dm, Field, Modal, wd } from '../ui';
 
 const KINDS = Object.entries(L.KINDS) as [Kind, (typeof L.KINDS)[Kind]][];
 /** Một người và một ngày thì mở lịch của người đó, còn lại là phân công nhóm. */
@@ -17,7 +17,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const [kind, setKind] = useState<Kind>('hientruong');
   const [project, setProject] = useState(draft.project ?? '');
   const [sunday, setSunday] = useState(false);
-  const single = draft.people.length === 1 ? db.people.find(p => p.id === draft.people[0]) : undefined;
+  const single = draft.people.length === 1 && draft.from === draft.to ? db.people.find(p => p.id === draft.people[0]) : undefined;
   const existing = single ? db.assignments.filter(a => a.person === single.id && a.date === draft.from) : [];
   const needs = !!L.KINDS[kind].project;
   const span = from && to ? L.diffDays(from, to) : -1;
@@ -26,8 +26,10 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const added = days.flatMap(date => people.map((person): Assignment =>
     ({ id: `${person}-${date}`, person, date, kind, project: needs ? project : '' })))
     .filter(a => !db.assignments.some(b => L.sameWork(a, b)));
-  const clashes = L.newConflicts(db, added);
   const ready = added.length > 0 && (!needs || !!project);
+  const clashes = ready ? L.newConflicts(db, added) : [];
+  const inDays = new Set(days);
+  const busy = (id: string) => new Set(db.assignments.filter(a => a.person === id && inDays.has(a.date)).map(a => a.date)).size;
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;
@@ -36,7 +38,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   };
   const label = (a: Assignment) => [L.KINDS[a.kind].label, db.projects.find(p => p.id === a.project)?.company].filter(Boolean).join(': ');
   return (
-    <Modal title={single ? `${single.name}, ${wd(draft.from)} ${dm(draft.from)}` : 'Phân công nhóm'} onClose={onClose}>
+    <Modal guard title={single ? `${single.name}, ${wd(draft.from)} ${dm(draft.from)}` : 'Phân công nhóm'} onClose={onClose}>
       {existing.length > 0 && <ul className="list body">{existing.map(a => (
         <li key={a.id}><b>{label(a)}</b>
           {access.edit && <button type="button" className="danger" onClick={() => update(d => ({ ...d, assignments: d.assignments.filter(x => x.id !== a.id) }))}>Xoá</button>}</li>
@@ -44,25 +46,25 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
       {!access.edit && !existing.length && <p className="body">Chưa có việc nào trong ngày này.</p>}
       {access.edit && <form onSubmit={save}>
         <div className="body grid">
-          <Field label="Việc"><select value={kind} onChange={e => setKind(e.target.value as Kind)}>{KINDS.map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
+          <Field label="Việc"><select data-first value={kind} onChange={e => setKind(e.target.value as Kind)}>{KINDS.map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
           {needs && <Field label="Dự án"><select value={project} onChange={e => setProject(e.target.value)}>
             <option value="">Chọn dự án</option>
             {db.projects.filter(p => L.isOpen(p) || p.id === project).map(p => <option key={p.id} value={p.id}>{p.company}</option>)}
           </select></Field>}
-          <Field label="Từ ngày"><input type="date" required value={from} onChange={e => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value); }} /></Field>
-          <Field label="Đến ngày"><input type="date" required min={from} value={to} onChange={e => setTo(e.target.value)} /></Field>
+          <Field label="Từ ngày"><DateInput required value={from} onChange={d => { setFrom(d); if (to < d) setTo(d); }} /></Field>
+          <Field label="Đến ngày"><DateInput required min={from} value={to} onChange={setTo} /></Field>
           <label className="check wide"><input type="checkbox" checked={sunday} onChange={e => setSunday(e.target.checked)} />Tính cả Chủ nhật</label>
           <fieldset className="wide"><legend>Người tham gia</legend>
             {db.people.filter(p => p.dept === 'KT' && p.active).map(p => (
               <label key={p.id} className="check"><input type="checkbox" checked={people.includes(p.id)}
-                onChange={e => setPeople(e.target.checked ? [...people, p.id] : people.filter(x => x !== p.id))} />{p.name}</label>
+                onChange={e => setPeople(e.target.checked ? [...people, p.id] : people.filter(x => x !== p.id))} /><span>{p.name}{busy(p.id) > 0 && <small>{days.length > 1 ? `Có việc ${busy(p.id)}/${days.length} ngày` : 'Đã có việc'}</small>}</span></label>
             ))}
           </fieldset>
           {span > 92 && <p className="warn wide">Mỗi lần chỉ xếp được tối đa 3 tháng.</p>}
           {clashes.length > 0 && <p className="warn wide">Trùng lịch: {clashes.slice(0, 6).map(c =>
             `${db.people.find(p => p.id === c.person)?.short} ${dm(c.date)}`).join(', ')}{clashes.length > 6 && ` và ${clashes.length - 6} lượt khác`}</p>}
         </div>
-        <footer><button className="primary" disabled={!ready}>{clashes.length ? 'Vẫn phân công' : 'Phân công'}{added.length > 0 && ` ${added.length} lượt`}</button></footer>
+        <footer><button className="primary" disabled={!ready}>{clashes.length ? 'Vẫn phân công' : 'Phân công'}{ready && ` ${added.length} lượt`}</button></footer>
       </form>}
     </Modal>
   );

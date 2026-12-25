@@ -6,7 +6,7 @@ import { openMenu, type Entry } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
 import { settingsOf } from '../settings';
 import type { Dept, Duty, Shift } from '../types';
-import { dm, Stepper, wd } from '../ui';
+import { dm, Stepper, useSweep, wd } from '../ui';
 import { Saturday } from './Saturday';
 
 const num = (n: number) => String(n).replace('.', ',');
@@ -54,6 +54,16 @@ function Month({ month, openSaturday }: { month: string; openSaturday: () => voi
     return edit ? [...marks.map(([m, name]): Entry => ({ label: name, run: () => put(c, A.SHIFTS, m) })), '-', part('Chỉ buổi sáng', ['S']), part('Chỉ buổi chiều', ['C']), '-',
       has && { label: 'Xoá công ngày này', danger: true, run: () => put(c, A.SHIFTS, '') }] : [];
   };
+  // Quét chuột qua nhiều ô để chấm một lượt cho cả vùng.
+  const area = (a: string, b: string) => {
+    const [r1, c1] = a.split('|').map(Number), [r2, c2] = b.split('|').map(Number);
+    return { top: Math.min(r1, r2), bottom: Math.max(r1, r2), left: Math.min(c1, c2), right: Math.max(c1, c2) };
+  };
+  const { span, start, over } = useSweep((a, b) => {
+    const { top, bottom, left, right } = area(a, b);
+    paint(people.slice(top, bottom + 1).flatMap(p => days.slice(left, right + 1).map(date => ({ person: p.id, date }))));
+  });
+  const box = span && area(...span);
   const canFill = `${month}-01` <= now;
   return (
     <>
@@ -93,20 +103,21 @@ function Month({ month, openSaturday }: { month: string; openSaturday: () => voi
               );
             })}
           </tr></thead>
-          <tbody>{people.map(p => {
+          <tbody>{people.map((p, row) => {
             const t = totals.get(p.id);
             return (
               <tr key={p.id}>
                 <th className="name" scope="row" data-person={p.id}>{p.name}</th>
                 <td className="sum"><b>{num(t?.score ?? 0)}</b></td><td className="sum">{num(t?.away ?? 0)}</td><td className="sum">{num(t?.leave ?? 0)}</td>
-                {days.map(date => {
+                {days.map((date, col) => {
                   const list = cells.get(p.id + date) ?? [], sat = A.isSaturday(date);
-                  const cls = (L.weekday(date) % 6 === 0 ? 'off' : '') + (bad.has(p.id + date) ? ' clash' : '');
+                  const cls = (L.weekday(date) % 6 === 0 ? 'off' : '') + (bad.has(p.id + date) ? ' clash' : '')
+                    + (box && !sat && row >= box.top && row <= box.bottom && col >= box.left && col <= box.right ? ' swept' : '');
                   const label = `${p.name}, ${wd(date)} ${dm(date)}: ${describe(list)}`;
                   return (
-                    <td key={date} className={cls} onContextMenu={e => openMenu(e, `${p.name}, ${wd(date)} ${dm(date)}`, cellMenu({ person: p.id, date }, list.length > 0))}>
+                    <td key={date} className={cls} onPointerEnter={() => over(`${row}|${col}`)} onContextMenu={e => openMenu(e, `${p.name}, ${wd(date)} ${dm(date)}`, cellMenu({ person: p.id, date }, list.length > 0))}>
                       {sat || edit
-                        ? <button type="button" aria-label={label} title={describe(list)}
+                        ? <button type="button" aria-label={label} title={describe(list)} onPointerDown={e => { if (edit) start(e, `${row}|${col}`); }}
                           onClick={() => (sat ? openSaturday() : paint([{ person: p.id, date }]))}><Marks list={list} /></button>
                         : <span title={describe(list)}><Marks list={list} /></span>}
                     </td>

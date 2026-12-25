@@ -51,10 +51,10 @@ export function PersonForm({ initial, onClose }: { initial: Person; onClose: () 
     onClose();
   };
   return (
-    <Modal title={p.id ? 'Sửa thông tin' : 'Thêm người'} onClose={onClose}>
+    <Modal guard title={p.id ? 'Sửa thông tin' : 'Thêm người'} onClose={onClose}>
       <form onSubmit={save}>
         <div className="body grid">
-          <Field label="Họ tên" wide><input required value={p.name} onChange={e => setP({ ...p, name: e.target.value })} /></Field>
+          <Field label="Họ tên" wide><input required data-first={p.id ? undefined : true} value={p.name} onChange={e => setP({ ...p, name: e.target.value })} /></Field>
           <Field label="Tên gọi trên lịch"><input value={p.short} onChange={e => setP({ ...p, short: e.target.value })} /></Field>
           {/* Đổi khối của người đã có việc sẽ làm mất họ khỏi lịch, nên chỉ chọn khi thêm mới. */}
           <Field label="Khối"><select value={p.dept} disabled={!!p.id} onChange={e => setP({ ...p, dept: e.target.value as Dept })}><option value="KT">{s.tech}</option><option value="KD">{s.sales}</option></select></Field>

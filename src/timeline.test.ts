@@ -1,5 +1,5 @@
 import { assert, test } from 'vitest';
-import { around, dayOf, fit, lanes, num, ticks, zoom } from './timeline';
+import { around, dayOf, fit, follow, lanes, num, ticks, zoom } from './timeline';
 
 test('co giãn quanh điểm đang trỏ và vị trí không bị giới hạn', () => {
   const v = zoom({ at: 100, days: 100 }, 0.5, 0.25);
@@ -26,4 +26,14 @@ test('vạch chia theo độ rộng', () => {
 
 test('nhãn chồng nhau thì xuống làn dưới', () => {
   assert.deepEqual(lanes([{ left: 0, right: 50 }, { left: 40, right: 90 }, { left: 60, right: 80 }, { left: 95, right: 99 }]), [0, 1, 0, 0]);
+});
+
+test('khung chạy trên dải, dải chỉ trôi khi khung chạm mép', () => {
+  const strip = { at: 0, days: 300 };
+  assert.equal(follow(strip, { at: 150, days: 100 }), strip);
+  assert.deepEqual(follow(strip, { at: 250, days: 100 }), { at: 50, days: 300 });
+  assert.deepEqual(follow(strip, { at: -40, days: 100 }), { at: -40, days: 300 });
+  const wide = follow(strip, { at: 0, days: 240 });
+  assert.equal(wide.days, 400);
+  assert.isTrue(wide.at <= 0 && wide.at + wide.days >= 240);
 });
