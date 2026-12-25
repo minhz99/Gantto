@@ -47,7 +47,7 @@
 }
 .runs .free .off { color: var(--mute); font-weight: 500 }
 /* Bảng cao hơn màn hình thì cuộn trong khung, dòng ngày luôn nằm trên cùng. */
-@media (min-height: 560px) {
+@media (min-width: 900px) and (min-height: 560px) {
   main > .scroll { max-height: calc(100dvh - 84px) }
   main > .scroll thead th { position: sticky; top: 0; z-index: 4 }
   main > .scroll thead .name { z-index: 6 }
