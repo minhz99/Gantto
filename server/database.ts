@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Role, User } from '../src/access';
 import { apply, TABLES, type Change, type Item } from '../src/changes';
 import { validate } from '../src/logic';
-import { upgrade } from '../src/migrate';
+import { upgrade, upgradeSettings } from '../src/migrate';
 import { EARLIER } from '../src/settings';
 import type { Db } from '../src/types';
 
@@ -65,7 +65,7 @@ export class Database {
       const table = TABLES.find(t => t === r.tbl);
       if (table) {
         const x = JSON.parse(String(r.json));
-        (db[table] as unknown[]).push(table === 'projects' ? upgrade(x) : x);
+        (db[table] as unknown[]).push(table === 'projects' ? upgrade(x) : table === 'settings' ? upgradeSettings(x) : x);
       }
     }
     if (db.projects.length && !db.settings.length) db.settings.push(EARLIER); // máy chủ này chỉ có công ty dùng từ trước

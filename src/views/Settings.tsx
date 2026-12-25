@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { same } from '../changes';
 import { newId, update, useStore } from '../store';
-import { settingsError, settingsOf } from '../settings';
-import type { Settings as Values } from '../types';
-import { Field } from '../ui';
+import { FIELD_KINDS, settingsError, settingsOf } from '../settings';
+import type { OwnField, Settings as Values } from '../types';
+import { DeleteButton, Field } from '../ui';
 
 type Rate = 'office' | 'trip' | 'satOffice' | 'satTrip';
 const RATES: [Rate, string][] = [
@@ -15,17 +15,19 @@ const RATES: [Rate, string][] = [
 export function Settings() {
   const { db } = useStore();
   const now = settingsOf(db);
-  return <Form key={JSON.stringify(now)} now={now} />;
+  /** Bao nhiêu dự án đang có giá trị ở mục này. */
+  const used = (key: string) => db.projects.filter(p => p.extra[key]).length;
+  return <Form key={JSON.stringify(now)} now={now} used={used} />;
 }
 
-function Form({ now }: { now: Values }) {
+function Form({ now, used }: { now: Values; used: (key: string) => number }) {
   const [v, setV] = useState(now);
-  const [asks, setAsks] = useState(!!now.audit);
   const [error, setError] = useState('');
   const set = (part: Partial<Values>) => { setV({ ...v, ...part }); setError(''); };
   const step = (i: number, part: Partial<Values['steps'][number]>) => set({ steps: v.steps.map((x, k) => (k === i ? { ...x, ...part } : x)) });
-  const move = (i: number) => { const steps = [...v.steps]; steps.splice(i - 1, 0, ...steps.splice(i, 1)); set({ steps }); };
-  const next: Values = { ...v, tech: v.tech.trim(), sales: v.sales.trim(), audit: asks ? v.audit.trim() : '', steps: v.steps.map(x => ({ ...x, name: x.name.trim() })) };
+  const field = (i: number, part: Partial<OwnField>) => set({ fields: v.fields.map((x, k) => (k === i ? { ...x, ...part } : x)) });
+  const up = <T,>(list: T[], i: number) => { const out = [...list]; out.splice(i - 1, 0, ...out.splice(i, 1)); return out; };
+  const next: Values = { ...v, tech: v.tech.trim(), sales: v.sales.trim(), fields: v.fields.map(x => ({ ...x, name: x.name.trim() })), steps: v.steps.map(x => ({ ...x, name: x.name.trim() })) };
   const save = (e: FormEvent) => {
     e.preventDefault();
     const wrong = settingsError(next);
@@ -49,7 +51,7 @@ function Form({ now }: { now: Values }) {
           <li key={x.key}>
             <input required maxLength={100} aria-label="Tên mốc" value={x.name} onChange={e => step(i, { name: e.target.value })} />
             <select aria-label={`Kiểu của mốc ${x.name}`} value={x.range ? 'range' : 'day'} onChange={e => step(i, { range: e.target.value === 'range' })}><option value="day">Một ngày</option><option value="range">Khoảng ngày</option></select>
-            <button type="button" aria-label={`Đưa mốc ${x.name} lên trên`} title="Đưa lên trên" disabled={!i} onClick={() => move(i)}>↑</button>
+            <button type="button" aria-label={`Đưa mốc ${x.name} lên trên`} title="Đưa lên trên" disabled={!i} onClick={() => set({ steps: up(v.steps, i) })}>↑</button>
             <button type="button" className="danger" aria-label={`Xoá mốc ${x.name}`} title="Xoá mốc" onClick={() => set({ steps: v.steps.filter(y => y !== x) })}>✕</button>
           </li>
         ))}</ul>
@@ -63,11 +65,19 @@ function Form({ now }: { now: Values }) {
       </section>
       <section className="panel">
         <h2>Thông tin thêm của dự án</h2>
-        <div className="grid">
-          <label className="check wide"><input type="checkbox" checked={v.copies} onChange={e => set({ copies: e.target.checked })} />Số quyển báo cáo cần in</label>
-          <label className="check"><input type="checkbox" checked={asks} onChange={e => { setAsks(e.target.checked); set({ audit: v.audit || 'Lần làm gần nhất' }); }} />Lần làm trước của khách hàng</label>
-          {asks && <Field label="Tên mục"><input required maxLength={60} value={v.audit} onChange={e => set({ audit: e.target.value })} /></Field>}
-        </div>
+        {v.fields.length > 0 && <ul className="own-steps">{v.fields.map((x, i) => {
+          const n = used(x.key), drop = () => set({ fields: v.fields.filter(y => y !== x) });
+          return (
+            <li key={x.key}>
+              <input required maxLength={100} aria-label="Tên mục" value={x.name} onChange={e => field(i, { name: e.target.value })} />
+              <select aria-label={`Kiểu của mục ${x.name}`} value={x.kind} onChange={e => field(i, { kind: e.target.value as OwnField['kind'] })}>{Object.entries(FIELD_KINDS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select>
+              <button type="button" aria-label={`Đưa mục ${x.name} lên trên`} title="Đưa lên trên" disabled={!i} onClick={() => set({ fields: up(v.fields, i) })}>↑</button>
+              {n ? <DeleteButton label="✕" sure={`Bỏ mục đang có ở ${n} dự án`} onDelete={drop} />
+                : <button type="button" className="danger" aria-label={`Xoá mục ${x.name}`} title="Xoá mục" onClick={drop}>✕</button>}
+            </li>
+          );
+        })}</ul>}
+        <div><button type="button" disabled={v.fields.length >= 50} onClick={() => set({ fields: [...v.fields, { key: newId('t'), name: '', kind: 'chu' }] })}>Thêm mục</button></div>
       </section>
       {error && <p className="warn" role="alert">{error}</p>}
       <div className="save-row"><button className="primary" disabled={same(next, now)}>Lưu cài đặt</button></div>

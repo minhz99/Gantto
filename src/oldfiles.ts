@@ -1,6 +1,7 @@
 // Chuyển hai file Excel cũ (quản lý dự án, trực thứ 7) thành dữ liệu của phần mềm.
 // Không đọc số giấy tờ, ngày sinh hay điện thoại nhân viên.
 import { addDays, blankProject, defaultMilestones, groupBy, weekday } from './logic';
+import { settingsOf } from './settings';
 import type { Assignment, Db, Dept, Duty, Kind, Person, Place, Project, Shift } from './types';
 import { ExcelError, readWorkbook, type Sheet, type Value } from './xlsx';
 
@@ -241,6 +242,7 @@ export function importOld(db: Db, old: OldData, from: number, choice: Record<str
 
   const have = new Set(projects.map(p => p.id)), twin = new Set(projects.map(p => `${key(p.company)}|${p.signed}`));
   let skipped = 0;
+  const asksLast = settingsOf(db).fields.some(x => x.key === 'lantruoc');
   const taken = new Set(assignments.map(a => a.person + a.date));
   const visitors = groupBy(part.projects.flatMap(p => {
     const team = [...new Set([p.tech, ...p.team].map(id).filter(Boolean))];
@@ -256,7 +258,8 @@ export function importOld(db: Db, old: OldData, from: number, choice: Record<str
       status: p.hard && !p.soft ? 'xong' : 'auto',
       tech: id(p.tech), sales: id(p.sales), signed: p.signed, deadline: p.deadline,
       milestones: defaultMilestones().map(m => ({ ...m, done: done[m.key] ?? '' })),
-      industry: p.industry, address: p.address, contact: p.contact, phone: p.phone, auditYear: p.auditYear, note: p.note,
+      industry: p.industry, address: p.address, contact: p.contact, phone: p.phone, auditYear: p.auditYear,
+      ...(p.auditYear && !asksLast ? { note: [`Lần làm gần nhất: ${p.auditYear}`, p.note].filter(Boolean).join('\n') } : { note: p.note, extra: p.auditYear ? { lantruoc: p.auditYear } : {} }),
     } satisfies Project);
   }
   const valid = new Set(projects.map(p => p.id));

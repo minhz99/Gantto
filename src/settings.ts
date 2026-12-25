@@ -1,14 +1,28 @@
 // Những gì mỗi công ty đặt khác nhau. Chưa đặt gì thì dùng DEFAULTS.
-import type { Db, Milestone, Person, Settings } from './types';
+import type { Db, Milestone, OwnField, Person, Project, Settings } from './types';
 
 export const SETTINGS_ID = 'company';
 export const DEFAULTS: Settings = {
   id: SETTINGS_ID, tech: 'Kỹ thuật', sales: 'Kinh doanh', max: 0,
   steps: [{ key: 'khaosat', name: 'Khảo sát', range: true }, { key: 'mem', name: 'Gửi BC', range: false }, { key: 'cung', name: 'In BC', range: false }],
-  office: 1, trip: 1, satOffice: 0.5, satTrip: 0.5, copies: false, audit: '',
+  office: 1, trip: 1, satOffice: 0.5, satTrip: 0.5, fields: [], copies: false, audit: '',
 };
+export const FIELD_KINDS: Record<OwnField['kind'], string> = { chu: 'Chữ', so: 'Số', ngay: 'Ngày', co: 'Có / Không' };
+
+/** Hai mục có sẵn trước đây thành mục tự đặt. Phải khớp với file SQL 20261225080000_thong_tin_them. */
+export const oldFields = (s: Pick<Settings, 'copies' | 'audit'>): OwnField[] => [
+  ...(s.copies ? [{ key: 'copies', name: 'Số quyển báo cáo cần in', kind: 'chu' } as const] : []),
+  ...(s.audit?.trim() ? [{ key: 'lantruoc', name: s.audit, kind: 'chu' } as const] : []),
+];
+export function oldExtra(p: Pick<Project, 'copies' | 'products' | 'firstAudit' | 'auditYear' | 'auditBy'>): Record<string, string> {
+  const copies = p.products.length ? p.products.filter(x => x.copies > 0).map(x => `${x.name}: ${x.copies}`).join(', ') : p.copies > 0 ? String(p.copies) : '';
+  const last = p.firstAudit ? 'Lần đầu' : [p.auditYear, p.auditBy].filter(Boolean).join(', ');
+  return { ...(copies ? { copies: copies.slice(0, 2000) } : {}), ...(last ? { lantruoc: last.slice(0, 2000) } : {}) };
+}
+
 /** Cách tính của công ty đã dùng phần mềm từ trước khi có trang Cài đặt. Phải khớp với file SQL 20261225060000_cai_dat. */
-export const EARLIER: Settings = { ...DEFAULTS, max: 6, trip: 1.1, satTrip: 1, copies: true, audit: 'KTNL/KKKNK gần nhất' };
+const EARLIER_AUDIT = { copies: true, audit: 'KTNL/KKKNK gần nhất' };
+export const EARLIER: Settings = { ...DEFAULTS, max: 6, trip: 1.1, satTrip: 1, ...EARLIER_AUDIT, fields: oldFields(EARLIER_AUDIT) };
 
 export const settingsOf = (db: Pick<Db, 'settings'>): Settings => db.settings[0] ?? DEFAULTS;
 export const deptName = (s: Settings, dept: Person['dept']) => (dept === 'KT' ? s.tech : s.sales);
@@ -25,6 +39,8 @@ export function settingsError(s: Settings): string {
   if (!Number.isInteger(s.max) || s.max < 0 || s.max > 999) return 'Số dự án tối đa không hợp lệ.';
   if (![s.office, s.trip, s.satOffice, s.satTrip].every(amount)) return 'Số công phải từ 0 đến 10.';
   if (typeof s.copies !== 'boolean' || !text(s.audit, 60)) return 'Thông tin thêm không hợp lệ.';
+  if (!Array.isArray(s.fields) || s.fields.length > 50 || new Set(s.fields.map(x => x?.key)).size !== s.fields.length
+    || !s.fields.every(x => x && text(x.key, 60) && x.key && text(x.name, 100) && x.name.trim() && Object.hasOwn(FIELD_KINDS, x.kind))) return 'Thông tin thêm không hợp lệ.';
   if (!Array.isArray(s.steps) || s.steps.length > 30 || new Set(s.steps.map(x => x?.key)).size !== s.steps.length
     || !s.steps.every(x => x && text(x.key, 60) && /^[^@]+$/.test(x.key) && text(x.name, 100) && x.name.trim() && typeof x.range === 'boolean')) return 'Mốc có sẵn không hợp lệ.';
   return '';

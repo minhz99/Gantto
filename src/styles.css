@@ -386,6 +386,8 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 .own-steps { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0 }
 .own-steps > li { display: grid; grid-template-columns: minmax(0, 1fr) 150px 44px 44px; gap: 8px }
 .own-steps button { padding: 0 }
+.own-steps .row { grid-column: 1/-1 }
+.own-steps .row button { padding: 0 14px }
 .save-row { position: sticky; bottom: 0; padding: 10px 0; background: var(--bg) }
 @media (max-width: 620px) {
   .settings .grid { grid-template-columns: 1fr }

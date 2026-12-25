@@ -29,15 +29,16 @@ export interface Project {
   /** Người hỗ trợ xem được dự án, không sửa được. */
   helpers: string[];
   industry: string; address: string; contact: string; phone: string;
-  /** Lần làm KTNL/KKKNK gần nhất: năm và công ty đã làm, hoặc đây là lần đầu. */
+  /** Từ đây đến `copies` không còn hiện trên giao diện, đã chép sang `extra`. */
   auditYear: string; auditBy: string; firstAudit: boolean;
-  /** Số quyển báo cáo cần in. */
   copies: number;
   /** Dự án đang phải chờ ai, từ ngày nào. */
   waiting: '' | 'khach' | 'coquan'; waitingSince: string;
   /** Rỗng là chưa lập danh sách. */
   data: DataItem[];
   note: string;
+  /** Thông tin thêm công ty tự đặt: `key` của mục trong Settings.fields và giá trị. Mục đã bỏ vẫn giữ giá trị. */
+  extra: Record<string, string>;
   /** Không còn hiện trên giao diện, giữ lại để không mất dữ liệu đã nhập. Cả `code` ở trên cũng vậy. */
   toe: number; proposed: string; applied: string;
   /** Mọi nhân viên xem được. Sai thì chỉ người phụ trách, người hỗ trợ, người có trong lịch và `viewers` (id trong Nhân sự). */
@@ -50,13 +51,16 @@ export interface Duty { id: string; person: string; date: string; place: Place; 
 /** Nhóm người đặt sẵn, để chọn nhanh ai được xem dự án. Sửa nhóm không đổi những dự án đã chọn. */
 export interface Group { id: string; name: string; members: string[] }
 /** Cài đặt của công ty, nhiều nhất một dòng. `max` bằng 0 là không giới hạn. Công tính cho một ngày, riêng thứ 7 tính cho một buổi. */
+/** Một mục thông tin thêm: chữ, số, ngày, hoặc có/không ('1' là có). */
+export interface OwnField { key: string; name: string; kind: 'chu' | 'so' | 'ngay' | 'co' }
 export interface Settings {
   id: string; tech: string; sales: string; max: number;
   steps: { key: string; name: string; range: boolean }[];
   office: number; trip: number; satOffice: number; satTrip: number;
-  /** Có hỏi số quyển báo cáo không. */
+  /** Thông tin thêm của dự án, người dùng tự đặt. */
+  fields: OwnField[];
+  /** `copies` và `audit` đã thay bằng `fields`, giữ lại cho dữ liệu cũ. */
   copies: boolean;
-  /** Tên mục "lần làm trước" của khách hàng, rỗng là không dùng. */
   audit: string;
 }
 export interface Db {

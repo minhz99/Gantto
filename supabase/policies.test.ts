@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
-import { DEFAULTS, EARLIER } from '../src/settings';
+import { DEFAULTS, EARLIER, oldExtra } from '../src/settings';
 import { diff, type Change } from '../src/changes';
 import { makeSeed } from '../src/seed';
 import type { Db } from '../src/types';
@@ -162,6 +162,36 @@ test('nhiều sản phẩm: người hỗ trợ xem được nhưng không sửa
   for (const bad of [{}, [{ id: 's1' }], [products[0], products[0]], [{ ...products[0], deadline: 'mai' }], [{ ...products[0], copies: -1 }], [{ ...products[0], copies: 1.5 }], [{ ...products[0], id: '' }]]) {
     assert.equal(await code(save('admin', change({ products: bad }))), '23514', JSON.stringify(bad));
   }
+});
+
+test('nâng cấp chép hai mục cũ sang mục tự đặt, giống hệt cách ứng dụng làm', async () => {
+  const old = new PGlite(), dir = new URL('./migrations/', import.meta.url);
+  await old.exec(STUBS);
+  const files = fs.readdirSync(dir).sort(), at = files.findIndex(f => f.includes('thong_tin_them'));
+  const run = async (list: string[]) => { for (const f of list) await old.exec(fs.readFileSync(new URL(f, dir), 'utf8')); };
+  await run(files.slice(0, at));
+  const p = { ...seed.projects.find(x => !x.products.length)!, tech: '', sales: '', helpers: [], viewers: [] };
+  const projects = [{ ...p, copies: 5, firstAudit: false, auditYear: '2023', auditBy: 'Công ty B' }, { ...p, id: 'z1', copies: 0, firstAudit: true, products: [{ id: 's1', name: 'X', deadline: '', copies: 3 }, { id: 's2', name: 'Y', deadline: '', copies: 4 }, { id: 's3', name: 'Z', deadline: '', copies: 0 }] },
+    { ...p, id: 'z2', copies: 0, firstAudit: false, auditYear: '', auditBy: '' }, { ...p, id: 'z3', copies: 0, firstAudit: false, auditYear: '', auditBy: 'Chỉ tên' }];
+  const { fields, ...settings } = EARLIER;
+  await old.query('insert into public.settings select * from jsonb_populate_record(null::public.settings, $1)', [JSON.stringify(settings)]);
+  for (const x of projects) await old.query('insert into public.projects select * from jsonb_populate_record(null::public.projects, $1)', [JSON.stringify(x)]);
+  const log = async () => (await old.query('select count(*) from private.log')).rows;
+  const n = await log();
+  await run(files.slice(at));
+  assert.deepEqual((await old.query('select fields from public.settings')).rows, [{ fields }]);
+  for (const x of projects) assert.deepEqual((await old.query('select extra from public.projects where id = $1', [x.id])).rows, [{ extra: oldExtra(x) }], x.id);
+  assert.deepEqual(await log(), n, 'không ghi vào lịch sử');
+  await old.close();
+}, 60_000);
+
+test('thông tin thêm: chỉ nhận chữ, nhân viên sửa được ở dự án của mình', async () => {
+  const own = seed.projects.find(x => x.tech === me)!;
+  await save('nhanvien', edit(own.id, { extra: { t1: 'giá trị' } }));
+  assert.deepEqual((await pull('admin')).rows.projects.find((x: { id: string }) => x.id === own.id).extra, { t1: 'giá trị' });
+  for (const extra of [[], { a: 1 }, { a: 'x'.repeat(2001) }, 'x']) assert.equal(await code(as('admin', 'update public.projects set extra = $1 where id = $2', [JSON.stringify(extra), own.id])), '23514');
+  for (const fields of [{}, [{ key: 'a', name: '', kind: 'chu' }], [{ key: 'a', name: 'x' }], [EARLIER.fields[0], EARLIER.fields[0]]]) assert.equal(await code(as('admin', 'update public.settings set fields = $1', [JSON.stringify(fields)])), '23514');
+  assert.notInclude(JSON.stringify((await as('admin', 'select public.board() as r'))[0].r.projects), 'giá trị', 'trang chỉ xem không có thông tin thêm');
 });
 
 test('đang chờ ai và danh sách số liệu: chỉ nhận giá trị đúng', async () => {
