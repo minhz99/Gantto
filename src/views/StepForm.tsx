@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import * as L from '../logic';
 import { update, useAccess, useStore } from '../store';
-import type { Milestone } from '../types';
+import { settingsOf } from '../settings';
+import type { Milestone, Settings } from '../types';
 import { Field, Modal } from '../ui';
 
 /** Bỏ `from` khi để trống, vì có `from` nghĩa là một khoảng. */
 export const cleanStep = ({ from, ...m }: Milestone): Milestone => (from ? { ...m, from } : m);
 
 /** Loại mốc thường kéo dài mà chưa có ngày thì chọn sẵn kiểu khoảng. */
-export const openStep = (m: Milestone): Milestone => (L.isRanged(m) && !m.plan && !m.done ? { from: '', ...m } : m);
+export const openStep = (m: Milestone, s: Settings): Milestone => (L.isRanged(m, s) && !m.plan && !m.done ? { from: '', ...m } : m);
 
 /** Đặt ngày bằng cách đếm từ ngày ký, như cách hợp đồng hay ghi. Sửa ngày trực tiếp thì con số tự đổi theo. */
 export function AfterSigned({ signed, value, onChange }: { signed: string; value: string; onChange: (d: string) => void }) {
@@ -49,7 +50,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
   const access = useAccess();
   const p = db.projects.find(x => x.id === project);
   // Chỉ ghi ngày người dùng nhập, không chép ngày suy ra từ lịch vào mốc.
-  const [m, setM] = useState<Milestone>(() => openStep(p?.milestones.find(x => x.key === step.key) ?? { key: step.key, name: step.name, plan: '', done: '' }));
+  const [m, setM] = useState<Milestone>(() => openStep(p?.milestones.find(x => x.key === step.key) ?? { key: step.key, name: step.name, plan: '', done: '' }, settingsOf(db)));
   const save = (next: Milestone) => {
     if (L.badRange(next)) return;
     update(d => ({

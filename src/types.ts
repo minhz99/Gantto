@@ -49,7 +49,17 @@ export interface Assignment { id: string; person: string; date: string; kind: Ki
 export interface Duty { id: string; person: string; date: string; place: Place; shift: Shift }
 /** Nhóm người đặt sẵn, để chọn nhanh ai được xem dự án. Sửa nhóm không đổi những dự án đã chọn. */
 export interface Group { id: string; name: string; members: string[] }
+/** Cài đặt của công ty, nhiều nhất một dòng. `max` bằng 0 là không giới hạn. Công tính cho một ngày, riêng thứ 7 tính cho một ca. */
+export interface Settings {
+  id: string; tech: string; sales: string; max: number;
+  steps: { key: string; name: string; range: boolean }[];
+  office: number; trip: number; satOffice: number; satTrip: number;
+  /** Có hỏi số quyển báo cáo không. */
+  copies: boolean;
+  /** Tên mục "lần làm trước" của khách hàng, rỗng là không dùng. */
+  audit: string;
+}
 export interface Db {
-  version: 2; people: Person[]; projects: Project[]; assignments: Assignment[]; duties: Duty[]; groups: Group[];
+  version: 2; people: Person[]; projects: Project[]; assignments: Assignment[]; duties: Duty[]; groups: Group[]; settings: Settings[];
 }
 export interface Conflict { person: string; date: string; reason: 'work' | 'duty' | 'shift' }

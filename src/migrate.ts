@@ -1,6 +1,7 @@
 // Chuyển dữ liệu bản cũ (chưa có mốc dự án, chưa có quyền xem) sang bản hiện tại, để không mất những gì đã nhập.
 import { addDays, blankProject, defaultMilestones, today } from './logic';
 import { makeSeed } from './seed';
+import { EARLIER } from './settings';
 import type { Project, Status } from './types';
 
 interface ProjectV1 extends Omit<Project, 'milestones' | 'status'> {
@@ -15,10 +16,11 @@ export const upgrade = <T extends object>(p: T) => ({ shared, viewers, helpers, 
 export function migrate(input: unknown): unknown {
   const db = input as { version?: number; projects?: ProjectV1[] } | null;
   if (!Array.isArray(db?.projects)) return input;
-  if (db.version !== 1) return { groups: [], ...db, projects: db.projects.map(upgrade) };
+  if (db.version !== 1) return { groups: [], settings: [EARLIER], ...db, projects: db.projects.map(upgrade) };
   const sample = makeSeed(today()).projects;
   return {
     groups: [],
+    settings: [EARLIER],
     ...db,
     version: 2,
     projects: db.projects.map(({ fileDate, reportDate, printDate, ...p }) => {

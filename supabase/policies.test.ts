@@ -2,19 +2,21 @@
 import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
+import { DEFAULTS, EARLIER } from '../src/settings';
 import { diff, type Change } from '../src/changes';
 import { makeSeed } from '../src/seed';
 import type { Db } from '../src/types';
 import { STUBS } from './stubs';
 
-const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [] };
+const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [], settings: [] };
 const seed = makeSeed('2026-12-24');
 const ids = { admin: 1, dieuphoi: 2, nhanvien: 3, xem: 4, khoa: 5, la: 6 } as const;
 type Who = keyof typeof ids | 'anon';
 const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
-const TABLES = ['people', 'projects', 'assignments', 'duties', 'groups'] as const;
+const TABLES = ['people', 'projects', 'assignments', 'duties', 'groups', 'settings'] as const;
 
 let pg: PGlite;
+let before: object[], installed: object[]; // cài đặt ngay sau khi nâng cấp, và ngay sau khi cài mới
 const me = seed.projects.find(p => p.tech)!.tech;
 /** Chạy một câu lệnh dưới quyền của một người, như khi gọi qua API. */
 async function as<T = any>(who: Who, sql: string, args: unknown[] = []): Promise<T[]> {
@@ -43,14 +45,16 @@ beforeAll(async () => {
     await pg.query('insert into public.accounts (id, username, name, role, person, active) values ($1, $2, $2, $3, $4, $5)', [uuid(ids[k]), k, role, person, k !== 'khoa']);
   }
   for (const f of files.slice(2)) await pg.exec(f);
+  before = (await pg.query<object>('select * from public.settings')).rows;
   const fresh = new PGlite(); // cài mới, chưa có tài khoản nào
   await fresh.exec(STUBS);
   for (const f of files) await fresh.exec(f);
+  installed = (await fresh.query<object>('select * from public.settings')).rows;
   await fresh.close();
 }, 60_000);
 afterAll(() => pg.close());
 beforeEach(async () => {
-  await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.groups, private.log restart identity cascade');
+  await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.groups, public.settings, private.log restart identity cascade');
   await save('admin', diff(EMPTY, seed));
 });
 
@@ -295,7 +299,7 @@ test('chỉ tải phần đổi, và xoá dự án kèm lịch trong một lần
   await save('dieuphoi', diff(seed, { ...seed, projects: seed.projects.filter(x => x !== p), assignments: seed.assignments.filter(a => a.project !== p.id) }));
   const r = await pull('admin', seq);
   assert.isFalse(r.whole);
-  assert.deepEqual(r.rows, { people: [], projects: [], assignments: [], duties: [], groups: [] });
+  assert.deepEqual(r.rows, { people: [], projects: [], assignments: [], duties: [], groups: [], settings: [] });
   assert.sameDeepMembers(r.touched, [['projects', p.id], ...gone.map(a => ['assignments', a.id])]);
   assert.isTrue((await pull('nhanvien', seq)).whole);
 });
@@ -352,4 +356,21 @@ test('sao lưu: chỉ quản trị chụp, xem và đọc được, bản tự �
     for (const f of ['public.snapshots()', 'public.take_snapshot()', `public.read_snapshot(${id})`, "private.snapshot('manual')"]) assert.equal(await code(as(who, `select ${f}`)), '42501', `${who} ${f}`);
     assert.equal(await code(as(who, 'select * from private.snapshots')), '42501', who);
   }
+});
+
+test('nâng cấp giữ cách tính cũ, cài mới thì để trống; ai cũng đọc, chỉ quản trị đổi được cài đặt', async () => {
+  assert.deepEqual(before.map(x => ({ ...x, office: Number((x as any).office), trip: Number((x as any).trip), satOffice: Number((x as any).satOffice), satTrip: Number((x as any).satTrip) })), [EARLIER]);
+  assert.deepEqual(installed, []);
+  const change = diff(seed, { ...seed, settings: [{ ...seed.settings[0], trip: 1.25, steps: [{ key: 'm1', name: 'Chạy thử', range: true }] }] });
+  for (const who of ['dieuphoi', 'nhanvien'] as const) assert.equal(await code(save(who, change)), '42501', who);
+  await save('admin', change);
+  for (const who of ['dieuphoi', 'nhanvien'] as const) {
+    assert.deepEqual((await pull(who)).rows.settings, [change[0].after]);
+    assert.deepEqual((await as(who, 'select public.board() as r'))[0].r.settings, [change[0].after]);
+  }
+  const bad = (over: object) => save('admin', [{ table: 'settings', id: 'company', before: change[0].after, after: { ...change[0].after!, ...over } }]);
+  for (const over of [{ tech: ' ' }, { max: -1 }, { trip: 11 }, { steps: [{ key: 'a@b', name: 'x', range: true }] }, { steps: [{ key: 'a', name: 'x' }] }, { steps: {} }]) assert.equal(await code(bad(over)), '23514', JSON.stringify(over));
+  assert.notEqual(await code(save('admin', [{ table: 'settings', id: 'khac', before: null, after: { ...DEFAULTS, id: 'khac' } }])), '');
+  await as('admin', 'select public.take_snapshot()');
+  assert.deepEqual((await pg.query<{ s: unknown }>("select data -> 'settings' as s from private.snapshots order by id desc limit 1")).rows[0].s, [change[0].after]);
 });

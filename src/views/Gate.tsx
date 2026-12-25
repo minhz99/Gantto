@@ -6,6 +6,7 @@ import { makeSeed } from '../seed';
 import { CLOUD, DESKTOP } from '../backend';
 import { forgetLink } from '../connection';
 import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore, VIEW_ONLY } from '../store';
+import type { Db } from '../types';
 import { Field } from '../ui';
 import { ImportOld } from './ImportOld';
 import { Start, Upgrade } from './Start';
@@ -119,16 +120,19 @@ export function PasswordForm({ onDone }: { onDone: () => void }) {
 }
 
 function FirstData({ onStart }: { onStart: () => void }) {
+  const { settings } = useStore().db;
   const [local] = useState(readLocal);
+  /** Công ty đã có cài đặt thì giữ, không lấy theo dữ liệu chọn ở đây. */
+  const keep = (d: Db): Db => (settings.length ? { ...d, settings } : d);
   const [excel, setExcel] = useState(false);
   return (
     <Panel title="Bắt đầu với dữ liệu nào?">
       <div className="choices">
-        {local && <button type="button" className="primary" onClick={() => replaceAll(local)}>Dùng dữ liệu đã nhập trong trình duyệt này
+        {local && <button type="button" className="primary" onClick={() => replaceAll(keep(local))}>Dùng dữ liệu đã nhập trong trình duyệt này
           <small>{local.projects.length} dự án, {local.people.length} người, {local.assignments.length} lượt phân công</small></button>}
         <button type="button" onClick={() => setExcel(true)}>Nhập từ hai file Excel cũ</button>
         <button type="button" onClick={onStart}>Bắt đầu trống</button>
-        <button type="button" onClick={() => replaceAll(makeSeed(today()))}>Dùng dữ liệu mẫu</button>
+        <button type="button" onClick={() => replaceAll(keep(makeSeed(today())))}>Dùng dữ liệu mẫu</button>
       </div>
       {excel && <ImportOld onClose={() => setExcel(false)} />}
     </Panel>

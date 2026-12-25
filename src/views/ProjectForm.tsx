@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { CLOUD } from '../backend';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
+import { isOver, settingsOf } from '../settings';
 import type { Milestone, Product, Project, Status } from '../types';
 import { Field, Modal } from '../ui';
 import { GroupsForm } from './GroupsForm';
@@ -16,8 +17,9 @@ const count = (v: string) => Math.max(0, Math.trunc(Number(v)) || 0);
 export function ProjectForm({ initial, onClose }: { initial: Project; onClose: () => void }) {
   const { db } = useStore();
   const access = useAccess();
+  const s = settingsOf(db);
   const can = access.edit || (!!initial.id && access.own(initial));
-  const [p, setP] = useState(() => ({ ...initial, milestones: initial.milestones.map(openStep) }));
+  const [p, setP] = useState(() => ({ ...initial, milestones: initial.id ? initial.milestones.map(m => openStep(m, s)) : initial.milestones }));
   const [groups, setGroups] = useState(false);
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setP(old => ({ ...old, [k]: v }));
   const setStep = (old: Milestone, v: Milestone) => set('milestones', p.milestones.map(m => (m === old ? v : m)));
@@ -82,10 +84,10 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
             <Field label="Công ty" wide>{text('company')}</Field>
             <Field label="Loại dự án"><input value={p.type} onChange={e => set('type', e.target.value)} /></Field>
             <Field label="Giai đoạn"><select value={p.status} onChange={e => set('status', e.target.value as Status)}>{STATUSES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-            <Field label="Kỹ thuật phụ trách">{who('tech', 'KT')}</Field>
-            <Field label="Kinh doanh phụ trách">{who('sales', 'KD')}</Field>
+            <Field label={`${s.tech} phụ trách`}>{who('tech', 'KT')}</Field>
+            <Field label={`${s.sales} phụ trách`}>{who('sales', 'KD')}</Field>
             <div className="wide"><PeoplePicker label="Người hỗ trợ" disabled={!access.edit} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></div>
-            {load > L.LIMIT && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {L.LIMIT}.</p>}
+            {isOver(s, load) && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {s.max}.</p>}
             <h3 className="wide">Các mốc</h3>
             <Field label="Ngày ký">{date('signed')}</Field>
             {many ? <span className="gap" /> : <div className="due-pair"><Field label="Thời hạn">{date('deadline')}</Field><AfterSigned signed={p.signed} value={p.deadline} onChange={v => set('deadline', v)} /></div>}
@@ -99,14 +101,14 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
                     <Field label="Tên sản phẩm"><input required value={x.name} onChange={e => setProduct(x.id, { name: e.target.value })} /></Field>
                     <Field label="Thời hạn"><input type="date" value={x.deadline} onChange={e => setProduct(x.id, { deadline: e.target.value })} /></Field>
                     <AfterSigned signed={p.signed} value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} />
-                    <Field label="Số quyển cần in"><input type="number" min={0} step={1} value={x.copies || ''} onChange={e => setProduct(x.id, { copies: count(e.target.value) })} /></Field>
+                    {s.copies && <Field label="Số quyển cần in"><input type="number" min={0} step={1} value={x.copies || ''} onChange={e => setProduct(x.id, { copies: count(e.target.value) })} /></Field>}
                     <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>
                   </div>
                   <details open={p.products.length <= 3 || !x.name}><summary>Các mốc</summary>{steps(x.id)}</details>
                   {can && x.deadline && <div><button type="button" onClick={() => setP(L.repeatProduct(p, x.id, newId('s')))}>Thêm bản năm sau</button></div>}
                 </section>
               ))}
-              {can && <div><button type="button" onClick={() => setP(old => { const next = L.addProduct(old, () => newId('s')); return { ...next, milestones: next.milestones.map(openStep) }; })}>Thêm sản phẩm</button></div>}
+              {can && <div><button type="button" onClick={() => setP(old => { const next = L.addProduct(old, () => newId('s'), s.steps); return { ...next, milestones: next.milestones.map(m => openStep(m, s)) }; })}>Thêm sản phẩm</button></div>}
             </div>
             <Field label="Đang chờ"><select value={p.waiting} onChange={e => { const waiting = e.target.value as Project['waiting']; setP({ ...p, waiting, waitingSince: waiting ? p.waitingSince || L.today() : '' }); }}>
               <option value="">Không chờ ai</option>{Object.entries(L.WAITING).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -133,14 +135,14 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
             </>}
             <h3 className="wide">Khách hàng</h3>
             <Field label="Ngành nghề">{text('industry')}</Field>
-            {!many && <Field label="Số quyển báo cáo cần in"><input type="number" min={0} step={1} value={p.copies || ''} onChange={e => set('copies', count(e.target.value))} /></Field>}
+            {!many && s.copies && <Field label="Số quyển báo cáo cần in"><input type="number" min={0} step={1} value={p.copies || ''} onChange={e => set('copies', count(e.target.value))} /></Field>}
             <Field label="Địa chỉ" wide>{text('address')}</Field>
             <Field label="Người liên hệ">{text('contact')}</Field>
             <Field label="Số điện thoại">{text('phone')}</Field>
-            <Field label="KTNL/KKKNK gần nhất" wide><select value={p.firstAudit ? 'first' : 'again'} onChange={e => setP({ ...p, firstAudit: e.target.value === 'first', ...(e.target.value === 'first' ? { auditYear: '', auditBy: '' } : {}) })}>
+            {s.audit && <Field label={s.audit} wide><select value={p.firstAudit ? 'first' : 'again'} onChange={e => setP({ ...p, firstAudit: e.target.value === 'first', ...(e.target.value === 'first' ? { auditYear: '', auditBy: '' } : {}) })}>
               <option value="again">Đã từng làm</option><option value="first">Làm lần đầu</option>
-            </select></Field>
-            {!p.firstAudit && <>
+            </select></Field>}
+            {s.audit && !p.firstAudit && <>
               <Field label="Năm làm gần nhất"><input inputMode="numeric" maxLength={4} value={p.auditYear} onChange={e => set('auditYear', e.target.value.trim())} /></Field>
               <Field label="Công ty đã làm">{text('auditBy')}</Field>
               {badYear && <p className="warn wide">Năm phải có bốn chữ số.</p>}

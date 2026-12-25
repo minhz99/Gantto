@@ -15,6 +15,7 @@ export const leads = (u: Pick<User, 'person'>, p: { id: string; tech?: unknown; 
 
 /** Bản Supabase kiểm tra lại đúng quy tắc này bằng RLS, xem supabase/migrations. `current` là bản đang lưu, không phải bản người gửi khai. */
 export function mayChange(u: Pick<User, 'role' | 'person'>, c: Change, current: Item | null): boolean {
+  if (c.table === 'settings') return u.role === 'admin';
   if (canEdit(u)) return true;
   if (u.role !== 'nhanvien' || c.table !== 'projects' || !current || !c.before || !c.after || !leads(u, current)) return false;
   const { before, after } = c;

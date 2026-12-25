@@ -45,7 +45,7 @@ const projects = excel({
   'Nhân sự': { A5: 1, B5: 'Trần Văn Kỹ', D5: 1, E5: 'Lê Thị Bán', K5: '012345678', A6: 2, B6: 'Đỗ Nam', A7: 3, B7: 'Hoàng Nam', A8: 4, B8: 'Vũ Minh', A9: 5, B9: 'Hồ Minh', A10: 'Tổng', A11: 1, B11: 'Đỗ Nam' },
 });
 const duty = excel({ T5: { C3: 'Tuần 1 -', E3: day('2026-05-09'), K3: 'Tuần 2 -', M3: day('2026-05-10'), B5: 'Công tác', C5: 'S', D5: 'Kỹ', F5: 'C', G5: 'Kỹ', B22: 'VP A', C22: 'S+C', D22: 'Nam', K22: 'S', L22: 'Nam', B35: 'VP B', C35: 'S', D35: 'Lạ', AQ5: 'Kỹ', AR5: 2 } });
-const empty: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [] };
+const empty: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [], settings: [] };
 
 test('đọc ngày kiểu số và kiểu chữ', () => {
   assert.deepEqual([day('2026-05-04'), '26.04.18', '26/04/2018', '31.02.20', '75 ngày', 5].map(toDate), ['2026-05-04', '2018-04-26', '2018-04-26', '', '', '']);

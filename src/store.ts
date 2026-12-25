@@ -16,7 +16,7 @@ const KEY = 'quan-ly-du-an/v1';
 export const REMOTE = !!CLOUD || !!document.querySelector('meta[name="qlda-server"]');
 /** Thư viện Supabase chỉ được tải ở bản dựng cho Supabase. */
 export const backend: Promise<Backend> = __CLOUD__ ? import('./cloud').then(m => m.cloud) : Promise.resolve(http);
-const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [] };
+const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [], settings: [] };
 
 export interface State {
   db: Db; history: Change[][];

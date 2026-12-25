@@ -81,13 +81,13 @@ Máy chủ đọc biến môi trường `PORT` (5173), `HOST` (localhost), `DATA
 
 ## Quy tắc nghiệp vụ
 
-Nằm trong `src/logic.ts`, riêng mức công nằm trong `src/attendance.ts`:
+Nằm trong `src/logic.ts`. Những gì mỗi công ty đặt khác nhau (tên khối, mức dự án, mốc có sẵn, số công, thông tin thêm) do quản trị chỉnh ở trang **Cài đặt**, giá trị mặc định nằm trong `src/settings.ts`:
 
-- Mỗi kỹ thuật nên phụ trách tối đa 6 dự án chưa kết thúc. Vượt mức thì cảnh báo, không chặn.
+- Có thể đặt số dự án tối đa mỗi người phụ trách. Vượt mức thì cảnh báo, không chặn.
 - Mốc là một ngày hoặc một khoảng ngày, có ngày dự kiến và ngày xong. Quá ngày dự kiến mà chưa xong là trễ. Ngày khảo sát để trống thì lấy từ lịch điều phối.
 - Giai đoạn tự suy ra: chưa khảo sát là sắp làm, đã khảo sát là đang làm, hết lịch hiện trường hoặc đã gửi báo cáo là đang viết báo cáo, xong mọi mốc là hoàn thành. Có thể chọn tay để thay thế.
 - Trùng lịch: hai dự án phải đi trong cùng ngày, có việc trong ngày nghỉ, trực văn phòng khi đang đi công tác, hoặc trực hai nơi trong một ca. Viết báo cáo làm kèm việc khác được.
-- Công ngày thường: văn phòng 1 công, công tác 1,1 công, nửa ngày tính một nửa. Nghỉ phép đếm riêng, không cộng vào công. Chủ nhật tính như ngày thường.
+- Công ngày thường tính theo mức trong Cài đặt, nửa ngày tính một nửa. Nghỉ phép đếm riêng, không cộng vào công. Chủ nhật tính như ngày thường.
 - Công trực thứ 7: mỗi ca công tác 1 công, mỗi ca văn phòng 0,5 công. Đủ công khi đạt ít nhất một nửa số thứ 7 trong tháng.
 
 ## Mã nguồn

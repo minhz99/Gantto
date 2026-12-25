@@ -11,6 +11,7 @@ import { Overview } from './views/Overview';
 import { People } from './views/People';
 import { Projects } from './views/Projects';
 import { Schedule } from './views/Schedule';
+import { Settings } from './views/Settings';
 import { UpdateButton } from './views/Update';
 
 const TABS = [
@@ -20,6 +21,7 @@ const TABS = [
   ['cham-cong', 'Chấm công', Attendance],
   ['nhan-su', 'Nhân sự', People],
   ['tai-khoan', 'Tài khoản', Accounts],
+  ['cai-dat', 'Cài đặt', Settings],
 ] as const;
 const current = () => TABS.find(t => t[0] === location.hash.slice(1)) ?? TABS[0];
 
@@ -35,7 +37,8 @@ export function App() {
     return () => removeEventListener('hashchange', f);
   }, []);
   const accounts = REMOTE && access.admin;
-  const shown = tab[0] === 'tai-khoan' && !accounts ? TABS[0] : tab;
+  const tabs = TABS.filter(t => (t[0] === 'tai-khoan' ? accounts : t[0] === 'cai-dat' ? access.admin : true));
+  const shown = tabs.find(t => t === tab) ?? TABS[0];
   const View = shown[2];
   return (
     <>
@@ -53,7 +56,7 @@ export function App() {
           </div>
         </div>
         <nav aria-label="Các phần">
-          {TABS.filter(t => t[0] !== 'tai-khoan' || accounts).map(([id, label]) => (
+          {tabs.map(([id, label]) => (
             <a key={id} href={'#' + id} aria-current={id === shown[0] ? 'page' : undefined}>{label}</a>
           ))}
         </nav>

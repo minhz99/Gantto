@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import * as L from '../logic';
 import { useAccess, useStore } from '../store';
+import { isOver, settingsOf } from '../settings';
 import type { Kind, Stage } from '../types';
 import { dm, leftText, wd } from '../ui';
 
@@ -41,10 +42,13 @@ export function Overview() {
 
   const load = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id))
     .map(p => ({ ...p, n: L.openCount(db, p.id) })).sort((a, b) => b.n - a.n);
-  const max = Math.max(L.LIMIT + 2, ...load.map(p => p.n));
-  const ticks: number[] = [];
-  for (let i = 0; i <= max; i += 2) ticks.push(i);
-  if (ticks[ticks.length - 1] !== max) ticks.push(max);
+  const s = settingsOf(db);
+  const max = Math.max(s.max + 2, ...load.map(p => p.n));
+  const gap = Math.max(2, Math.ceil(max / 6));
+  const ticks = Array.from({ length: Math.floor(max / gap) + 1 }, (_, i) => i * gap).filter(t => t === 0 || !s.max || Math.abs(t - s.max) >= gap);
+  if (s.max) ticks.push(s.max);
+  if (max - Math.max(...ticks) >= gap / 2) ticks.push(max);
+  ticks.sort((x, y) => x - y);
 
   // Phân bổ dự án theo giai đoạn (cho biểu đồ tròn SVG)
   const stageCounts = STAGE_ORDER.map(s => ({
@@ -75,7 +79,7 @@ export function Overview() {
   const totalWeekWork = weekAssignments.length;
 
   const todayWork = db.assignments.filter(a => a.date === now);
-  const overCount = load.filter(p => p.n > L.LIMIT).length;
+  const overCount = load.filter(p => isOver(s, p.n)).length;
 
   return (
     <>
@@ -102,15 +106,15 @@ export function Overview() {
         <div className="stack-col">
           <section className="panel">
             <div className="panel-head">
-              <h2>Số dự án mỗi kỹ thuật đang phụ trách</h2>
+              <h2>Số dự án mỗi người đang phụ trách</h2>
               {overCount > 0 && <span className="count-pill bad">{overCount} vượt mức</span>}
             </div>
             <div className="chart-axis" aria-hidden="true">
               <span />
               <div className="axis-scale">
                 {ticks.map(t => (
-                  <span key={t} className={t === L.LIMIT ? 'limit-label' : ''} style={{ left: `${(t / max) * 100}%` }}>
-                    {t === L.LIMIT ? `${t} (tối đa)` : t}
+                  <span key={t} className={t > 0 && t === s.max ? 'limit-label' : ''} style={{ left: `${(t / max) * 100}%` }}>
+                    {t > 0 && t === s.max ? `${t} (tối đa)` : t}
                   </span>
                 ))}
               </div>
@@ -118,19 +122,19 @@ export function Overview() {
             </div>
             <ul className="load">
               {load.map(p => {
-                const over = p.n > L.LIMIT;
+                const over = isOver(s, p.n);
                 return (
                   <li key={p.id} className={over ? 'over' : ''}>
                     <span className="load-name" title={p.name}>{p.name}</span>
-                    <span className="track" role="img" aria-label={`${p.name}: ${p.n} trên tối đa ${L.LIMIT} dự án${over ? ', vượt mức' : ''}`}>
+                    <span className="track" role="img" aria-label={`${p.name}: ${p.n}${s.max ? ` trên tối đa ${s.max}` : ''} dự án${over ? ', vượt mức' : ''}`}>
                       {ticks.map(t => t > 0 && t < max && (
                         <span key={t} className="grid-tick" style={{ left: `${(t / max) * 100}%` }} />
                       ))}
                       <i style={{ width: `${(p.n / max) * 100}%` }} />
-                      <em style={{ left: `${(L.LIMIT / max) * 100}%` }} />
+                      {s.max > 0 && <em style={{ left: `${(s.max / max) * 100}%` }} />}
                     </span>
                     <span className="load-val">
-                      {over && <span className="over-badge">+{p.n - L.LIMIT}</span>}
+                      {over && <span className="over-badge">+{p.n - s.max}</span>}
                       <b>{p.n}</b>
                     </span>
                   </li>

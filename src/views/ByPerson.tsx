@@ -1,5 +1,6 @@
 import * as L from '../logic';
 import { useAccess, useStore } from '../store';
+import { settingsOf } from '../settings';
 import type { Assignment } from '../types';
 import { dm, wd } from '../ui';
 import type { ViewProps } from './Schedule';
@@ -24,7 +25,7 @@ export function ByPerson({ start, weeks, open }: Omit<ViewProps, 'open'> & Parti
   return (
     <div className="scroll" tabIndex={0} role="region" aria-label="Lịch điều phối theo người">
       <table className={dense ? 'plan dense' : 'plan'}>
-        <thead><tr><th className="name">Kỹ thuật</th>
+        <thead><tr><th className="name">{settingsOf(db).tech}</th>
           {dense
             ? days.filter(d => L.weekday(d) === 1).map(d => <th key={d} colSpan={7}>{dm(d)}</th>)
             : days.map(d => <th key={d} className={(d === now ? 'now ' : '') + (L.weekday(d) === 0 ? 'sun' : '')}>{wd(d)}<small>{dm(d)}</small></th>)}

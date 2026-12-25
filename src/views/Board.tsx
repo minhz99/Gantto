@@ -1,5 +1,6 @@
 import * as L from '../logic';
 import { useStore } from '../store';
+import { isOver, settingsOf } from '../settings';
 import type { ReactNode } from 'react';
 import type { Stage } from '../types';
 import { leftText } from '../ui';
@@ -11,6 +12,7 @@ export function Board({ rows, person, filtered, open }: {
   rows: Row[]; person: string; filtered: boolean; open: (id: string) => void;
 }) {
   const { db } = useStore();
+  const s = settingsOf(db);
   const now = L.today();
   const joined = new Set(db.assignments.map(a => a.person + '|' + a.project));
   const active = rows.filter(r => r.stage !== 'xong');
@@ -46,7 +48,7 @@ export function Board({ rows, person, filtered, open }: {
         <div className="brow bhead"><div>Người</div>{COLS.map(c => <div key={c}>{L.STAGE[c]}</div>)}</div>
         {orphans.length > 0 && line('', 'Chưa có người phụ trách', null, orphans.map(r => ({ ...r, lead: true })))}
         {people.map(p => line(p.id, p.name,
-          p.dept === 'KT' && <small className={p.n > L.LIMIT ? 'red' : ''}>Phụ trách {p.n}/{L.LIMIT} dự án</small>, p.mine))}
+          p.dept === 'KT' && <small className={isOver(s, p.n) ? 'red' : ''}>Phụ trách {p.n}{s.max > 0 && `/${s.max}`} dự án</small>, p.mine))}
       </div>
     </>
   );

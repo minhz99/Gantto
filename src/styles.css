@@ -396,3 +396,17 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .donut-wrap { width: 140px; height: 140px }
   .donut-center b { font-size: 24px }
 }
+
+/* Cài đặt */
+.settings { display: grid; gap: 16px; max-width: 760px }
+.settings .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: end }
+.settings .wide { grid-column: 1/-1 }
+.own-steps { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0 }
+.own-steps > li { display: grid; grid-template-columns: minmax(0, 1fr) 150px 44px 44px; gap: 8px }
+.own-steps button { padding: 0 }
+.save-row { position: sticky; bottom: 0; padding: 10px 0; background: var(--bg) }
+@media (max-width: 620px) {
+  .settings .grid { grid-template-columns: 1fr }
+  .own-steps > li { grid-template-columns: minmax(0, 1fr) 44px 44px }
+  .own-steps > li > input { grid-column: 1/-1 }
+}

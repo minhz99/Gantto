@@ -1,4 +1,5 @@
 import { assert, test } from 'vitest';
+import { EARLIER } from './settings';
 import * as A from './attendance';
 import { conflicts, dutyScore, validate } from './logic';
 import { makeSeed } from './seed';
@@ -7,7 +8,7 @@ import type { Db, Duty, Kind, Place, Shift } from './types';
 // 01/12/2026 là thứ 3, 05/12 là thứ 7.
 const duty = (date: string, place: Place, shift: Shift = 'S', person = 'a'): Duty => ({ id: date + place + shift + person, date, place, shift, person });
 const base = (duties: Duty[] = [], work: [string, Kind][] = []): Db => ({
-  version: 2, projects: [], groups: [], duties,
+  version: 2, projects: [], groups: [], settings: [EARLIER], duties,
   people: [{ id: 'a', name: 'A', short: 'A', dept: 'KT', active: true }, { id: 'b', name: 'B', short: 'B', dept: 'KD', active: true }],
   assignments: work.map(([date, kind], i) => ({ id: 'w' + i, person: 'a', date, kind, project: '' })),
 });

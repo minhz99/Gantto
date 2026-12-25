@@ -2,12 +2,13 @@ import { assert, test } from 'vitest';
 import * as L from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
+import { EARLIER } from './settings';
 import type { Assignment, Db, Duty, Kind, Place, Project, Shift, Status } from './types';
 
 const base = (assignments: Assignment[] = [], duties: Duty[] = []): Db => ({
   version: 2,
   people: [{ id: 'a', name: 'A', short: 'A', dept: 'KT', active: true }, { id: 'b', name: 'B', short: 'B', dept: 'KT', active: true }],
-  projects: [], assignments, duties, groups: [],
+  projects: [], assignments, duties, groups: [], settings: [],
 });
 const work = (kind: Kind, project = '', person = 'a', date = '2026-05-02'): Assignment => ({ id: 'x', person, date, kind, project });
 const duty = (place: Place, shift: Shift, person = 'a', date = '2026-05-02'): Duty => ({ id: 'y', place, shift, person, date });
@@ -49,7 +50,7 @@ test('chỉ báo trùng ở những ngày vừa thêm', () => {
 });
 
 test('công trực: công tác 1, văn phòng 0,5, cần nửa số thứ 7', () => {
-  const [a, b] = L.dutyScore(base([], [duty('CT', 'S'), duty('CT', 'C'), duty('VP1', 'S'), duty('VP1', 'S', 'b')]), '2026-05');
+  const [a, b] = L.dutyScore({ ...base([], [duty('CT', 'S'), duty('CT', 'C'), duty('VP1', 'S'), duty('VP1', 'S', 'b')]), settings: [EARLIER] }, '2026-05');
   assert.deepEqual([a.score, a.need, a.ok], [2.5, 2.5, true]);
   assert.deepEqual([b.score, b.ok], [0.5, false]);
 });
@@ -110,7 +111,7 @@ test('dữ liệu mẫu hợp lệ và có đủ tình huống cảnh báo', () 
     const db = makeSeed(now);
     assert.equal(L.validate(db), '');
     assert.equal(db.people.length, 20);
-    assert.ok(L.openCount(db, 'kt1') > L.LIMIT);
+    assert.ok(L.openCount(db, 'kt1') > 6);
     const stages = db.projects.map(p => L.stageOf(db, p, now));
     assert.ok(['sap', 'lam', 'viet', 'tamdung', 'xong'].every(s => stages.includes(s as (typeof stages)[number])));
     assert.deepEqual(L.conflicts(db).filter(c => c.reason === 'work').map(c => c.person), ['kt12']);

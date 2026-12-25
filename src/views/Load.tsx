@@ -1,9 +1,11 @@
 import * as L from '../logic';
 import { useStore } from '../store';
+import { isOver, settingsOf } from '../settings';
 import { dm } from '../ui';
 
 export function Load({ start, weeks, onWeek }: { start: string; weeks: number; onWeek: (monday: string) => void }) {
   const { db } = useStore();
+  const s = settingsOf(db);
   const thisWeek = L.monday(L.today());
   const mondays = Array.from({ length: weeks }, (_, i) => L.addDays(start, i * 7));
   const rows = db.people.filter(p => p.dept === 'KT' && p.active).map(p => {
@@ -22,13 +24,13 @@ export function Load({ start, weeks, onWeek }: { start: string; weeks: number; o
       </div>
       <div className="scroll" tabIndex={0} role="region" aria-label="Bảng tải công việc theo tuần">
         <table className="plan heat">
-          <thead><tr><th className="name">Kỹ thuật</th><th>Ngày trống</th><th>Dự án</th>
+          <thead><tr><th className="name">{s.tech}</th><th>Ngày trống</th><th>Dự án</th>
             {mondays.map(m => <th key={m} className={m === thisWeek ? 'now' : ''}>Tuần<small>{dm(m)}</small></th>)}</tr></thead>
           <tbody>{rows.map(p => (
             <tr key={p.id}>
               <th className="name" scope="row">{p.name}</th>
               <td><b>{p.free}</b></td>
-              <td className={p.projects > L.LIMIT ? 'red' : ''}>{p.projects}{p.projects > L.LIMIT ? ' !' : ''}</td>
+              <td className={isOver(s, p.projects) ? 'red' : ''}>{p.projects}{isOver(s, p.projects) ? ' !' : ''}</td>
               {p.load.map((w, i) => {
                 const ratio = w.capacity ? w.used / w.capacity : 1;
                 const level = w.capacity && w.used === 0 ? 0 : ratio >= 1 ? 4 : Math.min(3, Math.ceil(ratio * 4));

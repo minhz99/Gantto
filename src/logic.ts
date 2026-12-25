@@ -1,7 +1,6 @@
 // Quy tắc nghiệp vụ. Không đụng tới giao diện hay nơi lưu dữ liệu, nên kiểm thử được bằng máy.
-import type { Assignment, Conflict, Db, Duty, Kind, Milestone, Place, Project, Stage, Status } from './types';
-
-export const LIMIT = 6; // "Hạn chế phụ trách vượt 6 dự án"
+import { DEFAULTS, settingsError, settingsOf } from './settings';
+import type { Assignment, Conflict, Db, Duty, Kind, Milestone, Place, Project, Settings, Stage, Status } from './types';
 
 export const STAGE: Record<Stage, string> = {
   sap: 'Sắp làm', lam: 'Đang làm', viet: 'Đang viết báo cáo', duyet: 'Chờ nghiệm thu', tamdung: 'Tạm dừng', xong: 'Hoàn thành',
@@ -22,7 +21,8 @@ const KNOWN: { kind: string; name: string; base?: boolean; range?: boolean; each
 ];
 export const kindOf = (m: { key: string }) => m.key.split('@')[0];
 const standard = (m: { key: string }) => KNOWN.find(s => s.kind === kindOf(m));
-export const isRanged = (m: { key: string }) => !!standard(m)?.range;
+/** Mốc thường kéo dài nhiều ngày: theo Cài đặt, không có trong đó thì theo loại mốc. */
+export const isRanged = (m: { key: string }, s: Settings) => s.steps.find(x => x.key === kindOf(m))?.range ?? !!standard(m)?.range;
 export const newStep = (s: { kind: string; name: string }, product = ''): Milestone =>
   ({ key: product ? `${s.kind}@${product}` : s.kind, name: s.name, ...(product ? { product } : {}), plan: '', done: '' });
 /** Ba mốc có sẵn của mọi dự án, các mốc khác thêm bằng tay. */
@@ -109,7 +109,7 @@ const delivered = (p: Project) => {
   const hard = p.milestones.filter(m => kindOf(m) === 'cung');
   return p.status === 'duyet' || (hard.length > 0 && hard.every(m => m.done) && p.milestones.some(m => (standard(m) ? ['nop', 'thamdinh', 'nghiemthu'].includes(kindOf(m)) : !m.done)));
 };
-/** Còn phải làm báo cáo. Mức 6 dự án mỗi người và thời hạn hợp đồng chỉ tính tới lúc giao bản cứng. */
+/** Còn phải làm báo cáo. Mức dự án tối đa mỗi người và thời hạn hợp đồng chỉ tính tới lúc giao bản cứng. */
 export const isWorking = (p: Project) => isOpen(p) && !delivered(p);
 export const openCount = (db: Db, person: string) => db.projects.filter(p => isWorking(p) && p.tech === person).length;
 
@@ -125,7 +125,7 @@ export function dueOf(p: Project): string {
 }
 
 /** Thêm một sản phẩm bàn giao. Lần đầu thì phần đang có của dự án thành sản phẩm thứ nhất, giữ nguyên các ngày. */
-export function addProduct(p: Project, id: () => string): Project {
+export function addProduct(p: Project, id: () => string, own: Settings['steps'] = DEFAULTS.steps): Project {
   let { products, milestones } = p;
   if (!products.length) {
     const first = id();
@@ -133,7 +133,7 @@ export function addProduct(p: Project, id: () => string): Project {
     milestones = milestones.map(m => (standard(m)?.each ? { ...m, key: `${m.key}@${first}`, product: first } : m));
   }
   const next = id(), used = new Set(milestones.filter(m => m.product).map(kindOf));
-  const steps = KNOWN.filter(s => s.each && (used.size ? used.has(s.kind) : s.base)).map(s => newStep({ ...s, name: milestones.find(m => kindOf(m) === s.kind)?.name ?? s.name }, next));
+  const steps = KNOWN.filter(s => s.each && (used.size ? used.has(s.kind) : own.some(x => x.key === s.kind))).map(s => newStep({ ...s, name: milestones.find(m => kindOf(m) === s.kind)?.name ?? own.find(x => x.key === s.kind)?.name ?? s.name }, next));
   return { ...p, deadline: '', copies: 0, products: [...products, { id: next, name: '', deadline: '', copies: 0 }], milestones: [...milestones, ...steps] };
 }
 /** Sản phẩm phải làm lại hằng năm: thêm bản của năm sau, ngay sau bản này, chưa xong mốc nào. */
@@ -264,14 +264,14 @@ export function newConflicts(db: Db, added: Assignment[]) {
 export const sameWork = (a: Assignment, b: Assignment) =>
   a.person === b.person && a.date === b.date && a.kind === b.kind && (a.project || '') === (b.project || '');
 
-// Theo công thức trong file trực: mỗi ca công tác 1 công, mỗi ca văn phòng 0,5 công.
+// Mỗi ca thứ 7 được bao nhiêu công là theo Cài đặt.
 // Đủ công khi đạt ít nhất một nửa số thứ 7 trong tháng.
 export function dutyScore(db: Db, month: string) {
-  const need = saturdays(month).length / 2;
+  const need = saturdays(month).length / 2, set = settingsOf(db);
   return db.people.filter(p => p.active && p.dept === 'KT').map(p => {
     const score = db.duties
       .filter(d => d.person === p.id && d.date.startsWith(month) && weekday(d.date) === 6)
-      .reduce((s, d) => s + (d.place === 'CT' ? 1 : 0.5), 0);
+      .reduce((s, d) => s + (d.place === 'CT' ? set.satTrip : set.satOffice), 0);
     return { person: p.id, score, need, ok: score >= need };
   });
 }
@@ -293,7 +293,7 @@ export function weekLoad(db: Db, person: string, monday: string) {
 export function validate(input: unknown): string {
   // Dữ liệu từ bên ngoài, chưa biết hình dạng nên kiểm tra từng phần.
   const db = input as Db;
-  const lists = ['people', 'projects', 'assignments', 'duties', 'groups'] as const;
+  const lists = ['people', 'projects', 'assignments', 'duties', 'groups', 'settings'] as const;
   if (!db || typeof db !== 'object' || lists.some(k => !Array.isArray(db[k]))) return 'Thiếu danh sách dữ liệu.';
   const TEXT = ['id', 'code', 'company', 'type', 'tech', 'sales', 'signed', 'deadline', 'industry', 'address', 'contact', 'phone', 'auditYear', 'auditBy', 'proposed', 'applied', 'note'] as const;
   const str = (v: unknown): v is string => typeof v === 'string';
@@ -319,6 +319,7 @@ export function validate(input: unknown): string {
     && people.has(a.person) && (!a.project || projects.has(a.project)))) return 'Lịch phân công không hợp lệ.';
   if (!db.duties.every(d => d && str(d.id) && day(d.date) && people.has(d.person)
     && Object.hasOwn(PLACES, d.place) && ['S', 'C'].includes(d.shift))) return 'Bảng chấm công không hợp lệ.';
+  if (db.settings.length > 1 || db.settings.some(settingsError)) return 'Cài đặt không hợp lệ.';
   if (!db.groups.every(g => g && str(g.id) && str(g.name) && ids(g.members))) return 'Danh sách nhóm không hợp lệ.';
   return '';
 }

@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
+import { deptName, isOver, settingsOf } from '../settings';
 import type { Dept, Person } from '../types';
 import { Field, Modal } from '../ui';
 
-const DEPT: Record<Dept, string> = { KT: 'Kỹ thuật', KD: 'Kinh doanh' };
-
 export function People() {
   const { db } = useStore();
+  const s = settingsOf(db);
   const access = useAccess();
   const [edit, setEdit] = useState<Person | null>(null);
   const month = L.today().slice(0, 7);
@@ -25,8 +25,8 @@ export function People() {
             return (
               <tr key={p.id}>
                 <td className="name">{access.edit ? <button type="button" className="link" onClick={() => setEdit(p)}>{p.name}</button> : p.name}</td>
-                <td>{DEPT[p.dept]}</td>
-                <td className={p.dept === 'KT' && n > L.LIMIT ? 'red' : ''}>{n}</td>
+                <td>{deptName(s, p.dept)}</td>
+                <td className={p.dept === 'KT' && isOver(s, n) ? 'red' : ''}>{n}</td>
                 <td>{p.dept === 'KT' ? away : ''}</td>
                 <td>{p.active ? 'Đang làm' : 'Đã nghỉ việc'}</td>
               </tr>
@@ -40,6 +40,7 @@ export function People() {
 }
 
 function PersonForm({ initial, onClose }: { initial: Person; onClose: () => void }) {
+  const s = settingsOf(useStore().db);
   const [p, setP] = useState(initial);
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -56,7 +57,7 @@ function PersonForm({ initial, onClose }: { initial: Person; onClose: () => void
           <Field label="Họ tên" wide><input required value={p.name} onChange={e => setP({ ...p, name: e.target.value })} /></Field>
           <Field label="Tên gọi trên lịch"><input value={p.short} onChange={e => setP({ ...p, short: e.target.value })} /></Field>
           {/* Đổi khối của người đã có việc sẽ làm mất họ khỏi lịch, nên chỉ chọn khi thêm mới. */}
-          <Field label="Khối"><select value={p.dept} disabled={!!p.id} onChange={e => setP({ ...p, dept: e.target.value as Dept })}><option value="KT">Kỹ thuật</option><option value="KD">Kinh doanh</option></select></Field>
+          <Field label="Khối"><select value={p.dept} disabled={!!p.id} onChange={e => setP({ ...p, dept: e.target.value as Dept })}><option value="KT">{s.tech}</option><option value="KD">{s.sales}</option></select></Field>
           <label className="check wide"><input type="checkbox" checked={p.active} onChange={e => setP({ ...p, active: e.target.checked })} />Đang làm việc</label>
         </div>
         <footer><button className="primary">Lưu</button></footer>

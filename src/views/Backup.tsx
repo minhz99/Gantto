@@ -11,12 +11,14 @@ import { useSubmit } from './Gate';
 import { ImportOld } from './ImportOld';
 
 const KINDS: Record<Snapshot['kind'], string> = { auto: 'Tự động', manual: 'Tự bấm', before: 'Trước khi khôi phục' };
-const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [] };
+const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [], settings: [] };
 /** Dữ liệu đang chờ xác nhận để thay cho dữ liệu hiện tại. */
 interface Ready { db: Db; from: string }
 
-function check(raw: unknown): Db {
-  const data = migrate(raw), error = validate(data);
+/** Bản sao lưu cũ chưa có phần cài đặt thì giữ cài đặt đang dùng. */
+function check(raw: unknown, settings: Db['settings']): Db {
+  const old = !!raw && typeof raw === 'object' && !('settings' in raw);
+  const data = migrate(old ? { ...raw, settings } : raw), error = validate(data);
   if (error) throw new Error(error);
   return data as Db;
 }
@@ -41,7 +43,7 @@ export function Backup({ onClose }: { onClose: () => void }) {
   const [picked, setPicked] = useState(0);
   const open = useSubmit(async () => {
     const s = list?.find(x => x.id === picked);
-    if (s) setReady({ db: check(await (await backend).readSnapshot(s.id)), from: `Bản sao lưu ${when(s.at)}` });
+    if (s) setReady({ db: check(await (await backend).readSnapshot(s.id), db.settings), from: `Bản sao lưu ${when(s.at)}` });
   });
 
   if (excel) return <ImportOld onClose={onClose} />;
@@ -69,8 +71,8 @@ export function Backup({ onClose }: { onClose: () => void }) {
           <h3>Dữ liệu khác</h3>
           <div className="row">
             <button type="button" onClick={() => setExcel(true)}>Nhập từ file Excel cũ</button>
-            {REMOTE && local && <button type="button" onClick={() => setReady({ db: local, from: 'Dữ liệu cũ trong máy này' })}>Lấy dữ liệu cũ trong máy này</button>}
-            {REMOTE ? <button type="button" className="danger" onClick={() => setReady({ db: EMPTY, from: 'Xoá toàn bộ dữ liệu' })}>Xoá toàn bộ dữ liệu</button>
+            {REMOTE && local && <button type="button" onClick={() => setReady({ db: { ...local, settings: db.settings }, from: 'Dữ liệu cũ trong máy này' })}>Lấy dữ liệu cũ trong máy này</button>}
+            {REMOTE ? <button type="button" className="danger" onClick={() => setReady({ db: { ...EMPTY, settings: db.settings }, from: 'Xoá toàn bộ dữ liệu' })}>Xoá toàn bộ dữ liệu</button>
               : <button type="button" className="danger" onClick={() => { replaceAll(makeSeed(today())); setMsg('Đã tạo lại dữ liệu mẫu.'); }}>Tạo lại dữ liệu mẫu</button>}
           </div>
         </section>
@@ -107,6 +109,7 @@ function SaveFile({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
 }
 
 function OpenFile({ onReady }: { onReady: (r: Ready) => void }) {
+  const { settings } = useStore().db;
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState('');
   const { submit, busy, error } = useSubmit(async () => {
@@ -114,7 +117,7 @@ function OpenFile({ onReady }: { onReady: (r: Ready) => void }) {
     const bytes = await file.arrayBuffer();
     // Bản sao cũ là chữ JSON, không có mật khẩu.
     const plain = new Uint8Array(bytes)[0] === 0x7b;
-    onReady({ db: check(plain ? JSON.parse(new TextDecoder().decode(bytes)) : await unseal(bytes, password)), from: file.name });
+    onReady({ db: check(plain ? JSON.parse(new TextDecoder().decode(bytes)) : await unseal(bytes, password), settings), from: file.name });
   });
   return (
     <section>
