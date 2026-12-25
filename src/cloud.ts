@@ -1,7 +1,7 @@
 // Nối với Supabase. Mọi quyền do Postgres quyết định, xem supabase/migrations.
 import { createClient, FunctionsHttpError, isAuthRetryableFetchError } from '@supabase/supabase-js';
 import type { Role, User } from './access';
-import { ApiError, CLOUD, type Account, type Backend } from './backend';
+import { ApiError, CLOUD, type Account, type Backend, type Snapshot } from './backend';
 import { TABLES, type Change, type Item, type Table } from './changes';
 import { blankProject } from './logic';
 import type { Notices } from './notices';
@@ -18,7 +18,7 @@ function problem(e: Failure, status: number): ApiError {
   if (status === 0) return new ApiError(0, OFFLINE);
   if (status === 401) return new ApiError(401, 'Phiên đăng nhập đã hết hạn.');
   // Hàm, bảng hoặc cột chưa có: chưa chạy đủ các file SQL.
-  if (['PGRST202', 'PGRST204', 'PGRST205', '42703', '42P01'].includes(e.code ?? '')) return new ApiError(422, 'Supabase chưa cài đủ. Quản trị cần chạy đủ các file SQL ở bước 2 của hướng dẫn cài.');
+  if (['PGRST202', 'PGRST204', 'PGRST205', '42703', '42P01'].includes(e.code ?? '')) return new ApiError(422, 'Cơ sở dữ liệu cần được nâng cấp. Hãy mở lại ứng dụng.');
   if (status === 409 && (e.code === 'PT409' || e.code === '23505')) return new ApiError(409, 'Người khác vừa sửa mục này. Đã tải bản mới nhất, hãy xem rồi sửa lại.');
   if (e.code === '42501') return new ApiError(403, own ? e.message : 'Bạn không có quyền sửa mục này.');
   if (e.code === '23503') return new ApiError(422, 'Không lưu được vì mục này đang được dùng, hoặc trỏ tới mục đã bị xoá.');
@@ -49,18 +49,18 @@ async function self(): Promise<User | null> {
   return row?.active ? account(row) : null;
 }
 
-/** Hỏi một cột của file SQL mới nhất, để báo sớm nếu còn thiếu. */
-const installed = () => run(db.from('projects').select('waiting').limit(1));
+/** Database có đủ cho bản ứng dụng này không. Database mới hơn ứng dụng thì vẫn dùng được. */
+async function upToDate(): Promise<boolean> {
+  try { return (await run<string>(db.rpc('schema_version'))) >= __SCHEMA__; } catch (e) {
+    if (e instanceof ApiError && e.status === 422) return false;
+    throw e;
+  }
+}
 
 export const cloud: Backend = {
   async me() {
     const user = await self();
-    // Ứng dụng mới hơn database thì mời đăng nhập lại, ở đó báo rõ còn thiếu file SQL.
-    if (user) try { await installed(); } catch (e) {
-      if (!(e instanceof ApiError) || e.status !== 422) throw e;
-      await db.auth.signOut({ scope: 'local' });
-      return { user: null, setup: '' };
-    }
+    if (user && !(await upToDate())) return { user, setup: 'upgrade' };
     return { user, setup: '' };
   },
   async load(since, base) {
@@ -111,17 +111,14 @@ export const cloud: Backend = {
       void db.removeChannel(channel);
     };
   },
-  setup: () => Promise.reject(new ApiError(405, 'Tạo quản trị đầu tiên trên trang Supabase.')),
+  setup: () => Promise.reject(new ApiError(405, 'Tạo quản trị đầu tiên trong phần cài đặt.')),
   async login(email, password) {
     const { error } = await db.auth.signInWithPassword({ email: email.trim(), password });
     if (error) {
       if (isAuthRetryableFetchError(error)) throw new ApiError(0, OFFLINE);
       throw new ApiError(error.status ?? 400, error.status === 429 ? 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.' : 'Email hoặc mật khẩu không đúng.');
     }
-    if (await self()) {
-      try { await installed(); } catch (e) { await db.auth.signOut({ scope: 'local' }); throw e; }
-      return;
-    }
+    if (await self()) return;
     await db.auth.signOut({ scope: 'local' });
     throw new ApiError(403, 'Tài khoản chưa được cấp quyền hoặc đã bị khoá.');
   },
@@ -140,6 +137,9 @@ export const cloud: Backend = {
   resetPassword: id => manage({ reset: id }),
   notices: () => run<Notices>(db.rpc('notices')),
   async seen(upto) { await run(db.rpc('seen', { upto })); },
+  snapshots: () => run<Snapshot[]>(db.rpc('snapshots')),
+  async takeSnapshot(before) { await run(db.rpc('take_snapshot', { before })); },
+  readSnapshot: wanted => run<unknown>(db.rpc('read_snapshot', { wanted })),
   async openSignup() {
     const r = await fetch(`${CLOUD?.url}/auth/v1/settings`, { headers: { apikey: CLOUD?.key ?? '' } });
     return r.ok && (await r.json() as { disable_signup?: boolean }).disable_signup === false;
@@ -158,15 +158,15 @@ export async function latestRelease(): Promise<Release | null> {
   if (error && !('status' in error)) throw new ApiError(0, OFFLINE);
   return null;
 }
-export async function updateHeaders(): Promise<Record<string, string>> {
+export async function updateSource(): Promise<{ url: string; headers: [string, string][] }> {
   const { data } = await db.auth.getSession();
-  return { apikey: CLOUD?.key ?? '', Authorization: `Bearer ${data.session?.access_token ?? ''}` };
+  return { url: `${CLOUD?.url}/storage/v1/object/authenticated/${STORE}/${LATEST}`, headers: [['apikey', CLOUD?.key ?? ''], ['Authorization', `Bearer ${data.session?.access_token ?? ''}`]] };
 }
 export async function publishRelease({ version, exe, signature }: Installer): Promise<Release> {
   const file = `${version}.exe`, store = db.storage.from(STORE);
   const put = async (name: string, body: Blob, contentType: string) => {
     const { error } = await store.upload(name, body, { upsert: true, contentType, cacheControl: '0' });
-    if (error) throw new ApiError(422, 'status' in error ? 'Không đăng được bản mới. Kiểm tra đã chạy file SQL của phần cập nhật và đang dùng tài khoản quản trị.' : OFFLINE);
+    if (error) throw new ApiError(422, 'status' in error ? 'Không đăng được bản mới. Hãy dùng tài khoản quản trị.' : OFFLINE);
   };
   const release: Release = { version, pub_date: new Date().toISOString(), platforms: { 'windows-x86_64': { signature, url: `${CLOUD?.url}/storage/v1/object/authenticated/${STORE}/${file}` } } };
   // File cài lên trước, để không máy nào thấy bản mới mà chưa tải được.

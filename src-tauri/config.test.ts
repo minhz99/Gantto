@@ -3,19 +3,21 @@ import { assert, test } from 'vitest';
 
 const read = (f: string) => JSON.parse(fs.readFileSync(new URL(f, import.meta.url), 'utf8'));
 
-test('ứng dụng .exe chỉ nối được tới đúng dự án Supabase, và repo chỉ có khoá công khai', () => {
-  const { url, key } = read('../supabase/project.json');
+test('ứng dụng .exe chỉ nối được tới Supabase, và repo chỉ có khoá công khai', () => {
   const csp = read('./tauri.conf.json').app.security.csp;
-  assert.deepEqual(csp['connect-src'].split(' ').filter((s: string) => /supabase/.test(s)), [url, url.replace('https', 'wss')]);
-  assert.notMatch(JSON.stringify(csp), /unsafe|\*/);
-  assert.match(key, /^sb_publishable_/);
+  // Bộ cài dùng chung cho mọi công ty nên không khoá vào một dự án.
+  assert.equal(csp['connect-src'], "'self' ipc: http://ipc.localhost https://*.supabase.co wss://*.supabase.co");
+  assert.notMatch(JSON.stringify({ ...csp, 'connect-src': '' }), /unsafe|\*/);
+  assert.match(read('../supabase/project.json').key, /^sb_publishable_/);
 });
 
-test('cập nhật chỉ lấy từ kho riêng của dự án, có khoá kiểm chữ ký, giao diện không có quyền nào khác', () => {
+test('cập nhật phải có chữ ký, giao diện không có quyền nào khác trên máy', () => {
   const conf = read('./tauri.conf.json'), { pubkey, endpoints } = conf.plugins.updater;
-  assert.deepEqual(endpoints, [`${read('../supabase/project.json').url}/storage/v1/object/authenticated/ban-cai/latest.json`]);
+  assert.isUndefined(endpoints, 'địa chỉ lấy theo công ty đang dùng');
   assert.match(Buffer.from(pubkey, 'base64').toString(), /^untrusted comment: minisign public key/);
   assert.isTrue(conf.bundle.createUpdaterArtifacts);
-  assert.deepEqual(read('./capabilities/default.json').permissions, ['updater:default']);
+  assert.deepEqual(read('./capabilities/default.json').permissions, ['updater:allow-download-and-install',
+    { identifier: 'http:default', allow: [{ url: 'https://api.supabase.com/v1/*' }] },
+    { identifier: 'opener:allow-open-url', allow: [{ url: 'https://supabase.com/dashboard/*' }] }]);
   assert.equal(conf.version, read('../package.json').version);
 });

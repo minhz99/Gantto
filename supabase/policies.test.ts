@@ -5,6 +5,7 @@ import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
 import { diff, type Change } from '../src/changes';
 import { makeSeed } from '../src/seed';
 import type { Db } from '../src/types';
+import { STUBS } from './stubs';
 
 const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], groups: [] };
 const seed = makeSeed('2026-12-24');
@@ -12,26 +13,6 @@ const ids = { admin: 1, dieuphoi: 2, nhanvien: 3, xem: 4, khoa: 5, la: 6 } as co
 type Who = keyof typeof ids | 'anon';
 const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const TABLES = ['people', 'projects', 'assignments', 'duties', 'groups'] as const;
-
-const STUBS = `
-  create role anon; create role authenticated; create role service_role bypassrls;
-  grant usage on schema public to anon, authenticated, service_role;
-  -- Dự án Supabase cũ tự cấp quyền cho mọi thứ mới tạo, nên thử trong điều kiện dễ hở nhất.
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
-  create schema auth; grant usage on schema auth to anon, authenticated, service_role;
-  create table auth.users (id uuid primary key, email text);
-  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
-  create schema realtime; grant usage on schema realtime to authenticated;
-  create table realtime.messages (id serial, extension text, event text, topic text, private boolean);
-  alter table realtime.messages enable row level security; grant select on realtime.messages to authenticated;
-  create schema storage; grant usage on schema storage to anon, authenticated, service_role;
-  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint);
-  create table storage.objects (bucket_id text, name text, primary key (bucket_id, name));
-  alter table storage.objects enable row level security; grant all on storage.objects to anon, authenticated;
-  create function realtime.topic() returns text language sql stable as $$ select current_setting('test.topic', true) $$;
-  create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language sql as
-    $$ insert into realtime.messages (extension, event, topic, private) values ('broadcast', event, topic, private) $$;`;
 
 let pg: PGlite;
 const me = seed.projects.find(p => p.tech)!.tech;
@@ -354,5 +335,21 @@ test('không tự nâng quyền, không đọc tài khoản người khác, khô
     assert.deepEqual((await as(who, 'select id from public.accounts')).map(r => r.id), [mine], who);
     assert.equal(await code(as(who, "insert into public.accounts (id, username, name, role) values ($1, 'x', 'x', 'admin')", [uuid(ids.la)])), '42501', who);
     assert.notEqual(await code(as(who, "insert into realtime.messages (extension, event, topic, private) values ('broadcast', 'db', 'qlda', true)")), '', 'không giả được thông báo');
+  }
+});
+
+test('sao lưu: chỉ quản trị chụp, xem và đọc được, bản tự động bỏ qua khi không có gì đổi', async () => {
+  await pg.exec('truncate private.snapshots restart identity');
+  const id = Number((await as('admin', 'select public.take_snapshot() as r'))[0].r);
+  const [{ r: data }] = await as('admin', 'select public.read_snapshot($1) as r', [id]);
+  for (const t of TABLES) assert.deepEqual(data[t], byId<{ id: string }>(seed[t]), t);
+  assert.isNull((await pg.query<{ r: unknown }>("select private.snapshot('auto') as r")).rows[0].r);
+  await save('admin', edit(seed.projects[0].id, { note: 'đổi' }));
+  for (let i = 0; i < 33; i++) { await pg.exec("update private.snapshots set seq = -1; select private.snapshot('auto')"); }
+  const [{ r: list }] = await as('admin', 'select public.snapshots() as r');
+  assert.deepEqual([list.filter((x: { kind: string }) => x.kind === 'auto').length, list.at(-1).kind, list.at(-1).projects], [30, 'manual', seed.projects.length]);
+  for (const who of ['anon', 'dieuphoi', 'nhanvien', 'khoa', 'la'] as const) {
+    for (const f of ['public.snapshots()', 'public.take_snapshot()', `public.read_snapshot(${id})`, "private.snapshot('manual')"]) assert.equal(await code(as(who, `select ${f}`)), '42501', `${who} ${f}`);
+    assert.equal(await code(as(who, 'select * from private.snapshots')), '42501', who);
   }
 });

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { diffDays, weekday } from './logic';
 
 export const dm = (d: string) => (d ? `${d.slice(8)}/${d.slice(5, 7)}` : '');
@@ -48,4 +48,9 @@ export function Stepper({ label, onPrev, onNow, onNext, now }: {
       <button type="button" onClick={onNow}>{now}</button>
     </div>
   );
+}
+
+export function Copy({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return <button type="button" onClick={() => void navigator.clipboard.writeText(text).then(() => setDone(true), () => {})}>{done ? 'Đã sao chép' : 'Sao chép'}</button>;
 }

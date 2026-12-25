@@ -16,3 +16,17 @@
 .names { max-height: 300px }
 .names td { padding: 6px 10px }
 .names small { display: block }
+.backup section { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line) }
+.backup .row { align-items: end }
+.backup .row > .field { flex: 1 1 200px }
+.backup .row > .warn { flex-basis: 100% }
+.issued.code { font-size: 15px; letter-spacing: 0; overflow-wrap: anywhere }
+.gate h2 { margin: 6px 0 0; font-size: 16px }
+.progress { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; color: var(--mute) }
+.progress li::before { content: '○'; display: inline-block; width: 1.6em }
+.progress .done { color: var(--ink) }
+.progress .done::before { content: '✓' }
+.progress .now { color: var(--ink); font-weight: 600 }
+.progress .now::before { content: '●'; color: var(--accent, var(--blue)); animation: pulse 1.2s infinite alternate }
+@keyframes pulse { to { opacity: .25 } }
+@media (prefers-reduced-motion: reduce) { .progress .now::before { animation: none } }

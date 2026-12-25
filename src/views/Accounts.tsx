@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ROLES, type Role } from '../access';
 import { CLOUD, type Account } from '../backend';
 import { backend, useStore } from '../store';
-import { Field, Modal } from '../ui';
+import { codeOf } from '../connection';
+import { Copy, Field, Modal } from '../ui';
 import { useSubmit } from './Gate';
 
 const NAME = CLOUD ? 'Email' : 'Tên đăng nhập';
@@ -15,6 +16,7 @@ export function Accounts() {
   const [edit, setEdit] = useState<Account | null>(null);
   const [error, setError] = useState('');
   const [signup, setSignup] = useState(false);
+  const [code, setCode] = useState(false);
   useEffect(() => { void backend.then(b => b.openSignup()).then(setSignup, () => {}); }, []);
   const load = useCallback(async () => {
     try { setUsers(await (await backend).users()); setError(''); } catch (e) { setError((e as Error).message); }
@@ -22,7 +24,8 @@ export function Accounts() {
   useEffect(() => { void load(); }, [load]);
   return (
     <>
-      <div className="tools"><button type="button" className="primary" onClick={() => setEdit(NEW)}>Thêm tài khoản</button></div>
+      <div className="tools"><button type="button" className="primary" onClick={() => setEdit(NEW)}>Thêm tài khoản</button>{CLOUD && <button type="button" onClick={() => setCode(true)}>Mã công ty</button>}</div>
+      {code && CLOUD && <Modal title="Mã công ty" onClose={() => setCode(false)}><div className="body"><p className="issued code">{codeOf(CLOUD)}</p><div><Copy text={codeOf(CLOUD)} /></div></div></Modal>}
       {error && <p className="warn" role="alert">{error}</p>}
       {signup && <p className="warn" role="alert">Supabase đang cho người lạ tự đăng ký tài khoản. Tắt "Allow new users to sign up" trong Authentication.</p>}
       {users && (
@@ -58,6 +61,8 @@ function AccountForm({ initial, onClose }: { initial: Account; onClose: () => vo
       <div className="body">
         <p>Gửi cho {u.name}: {NAME.toLowerCase()} <b>{u.username.trim().toLowerCase()}</b>, mật khẩu tạm</p>
         <p className="issued">{issued}</p>
+        {CLOUD && <><p>Mã công ty</p><p className="issued code">{codeOf(CLOUD)}</p></>}
+        <div><Copy text={[CLOUD && `Mã công ty: ${codeOf(CLOUD)}`, `${NAME}: ${u.username.trim().toLowerCase()}`, `Mật khẩu tạm: ${issued}`].filter(Boolean).join('\n')} /></div>
       </div>
     </Modal>
   );
