@@ -141,7 +141,6 @@ section.panel, .panel { background: var(--card); border: 1px solid var(--line); 
 .soon-step { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px }
 .tag { flex: none; font-size: 12.5px; font-weight: 600; background: var(--zone); border-radius: 5px; padding: 3px 8px; white-space: nowrap }
 .tag.wait { background: var(--amberbg); color: var(--ink) }
-.calc { display: grid; grid-template-columns: minmax(0, 2fr) 90px minmax(0, 1.2fr) minmax(0, 1.3fr) auto; gap: 8px; align-items: end; margin-top: 8px }
 .data-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 18px }
 .data-list li { display: grid; grid-template-columns: minmax(0, 1fr) 136px 40px; gap: 6px; align-items: center }
 .data-list input, .data-list select { min-height: 38px; padding-inline: 8px; font-size: 14.5px }
@@ -311,15 +310,17 @@ td.name { min-width: 230px }
 .card.join { background: none; border: 1px dashed var(--mute) }
 .ms { display: grid; gap: 12px }
 .steps { display: grid; gap: 6px }
-.steps > li { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.05fr) repeat(3, minmax(0, 1.1fr)) 40px; gap: 6px; align-items: center }
+.steps > li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.35fr) repeat(2, minmax(0, 1.05fr)) 40px; gap: 6px; align-items: center }
 .steps > li > .warn { grid-column: 1/-1 }
 .steps input, .steps select { padding-inline: 8px; min-height: 38px; font-size: 14.5px }
 .steps .head { font-size: 13px; color: var(--mute) }
 .steps .field > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
 .steps .danger { min-height: 38px; padding: 0 }
 .product { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 8px }
-.product-head { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, .8fr) auto; gap: 8px; align-items: end }
+.product-head { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.05fr) minmax(0, 1.2fr) minmax(0, .8fr) auto; gap: 8px; align-items: end }
 .product-list { display: grid; gap: 12px }
+.after { display: grid; grid-template-columns: minmax(52px, 1fr) minmax(0, 1.2fr); gap: 4px }
+.due-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
 .add-step { width: auto; justify-self: start }
 dialog:has(.steps) { width: min(900px, calc(100vw - 24px)) }
 .ms li { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--line); border-radius: 8px }
@@ -385,8 +386,6 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .steps > li > .field:first-child { grid-column: 1/-1 }
   .steps .head, .steps .gap { display: none !important }
   .steps .field > span { position: static; clip-path: none; width: auto; height: auto }
-  .product-head, .calc { grid-template-columns: 1fr 1fr }
-  .calc > .field:first-child { grid-column: 1/-1 }
   .product-head > .field:first-child { grid-column: 1/-1 }
   .bar, nav, main { padding-inline: 14px }
   .chart-axis, .load li { grid-template-columns: 112px 1fr 56px; gap: 8px }

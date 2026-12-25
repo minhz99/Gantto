@@ -1,4 +1,3 @@
-import { DATA_ITEMS } from '../logic';
 import type { DataItem } from '../types';
 
 const STATES: Record<DataItem['state'], string> = { thieu: 'Thiếu', co: 'Đã có', khong: 'Không áp dụng' };
@@ -6,7 +5,6 @@ const STATES: Record<DataItem['state'], string> = { thieu: 'Thiếu', co: 'Đã 
 /** Danh sách số liệu xin khách hàng, đánh dấu từng mục. */
 export function DataList({ value, can, onChange }: { value: DataItem[]; can: boolean; onChange: (v: DataItem[]) => void }) {
   const set = (i: number, v: Partial<DataItem>) => onChange(value.map((x, j) => (j === i ? { ...x, ...v } : x)));
-  const missing = DATA_ITEMS.filter(name => !value.some(x => x.name === name));
   return (
     <>
       {value.length > 0 && <ul className="data-list">{value.map((x, i) => (
@@ -19,7 +17,6 @@ export function DataList({ value, can, onChange }: { value: DataItem[]; can: boo
         </li>
       ))}</ul>}
       {can && <div className="row-actions">
-        {missing.length > 0 && <button type="button" onClick={() => onChange([...value, ...missing.map(name => ({ name, state: 'thieu' as const }))])}>{value.length ? 'Thêm mục còn thiếu của danh sách mẫu' : 'Dùng danh sách mẫu'}</button>}
         <button type="button" onClick={() => onChange([...value, { name: '', state: 'thieu' }])}>Thêm số liệu</button>
       </div>}
     </>

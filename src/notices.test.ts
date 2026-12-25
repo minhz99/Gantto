@@ -15,7 +15,7 @@ test('kể lại đúng những gì đã đổi', () => {
 });
 
 test('thêm sản phẩm không bị kể thành bỏ hết mốc cũ', () => {
-  const a = { ...L.blankProject(), id: 'p1', ...dates() };
+  const a = { ...L.blankProject(), id: 'p1', type: 'KTNL', ...dates() };
   let n = 0;
   const b = L.addProduct(a, () => `s${++n}`);
   b.products[1].name = 'KKKNK'; b.products[1].deadline = '2027-03-31';

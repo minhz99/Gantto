@@ -61,7 +61,7 @@ test('nhập hai file cũ, nhập lại không nhân đôi', async () => {
   assert.deepEqual(added, { people: 5, projects: 2, open: 1, assignments: 7, duties: 5 });
   const [one, two] = db.projects;
   assert.deepEqual([one.company, one.deadline, one.address, one.toe, one.code, one.auditYear, one.contact, one.phone, one.milestones.map(m => m.done).join()], ['Nhà máy Một & Hai', '2026-06-15', 'Hà Nội', 0, '', '2023', 'Anh Mẫu - Phòng kỹ thuật, mau@vi-du.test', '0900 000 000', ',2026-06-01,2026-06-10']);
-  assert.deepEqual([two.type, two.deadline], ['Khác', '2026-08-30']);
+  assert.deepEqual([two.type, two.deadline], ['DA#', '2026-08-30']);
   const who = (id: string) => db.people.find(p => p.id === id)?.name;
   assert.deepEqual(db.assignments.map(a => [who(a.person), a.date, a.kind, a.project].join(' ')).sort(), [
     'Hoàng Nam 2026-05-04 hientruong x-da-1', 'Hoàng Nam 2026-05-05 hientruong x-da-1', 'Hồ Minh 2026-07-15 hientruong x-da-2',

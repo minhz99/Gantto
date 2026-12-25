@@ -3,47 +3,39 @@ import type { Assignment, Conflict, Db, Duty, Kind, Milestone, Place, Project, S
 
 export const LIMIT = 6; // "Hạn chế phụ trách vượt 6 dự án"
 
-export const TYPES = ['KTNL', 'KKKNK', 'KTNL+KKKNK', 'Báo cáo kết quả giảm nhẹ KNK', 'Kế hoạch sử dụng năng lượng',
-  'Báo cáo sử dụng năng lượng hằng năm', 'Hội thảo, tập huấn', 'Báo cáo tổng kết', 'Khác'];
 export const STAGE: Record<Stage, string> = {
-  sap: 'Sắp làm', lam: 'Đang làm', viet: 'Đang viết báo cáo', duyet: 'Thẩm định, nghiệm thu', tamdung: 'Tạm dừng', xong: 'Hoàn thành',
+  sap: 'Sắp làm', lam: 'Đang làm', viet: 'Đang viết báo cáo', duyet: 'Chờ nghiệm thu', tamdung: 'Tạm dừng', xong: 'Hoàn thành',
 };
 export const STATUS: Record<Status, string> = { auto: 'Tự động theo mốc và lịch', ...STAGE };
-/** Mốc chuẩn theo thứ tự công việc. `range`: thường kéo dài nhiều ngày. `each`: mỗi sản phẩm bàn giao có riêng một mốc.
-    `optional`: bỏ trống cũng không cản dự án hoàn thành. */
-export const STANDARD: { kind: string; name: string; range?: boolean; each?: boolean; optional?: boolean }[] = [
-  { kind: 'kehoach', name: 'Gửi kế hoạch và phiếu số liệu', optional: true },
-  { kind: 'khaosat', name: 'Khảo sát, đo kiểm', range: true, optional: true },
+/** Các loại mốc phần mềm hiểu được, theo thứ tự công việc. Dự án mới chỉ có sẵn các mốc `base`, còn lại là của dữ liệu đã nhập trước đây.
+    `range`: thường kéo dài nhiều ngày. `each`: mỗi sản phẩm bàn giao có riêng một mốc. `optional`: bỏ trống cũng không cản dự án hoàn thành. */
+const KNOWN: { kind: string; name: string; base?: boolean; range?: boolean; each?: boolean; optional?: boolean }[] = [
+  { kind: 'kehoach', name: 'Gửi kế hoạch', optional: true },
+  { kind: 'khaosat', name: 'Khảo sát', base: true, range: true, optional: true },
   { kind: 'solieu', name: 'Nhận đủ số liệu', optional: true },
-  { kind: 'mem', name: 'Gửi bản mềm', each: true },
+  { kind: 'mem', name: 'Gửi BC', base: true, each: true },
   { kind: 'gopy', name: 'Khách góp ý', range: true, each: true, optional: true },
-  { kind: 'cung', name: 'Xuất bản cứng', each: true },
-  { kind: 'nop', name: 'Nộp cơ quan quản lý', each: true },
-  { kind: 'thamdinh', name: 'Thẩm định, giải trình', range: true, each: true },
-  { kind: 'nghiemthu', name: 'Nghiệm thu, thanh lý' },
+  { kind: 'cung', name: 'In BC', base: true, each: true },
+  { kind: 'nop', name: 'Nộp hồ sơ', each: true },
+  { kind: 'thamdinh', name: 'Thẩm định', range: true, each: true },
+  { kind: 'nghiemthu', name: 'Nghiệm thu' },
 ];
 export const kindOf = (m: { key: string }) => m.key.split('@')[0];
-const standard = (m: { key: string }) => STANDARD.find(s => s.kind === kindOf(m));
+const standard = (m: { key: string }) => KNOWN.find(s => s.kind === kindOf(m));
 export const isRanged = (m: { key: string }) => !!standard(m)?.range;
 export const newStep = (s: { kind: string; name: string }, product = ''): Milestone =>
   ({ key: product ? `${s.kind}@${product}` : s.kind, name: s.name, ...(product ? { product } : {}), plan: '', done: '' });
-/** Chín mốc cho dự án mới. */
-export const newMilestones = () => STANDARD.map(s => newStep(s));
+/** Ba mốc có sẵn của mọi dự án, các mốc khác thêm bằng tay. */
+export const defaultMilestones = () => KNOWN.filter(s => s.base).map(s => newStep(s));
 /** Thêm mốc vào đúng thứ tự công việc trong phạm vi của nó. */
 export function insertStep(list: Milestone[], m: Milestone): Milestone[] {
-  const rank = (x: Milestone) => STANDARD.findIndex(s => s.kind === kindOf(x));
+  const rank = (x: Milestone) => KNOWN.findIndex(s => s.kind === kindOf(x));
   const at = rank(m) < 0 ? -1 : list.findIndex(x => (x.product ?? '') === (m.product ?? '') && rank(x) > rank(m));
   return at < 0 ? [...list, m] : [...list.slice(0, at), m, ...list.slice(at)];
 }
 
-/** Ba mốc của dữ liệu cũ và file Excel cũ: xong cả ba là hết dự án. */
-export const defaultMilestones = (): Milestone[] => [
-  { key: 'khaosat', name: 'Khảo sát', plan: '', done: '' },
-  { key: 'mem', name: 'Gửi bản mềm', plan: '', done: '' },
-  { key: 'cung', name: 'Xuất bản cứng', plan: '', done: '' },
-];
 export const blankProject = (): Project => ({
-  id: '', code: '', company: '', type: TYPES[0], status: 'auto', tech: '', sales: '', helpers: [], signed: '', deadline: '',
+  id: '', code: '', company: '', type: '', status: 'auto', tech: '', sales: '', helpers: [], signed: '', deadline: '',
   milestones: defaultMilestones(), products: [], industry: '', address: '', contact: '', phone: '', auditYear: '', auditBy: '', firstAudit: false,
   copies: 0, note: '', toe: 0, proposed: '', applied: '', shared: false, viewers: [],
   waiting: '', waitingSince: '', data: [],
@@ -112,10 +104,10 @@ const allDone = (p: Project) => {
   return p.milestones.length > 0 && p.milestones.every(m => m.done || standard(m)?.optional);
 };
 export const isOpen = (p: Project) => p.status !== 'xong' && !(p.status === 'auto' && allDone(p));
-/** Đã giao hết bản cứng, chỉ còn nộp, thẩm định hoặc nghiệm thu. Dự án cũ không có các mốc sau đó thì không tính. */
+/** Đã in hết báo cáo, chỉ còn các mốc sau đó: mốc thêm tay chưa xong, hoặc nộp, thẩm định, nghiệm thu. */
 const delivered = (p: Project) => {
   const hard = p.milestones.filter(m => kindOf(m) === 'cung');
-  return p.status === 'duyet' || (hard.length > 0 && hard.every(m => m.done) && p.milestones.some(m => ['nop', 'thamdinh', 'nghiemthu'].includes(kindOf(m))));
+  return p.status === 'duyet' || (hard.length > 0 && hard.every(m => m.done) && p.milestones.some(m => (standard(m) ? ['nop', 'thamdinh', 'nghiemthu'].includes(kindOf(m)) : !m.done)));
 };
 /** Còn phải làm báo cáo. Mức 6 dự án mỗi người và thời hạn hợp đồng chỉ tính tới lúc giao bản cứng. */
 export const isWorking = (p: Project) => isOpen(p) && !delivered(p);
@@ -141,7 +133,7 @@ export function addProduct(p: Project, id: () => string): Project {
     milestones = milestones.map(m => (standard(m)?.each ? { ...m, key: `${m.key}@${first}`, product: first } : m));
   }
   const next = id(), used = new Set(milestones.filter(m => m.product).map(kindOf));
-  const steps = STANDARD.filter(s => s.each && (used.size ? used.has(s.kind) : true)).map(s => newStep(s, next));
+  const steps = KNOWN.filter(s => s.each && (used.size ? used.has(s.kind) : s.base)).map(s => newStep({ ...s, name: milestones.find(m => kindOf(m) === s.kind)?.name ?? s.name }, next));
   return { ...p, deadline: '', copies: 0, products: [...products, { id: next, name: '', deadline: '', copies: 0 }], milestones: [...milestones, ...steps] };
 }
 /** Sản phẩm phải làm lại hằng năm: thêm bản của năm sau, ngay sau bản này, chưa xong mốc nào. */
@@ -154,13 +146,10 @@ export function repeatProduct(p: Project, id: string, next: string): Project {
   return { ...p, products: [...p.products.slice(0, i + 1), { ...old, id: next, name, deadline: year(old.deadline) }, ...p.products.slice(i + 1)], milestones: [...p.milestones, ...steps] };
 }
 
-export const WAITING = { khach: 'Chờ khách hàng', coquan: 'Chờ cơ quan quản lý' };
+export const WAITING = { khach: 'Chờ khách hàng', coquan: 'Chờ bên khác' };
 /** Số ngày đã chờ, null là không chờ ai. Thiếu ngày bắt đầu thì tính là 0. */
 export const waited = (p: Project, now: string) => (p.waiting && isOpen(p) ? Math.max(0, p.waitingSince ? diffDays(p.waitingSince, now) : 0) : null);
 
-/** Số liệu thường phải xin khi kiểm toán năng lượng và kiểm kê khí nhà kính. */
-export const DATA_ITEMS = ['Thông tin chung', 'Sản lượng', 'Điện lưới', 'Điện mặt trời', 'Nhiên liệu', 'Nước', 'Thiết bị', 'Môi chất lạnh, chữa cháy', 'Nước thải',
-  'Cây xanh', 'Đo đếm, giải pháp kỳ trước', 'Biện pháp giảm nhẹ', 'Hồ sơ minh chứng', 'Hồ sơ nền'];
 export const missingData = (p: Project) => p.data.filter(x => x.state === 'thieu').length;
 
 /** Bỏ một sản phẩm. Chỉ còn một thì trở lại dự án một sản phẩm. */

@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { Fragment, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import '../gantt.css';
 import * as L from '../logic';
 import { update, useAccess, useStore } from '../store';
@@ -12,7 +12,7 @@ import { TimeBar, useWheel, useWidth } from './TimeBar';
 type Group = 'none' | 'tech' | 'stage';
 interface Drag { project: string; key: string; from: number; day: number; days: number }
 
-// Mỗi loại mốc chính một màu cố định, phần sau khi giao bản cứng chung một màu, còn lại là mốc khác.
+// Mỗi loại mốc chính một màu cố định, phần sau khi in báo cáo chung một màu, còn lại là mốc khác.
 const HUES: Record<string, string> = { khaosat: 'khaosat', mem: 'mem', cung: 'cung', nop: 'duyet', thamdinh: 'duyet', nghiemthu: 'duyet' };
 const hue = (s: { key: string }) => HUES[L.kindOf(s)] ?? 'khac';
 /** Những màu mà chỉ nhìn chú giải thì chưa biết là mốc nào, nên nhãn luôn phải có tên. */
@@ -28,7 +28,7 @@ const extent = (s: L.Step) => {
 };
 
 /** Không có `open` là chỉ xem: không bấm được gì trong biểu đồ. */
-export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void }) {
+export function Gantt({ rows, open, fresh = 0 }: { rows: Row[]; open?: (id: string) => void; fresh?: number }) {
   const { db } = useStore();
   const access = useAccess();
   const now = L.today(), today = num(now);
@@ -38,6 +38,8 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
   const [edit, setEdit] = useState<{ project: string; step: L.Step } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [shownProducts, setShownProducts] = useState<string[]>([]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const placed = useMemo(() => new Map<string, { lane: Map<string, number>; count: number }>(), [fresh]);
   const moved = useRef(false);
   const head = useRef<HTMLDivElement>(null);
   const width = useWidth(head, 900);
@@ -103,39 +105,48 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
         ['-', 'Chưa phân công', rows.filter(r => !db.people.some(p => p.id === r.tech))]];
 
   /** Vẽ một dòng: thanh từ ngày ký đến hạn, và các mốc xếp làn bên dưới. */
-  const track = (r: Row, list: L.Step[], due: L.Step | undefined, end: string | undefined) => {
+  const track = (id: string, r: Row, list: L.Step[], due: L.Step | undefined, end: string | undefined) => {
     const paused = r.stage === 'tamdung', closed = r.stage === 'xong';
     const first = list.filter(s => s.done || s.plan).map(s => extent(s).from).sort()[0], start = r.signed || first;
     const bar = (a: number, b: number, cls: string) => {
       const x = Math.max(0, px(a)), w = Math.min(width, px(b)) - x;
       return w > 0 && <i className={cls} style={{ left: x, width: w }} />;
     };
-    const shown = list.filter(s => !L.isEdge(s) && (s.done || s.plan)).map(s => {
+    const items = list.filter(s => !L.isEdge(s) && (s.done || s.plan)).map(s => {
       const { from, to } = extent(s), isRange = from !== to;
       const x = px(num(from)), w = Math.max(isRange ? 12 : 0, px(num(to) + 1) - x);
-      return { s, from, to, isRange, x: isRange ? x : px(num(to) + 0.5) - 7, w: isRange ? w : 14 };
-    }).filter(i => i.x + i.w > 0 && i.x < width);
-    // Nhãn đủ tên và ngày. Chỉ khi quá chật mới rút còn ngày, tên xem ở chú giải màu.
-    const layout = (full: boolean) => {
-      const items = shown.map(i => {
-        const when = i.isRange ? `${dm(i.from)} – ${dm(i.to)}` : dm(i.to);
-        const label = full || shared(i.s) ? `${i.s.name} ${when}` : when, tw = textWidth(label);
-        const x = Math.max(0, i.x), w = Math.min(width, i.x + i.w) - x;
-        const flip = x + w + tw > width && x > tw;
-        return { ...i, x, w, label, flip, left: flip ? x - tw : x, right: flip ? x + w + 4 : x + w + tw + 4 };
+      const when = isRange ? `${dm(from)} – ${dm(to)}` : dm(to);
+      return { s, from, to, isRange, when, full: `${s.name} ${when}`, x: isRange ? x : px(num(to) + 0.5) - 7, w: isRange ? w : 14 };
+    });
+    // Làn của mỗi mốc và chiều cao dòng đứng yên khi kéo hay co giãn. Chỉ xếp lại khi bấm "Làm mới", hoặc khi có mốc chưa được xếp.
+    let place = placed.get(id);
+    if (!place || items.some(i => !place!.lane.has(i.s.key))) {
+      const pack = (text: (i: (typeof items)[number]) => string) => lanes(items.map(i => ({ left: i.x, right: i.x + i.w + textWidth(text(i)) + 4 })));
+      let lane = pack(i => i.full);
+      if (Math.max(...lane) > 3) lane = pack(i => i.when);
+      place = { lane: new Map(items.map((i, n) => [i.s.key, lane[n]])), count: Math.max(1, ...lane.map(n => n + 1)) };
+      placed.set(id, place);
+    }
+    // Nhãn đủ tên và ngày. Chật thì rút còn ngày, quá chật thì ẩn, xem bằng cách rê chuột.
+    const marks = [...L.groupBy(items.filter(i => i.x + i.w > 0 && i.x < width), i => String(place.lane.get(i.s.key))).values()].flatMap(row => {
+      row.sort((a, b) => a.x - b.x);
+      let used = 0;
+      return row.map((i, n) => {
+        const x = Math.max(0, i.x), w = Math.min(width, i.x + i.w) - x, end = x + w, next = row[n + 1]?.x ?? Infinity;
+        const right = (t: string) => end + textWidth(t) <= Math.min(width, next), left = (t: string) => next === Infinity && x - textWidth(t) >= used;
+        const short = shared(i.s) ? [i.full] : [i.full, i.when];
+        const label = short.find(t => right(t) || left(t)) ?? '', flip = !!label && !right(label);
+        used = label && !flip ? end + textWidth(label) : end;
+        return { ...i, x, w, label, flip, lane: place.lane.get(i.s.key) ?? 0 };
       });
-      const lane = lanes(items);
-      return { items, lane, count: Math.max(1, ...lane.map(n => n + 1)) };
-    };
-    let plan = layout(true);
-    if (plan.count > 4) plan = layout(false);
+    });
 
     const visible = !!start && !!end && num(end) + 1 > view.at && num(start) < view.at + view.days;
     const dueX = due?.plan ? px(num(due.plan) + 1) : -1, over = !paused && due?.state === 'late';
     const dueText = due?.plan ? `${due.product ? due.name : 'Hạn'} ${dm(due.plan)}` : '', dueFlip = dueX + textWidth(dueText) + 8 > width;
     const signX = r.signed ? px(num(r.signed)) : -1, signText = `Ký ${dm(r.signed)}`;
     return (
-      <div className="gtrack" style={{ height: HEAD + plan.count * LANE + 8 }}>
+      <div className="gtrack" style={{ height: HEAD + place.count * LANE + 8 }}>
         {major.map(t => t.x > 0 && <i key={t.x} className="pg-line" style={{ left: `${t.x}%` }} />)}
         {start && end && bar(num(start), num(end) + 1, 'pg-bar' + (paused ? ' paused' : ''))}
         {over && !closed && bar(num(due.plan) + 1, today + 1, 'pg-over')}
@@ -147,11 +158,11 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
             onPointerDown={e => onDown(e, r, due)} onPointerMove={onMove} onPointerUp={() => onUp(r, due)} onPointerCancel={() => setDrag(null)}
             onKeyDown={e => onKey(e, r, due)} onClick={() => onClick(r, due)}><i /><span>{dueText}</span></button>
         )}
-        {plan.items.map(({ s, x, w, isRange, from, to, label, flip }, i) => {
+        {marks.map(({ s, x, w, isRange, from, to, label, flip, lane }) => {
           const said = `${s.name}, ${s.done ? 'xong' : s.state === 'late' ? 'trễ, dự kiến' : 'dự kiến'} ${isRange ? `${dmy(from)} đến ` : ''}${dmy(to)}`;
           return (
             <button type="button" key={s.key} disabled={!open} className={`pg-step c-${hue(s)} ${s.state}${isRange ? ' range' : ''}${movable(r, s) ? ' can' : ''}${isDragged(r, s) ? ' on' : ''}${flip ? ' flip' : ''}`}
-              style={{ top: HEAD + plan.lane[i] * LANE, ...(flip ? { right: width - x - w } : { left: x }) }} title={said} aria-label={`${r.company}: ${said}`}
+              style={{ top: HEAD + lane * LANE, ...(flip ? { right: width - x - w } : { left: x }) }} title={said} aria-label={`${r.company}: ${said}`}
               onPointerDown={e => onDown(e, r, s)} onPointerMove={onMove} onPointerUp={() => onUp(r, s)} onPointerCancel={() => setDrag(null)}
               onKeyDown={e => onKey(e, r, s)} onClick={() => onClick(r, s)}>
               <i style={{ width: w }} /><span>{label}</span>
@@ -188,7 +199,7 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
               {!closed && !paused && r.next && <div className={'pg-next' + (r.next.state === 'late' ? ' red' : '')}>{r.next.name}{r.next.plan ? `: ${leftText(r.next.plan, now).toLowerCase()}` : ': chưa đặt ngày'}</div>}
             </div>
           </div>
-          {track(r, main, expanded ? undefined : due, dues.at(-1)?.plan || last)}
+          {track(`${r.id}|${expanded}`, r, main, expanded ? undefined : due, dues.at(-1)?.plan || last)}
         </div>
         {expanded && r.products.map(x => {
           const own = steps.filter(s => s.product === x.id), han = own.find(s => L.kindOf(s) === 'han' && s.plan);
@@ -196,7 +207,7 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
           return (
             <div className="grow pg member" key={x.id}>
               <div className="gname">{x.name}{L.productDone(r, x.id) && <small>Đã giao</small>}</div>
-              {track(r, plain, han && { ...han, name: 'Hạn', product: x.id }, han?.plan || own.map(s => extent(s).to).filter(Boolean).sort().at(-1))}
+              {track(`${r.id}|${x.id}`, r, plain, han && { ...han, name: 'Hạn', product: x.id }, han?.plan || own.map(s => extent(s).to).filter(Boolean).sort().at(-1))}
             </div>
           );
         })}
@@ -210,7 +221,7 @@ export function Gantt({ rows, open }: { rows: Row[]; open?: (id: string) => void
       <div className="pg-tools">
         <p className="legend">
           <span><i className="pg-key" />Ký đến thời hạn</span><span><i className="pg-key over" />Quá hạn</span>
-          <span><i className="c-khaosat" />Khảo sát</span><span><i className="c-mem" />Gửi bản mềm</span><span><i className="c-cung" />Xuất bản cứng</span><span><i className="c-duyet" />Nộp, thẩm định, nghiệm thu</span><span><i className="c-khac" />Mốc khác</span>
+          <span><i className="c-khaosat" />Khảo sát</span><span><i className="c-mem" />Gửi BC</span><span><i className="c-cung" />In BC</span>{rows.some(r => r.milestones.some(m => hue(m) === 'duyet')) && <span><i className="c-duyet" />Nghiệm thu</span>}<span><i className="c-khac" />Mốc khác</span>
           <span><i className="c-khac todo" />Chưa xong</span><span><i className="late" />Trễ</span>
         </p>
         <select aria-label="Nhóm theo" value={group} onChange={e => setGroup(e.target.value as Group)}>

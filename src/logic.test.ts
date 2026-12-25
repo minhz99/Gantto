@@ -129,7 +129,10 @@ test('từ chối bản sao lưu hỏng', () => {
 });
 
 // ---------- Tình huống rút từ hồ sơ dự án thật, dùng dữ liệu giả ----------
-const full = (done: Record<string, string> = {}, over: Partial<Project> = {}) => project({ milestones: L.newMilestones().map(m => ({ ...m, done: done[m.key] ?? '' })), ...over });
+/** Bộ chín mốc của các bản trước, dữ liệu đã nhập vẫn phải chạy đúng. */
+const NINE = ['kehoach', 'khaosat', 'solieu', 'mem', 'gopy', 'cung', 'nop', 'thamdinh', 'nghiemthu'];
+const nine = () => NINE.map(kind => L.newStep({ kind, name: kind === 'mem' ? 'Gửi bản mềm' : kind }));
+const full = (done: Record<string, string> = {}, over: Partial<Project> = {}) => project({ type: 'Tư vấn', milestones: nine().map(m => ({ ...m, done: done[m.key] ?? '' })), ...over });
 const alone = (p: Project): Db => ({ ...base(), projects: [p] });
 
 test('A. giao bản cứng rồi vẫn còn theo dõi thẩm định, nghiệm thu mới là xong', () => {
@@ -147,8 +150,8 @@ test('A. giao bản cứng rồi vẫn còn theo dõi thẩm định, nghiệm t
 
 test('B. hai sản phẩm hai hạn, giao xong cái này thì hạn chuyển sang cái kia', () => {
   let n = 0;
-  let p = L.addProduct(full({}, { deadline: '2026-08-01', copies: 5, milestones: L.newMilestones().map(m => (m.key === 'mem' ? { ...m, plan: '2026-07-15' } : m)) }), () => `s${++n}`);
-  assert.deepEqual(p.products.map(x => [x.id, x.name, x.deadline, x.copies]), [['s1', 'KTNL', '2026-08-01', 5], ['s2', '', '', 0]]);
+  let p = L.addProduct(full({}, { deadline: '2026-08-01', copies: 5, milestones: nine().map(m => (m.key === 'mem' ? { ...m, plan: '2026-07-15' } : m)) }), () => `s${++n}`);
+  assert.deepEqual(p.products.map(x => [x.id, x.name, x.deadline, x.copies]), [['s1', 'Tư vấn', '2026-08-01', 5], ['s2', '', '', 0]]);
   assert.equal(p.milestones.find(m => m.key === 'mem@s1')?.plan, '2026-07-15', 'giữ ngày đã nhập');
   p = { ...p, products: p.products.map(x => (x.id === 's2' ? { ...x, name: 'KKKNK', deadline: '2027-03-31' } : x)) };
   assert.equal(L.validate({ ...base(), projects: [p] }), '');
@@ -157,7 +160,7 @@ test('B. hai sản phẩm hai hạn, giao xong cái này thì hạn chuyển san
   assert.deepEqual([L.dueOf(half), L.isWorking(half), L.deadlineState(half, '2026-09-01')], ['2027-03-31', true, '']);
   assert.include(L.steps(alone(half), half, '2026-09-01').map(s => s.name), 'Gửi bản mềm KKKNK');
   const back = L.removeProduct(p, 's2');
-  assert.deepEqual([back.products, back.deadline, back.copies, back.milestones.map(m => m.key)], [[], '2026-08-01', 5, L.STANDARD.map(s => s.kind)]);
+  assert.deepEqual([back.products, back.deadline, back.copies, back.milestones.map(m => m.key)], [[], '2026-08-01', 5, NINE]);
 });
 
 test('tính hạn theo ngày, ngày làm việc và tháng', () => {
@@ -205,4 +208,15 @@ test('C. gói 13 báo cáo', () => {
 test('D. dự án cũ ba mốc giữ nguyên trạng thái', () => {
   const at = (...done: string[]) => { const p = project({ tech: 'a', milestones: withDone(...done) }); return [L.stageOf(alone(p), p, '2026-05-10'), L.openCount(alone(p), 'a')]; };
   assert.deepEqual([at(), at('khaosat', 'mem'), at('cung'), at('mem', 'cung')], [['sap', 1], ['viet', 1], ['sap', 1], ['xong', 0]]);
+});
+
+test('dự án mới có ba mốc, mốc thêm tay chưa xong thì dự án chưa xong', () => {
+  assert.deepEqual(L.blankProject().milestones.map(m => m.name), ['Khảo sát', 'Gửi BC', 'In BC']);
+  const extra = { key: 'm-1', name: 'Bàn giao', plan: '2026-06-20', done: '' };
+  const p = project({ tech: 'a', deadline: '2026-05-06', milestones: [...withDone('khaosat', 'mem', 'cung'), extra] });
+  assert.deepEqual([L.stageOf(alone(p), p, '2026-05-10'), L.isWorking(p), L.deadlineState(p, '2026-05-10')], ['duyet', false, '']);
+  const end = { ...p, milestones: p.milestones.map(m => ({ ...m, done: '2026-05-09' })) };
+  assert.equal(L.stageOf(alone(end), end, '2026-05-10'), 'xong');
+  const two = L.addProduct(project(), (() => { let n = 0; return () => `s${++n}`; })());
+  assert.deepEqual(two.milestones.map(m => m.key), ['khaosat', 'mem@s1', 'cung@s1', 'mem@s2', 'cung@s2']);
 });
