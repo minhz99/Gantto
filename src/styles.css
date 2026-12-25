@@ -410,3 +410,12 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .own-steps > li { grid-template-columns: minmax(0, 1fr) 44px 44px }
   .own-steps > li > input { grid-column: 1/-1 }
 }
+
+/* Menu chuột phải */
+.menu { position: fixed; z-index: 50; min-width: 210px; max-width: min(340px, calc(100vw - 16px)); max-height: min(560px, calc(100dvh - 16px)); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); box-shadow: 0 12px 34px rgba(5, 8, 22, .28); outline: 0 }
+.menu button { display: flex; justify-content: space-between; align-items: center; gap: 18px; width: 100%; min-height: 34px; padding: 5px 10px; border: 0; border-radius: 6px; background: none; font-size: 14.5px; font-weight: 400; text-align: left }
+.menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--zone); outline: 0 }
+.menu button b { color: var(--mute); font-weight: 500 }
+.menu-title, .menu .menu-back { padding: 5px 10px; font-size: 13px; font-weight: 600; color: var(--mute) }
+.menu .menu-back { justify-content: flex-start; gap: 8px }
+.menu hr { margin: 5px 8px; border: 0; border-top: 1px solid var(--line) }

@@ -27,7 +27,7 @@ export function Load({ start, weeks, onWeek }: { start: string; weeks: number; o
           <thead><tr><th className="name">{s.tech}</th><th>Ngày trống</th><th>Dự án</th>
             {mondays.map(m => <th key={m} className={m === thisWeek ? 'now' : ''}>Tuần<small>{dm(m)}</small></th>)}</tr></thead>
           <tbody>{rows.map(p => (
-            <tr key={p.id}>
+            <tr key={p.id} data-person={p.id}>
               <th className="name" scope="row">{p.name}</th>
               <td><b>{p.free}</b></td>
               <td className={isOver(s, p.projects) ? 'red' : ''}>{p.projects}{isOver(s, p.projects) ? ' !' : ''}</td>

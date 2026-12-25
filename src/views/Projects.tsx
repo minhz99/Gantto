@@ -71,7 +71,7 @@ export function Projects() {
             <tbody>{rows.map(p => {
               const s = L.deadlineState(p, now);
               return (
-                <tr key={p.id}>
+                <tr key={p.id} data-project={p.id}>
                   <td className="name"><button type="button" className="link" onClick={() => open(p.id)}>{p.company}</button></td>
                   <td>{p.type}</td>
                   <td><span className={'tag s-' + p.stage}>{L.STAGE[p.stage]}</span></td>

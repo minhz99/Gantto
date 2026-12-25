@@ -23,7 +23,7 @@ export function People() {
             const n = db.projects.filter(x => L.isOpen(x) && (x.tech === p.id || x.sales === p.id)).length;
             const away = new Set(db.assignments.filter(a => a.person === p.id && a.date.startsWith(month) && L.KINDS[a.kind].away && a.kind !== 'dihoc').map(a => a.date)).size;
             return (
-              <tr key={p.id}>
+              <tr key={p.id} data-person={p.id}>
                 <td className="name">{access.edit ? <button type="button" className="link" onClick={() => setEdit(p)}>{p.name}</button> : p.name}</td>
                 <td>{deptName(s, p.dept)}</td>
                 <td className={p.dept === 'KT' && isOver(s, n) ? 'red' : ''}>{n}</td>
@@ -39,7 +39,7 @@ export function People() {
   );
 }
 
-function PersonForm({ initial, onClose }: { initial: Person; onClose: () => void }) {
+export function PersonForm({ initial, onClose }: { initial: Person; onClose: () => void }) {
   const s = settingsOf(useStore().db);
   const [p, setP] = useState(initial);
   const save = (e: FormEvent) => {

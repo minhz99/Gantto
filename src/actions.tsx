@@ -1,0 +1,152 @@
+// Các việc làm được từ menu chuột phải. Chỉ đưa vào menu những việc người đang dùng có quyền làm.
+import * as L from './logic';
+import { askFirst, openDialog, type Entry } from './menu';
+import { newId, update, type useAccess } from './store';
+import type { Assignment, Db, Kind, Milestone, Person, Project, Status } from './types';
+import { dm, dmy } from './ui';
+import { AssignForm, type Draft } from './views/AssignForm';
+import { PersonForm } from './views/People';
+import { ProjectForm } from './views/ProjectForm';
+import { AddStep, StepForm } from './views/StepForm';
+
+type Access = ReturnType<typeof useAccess>;
+const KINDS = Object.entries(L.KINDS) as [Kind, (typeof L.KINDS)[Kind]][];
+
+export const editProject = (p: Project) => openDialog(close => <ProjectForm initial={p} onClose={close} />);
+export const assign = (draft: Draft) => openDialog(close => <AssignForm draft={draft} onClose={close} />);
+const editPerson = (p: Person) => openDialog(close => <PersonForm initial={p} onClose={close} />);
+const copy = (text: string) => void navigator.clipboard.writeText(text).catch(() => {});
+
+const setProject = (id: string, change: (p: Project) => Project) =>
+  update(d => ({ ...d, projects: d.projects.map(p => (p.id === id ? change(p) : p)) }));
+const setStep = (id: string, key: string, change: (m: Milestone) => Milestone) =>
+  setProject(id, p => ({ ...p, milestones: p.milestones.map(m => (m.key === key ? change(m) : m)) }));
+
+/** Dời một mốc sang ngày bắt đầu mới, khoảng thì giữ nguyên số ngày. */
+export const placeAt = (m: Milestone, day: string): Milestone =>
+  (m.from && m.plan ? { ...m, from: day, plan: L.addDays(day, L.diffDays(m.from, m.plan)) } : { ...m, plan: day });
+
+/** Dời ngày dự kiến của một mốc hoặc thời hạn, khoảng thì dời cả hai đầu. Không cho thời hạn sớm hơn ngày ký. */
+export function shiftStep(p: Project, step: L.Step, days: number) {
+  const plan = L.addDays(step.plan, days);
+  if (L.kindOf(step) !== 'han') return setStep(p.id, step.key, m => ({ ...m, plan, ...(m.from ? { from: L.addDays(m.from, days) } : {}) }));
+  if (!(p.signed && plan < p.signed)) setDue(p, step.product, plan);
+}
+const setDue = (p: Project, product: string, day: string) => setProject(p.id, x => (product
+  ? { ...x, products: x.products.map(y => (y.id === product ? { ...y, deadline: day } : y)) } : { ...x, deadline: day }));
+
+/** Mốc đã xong thì ngày là sự thật, còn ngày khảo sát lấy từ lịch thì phải sửa ở lịch, nên đều không dời được. */
+export const movable = (access: Access, p: Project, s: L.Step) => s.state !== 'done' && !!s.plan
+  && access.own(p) && (L.kindOf(s) === 'han' || !!p.milestones.find(m => m.key === s.key)?.plan);
+
+const stepName = (p: Project, m: Milestone) => [m.name, p.products.find(x => x.id === m.product)?.name].filter(Boolean).join(', ');
+
+/** `day` là ngày đang trỏ trên dòng thời gian, `go` đưa dòng thời gian tới dự án. */
+export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { day?: string; go?: () => void } = {}): Entry[] {
+  const own = access.own(p), left = p.milestones.filter(m => !m.done), when = day ? dmy(day) : '';
+  const staff = (dept: Person['dept'], k: 'tech' | 'sales'): Entry[] => [
+    ...db.people.filter(x => x.dept === dept && (x.active || x.id === p[k])).map((x): Entry => ({ label: x.name, checked: p[k] === x.id, run: () => setProject(p.id, y => ({ ...y, [k]: x.id, helpers: y.helpers.filter(h => h !== x.id) })) })),
+    { label: 'Chưa phân công', checked: !p[k], run: () => setProject(p.id, y => ({ ...y, [k]: '' })) },
+  ];
+  return [
+    { label: own ? 'Sửa dự án' : 'Xem dự án', run: () => editProject(p) },
+    go && { label: 'Đưa timeline tới dự án', run: go },
+    '-',
+    ...(day && own ? [
+      { label: `Thêm mốc ngày ${when}`, run: () => openDialog(close => <AddStep project={p.id} day={day} onClose={close} />) },
+      { label: `Đặt ngày ${when} cho mốc`, items: left.map((m): Entry => ({ label: stepName(p, m), run: () => setStep(p.id, m.key, x => placeAt(x, day)) })) },
+      day <= L.today() && { label: `Đã xong ngày ${when}`, items: left.map((m): Entry => ({ label: stepName(p, m), run: () => setStep(p.id, m.key, x => ({ ...x, done: day })) })) },
+      !p.products.length && !(p.signed && day < p.signed) && { label: `Đặt thời hạn ${when}`, run: () => setDue(p, '', day) },
+      p.products.length > 0 && !(p.signed && day < p.signed) && { label: `Đặt thời hạn ${when} cho`, items: p.products.map((x): Entry => ({ label: x.name, run: () => setDue(p, x.id, day) })) },
+    ] : [own && { label: 'Thêm mốc', run: () => openDialog(close => <AddStep project={p.id} day="" onClose={close} />) }]),
+    access.edit && { label: day ? `Phân công ngày ${when}` : 'Phân công', run: () => assign({ people: [], from: day ?? L.today(), to: day ?? L.today(), project: p.id }) },
+    '-',
+    own && { label: 'Giai đoạn', items: (Object.entries(L.STATUS) as [Status, string][]).map(([k, label]) => ({ label, checked: p.status === k, run: () => setProject(p.id, x => ({ ...x, status: k })) })) },
+    own && { label: 'Đang chờ', items: [
+      ...(Object.entries(L.WAITING) as [keyof typeof L.WAITING, string][]).map(([k, label]) => ({ label, checked: p.waiting === k, run: () => setProject(p.id, x => ({ ...x, waiting: k, waitingSince: x.waiting === k ? x.waitingSince : L.today() })) })),
+      { label: 'Không chờ ai', checked: !p.waiting, run: () => setProject(p.id, x => ({ ...x, waiting: '', waitingSince: '' })) }] },
+    access.edit && { label: 'Người phụ trách', items: staff('KT', 'tech') },
+    '-',
+    { label: 'Sao chép', items: [
+      { label: 'Tên công ty', run: () => copy(p.company) },
+      p.address && { label: 'Địa chỉ', run: () => copy(p.address) },
+      (p.contact || p.phone) && { label: 'Người liên hệ', run: () => copy([p.contact, p.phone].filter(Boolean).join(', ')) }] },
+    access.edit && { label: 'Tạo dự án giống thế này', run: () => editProject(copyOf(p)) },
+    access.edit && askFirst('Xoá dự án', `Xoá ${p.company} và lịch của dự án?`, () =>
+      update(d => ({ ...d, projects: d.projects.filter(x => x.id !== p.id), assignments: d.assignments.filter(a => a.project !== p.id) }))),
+  ];
+}
+
+/** Dự án mới cùng khách hàng và cùng các mốc, bỏ hết ngày tháng và tiến độ. */
+export const copyOf = (p: Project): Project => ({
+  ...p, id: '', status: 'auto', signed: L.today(), deadline: '', waiting: '', waitingSince: '',
+  milestones: p.milestones.map(({ from, ...m }) => ({ ...m, ...(from ? { from: '' } : {}), plan: '', done: '' })),
+  products: p.products.map(x => ({ ...x, deadline: '' })), data: p.data.map(x => ({ ...x, state: x.state === 'co' ? 'thieu' : x.state })),
+});
+
+const SHIFTS: [string, number][] = [['Muộn 1 ngày', 1], ['Muộn 1 tuần', 7], ['Muộn 2 tuần', 14], ['Muộn 30 ngày', 30], ['Sớm 1 ngày', -1], ['Sớm 1 tuần', -7]];
+
+export function stepMenu(access: Access, p: Project, s: L.Step): Entry[] {
+  const own = access.own(p), m = p.milestones.find(x => x.key === s.key), due = L.kindOf(s) === 'han', now = L.today();
+  return [
+    !due && { label: own ? 'Sửa mốc' : 'Xem mốc', run: () => openDialog(close => <StepForm project={p.id} step={s} onClose={close} />) },
+    own && m && !m.done && { label: 'Xong hôm nay', run: () => setStep(p.id, m.key, x => ({ ...x, done: now })) },
+    own && m && !m.done && m.plan && m.plan < now && { label: `Xong đúng hẹn ${dm(m.plan)}`, run: () => setStep(p.id, m.key, x => ({ ...x, done: x.plan })) },
+    own && m?.done && { label: 'Đánh dấu chưa xong', run: () => setStep(p.id, m.key, x => ({ ...x, done: '' })) },
+    movable(access, p, s) && { label: 'Dời ngày', items: SHIFTS.map(([label, n]) => ({ label: `${label}, ${dmy(L.addDays(s.plan, n))}`, off: due && !!p.signed && L.addDays(s.plan, n) < p.signed, run: () => shiftStep(p, s, n) })) },
+    '-',
+    { label: own ? 'Sửa dự án' : 'Xem dự án', run: () => editProject(p) },
+    own && m && askFirst('Xoá mốc', `Xoá mốc ${m.name}?`, () => setProject(p.id, x => ({ ...x, milestones: x.milestones.filter(y => y.key !== m.key) }))),
+  ];
+}
+
+const addWork = (list: Omit<Assignment, 'id'>[]) => update(d => ({
+  ...d, assignments: [...d.assignments, ...list.map(a => ({ ...a, id: newId('a') })).filter(a => !d.assignments.some(b => L.sameWork(a, b)))],
+}));
+const dropWork = (ids: string[]) => update(d => ({ ...d, assignments: d.assignments.filter(a => !ids.includes(a.id)) }));
+
+/** Một người trong một ngày của lịch điều phối. */
+export function dayMenu(db: Db, access: Access, person: Person, date: string): Entry[] {
+  const here = db.assignments.filter(a => a.person === person.id && a.date === date);
+  const project = (id: string) => db.projects.find(p => p.id === id);
+  const said = (a: Assignment) => [L.KINDS[a.kind].label, project(a.project)?.company].filter(Boolean).join(': ');
+  const open = db.projects.filter(L.isOpen).sort((a, b) => a.company.localeCompare(b.company, 'vi'));
+  const linked = here.flatMap(a => project(a.project) ?? []).filter((p, i, all) => all.indexOf(p) === i);
+  const next = L.addDays(date, 1);
+  return [
+    { label: access.edit ? 'Phân công' : 'Xem ngày này', run: () => assign({ people: [person.id], from: date, to: date }) },
+    ...(access.edit ? KINDS.map(([kind, k]): Entry => (k.project
+      ? { label: k.label, items: open.map(p => ({ label: p.company, run: () => addWork([{ person: person.id, date, kind, project: p.id }]) })) }
+      : { label: k.label, run: () => addWork([{ person: person.id, date, kind, project: '' }]) })) : []),
+    '-',
+    access.edit && here.length > 0 && { label: `Chép sang ${dm(next)}`, run: () => addWork(here.map(({ id: _, ...a }) => ({ ...a, date: next }))) },
+    ...linked.map((p): Entry => ({ label: `Mở ${p.company}`, run: () => editProject(p) })),
+    '-',
+    ...(access.edit ? here.map((a): Entry => askFirst(`Xoá ${said(a)}`, `Xoá việc của ${person.short} ngày ${dm(date)}?`, () => dropWork([a.id]))) : []),
+  ];
+}
+
+/** Một ô ngày của dự án trong lịch: mọi người đi hôm đó. */
+export function workMenu(db: Db, access: Access, p: Project, date: string, list: Assignment[]): Entry[] {
+  const next = L.addDays(date, 1), name = (id: string) => db.people.find(x => x.id === id)?.name ?? '';
+  return [
+    access.edit && { label: 'Phân công thêm người', run: () => assign({ people: [], from: date, to: date, project: p.id }) },
+    access.edit && { label: `Chép cả nhóm sang ${dm(next)}`, run: () => addWork(list.map(({ id: _, ...a }) => ({ ...a, date: next }))) },
+    { label: access.own(p) ? 'Sửa dự án' : 'Xem dự án', run: () => editProject(p) },
+    '-',
+    ...(access.edit ? list.map((a): Entry => askFirst(`Xoá ${name(a.person)}`, `Xoá việc của ${name(a.person)} ngày ${dm(date)}?`, () => dropWork([a.id]))) : []),
+    access.edit && list.length > 1 && askFirst('Xoá cả nhóm', `Xoá ${list.length} lượt ngày ${dm(date)}?`, () => dropWork(list.map(a => a.id))),
+  ];
+}
+
+export function personMenu(db: Db, access: Access, p: Person): Entry[] {
+  const now = L.today(), leads = db.projects.filter(x => L.isOpen(x) && (x.tech === p.id || x.sales === p.id));
+  return [
+    access.edit && { label: 'Sửa thông tin', run: () => editPerson(p) },
+    access.edit && p.dept === 'KT' && p.active && { label: 'Phân công', run: () => assign({ people: [p.id], from: now, to: now }) },
+    { label: 'Dự án đang phụ trách', items: leads.map(x => ({ label: x.company, run: () => editProject(x) })) },
+    { label: 'Sao chép tên', run: () => copy(p.name) },
+    '-',
+    access.edit && { label: p.active ? 'Chuyển sang đã nghỉ việc' : 'Chuyển sang đang làm', run: () => update(d => ({ ...d, people: d.people.map(x => (x.id === p.id ? { ...x, active: !x.active } : x)) })) },
+  ];
+}

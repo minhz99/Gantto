@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DESKTOP } from './backend';
+import { personMenu, projectMenu } from './actions';
+import { MenuHost, openMenu } from './menu';
 import { dismiss, logout, REMOTE, undo, useAccess, useStore } from './store';
 import { Modal } from './ui';
 import { Accounts } from './views/Accounts';
@@ -26,7 +28,7 @@ const TABS = [
 const current = () => TABS.find(t => t[0] === location.hash.slice(1)) ?? TABS[0];
 
 export function App() {
-  const { history, persistent, user, online, unsaved, notice } = useStore();
+  const { db, history, persistent, user, online, unsaved, notice } = useStore();
   const access = useAccess();
   const [tab, setTab] = useState(current);
   const [backup, setBackup] = useState(false);
@@ -40,6 +42,24 @@ export function App() {
   const tabs = TABS.filter(t => (t[0] === 'tai-khoan' ? accounts : t[0] === 'cai-dat' ? access.admin : true));
   const shown = tabs.find(t => t === tab) ?? TABS[0];
   const View = shown[2];
+  // Chỗ không có menu riêng: theo dự án hoặc người ở chỗ bấm, không có thì menu chung. Ô nhập và chữ đang bôi đen giữ menu sẵn có để cắt, chép, dán.
+  useEffect(() => {
+    const f = (e: MouseEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.defaultPrevented || el.closest('input, textarea, select') || getSelection()?.toString()) return;
+      if (el.closest('dialog')) return e.preventDefault();
+      const near = el.closest<HTMLElement>('[data-project], [data-person]')?.dataset;
+      const project = db.projects.find(p => p.id === near?.project), person = db.people.find(p => p.id === near?.person);
+      if (project) return openMenu(e, project.company, projectMenu(db, access, project));
+      if (person) return openMenu(e, person.name, personMenu(db, access, person));
+      openMenu(e, '', [
+        { label: 'Hoàn tác', off: !history.length, run: undo }, '-',
+        ...tabs.map(t => ({ label: t[1], checked: t === shown, run: () => { location.hash = t[0]; } })),
+      ]);
+    };
+    document.addEventListener('contextmenu', f);
+    return () => document.removeEventListener('contextmenu', f);
+  });
   return (
     <>
       <div className="top">
@@ -71,6 +91,7 @@ export function App() {
       </main>
       {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}
       {password && <Modal title="Đổi mật khẩu" onClose={() => setPassword(false)}><div className="body"><PasswordForm onDone={() => setPassword(false)} /></div></Modal>}
+      <MenuHost />
       {backup && <Backup onClose={() => setBackup(false)} />}
     </>
   );

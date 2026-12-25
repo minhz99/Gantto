@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import * as L from '../logic';
-import { update, useAccess, useStore } from '../store';
+import { newId, update, useAccess, useStore } from '../store';
 import { settingsOf } from '../settings';
 import type { Milestone, Settings } from '../types';
 import { Field, Modal } from '../ui';
@@ -71,6 +71,31 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
           {!m.done && <button type="button" onClick={() => save({ ...m, done: L.today() })}>Xong hôm nay</button>}
           <button className="primary">Lưu</button>
         </footer>}
+      </form>
+    </Modal>
+  );
+}
+
+/** Thêm một mốc tự đặt tên, `day` là ngày dự kiến điền sẵn. */
+export function AddStep({ project, day, onClose }: { project: string; day: string; onClose: () => void }) {
+  const p = useStore().db.projects.find(x => x.id === project);
+  const [m, setM] = useState<Milestone>(() => ({ key: newId('m'), name: '', plan: day, done: '' }));
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    const name = m.name.trim();
+    if (!name || L.badRange(m)) return;
+    update(d => ({ ...d, projects: d.projects.map(x => (x.id === project ? { ...x, milestones: [...x.milestones, cleanStep({ ...m, name })] } : x)) }));
+    onClose();
+  };
+  return (
+    <Modal title="Thêm mốc" onClose={onClose}>
+      <form onSubmit={save}>
+        <div className="body grid">
+          <p className="wide">{p?.company}</p>
+          <Field label="Tên mốc" wide><input required autoFocus value={m.name} onChange={e => setM({ ...m, name: e.target.value })} /></Field>
+          <StepDates value={m} signed={p?.signed ?? ''} onChange={setM} />
+        </div>
+        <footer><button className="primary">Lưu</button></footer>
       </form>
     </Modal>
   );

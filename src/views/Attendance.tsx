@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import '../attendance.css';
 import * as A from '../attendance';
 import * as L from '../logic';
+import { openMenu, type Entry } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
 import { settingsOf } from '../settings';
 import type { Dept, Duty, Shift } from '../types';
@@ -45,6 +46,14 @@ function Month({ month, openSaturday }: { month: string; openSaturday: () => voi
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
   const people = db.people.filter(p => (p.active || totals.has(p.id)) && sees(p.id) && (!dept || p.dept === dept));
   const paint = (list: A.Cell[]) => update(d => A.setMarks(d, list, [...HALVES[half][1]], mark, () => newId('d')));
+  const put = (c: A.Cell, shifts: Shift[], m: A.Mark | '') => update(d => A.setMarks(d, [c], shifts, m, () => newId('d')));
+  const cellMenu = (c: A.Cell, has: boolean): Entry[] => {
+    if (A.isSaturday(c.date)) return [{ label: 'Mở bảng thứ 7', run: openSaturday }];
+    const marks = Object.entries(A.MARKS) as [A.Mark, string][];
+    const part = (label: string, shifts: Shift[]): Entry => ({ label, items: [...marks.map(([m, name]): Entry => ({ label: name, run: () => put(c, shifts, m) })), '-', { label: 'Để trống', run: () => put(c, shifts, '') }] });
+    return edit ? [...marks.map(([m, name]): Entry => ({ label: name, run: () => put(c, A.SHIFTS, m) })), '-', part('Chỉ buổi sáng', ['S']), part('Chỉ buổi chiều', ['C']), '-',
+      has && { label: 'Xoá công ngày này', danger: true, run: () => put(c, A.SHIFTS, '') }] : [];
+  };
   const canFill = `${month}-01` <= now;
   return (
     <>
@@ -88,14 +97,14 @@ function Month({ month, openSaturday }: { month: string; openSaturday: () => voi
             const t = totals.get(p.id);
             return (
               <tr key={p.id}>
-                <th className="name" scope="row">{p.name}</th>
+                <th className="name" scope="row" data-person={p.id}>{p.name}</th>
                 <td className="sum"><b>{num(t?.score ?? 0)}</b></td><td className="sum">{num(t?.away ?? 0)}</td><td className="sum">{num(t?.leave ?? 0)}</td>
                 {days.map(date => {
                   const list = cells.get(p.id + date) ?? [], sat = A.isSaturday(date);
                   const cls = (L.weekday(date) % 6 === 0 ? 'off' : '') + (bad.has(p.id + date) ? ' clash' : '');
                   const label = `${p.name}, ${wd(date)} ${dm(date)}: ${describe(list)}`;
                   return (
-                    <td key={date} className={cls}>
+                    <td key={date} className={cls} onContextMenu={e => openMenu(e, `${p.name}, ${wd(date)} ${dm(date)}`, cellMenu({ person: p.id, date }, list.length > 0))}>
                       {sat || edit
                         ? <button type="button" aria-label={label} title={describe(list)}
                           onClick={() => (sat ? openSaturday() : paint([{ person: p.id, date }]))}><Marks list={list} /></button>

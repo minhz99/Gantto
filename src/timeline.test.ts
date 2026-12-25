@@ -1,16 +1,15 @@
 import { assert, test } from 'vitest';
-import { dayOf, fit, lanes, num, ticks, zoom } from './timeline';
+import { around, dayOf, fit, lanes, num, ticks, zoom } from './timeline';
 
-const all = { at: 0, days: 1000 };
-
-test('co giãn quanh điểm đang trỏ và không ra ngoài phạm vi', () => {
-  const v = zoom({ at: 100, days: 100 }, 0.5, 0.25, all);
+test('co giãn quanh điểm đang trỏ và vị trí không bị giới hạn', () => {
+  const v = zoom({ at: 100, days: 100 }, 0.5, 0.25);
   assert.deepEqual(v, { at: 112.5, days: 50 });
   assert.equal(v.at + v.days * 0.25, 125, 'điểm đang trỏ đứng yên');
-  assert.equal(zoom(v, 0.001, 0.5, all).days, 14);
-  assert.deepEqual(zoom(v, 999, 0.5, all), all);
-  assert.deepEqual(fit({ at: 980, days: 100 }, all), { at: 900, days: 100 });
-  assert.deepEqual(fit({ at: -5, days: 100 }, { at: 0, days: 10 }), { at: 0, days: 10 });
+  assert.equal(zoom(v, 0.001, 0.5).days, 14);
+  assert.equal(zoom(v, 999, 0.5).days, 3660);
+  for (const day of ['1500-03-01', '1950-01-01', '2150-01-01', '4000-01-01']) assert.deepEqual(fit({ at: num(day), days: 100 }), { at: num(day), days: 100 });
+  assert.include(ticks({ at: num('2150-01-01'), days: 100 }, 900).major.map(t => t.label), 'Tháng 2/2150');
+  assert.deepEqual(around({ at: 100, days: 50 }), { at: 50, days: 150 });
 });
 
 test('vạch chia theo độ rộng', () => {
@@ -21,6 +20,7 @@ test('vạch chia theo độ rộng', () => {
   assert.deepEqual(month.minor.slice(0, 2).map(t => t.label), ['14', '21'], 'các ngày thứ 2');
   assert.equal(ticks({ at, days: 30 }, 1000).minor.length, 30);
   assert.deepEqual(ticks({ at, days: 1500 }, 700).minor, []);
+  assert.deepEqual(ticks({ at, days: 10950 }, 900).major.map(t => t.label).slice(-5), ['2035', '2040', '2045', '2050', '2055']);
   assert.include(ticks({ at, days: 3000 }, 700).major.map(t => t.label), '2028');
 });
 
