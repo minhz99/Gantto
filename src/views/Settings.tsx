@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { same } from '../changes';
-import { newId, update, useStore } from '../store';
+import { newId, update, useAccess, useStore } from '../store';
 import { FIELD_KINDS, settingsError, settingsOf } from '../settings';
 import type { OwnField, Settings as Values } from '../types';
-import { DeleteButton, Field } from '../ui';
+import { DeleteButton, dmy, Field } from '../ui';
 
 type Rate = 'office' | 'trip' | 'satOffice' | 'satTrip';
 const RATES: [Rate, string][] = [
@@ -14,10 +14,36 @@ const RATES: [Rate, string][] = [
 /** Mở lại biểu mẫu mỗi khi cài đặt đổi, để không ghi đè lên bản người khác vừa lưu. */
 export function Settings() {
   const { db } = useStore();
+  const access = useAccess();
   const now = settingsOf(db);
   /** Bao nhiêu dự án đang có giá trị ở mục này. */
   const used = (key: string) => db.projects.filter(p => p.extra[key]).length;
-  return <Form key={JSON.stringify(now)} now={now} used={used} />;
+  return <>{access.admin && <Form key={JSON.stringify(now)} now={now} used={used} />}<Danger /></>;
+}
+
+/** Quản trị và người quản lý dự án cùng dùng. */
+function Danger() {
+  const { db } = useStore();
+  const [id, setId] = useState('');
+  const p = db.projects.find(x => x.id === id), days = db.assignments.filter(a => a.project === id).length;
+  const remove = () => {
+    update(d => ({ ...d, projects: d.projects.filter(x => x.id !== id), assignments: d.assignments.filter(a => a.project !== id) }));
+    setId('');
+  };
+  return (
+    <div className="settings">
+      <section className="panel danger-zone">
+        <h2>Cài đặt nguy hiểm</h2>
+        <div className="row">
+          <Field label="Xoá dự án"><select value={p ? id : ''} onChange={e => setId(e.target.value)}>
+            <option value="">Chọn dự án</option>
+            {[...db.projects].sort((a, b) => a.company.localeCompare(b.company, 'vi')).map(x => <option key={x.id} value={x.id}>{[x.company, x.type, dmy(x.signed)].filter(Boolean).join(', ')}</option>)}
+          </select></Field>
+          {p && <DeleteButton key={id} label="Xoá" sure={`Xoá ${p.company}${days ? ` và ${days} lượt lịch` : ''}`} onDelete={remove} />}
+        </div>
+      </section>
+    </div>
+  );
 }
 
 function Form({ now, used }: { now: Values; used: (key: string) => number }) {

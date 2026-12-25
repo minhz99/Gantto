@@ -133,7 +133,10 @@ test('quản lý đặt quyền xem từng dự án: công khai hoặc chọn ng
   await save('dieuphoi', [{ table: 'projects', id: q.id, before: { ...q, viewers: [me] }, after: { ...q, viewers: ['nguoi-khac'] } }]);
   assert.deepEqual(await seen(), [[false, false], [false, false]], 'rút quyền có hiệu lực ngay');
   const own = seed.projects.find(x => x.tech === me)!;
-  for (const over of [{ shared: true }, { viewers: ['kt2'] }, { helpers: ['kt9', 'kt10'] }]) assert.equal(await code(save('nhanvien', edit(own.id, over))), '42501', 'nhân viên không tự đổi quyền xem');
+  for (const over of [{ shared: true }, { viewers: ['kt2'] }, { company: 'Tên khác' }]) assert.equal(await code(save('nhanvien', edit(own.id, over))), '42501', 'nhân viên không tự đổi quyền xem, tên dự án');
+  await save('nhanvien', edit(own.id, { helpers: ['kt9', 'kt10'], status: 'duyet' }));
+  await save('admin', [{ table: 'projects', id: own.id, before: { ...own, helpers: ['kt9', 'kt10'], status: 'duyet' }, after: { ...own } }]);
+  assert.equal(await code(save('nhanvien', [{ table: 'projects', id: own.id, before: { ...own }, after: null }])), '42501', 'nhân viên không xoá được');
   assert.equal(await code(as('nhanvien', 'update public.projects set shared = true where id = $1', [own.id])), '42501');
   assert.equal(await code(save('admin', edit(own.id, { viewers: 'kt2' }))), '23514');
 });
@@ -441,11 +444,11 @@ test('bản xem thử theo tài khoản thấy và sửa được đúng như da
   await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.groups, public.settings, private.log restart identity cascade');
   await save('admin', diff(EMPTY, db));
   for (const { user } of ACCOUNTS) {
-    const who = user.role === 'dieuphoi' ? 'dieuphoi' : 'nhanvien';
+    const who = user.role;
     await pg.query('update public.accounts set person = $1 where id = $2', [user.person, uuid(ids[who])]);
     const rows = (await pull(who)).rows, mine = visible(db, user);
     for (const t of TABLES) assert.deepEqual(rows[t], byId<{ id: string }>(mine[t]), `${user.id} ${t}`);
-    for (const p of mine.projects) for (const over of [{ note: 'x' }, { tech: 'kt5' }, { shared: !p.shared }]) {
+    for (const p of mine.projects) for (const over of [{ note: 'x' }, { tech: 'kt5' }, { company: 'Tên khác' }, { helpers: ['kt6'] }, { shared: !p.shared }]) {
       const [c] = edit(p.id, over, db);
       if (!c) continue;
       const real = await code(save(who, [c]));
@@ -453,11 +456,11 @@ test('bản xem thử theo tài khoản thấy và sửa được đúng như da
       if (!real) await save('admin', [{ ...c, before: c.after, after: c.before }]);
     }
   }
-  await pg.query('update public.accounts set person = case when role = $1 then $2 else person end', ['dieuphoi', '']);
+  await pg.query('update public.accounts set person = case when role in ($1, $2) then $3 else person end', ['admin', 'dieuphoi', '']);
   await pg.query('update public.accounts set person = $1 where id = $2', [me, uuid(ids.nhanvien)]);
 });
 test('bản xem thử báo cho đúng người', () => {
   const db = demoData('2026-12-24'), p = db.projects.find(x => x.id === 'p9')!, at = '';
   const log = [{ seq: 1, at, who: 'quan-ly', before: { ...p, helpers: [] }, after: p }, { seq: 2, at, who: 'quan-ly', before: p, after: { ...p, note: 'x' } }];
-  assert.deepEqual(ACCOUNTS.map(a => noticesFor(log, db, a.user).map(n => n.added)), [[], [], [true]]);
+  assert.deepEqual(ACCOUNTS.map(a => noticesFor(log, db, a.user).map(n => n.added)), [[], [], [], [true]]);
 });

@@ -4,7 +4,7 @@ import { same, type Change, type Item } from './changes';
 export type Role = 'admin' | 'dieuphoi' | 'nhanvien';
 export const ROLES: Record<Role, { name: string }> = {
   admin: { name: 'Quản trị' },
-  dieuphoi: { name: 'Điều phối' },
+  dieuphoi: { name: 'Quản lý dự án' },
   nhanvien: { name: 'Nhân viên' },
 };
 export interface User { id: string; username: string; name: string; role: Role; person: string; mustChange: boolean }
@@ -19,5 +19,5 @@ export function mayChange(u: Pick<User, 'role' | 'person'>, c: Change, current: 
   if (canEdit(u)) return true;
   if (u.role !== 'nhanvien' || c.table !== 'projects' || !current || !c.before || !c.after || !leads(u, current)) return false;
   const { before, after } = c;
-  return ['id', 'tech', 'sales', 'helpers', 'shared', 'viewers'].every(k => same(before[k], after[k]));
+  return ['id', 'company', 'tech', 'sales', 'shared', 'viewers'].every(k => same(before[k], after[k]));
 }
