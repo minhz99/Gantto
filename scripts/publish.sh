@@ -4,7 +4,7 @@
 set -euo pipefail
 version=$1 public=$(cd "$2" && pwd)
 cd "$(dirname "$0")/.."
-name="quan-ly-du-an_${version}_x64-setup.exe" fixed=qlda.exe
+name="projanto_${version}_x64-setup.exe" fixed=qlda.exe
 new=$(mktemp -d)
 trap 'rm -rf "$new"' EXIT
 
@@ -18,7 +18,7 @@ node -e '
 node scripts/check-signature.mjs "$new/$name"
 
 git -C "$public" pull -q --ff-only
-find "$public" -maxdepth 1 -name 'quan-ly-du-an_*_x64-setup.exe' ! -name "$name" -delete
+find "$public" -maxdepth 1 -name '*_x64-setup.exe' ! -name "$name" -delete
 cp "$new/README.md" "$new/latest.json" "$new/$name" "$public/"
 cp "$new/$name" "$public/$fixed" # link trong lời mời trỏ tới tên này
 git -C "$public" add -A

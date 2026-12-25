@@ -7,7 +7,7 @@ on:
     paths: ['src-tauri/tauri.conf.json'] # tăng phiên bản là phát hành
   # Tăng phiên bản không dựng thử ở đây nữa, vì lần phát hành đã dựng đúng thứ đó. Chỉ dựng thử khi đổi phần vỏ Windows.
   pull_request:
-    paths: ['src-tauri/src/**', 'src-tauri/capabilities/**', 'src-tauri/build.rs', '.github/workflows/exe.yml']
+    paths: ['src-tauri/src/**', 'src-tauri/capabilities/**', 'src-tauri/build.rs', 'src-tauri/nsis/**', 'scripts/try-installer.ps1', '.github/workflows/exe.yml']
 permissions:
   contents: read
 jobs:
@@ -49,6 +49,10 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
       - run: node scripts/check-signature.mjs src-tauri/target/release/bundle/nsis/*-setup.exe
         shell: bash
+      # Cài thật trên Windows: từ bản cũ lên bản này không được mất dữ liệu hay cài ra hai ứng dụng.
+      - run: scripts/try-installer.ps1 (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe).FullName
+        shell: pwsh
+        timeout-minutes: 8
       - uses: actions/upload-artifact@v4
         with:
           name: quan-ly-du-an-setup

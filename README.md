@@ -1,4 +1,4 @@
-# Quản lý dự án
+# Projanto
 
 Phần mềm quản lý dự án, điều phối nhân lực và chấm công cho doanh nghiệp. Mỗi công ty dùng một dự án Supabase riêng.
 

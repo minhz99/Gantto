@@ -27,3 +27,10 @@ test('cập nhật phải có chữ ký, giao diện không có quyền nào kh�
     { identifier: 'opener:allow-open-url', allow: [{ url: 'https://supabase.com/dashboard/*' }, { url: 'https://github.com/minhz99/setup-qlda' }] }]);
   assert.equal(conf.version, read('../package.json').version);
 });
+
+test('đổi tên phần mềm không đụng tới chỗ lưu trên máy đang dùng', () => {
+  const conf = read('./tauri.conf.json');
+  assert.equal(conf.identifier, 'vn.quanlyduan.app', 'đổi là mất đăng nhập và mã công ty');
+  assert.include(fs.readFileSync(new URL('./src/main.rs', import.meta.url), 'utf8'), '.app_name("Quan ly du an")');
+  assert.include(fs.readFileSync(new URL(`./${conf.bundle.windows.nsis.installerHooks}`, import.meta.url), 'utf8'), '!define OLDNAME "Quan ly du an"');
+});
