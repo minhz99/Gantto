@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Đưa bản đã ký ở nhánh phat-hanh sang kho bộ cài công khai và xoá bộ cài của bản cũ.
-# scripts/publish.sh <phiên bản> <thư mục đã clone quan-ly-du-an-cai-dat>
+# scripts/publish.sh <phiên bản> <thư mục đã clone setup-qlda>
 set -euo pipefail
 version=$1 public=$(cd "$2" && pwd)
 cd "$(dirname "$0")/.."
-name="quan-ly-du-an_${version}_x64-setup.exe" fixed=quan-ly-du-an-setup.exe
+name="quan-ly-du-an_${version}_x64-setup.exe" fixed=qlda.exe
 new=$(mktemp -d)
 trap 'rm -rf "$new"' EXIT
 
@@ -26,7 +26,7 @@ git -C "$public" commit -qm "Bản $version"
 git -C "$public" push -q origin HEAD:main
 
 # Máy chủ tải giữ bản cũ tối đa 5 phút.
-home=https://raw.githubusercontent.com/minhz99/quan-ly-du-an-cai-dat/main
+home=https://raw.githubusercontent.com/minhz99/setup-qlda/main
 want=$(sha256sum "$new/$name" | cut -d' ' -f1)
 for _ in $(seq 14); do
   if curl -fsS "$home/latest.json" | grep -q "\"$version\"" && [ "$(curl -fsS "$home/$name" | sha256sum | cut -d' ' -f1)" = "$want" ] && [ "$(curl -fsS "$home/$fixed" | sha256sum | cut -d' ' -f1)" = "$want" ]; then

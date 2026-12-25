@@ -2,7 +2,7 @@
 
 Phần mềm quản lý dự án, điều phối nhân lực và chấm công cho doanh nghiệp. Mỗi công ty dùng một dự án Supabase riêng.
 
-- **Ứng dụng Windows (.exe, Tauri):** mọi người đăng nhập và làm việc ở đây. Tải ở [kho bộ cài](https://github.com/minhz99/quan-ly-du-an-cai-dat).
+- **Ứng dụng Windows (.exe, Tauri):** mọi người đăng nhập và làm việc ở đây. Tải ở [kho bộ cài](https://github.com/minhz99/setup-qlda).
 - **Trang web chung:** chỉ xem, chiếu được lên TV.
 - **Bản xem thử:** chạy trong trình duyệt với dữ liệu giả, không nối tới đâu.
 

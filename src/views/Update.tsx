@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Update } from '@tauri-apps/plugin-updater';
-import { browse, DOWNLOAD } from '../external';
+import { browse, RELEASES } from '../external';
 import { explain, offered, retry, type Release } from '../update';
 import { dmy, Modal } from '../ui';
 
@@ -81,7 +81,7 @@ export function UpdateButton({ admin, unsaved, signedIn = true }: { admin: boole
           </> : <p role="status">{checking ? 'Đang kiểm tra' : waiting ? `Có bản ${waiting}, chờ quản trị nâng cấp cơ sở dữ liệu` : !error && 'Đây là bản mới nhất'}</p>}
           {error && <>
             <p className="warn" role="alert">{error}</p>
-            <button type="button" onClick={() => void browse(DOWNLOAD)}>Tải bộ cài</button>
+            <button type="button" onClick={() => void browse(RELEASES)}>Tải bộ cài</button>
           </>}
         </div>
       </Modal>}
