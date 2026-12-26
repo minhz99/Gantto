@@ -62,6 +62,17 @@ test('nén thư mục có tên tiếng Việt, thư mục con, file rỗng; gi�
   execFileSync('unzip', ['-tqq', at('ra.zip')]);
 });
 
+test('gói zip bị cụt hoặc bung ra quá lớn thì dừng, không treo máy', async () => {
+  fs.mkdirSync(at('To'));
+  fs.writeFileSync(at('To', 'a.txt'), 'a'.repeat(3_000_000));
+  await zipFolder(disk, at('To'), 'To', at('to.zip'));
+  const whole = new Uint8Array(fs.readFileSync(at('to.zip')));
+  assert.match(await unzip(whole.buffer, 1_000_000)!.read('To/a.txt').then(() => '', e => e.message), /quá lớn/);
+  assert.lengthOf((await unzip(whole.buffer)!.read('To/a.txt'))!, 3_000_000);
+  assert.isNull(unzip(whole.slice(0, 40).buffer));
+  assert.isNull(unzip(whole.slice(-30).buffer), 'mục lục trỏ ra ngoài tệp');
+});
+
 test('crc32 đúng chuẩn, tính nối tiếp được', () => {
   const d = new TextEncoder().encode('123456789');
   assert.equal(crc32(d), 0xcbf43926);
@@ -109,7 +120,8 @@ test('bản gốc đã đổi, dữ liệu hỏng, sai dung lượng: không bao
 });
 
 test('tên file từ máy khác không trỏ ra ngoài thư mục, không ghi đè', async () => {
-  for (const [given, want] of [['..\\..\\Windows\\a.exe', 'Windows a.exe'], ['../../etc/passwd', 'etc passwd'], ['C:\\x.zip', 'C x.zip'], ['..', 'ho-so'], ['', 'ho-so'], ['nul.txt', '_nul.txt'], ['Báo cáo.zip. .', 'Báo cáo.zip'], ['a\u202egpj.exe', 'a gpj.exe']]) assert.equal(safeName(given), want);
+  for (const [given, want] of [['..\\..\\Windows\\a.exe', 'Windows a.exe'], ['../../etc/passwd', 'etc passwd'], ['C:\\x.zip', 'C x.zip'], ['..', 'ho-so'], ['', 'ho-so'], ['nul.txt', '_nul.txt'], ['com¹.txt', '_com¹.txt'], ['con .txt', '_con.txt'], ['Báo cáo.zip. .', 'Báo cáo.zip'], ['a\u202egpj.exe', 'a gpj.exe']]) assert.equal(safeName(given), want);
+  assert.notMatch(safeName('📁'.repeat(200)), /\p{Surrogate}/u);
   assert.isAtMost(safeName('x'.repeat(500) + '.zip').length, 124);
   assert.match(safeName('x'.repeat(500) + '.zip'), /\.zip$/);
   fs.writeFileSync(at('y.zip'), '');

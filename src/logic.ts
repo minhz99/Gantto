@@ -146,7 +146,7 @@ export function addProduct(p: Project, id: () => string, own: Settings['steps'] 
   }
   const next = id(), used = new Set(milestones.filter(m => m.product).map(kindOf));
   const steps = KNOWN.filter(s => s.each && (used.size ? used.has(s.kind) : own.some(x => x.key === s.kind))).map(s => newStep({ ...s, name: milestones.find(m => kindOf(m) === s.kind)?.name ?? own.find(x => x.key === s.kind)?.name ?? s.name }, next));
-  return { ...p, deadline: '', copies: 0, products: [...products, { id: next, name: '', deadline: '', copies: 0 }], milestones: [...milestones, ...steps] };
+  return { ...p, deadline: p.products.length ? p.deadline : '', copies: 0, products: [...products, { id: next, name: '', deadline: '', copies: 0 }], milestones: [...milestones, ...steps] };
 }
 /** Sản phẩm phải làm lại hằng năm: thêm bản của năm sau, ngay sau bản này, chưa xong mốc nào. */
 export function repeatProduct(p: Project, id: string, next: string): Project {

@@ -22,11 +22,14 @@ export async function tauriDisk(): Promise<Disk> {
     sep: sep(),
     async open(path) {
       const f = await fs.open(path, { read: true });
-      let next = 0;
+      let next = 0, size: number;
+      try { size = (await f.stat()).size; } catch (e) { await f.close().catch(() => {}); throw e; }
       return {
-        size: (await f.stat()).size,
+        size,
         async read(at, length) {
-          if (at !== next) await f.seek(at, fs.SeekMode.Start);
+          const here = next;
+          next = -1; // đọc hỏng giữa chừng thì không biết đang ở đâu, lần sau phải tìm lại chỗ
+          if (at !== here) await f.seek(at, fs.SeekMode.Start);
           const out = new Uint8Array(length);
           let got = 0;
           while (got < length) {
@@ -64,8 +67,8 @@ export function safeName(name: string, other = 'ho-so'): string {
   // eslint-disable-next-line no-control-regex
   let s = name.normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/\s+/g, ' ').trim();
   const dot = s.lastIndexOf('.'), tail = dot > 0 && s.length - dot <= 10 ? s.slice(dot) : '';
-  s = (s.slice(0, s.length - tail.length).slice(0, 120).trim() + tail).replace(/[. ]+$/, '').replace(/^[. ]+/, '');
-  if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(s)) s = `_${s}`;
+  s = ([...s.slice(0, s.length - tail.length)].slice(0, 120).join('').trim() + tail).replace(/[. ]+$/, '').replace(/^[. ]+/, '');
+  if (/^(con|prn|aux|nul|conin\$|conout\$|com[\d¹²³]|lpt[\d¹²³])\s*(\.|$)/i.test(s)) s = `_${s}`;
   return s || other;
 }
 /** Đường dẫn chưa có ai dùng, trùng tên thì thêm (2), (3). Không bao giờ ghi đè. */
@@ -75,6 +78,17 @@ export async function freePath(disk: Disk, dir: string, name: string): Promise<s
     const path = `${dir}${disk.sep}${i === 1 ? name : `${base} (${i})${tail}`}`;
     if (!(await disk.stat(path))) return path;
   }
+}
+const turns = new Map<string, Promise<unknown>>();
+/** Đưa file đã ghi xong vào thư mục, trả về đường dẫn mới. Mỗi lúc một file, vì hai file trùng tên cùng tìm chỗ trống thì file sau đè lên file trước. */
+export function place(disk: Disk, from: string, dir: string, name: string): Promise<string> {
+  const mine = (turns.get(dir) ?? Promise.resolve()).catch(() => {}).then(async () => {
+    const path = await freePath(disk, dir, name);
+    await disk.rename(from, path);
+    return path;
+  });
+  turns.set(dir, mine);
+  return mine;
 }
 export const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? '';
 export const bytes = (n: number) => {

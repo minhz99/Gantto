@@ -169,7 +169,7 @@ function JobRow({ job: j, live, withProject }: { job: Job; live?: Live; withProj
         {!j.saved && (s === 'chay' || s === 'nen') && <progress max={100} value={percent} aria-label={`Tiến độ ${j.name}`} />}{off.error}</div>
       {j.saved ? <button type="button" onClick={() => void reveal(j.saved)}>Mở thư mục</button> : <>
         {s === 'loi' && !waiting && <button type="button" onClick={() => docs()?.now()}>Thử lại</button>}
-        {(s === 'loi' || s === 'cho') && <button type="button" className="danger" disabled={off.busy} onClick={() => void off.submit()}>Huỷ</button>}
+        {s !== 'xong' && <button type="button" className="danger" disabled={off.busy} onClick={() => void off.submit()}>Huỷ</button>}
       </>}
     </li>
   );

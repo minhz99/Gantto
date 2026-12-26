@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDocs } from '../docs';
 import { ROLES, type Role } from '../access';
 import { CLOUD, type Account } from '../backend';
 import { backend, connect, useStore } from '../store';
@@ -60,6 +61,7 @@ export function Accounts() {
 
 function HandOver({ users, onClose }: { users: Account[]; onClose: () => void }) {
   const { user } = useStore();
+  const { docs } = useDocs();
   const heirs = users.filter(u => u.id !== user?.id && u.active && !u.mustChange && u.role !== 'admin');
   const [to, setTo] = useState('');
   const [password, setPassword] = useState('');
@@ -78,7 +80,7 @@ function HandOver({ users, onClose }: { users: Account[]; onClose: () => void })
               {heirs.map(u => <option key={u.id} value={u.id}>{u.name} ({u.username})</option>)}
             </select></Field>
             {CLOUD && <Field label="Mật khẩu của bạn"><input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>}
-            <p className="warn">Bạn sẽ mất quyền quản trị ngay và trở thành quản lý dự án.</p>
+            <p className="warn">Bạn sẽ mất quyền quản trị ngay và trở thành quản lý dự án.{docs?.hub && ' Máy lưu hồ sơ ngừng nhận file cho tới khi quản trị mới chọn lại máy.'}</p>
           </> : <p>Chưa có tài khoản nào nhận được. Người nhận phải đăng nhập và đổi mật khẩu tạm trước.</p>}
           {error}
         </div>

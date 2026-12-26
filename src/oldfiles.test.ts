@@ -82,6 +82,18 @@ test('theo lựa chọn ghép tên của người dùng, không đụng dữ li�
   assert.equal(db.people.length, 2);
 });
 
+test('hai người bỏ dấu ra giống nhau, hai dự án trùng số: không nhập nhầm vào nhau', async () => {
+  const sheet = (company: string, signed: string, tech: string) => excel({ 'Thoi han du an': { ...HEAD, A3: 1, D3: company, F3: day(signed), H4: tech, J4: day(signed) } });
+  const old = await readOldFiles([sheet('Nhà máy A', '2025-05-04', 'Vũ Hùng'), sheet('Nhà máy B', '2026-05-04', 'Vũ Hưng')]);
+  const { db } = importOld(empty, old, 2025, {}, '2026-12-24');
+  assert.equal(validate(db), '');
+  for (const list of [db.people, db.projects, db.assignments]) assert.equal(new Set((list as { id: string }[]).map(x => x.id)).size, 2);
+  const name = (id: string) => db.people.find(p => p.id === id)?.name;
+  assert.deepEqual(db.projects.map(p => [p.company, name(p.tech)]), [['Nhà máy A', 'Vũ Hùng'], ['Nhà máy B', 'Vũ Hưng']]);
+  assert.deepEqual(db.assignments.map(a => [name(a.person), db.projects.find(p => p.id === a.project)?.company]), [['Vũ Hùng', 'Nhà máy A'], ['Vũ Hưng', 'Nhà máy B']]);
+  assert.deepEqual(importOld(db, old, 2025, {}, '2026-12-24').db, db, 'nhập lại không thêm gì');
+});
+
 test('tệp lạ thì báo rõ', async () => {
   for (const f of [new TextEncoder().encode('không phải excel, chỉ là chữ thôi').buffer as ArrayBuffer, excel({ Khác: { A1: 1 } }), excel({ 'Thoi han du an': { D1: 'Cột lạ' } })]) {
     let error = '';

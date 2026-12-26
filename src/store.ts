@@ -98,6 +98,16 @@ async function pull() {
   rebase({ online: true, others: sites.filter(p => !mine.has(p.id)) });
 }
 
+/** Mất mạng thì thử lại thưa dần, tối đa 30 giây. Mỗi việc chỉ một lần hẹn, dù trong lúc mất mạng người dùng sửa bao nhiêu mục. */
+function retrier(job: () => Promise<void>) {
+  let timer: ReturnType<typeof setTimeout> | undefined, fails = 0;
+  return {
+    later() { clearTimeout(timer); timer = setTimeout(() => void job(), Math.min(3000 * 2 ** fails++, 30_000) * (0.8 + Math.random() * 0.4)); },
+    done() { clearTimeout(timer); fails = 0; },
+  };
+}
+const flushing = retrier(() => flush()), connecting = retrier(() => connect());
+
 const signedOut = () => { stop?.(); stop = null; set({ phase: 'login', user: null }); };
 
 async function flush() {
@@ -107,6 +117,7 @@ async function flush() {
     const batch = queue[0];
     try {
       const r = await (await backend).save(batch);
+      flushing.done();
       line(queue.slice(1));
       if (r.from === seq) {
         base = apply(base, r.saved);
@@ -119,7 +130,7 @@ async function flush() {
       if (status === 0 || status >= 500) {
         // Giữ nguyên hàng chờ. Gửi lại nhóm đã ghi rồi cũng không sao, máy chủ thấy giống nhau thì bỏ qua.
         set({ online: false });
-        setTimeout(() => void flush(), 3000);
+        flushing.later();
         break;
       }
       if (queue[0] === batch) line(queue.slice(1));
@@ -153,6 +164,7 @@ async function listen() {
 export async function connect() {
   try {
     const { user, upgrade } = await (await backend).me();
+    connecting.done();
     if (upgrade) return set({ phase: 'upgrade', user });
     if (!user) return signedOut();
     if (owner && owner !== user.id) { queue = []; base = EMPTY; seq = -1; set({ db: EMPTY, others: [], history: [], unsaved: 0 }); }
@@ -167,7 +179,7 @@ export async function connect() {
     void flush();
   } catch {
     if (state.phase === 'loading' || state.phase === 'unreachable') set({ phase: 'unreachable' }); else set({ online: false });
-    setTimeout(() => void connect(), 3000);
+    connecting.later();
   }
 }
 export async function logout() {

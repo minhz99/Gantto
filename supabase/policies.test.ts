@@ -122,6 +122,37 @@ test('nhân viên sửa dự án mình phụ trách, không sửa được gì k
   assert.deepEqual((await pg.query("select count(*)::int as n from public.accounts where role = 'admin'")).rows, [{ n: 2 }]);
 });
 
+test('hạn đã đặt chỉ người quản lý dự án đổi hay bỏ được, ứng dụng và database xét như nhau', async () => {
+  const own = seed.projects.find(p => p.tech === me)!, D = '2027-03-01', E = '2029-01-01';
+  const s = (id: string, deadline: string) => ({ id, name: id, deadline, copies: 0 });
+  type Side = [string, ReturnType<typeof s>[]];
+  const cases: [string, Side, Side, boolean][] = [
+    ['hạn chung giữ nguyên', [D, []], [D, []], true],
+    ['đổi hạn chung', [D, []], [E, []], false],
+    ['chuyển hạn chung vào sản phẩm', [D, []], ['', [s('p1', D), s('p2', '')]], true],
+    ['chuyển hạn chung, kèm bản năm sau', [D, []], ['', [s('p1', D), s('p2', E)]], true],
+    ['sản phẩm đầu tiên mang hạn khác', [D, []], ['', [s('p1', E)]], false],
+    ['hạn chung biến mất', [D, []], ['', [s('p1', '')]], false],
+    ['chưa có hạn thì không tự đặt', ['', []], ['', [s('p1', E)]], false],
+    ['chưa có hạn, thêm sản phẩm trống', ['', []], ['', [s('p1', '')]], true],
+    ['thay sản phẩm có hạn bằng sản phẩm khác', ['', [s('p1', D)]], ['', [s('p2', E)]], false],
+    ['bỏ sản phẩm có hạn', ['', [s('p1', D), s('p2', E)]], ['', [s('p2', E)]], false],
+    ['bỏ sản phẩm chưa có hạn', ['', [s('p1', D), s('p2', '')]], [D, []], true],
+    ['về hạn chung với ngày khác', ['', [s('p1', D)]], [E, []], false],
+    ['đặt hạn cho sản phẩm đang trống', ['', [s('p1', D), s('p2', '')]], ['', [s('p1', D), s('p2', E)]], false],
+    ['thêm bản năm sau', ['', [s('p1', D), s('p2', '')]], ['', [s('p1', D), s('p3', E), s('p2', '')]], true],
+    ['hạn chung cũ cạnh sản phẩm', [D, [s('p1', D)]], ['', [s('p1', D)]], false],
+  ];
+  const at = async () => (await pull('admin')).rows.projects.find((p: { id: string }) => p.id === own.id);
+  for (const [name, from, to, ok] of cases) {
+    await pg.query('update public.projects set deadline = $1, products = $2 where id = $3', [from[0], JSON.stringify(from[1]), own.id]);
+    const before = await at(), change: Change = { table: 'projects', id: own.id, before, after: { ...before, deadline: to[0], products: to[1], note: name } };
+    assert.equal(mayChange({ role: 'nhanvien', person: me }, change, before), ok, `ứng dụng: ${name}`);
+    assert.equal(await code(save('nhanvien', [change])), ok ? '' : '42501', `database: ${name}`);
+    if (!ok) assert.equal(await code(save('dieuphoi', [change])), '', `người quản lý: ${name}`);
+  }
+});
+
 test('lịch công tác: ai cũng xem, chỉ người quản lý xếp, có tên trong chuyến thì xem được dự án', async () => {
   const expected = byId(visible(seed, { role: 'nhanvien', person: me } as Parameters<typeof visible>[1]).trips);
   assert.lengthOf(expected, seed.trips.length);
@@ -566,8 +597,16 @@ test('khoá khôi phục: quản trị đặt, người quản lý dự án dùn
   const { stored } = await newKey(), get = async (who: Who) => (await as(who, 'select public.backup_key() as r'))[0].r;
   assert.isNull(await get('admin'));
   assert.equal(await code(as('dieuphoi', 'select public.set_backup_key($1, $2)', [stored.pub, stored.wrapped])), '42501');
-  await as('admin', 'select public.set_backup_key($1, $2)', [stored.pub, stored.wrapped]);
+  const put = (k: typeof stored, age?: number) => code(as('admin', 'select public.set_backup_key($1, $2)', [k.pub, k.wrapped],
+    { session_id: SESSION, ...(age === undefined ? {} : { amr: [{ method: 'password', timestamp: Math.round(Date.now() / 1000) - age }] }) }));
+  assert.equal(await put(stored), '', 'lần đầu không hỏi mật khẩu');
+  assert.equal(await put(stored), '', 'đặt lại đúng khoá đang có');
+  const other = (await newKey()).stored;
+  assert.deepEqual([await put(other), await put(other, 400)], ['42501', '42501'], 'đổi khoá phải vừa nhập mật khẩu');
   assert.deepEqual(await get('dieuphoi'), stored);
+  assert.equal(await put(other, 10), '');
+  assert.deepEqual(await get('dieuphoi'), other);
+  assert.deepEqual((await pg.query('select who, pub from private.backup_key_log order by id')).rows, [stored, other].map(k => ({ who: uuid(ids.admin), pub: k.pub })));
   for (const who of ['nhanvien', 'khoa', 'la', 'anon'] as const) {
     assert.equal(await code(get(who)), '42501', who);
     assert.equal(await code(as(who, 'select public.backup_accounts()')), '42501', who);
@@ -616,12 +655,24 @@ test('quản trị bị đóng phiên thì token cũ hết quyền ngay, ngườ
   assert.lengthOf(await as('admin', 'select * from public.accounts', [], gone), 1, 'chỉ thấy dòng của mình');
   assert.lengthOf(await as('admin', "update public.accounts set role = 'admin' where role = 'nhanvien' returning id", [], gone), 0);
   assert.equal((await as('nhanvien', 'select public.my_role() as r', [], gone))[0].r, 'nhanvien');
+  const role = async () => (await as('admin', 'select public.my_role() as r'))[0].r;
+  await pg.query("update auth.sessions set not_after = now() - interval '1 minute' where id = $1", [SESSION]);
+  assert.isNull(await role(), 'phiên hết hạn');
+  await pg.query('update auth.sessions set not_after = null, user_id = $2 where id = $1', [SESSION, uuid(ids.nhanvien)]);
+  assert.isNull(await role(), 'phiên của người khác');
+  // Khoá tài khoản thì các phiên của đúng người đó bị đóng.
+  await as('dieuphoi', 'select 1');
+  await pg.query('update public.accounts set active = false where id = $1', [uuid(ids.nhanvien)]);
+  assert.lengthOf((await pg.query('select from auth.sessions where user_id = $1', [uuid(ids.nhanvien)])).rows, 0);
+  await pg.query('update public.accounts set active = true where id = $1', [uuid(ids.nhanvien)]);
 });
 
 test('chỉ một quản trị, chuyển quyền được khi vừa nhập lại mật khẩu', async () => {
-  const jwt = (age: number) => ({ session_id: SESSION, amr: [{ method: 'password', timestamp: Math.round(Date.now() / 1000) - age }] });
+  const own = '00000000-0000-4000-9000-000000000002'; // phiên riêng của người nhận quyền
+  await pg.query('insert into auth.sessions values ($1, $2)', [own, uuid(ids.dieuphoi)]);
+  const jwt = (age: number, who: Who = 'admin') => ({ session_id: who === 'dieuphoi' ? own : SESSION, amr: [{ method: 'password', timestamp: Math.round(Date.now() / 1000) - age }] });
   const roles = async () => (await pg.query<{ id: string }>("select id from public.accounts where role = 'admin' and active")).rows.map(r => r.id);
-  const give = (who: Who, to: Who, age = 10) => code(as(who, 'select public.hand_over($1)', [uuid(ids[to as 'admin'])], jwt(age)));
+  const give = (who: Who, to: Who, age = 10) => code(as(who, 'select public.hand_over($1)', [uuid(ids[to as 'admin'])], jwt(age, who)));
   assert.equal(await code(as('admin', "update public.accounts set role = 'admin' where id = $1", [uuid(ids.dieuphoi)])), '23514');
   assert.equal(await code(as('admin', 'update public.accounts set active = true where id = $1', [uuid(ids.khoa)])), '23514', 'mở khoá quản trị cũ cũng là thêm người');
   assert.equal(await code(pg.query("insert into public.accounts (id, username, name, role) values ($1, 'x', 'x', 'admin')", [uuid(ids.la)])), '23514');
@@ -656,6 +707,7 @@ test('hồ sơ: ai được nộp, tải, gắn; chỉ đúng máy lưu hồ sơ
   // Nộp: chỉ dự án mình phụ trách.
   assert.equal(await no('nhanvien', 'offer_file', other.id, 'a.zip', 5), '42501');
   assert.equal(await no('nhanvien', 'offer_file', 'khong-co', 'a.zip', 5), '42501');
+  for (const bad of ['a/b.zip', 'a\\b.zip', '..', 'a:b', 'a\u0007.zip', ' ']) assert.equal(await no('nhanvien', 'offer_file', own.id, bad, 5), '22023', bad);
   const mine = await rpc('nhanvien', 'offer_file', own.id, 'nop.zip', 5);
   assert.deepEqual([await names('nhanvien'), await names('dieuphoi')], [['nop.zip'], ['nop.zip']]);
   assert.equal(await no('dieuphoi', 'call_hub', mine, 'gui', 'x'), '42501', 'không gửi thay người khác');
@@ -670,6 +722,7 @@ test('hồ sơ: ai được nộp, tải, gắn; chỉ đúng máy lưu hồ sơ
   assert.lengthOf(await rpc('admin', 'hub_calls', A), 0);
   assert.equal(await rpc('nhanvien', 'call_answer', call), 'tra-loi');
   assert.isNull(await rpc('dieuphoi', 'call_answer', call), 'chỉ người gọi đọc được câu trả lời');
+  assert.equal(await no('admin', 'file_done', A, mine, ''), '22023');
   await rpc('admin', 'file_done', A, mine, 'D:\\ho-so\\nop.zip');
   assert.equal(await no('nhanvien', 'drop_file', mine), '42501', 'đã nộp thì người nộp không tự gỡ');
 
@@ -692,5 +745,8 @@ test('hồ sơ: ai được nộp, tải, gắn; chỉ đúng máy lưu hồ sơ
   await rpc('admin', 'hub_calls', B);
   assert.isTrue((await rpc('nhanvien', 'files')).hub.on);
   await rpc('dieuphoi', 'drop_file', old);
+  await pg.query("insert into private.files (project, kind, name, size, sender, who) select $1, 'nop', 'x', 1, $2, 'x' from generate_series(1, 200)", [own.id, uuid(ids.nhanvien)]);
+  assert.equal(await no('nhanvien', 'offer_file', own.id, 'a.zip', 5), '22023', 'quá nhiều file chờ');
+  assert.equal(await no('dieuphoi', 'offer_file', own.id, 'a.zip', 5), '', 'người khác không bị vướng');
   await pg.exec('delete from private.files; delete from private.hub');
 });

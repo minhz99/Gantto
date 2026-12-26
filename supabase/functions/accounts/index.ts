@@ -24,8 +24,9 @@ Deno.serve(async req => {
   if (req.method !== 'POST') return reply(405, { error: 'Yêu cầu không hợp lệ.' });
 
   // Đọc bằng token của người gọi. API kiểm tra token, RLS chỉ cho thấy dòng của chính họ (quản trị thấy tất cả).
+  const token = req.headers.get('Authorization') ?? '';
   const caller = createClient(url, key('SUPABASE_PUBLISHABLE_KEYS'), {
-    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+    global: { headers: { Authorization: token } },
     auth: { persistSession: false },
   });
   const { data: role } = await caller.rpc('my_role');
@@ -40,20 +41,29 @@ Deno.serve(async req => {
     const id = text('reset');
     const { data: known } = await admin.from('accounts').select('id').eq('id', id).maybeSingle();
     if (!known) return reply(404, { error: 'Không tìm thấy tài khoản.' });
+    const { data: me } = await caller.auth.getUser(token.replace(/^Bearer\s+/i, ''));
+    if (!me.user || me.user.id === id) return reply(422, { error: 'Không tự cấp mật khẩu tạm cho chính mình. Hãy dùng phần đổi mật khẩu.' });
+    // Khoá trước rồi mới đổi mật khẩu, để hỏng giữa chừng thì tài khoản đang khoá chứ không để ngỏ.
+    // Khoá thêm lần nữa ở cuối vì database phải nhớ dấu của đúng mật khẩu tạm mới. Mỗi lần khoá cũng đóng các phiên cũ và đặt hạn mới.
+    const lock = async () => !(await admin.from('accounts').update({ must_change: true }).eq('id', id)).error;
+    if (!(await lock())) return reply(500, { error: 'Không khoá được phiên đăng nhập cũ. Hãy cấp lại lần nữa.' });
     const { error } = await admin.auth.admin.updateUserById(id, { password });
-    if (error) return reply(422, { error: 'Không đổi được mật khẩu.' });
-    // Database đặt hạn mới và đóng các phiên cũ khi dòng này được ghi.
-    const { error: open } = await admin.from('accounts').update({ must_change: true }).eq('id', id);
-    if (open) return reply(500, { error: 'Chưa khoá được phiên đăng nhập cũ. Hãy cấp lại lần nữa.' });
+    if (error) return reply(422, { error: 'Không đổi được mật khẩu. Tài khoản đang tạm khoá, hãy cấp lại lần nữa.' });
+    if (!(await lock())) return reply(500, { error: 'Chưa cấp xong mật khẩu tạm. Hãy cấp lại lần nữa.' });
     return reply(200, { password });
   }
 
-  const email = text('username').toLowerCase(), name = text('name');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(422, { error: 'Email không hợp lệ.' });
+  const email = text('username').toLowerCase(), name = text('name'), person = text('person');
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(422, { error: 'Email không hợp lệ.' });
   if (!name || !ROLES.includes(text('role'))) return reply(422, { error: 'Thiếu họ tên hoặc quyền.' });
+  if (name.length > 200) return reply(422, { error: 'Họ tên quá dài.' });
+  if (person) {
+    const { data: known } = await caller.from('people').select('id').eq('id', person).maybeSingle();
+    if (!known) return reply(422, { error: 'Người được chọn không còn trong Nhân sự.' });
+  }
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (error || !data.user) return reply(422, { error: error?.code === 'email_exists' ? 'Email này đã có tài khoản.' : 'Không tạo được tài khoản.' });
-  const { error: failed } = await admin.from('accounts').insert({ id: data.user.id, username: email, name, role: text('role'), person: text('person') });
+  const { error: failed } = await admin.from('accounts').insert({ id: data.user.id, username: email, name, role: text('role'), person });
   if (failed) {
     await admin.auth.admin.deleteUser(data.user.id); // không để lại tài khoản dở dang
     return reply(422, { error: 'Không tạo được tài khoản.' });

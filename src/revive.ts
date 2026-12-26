@@ -24,19 +24,25 @@ export async function revive(link: Link, admin: { email: string; password: strin
   token = (await call('/auth/v1/token?grant_type=password', { email: admin.email.trim().toLowerCase(), password: admin.password })).access_token;
 
   on('data');
+  if (key) await call('/rest/v1/rpc/set_backup_key', key); // làm trước, lúc vừa đăng nhập xong
   const { rows } = await call('/rest/v1/rpc/pull', {}) as { rows: Omit<Db, 'version'> };
   const changes: Change[] = diff({ version: 2, ...rows }, db).filter(c => c.after);
   for (let i = 0; i < changes.length; i += BATCH) await call('/rest/v1/rpc/save', { changes: changes.slice(i, i + BATCH) });
-  if (key) await call('/rest/v1/rpc/set_backup_key', key);
 
   on('staff');
-  const have = await call('/rest/v1/accounts?select=id,username,role') as { id: string; username: string; role: string }[];
+  const accounts = async () => await call('/rest/v1/accounts?select=id,username,role') as { id: string; username: string; role: string }[];
+  const have = await accounts();
   const out: Invited[] = [];
   for (const s of staff) {
     const old = have.find(a => a.username === s.username);
     if (s.role === 'admin' || old?.role === 'admin') continue; // quản trị mới đã tạo lúc cài
     try {
-      const { password } = await call('/functions/v1/accounts', old ? { reset: old.id } : s);
+      const { password } = await call('/functions/v1/accounts', old ? { reset: old.id } : s).catch(async e => {
+        // Lần gọi trước có thể đã tạo xong mà câu trả lời không về tới nơi: cấp mật khẩu tạm mới cho đúng người đó.
+        const made = old ? undefined : (await accounts()).find(a => a.username === s.username.toLowerCase());
+        if (!made) throw e;
+        return call('/functions/v1/accounts', { reset: made.id });
+      });
       out.push({ staff: s, password, error: '' });
     } catch (e) { out.push({ staff: s, password: '', error: (e as Error).message }); }
   }

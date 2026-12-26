@@ -18,11 +18,12 @@ Cất ở nơi an toàn, không để chung với file sao lưu. Mất khóa th�
 export function RecoveryKey({ replacing, onClose, onDone }: { replacing: boolean; onClose: () => void; onDone: (k: BackupKey) => void }) {
   const [made, setMade] = useState<{ key: string; id: string; stored: BackupKey } | null>(null);
   const [typed, setTyped] = useState('');
+  const [password, setPassword] = useState('');
   useEffect(() => { void newKey().then(async k => setMade({ ...k, id: await keyId(k.stored) })); }, []);
   const { submit, busy, error } = useSubmit(async () => {
     if (!made) return;
     if (typed.trim().toUpperCase() !== made.key.slice(-4)) throw new Error('Bốn ký tự cuối chưa đúng.');
-    await (await backend).setBackupKey(made.stored);
+    await (await backend).setBackupKey(made.stored, replacing ? password : undefined);
     onDone(made.stored);
   });
   return (
@@ -33,6 +34,7 @@ export function RecoveryKey({ replacing, onClose, onDone }: { replacing: boolean
           <p className="issued key">{made.key}</p>
           <div className="row"><Copy text={made.key} label="Chép khoá" /><button type="button" onClick={() => download(note(made.key, made.id), `khoa-khoi-phuc-${made.id}.txt`)}>Lưu khoá ra file</button></div>
           <Field label="Gõ lại 4 ký tự cuối của khoá"><input required autoComplete="off" spellCheck={false} maxLength={4} value={typed} onChange={e => setTyped(e.target.value)} /></Field>
+          {replacing && <Field label="Mật khẩu của bạn"><input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>}
           {error}
         </div>
         <footer><button className="primary" disabled={busy}>Tôi đã cất khoá</button></footer>

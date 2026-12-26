@@ -213,7 +213,9 @@ export interface Result { db: Db; added: { people: number; projects: number; ope
 export function importOld(db: Db, old: OldData, from: number, choice: Record<string, string>, today: string): Result {
   const part = since(old, from), uses = names(old, from);
   const people = [...db.people], projects = [...db.projects], assignments = [...db.assignments], duties = [...db.duties];
-  const byName = new Map(people.map(p => [key(p.name), p.id]));
+  const byName = new Map(people.map(p => [key(p.name), p.id])), usedIds = new Set(people.map(p => p.id));
+  /** Hùng và Hưng bỏ dấu ra giống nhau, nên người sau thêm số. */
+  const freeId = (base: string) => { let id = base; for (let i = 2; usedIds.has(id); i++) id = `${base}-${i}`; usedIds.add(id); return id; };
   const newest = uses.reduce((m, u) => (u.last > m && u.last <= today ? u.last : m), '');
   const alive = newest ? addDays(newest, -365) : '';
   const full = (u: NameUse) => { const g = u.sure ? u.name : choice[u.name] ?? u.guess; return g === NEW ? u.name : g; };
@@ -226,7 +228,7 @@ export function importOld(db: Db, old: OldData, from: number, choice: Record<str
     let id = byName.get(key(name));
     if (!id) {
       const known = old.people.find(p => key(p.name) === key(name));
-      id = `x-nv-${plain(name).replace(/[^a-z0-9]+/g, '-')}`;
+      id = freeId(`x-nv-${plain(name).replace(/[^a-z0-9]+/g, '-')}`);
       const p: Person = { id, name, short: shortName(name), dept: known?.dept ?? u.dept, active: (last.get(key(name)) ?? '') >= alive };
       people.push(p);
       byName.set(key(name), id);
@@ -242,15 +244,24 @@ export function importOld(db: Db, old: OldData, from: number, choice: Record<str
 
   const have = new Set(projects.map(p => p.id)), twin = new Set(projects.map(p => `${key(p.company)}|${p.signed}`));
   let skipped = 0;
+  // Hai dự án khác nhau cùng số thứ tự (chọn hai file cùng lúc) thì dự án sau thêm năm, vẫn trùng thì thêm số.
+  const pids = new Map<OldProject, string>(), numbers = new Set<string>();
+  for (const p of old.projects) {
+    let pid = `x-da-${p.no}`;
+    for (let i = 1; numbers.has(pid); i++) pid = `x-da-${p.no}-${p.year}${i > 1 ? `-${i}` : ''}`;
+    numbers.add(pid);
+    pids.set(p, pid);
+  }
   const asksLast = settingsOf(db).fields.some(x => x.key === 'lantruoc');
   const taken = new Set(assignments.map(a => a.person + a.date));
   const visitors = groupBy(part.projects.flatMap(p => {
     const team = [...new Set([p.tech, ...p.team].map(id).filter(Boolean))];
-    return p.visits.map(date => ({ date, team, project: `x-da-${p.no}` }));
+    return p.visits.map(date => ({ date, team, project: pids.get(p)! }));
   }), v => v.date);
   for (const p of part.projects) {
-    const pid = `x-da-${p.no}`;
-    if (have.has(pid) || twin.has(`${key(p.company)}|${p.signed}`)) { skipped++; continue; }
+    const pid = pids.get(p)!, mate = `${key(p.company)}|${p.signed}`;
+    if (have.has(pid) || twin.has(mate)) { skipped++; continue; }
+    have.add(pid);
     const done: Record<string, string> = { khaosat: p.survey, mem: p.soft, cung: p.hard };
     projects.push({
       ...blankProject(), id: pid, company: p.company, type: p.type,

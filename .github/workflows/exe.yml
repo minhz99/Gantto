@@ -16,8 +16,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: ${{ vars.SIGNPATH_ENABLED == 'true' && 100 || 40 }} # khi ký số phải chờ người duyệt trên SignPath
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
       - run: npm ci
       # Ký thử trước, để sai khoá thì biết ngay chứ không phải chờ dựng xong.
@@ -32,7 +32,7 @@ jobs:
       - id: rust
         shell: bash
         run: echo "key=rust-$( (rustc -Vv; sed '/^name = "gantto"/,/^version/d' src-tauri/Cargo.lock; sed '/^version = /d' src-tauri/Cargo.toml) | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           key: ${{ steps.rust.outputs.key }}
           path: |
@@ -51,7 +51,7 @@ jobs:
       # Ký số Windows Authenticode qua SignPath Foundation khi repo đã bật SIGNPATH_ENABLED=true.
       - if: vars.SIGNPATH_ENABLED == 'true' && github.event_name != 'pull_request'
         id: unsigned-installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: unsigned-installer
           path: src-tauri/target/release/bundle/nsis/*-setup.exe
@@ -91,7 +91,7 @@ jobs:
       - if: github.event_name == 'pull_request'
         run: node scripts/try-files.mjs src-tauri/target/release/quan-ly-du-an.exe
         timeout-minutes: 3
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gantto-setup
           path: |
@@ -101,7 +101,7 @@ jobs:
       - if: github.event_name == 'push'
         run: node scripts/release.mjs src-tauri/target/release/bundle/nsis dist-app phat-hanh
       - if: github.event_name == 'push'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: phat-hanh, path: phat-hanh, if-no-files-found: error }
   kiem-thu:
     uses: ./.github/workflows/test.yml
@@ -114,9 +114,9 @@ jobs:
       contents: write
     concurrency: phat-hanh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { fetch-depth: 0 } # tìm commit đã tăng phiên bản để gắn thẻ
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: phat-hanh, path: moi }
       - run: scripts/github-release.sh moi
         env:

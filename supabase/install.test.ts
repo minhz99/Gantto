@@ -199,6 +199,21 @@ test('không ghi vào dự án của phần mềm khác, báo rõ khi mã sai, h
   await s.pg.close();
 }, 60_000);
 
+test('quản trị còn sót từ lần cài hỏng: mật khẩu khác thì tạo lại, đúng mật khẩu thì dùng tiếp', async () => {
+  for (const same of [false, true]) {
+    const s = await supabase(), asked: string[] = [];
+    await s.pg.query("insert into auth.users (email, encrypted_password) values ('sep@vi-du.vn', 'cu')");
+    const send = (async (u: string, i: RequestInit) => {
+      if (u.includes('/auth/v1/')) asked.push(new URL(u).pathname);
+      return u.includes('/auth/v1/token') ? json(same ? 200 : 400, {}) : s.send(u, i);
+    }) as typeof fetch;
+    await setUp({ target: { ref: REF }, admin }, { call: s.call, sources, send, on: () => {}, wait: fast }, () => {});
+    assert.deepEqual(asked, same ? ['/auth/v1/token'] : ['/auth/v1/token', '/auth/v1/signup']);
+    assert.deepEqual(await s.rows('select u.encrypted_password as p, a.role from auth.users u join public.accounts a on a.id = u.id'), [{ p: same ? 'cu' : null, role: 'admin' }]);
+    await s.pg.close();
+  }
+}, 60_000);
+
 test('mã công ty và kết nối đã lưu', () => {
   const link = { url: `https://${REF}.supabase.co`, key: KEY };
   assert.deepEqual(linkOf(` ${codeOf(link)}\n`), link);

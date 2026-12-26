@@ -1,18 +1,19 @@
 // Tự lưu file sao lưu đã mã hoá vào một thư mục trên máy, ví dụ thư mục của OneDrive. Chỉ có trong ứng dụng .exe.
 // Ứng dụng chỉ đụng được tới đúng thư mục người dùng đã chọn, Tauri chặn mọi chỗ khác.
 import { packed } from './backup';
-import { DESKTOP, type Backend } from './backend';
+import { CLOUD, DESKTOP, type Backend } from './backend';
 import { today } from './logic';
 import type { Db } from './types';
 import { seal } from './vault';
 
 const KEY = 'quan-ly-du-an/thu-muc-sao-luu', KEEP = 30, EVERY = 3 * 3_600_000;
-export interface Folder { dir: string; /** Lần lưu gần nhất, dạng ISO. */ at: string; error: string }
+export interface Folder { dir: string; /** Địa chỉ Supabase của công ty. Máy chuyển sang công ty khác thì phải chọn thư mục khác, kẻo hai công ty ghi đè file của nhau. */ company: string; /** Lần lưu gần nhất, dạng ISO. */ at: string; error: string }
 
 export function folder(): Folder | null {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Folder | null;
-    return DESKTOP && v && typeof v.dir === 'string' && v.dir ? { dir: v.dir, at: String(v.at ?? ''), error: String(v.error ?? '') } : null;
+    const company = CLOUD?.url ?? '';
+    return DESKTOP && v && typeof v.dir === 'string' && v.dir && (v.company ?? company) === company ? { dir: v.dir, company, at: String(v.at ?? ''), error: String(v.error ?? '') } : null;
   } catch { return null; }
 }
 const remember = (f: Folder | null) => { if (f) localStorage.setItem(KEY, JSON.stringify(f)); else localStorage.removeItem(KEY); return f; };
@@ -21,7 +22,7 @@ export const forgetFolder = () => remember(null);
 /** Trả về null khi người dùng bấm huỷ. */
 export async function pickFolder(): Promise<Folder | null> {
   const dir = await (await import('@tauri-apps/plugin-dialog')).open({ directory: true, title: 'Thư mục lưu bản sao' });
-  return typeof dir === 'string' ? remember({ dir, at: '', error: '' }) : null;
+  return typeof dir === 'string' ? remember({ dir, company: CLOUD?.url ?? '', at: '', error: '' }) : null;
 }
 
 export const fileName = (day = today()) => `sao-luu-${day}.qlda`;
@@ -34,7 +35,14 @@ export async function sealNow(backend: Backend, db: Db) {
   return seal(packed(db, await backend.backupStaff()), key);
 }
 
-export async function saveToFolder(backend: Backend, db: Db): Promise<Folder | null> {
+let last: Promise<unknown> = Promise.resolve();
+/** Mỗi lúc một lần ghi, vì bấm lưu đúng lúc phần mềm đang tự lưu thì cả hai cùng dùng một file tạm. */
+export function saveToFolder(backend: Backend, db: Db): Promise<Folder | null> {
+  const mine = last.then(() => write(backend, db));
+  last = mine;
+  return mine;
+}
+async function write(backend: Backend, db: Db): Promise<Folder | null> {
   const f = folder();
   if (!f) return null;
   try {
@@ -49,4 +57,4 @@ export async function saveToFolder(backend: Backend, db: Db): Promise<Folder | n
     return remember({ ...f, error: e instanceof Error ? e.message : String(e) });
   }
 }
-export const isDue = (f: Folder | null, now = Date.now()) => !!f && (!f.at || now - Date.parse(f.at) >= EVERY);
+export const isDue = (f: Folder | null, now = Date.now()) => !!f && !(now - Date.parse(f.at) < EVERY);

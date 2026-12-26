@@ -70,7 +70,8 @@ export interface Backend extends DocsApi {
   readSnapshot(id: number): Promise<unknown>;
   /** Khoá của công ty để mã hoá file sao lưu, null là chưa tạo. */
   backupKey(): Promise<BackupKey | null>;
-  setBackupKey(k: BackupKey): Promise<void>;
+  /** Đổi khoá đang có thì phải kèm mật khẩu của quản trị. */
+  setBackupKey(k: BackupKey, password?: string): Promise<void>;
   /** Tài khoản đang dùng, đi kèm file sao lưu. */
   backupStaff(): Promise<Staff[]>;
   /** Người lạ có tự đăng ký được không. */
