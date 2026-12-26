@@ -1,10 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { watchInstall } from './addtohome';
 import { startDesktop } from './desktop';
 import { look, personal } from './personal';
 import { watchErrors } from './support';
 import { Demo } from './views/Demo';
 import { Gate } from './views/Gate';
+import { WebGate } from './views/Web';
 import '@fontsource/be-vietnam-pro/400.css';
 import '@fontsource/be-vietnam-pro/500.css';
 import '@fontsource/be-vietnam-pro/600.css';
@@ -12,6 +14,7 @@ import '@fontsource/be-vietnam-pro/700.css';
 import './styles.css';
 
 watchErrors();
+if (__WEB__) watchInstall();
 look(personal());
 void startDesktop().catch(() => {});
-createRoot(document.getElementById('root')!).render(<StrictMode>{__DEMO__ ? <Demo /> : <Gate />}</StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode>{__WEB__ ? <WebGate /> : __DEMO__ ? <Demo /> : <Gate />}</StrictMode>);

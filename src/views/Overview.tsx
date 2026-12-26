@@ -29,11 +29,11 @@ const STAGE_COLOR: Record<Stage, string> = {
 
 export function Overview() {
   const { db, user } = useStore();
-  const { sees, edit } = useAccess();
+  const { sees } = useAccess();
   /** Ngày đang chọn trên dải 5 tuần, rỗng là xem mọi việc. */
   const [day, setDay] = useState('');
   // Nhân viên mở lên là thấy việc của mình trước, người quản lý thì thấy của mọi người.
-  const [who, setWho] = useState(edit ? '' : user?.person ?? '');
+  const [who, setWho] = useState(user?.role === 'nhanvien' ? user.person : '');
   /** null là số liệu của hiện tại. */
   const [period, setPeriod] = useState<Period | null>(null);
   const now = L.today(), span = period && spanOf(period);

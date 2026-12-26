@@ -14,9 +14,10 @@
     "security": {
       "capabilities": ["default", {
         "identifier": "quan-tri",
-        "description": "Chỉ Gantto Admin: gọi API quản lý của Supabase để cài đặt và nâng cấp database.",
+        "description": "Chỉ Gantto Admin: gọi API quản lý của Supabase để cài đặt và nâng cấp database, gọi API của Cloudflare để đưa bản web lên, mở trang Cloudflare và trang web vừa đưa lên.",
         "windows": ["main"],
-        "permissions": [{ "identifier": "http:default", "allow": [{ "url": "https://api.supabase.com/v1/*" }] }]
+        "permissions": [{ "identifier": "http:default", "allow": [{ "url": "https://api.supabase.com/v1/*" }, { "url": "https://api.cloudflare.com/client/v4/*" }] },
+          { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://dash.cloudflare.com/*" }, { "url": "https://*.workers.dev/" }] }]
       }]
     }
   },

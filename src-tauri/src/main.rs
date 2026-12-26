@@ -2,6 +2,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod handover;
+#[cfg(feature = "admin")]
+mod secret;
 mod start;
 
 use tauri::Manager;
@@ -32,7 +34,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init());
     #[cfg(feature = "admin")]
-    let app = app.plugin(tauri_plugin_http::init()).invoke_handler(tauri::generate_handler![handover::handover, handover::accept, start::asleep, start::never_started]);
+    let app = app.plugin(tauri_plugin_http::init()).invoke_handler(tauri::generate_handler![handover::handover, handover::accept, start::asleep, start::never_started, secret::seal_secret, secret::open_secret]);
     #[cfg(not(feature = "admin"))]
     let app = app.manage(handover::Ready::default()).invoke_handler(tauri::generate_handler![
         handover::handover, handover::offer, handover::open_admin, handover::fetch_admin, handover::install_admin,

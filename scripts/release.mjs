@@ -23,9 +23,13 @@ for (const f of [web, webAdmin].flatMap(d => fs.readdirSync(d, { recursive: true
   if (company.some(s => text.includes(s)) || /sb_secret_[\w-]{10}|sbp_[0-9a-f]{20}/.test(text)) stop(`${f.name} chứa địa chỉ hoặc khoá của một công ty.`);
 }
 
+// Bản web nằm trong Gantto Admin dạng base64 nên phải mở ra mới tìm được.
+for (const f of JSON.parse(fs.readFileSync(path.join(webAdmin, 'ban-web.json'), 'utf8')))
+  if (company.some(s => Buffer.from(f.data, 'base64').toString('latin1').includes(s))) stop(`Bản web (${f.path}) chứa địa chỉ hoặc khoá của một công ty.`);
+
 // Gantto phải nhẹ và không có phần quản trị.
 for (const f of fs.readdirSync(web, { recursive: true, withFileTypes: true }).filter(f => f.isFile() && f.name.endsWith('.js')))
-  if (fs.readFileSync(path.join(f.parentPath, f.name), 'utf8').includes('api.supabase.com')) stop(`${f.name} của Gantto có lẫn phần quản trị.`);
+  if (fs.readFileSync(path.join(f.parentPath, f.name), 'utf8').match(/api\.supabase\.com|api\.cloudflare\.com/)) stop(`${f.name} của Gantto có lẫn phần quản trị.`);
 
 fs.mkdirSync(out, { recursive: true });
 /** `product` là tên trong cấu hình Tauri, `as` là tên file phát hành. */

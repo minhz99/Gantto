@@ -18,11 +18,13 @@ import { Lock } from './views/Lock';
 import { Overview } from './views/Overview';
 import { People } from './views/People';
 import { PersonalSettings, type Group } from './views/Personal';
+import { PhoneButton } from './views/Phones';
 import { Projects } from './views/Projects';
 import { Schedule } from './views/Schedule';
 import { Settings } from './views/Settings';
 import { HubWork, SpaceAlert, Storage } from './views/Storage';
 import { UpdateButton } from './views/Update';
+import { SiteWork, WebSite } from './views/WebSite';
 
 /** Gantto không có phần quản trị, Gantto Admin không có phần dự án. */
 const TABS: (readonly [id: string, label: string, view: ComponentType])[] = [
@@ -35,7 +37,7 @@ const TABS: (readonly [id: string, label: string, view: ComponentType])[] = [
   ...(__EDITION__ === 'staff' ? [] : [['tai-khoan', 'Tài khoản', Accounts]] as const),
   ['ho-so', 'Hồ sơ', Docs],
   ['nhan-su', 'Nhân sự', People],
-  ...(__EDITION__ === 'staff' ? [] : [['luu-tru', 'Lưu trữ', Storage], ['cai-dat', 'Cài đặt công ty', Settings]] as const),
+  ...(__EDITION__ === 'staff' ? [] : [['luu-tru', 'Lưu trữ', Storage], ['ban-web', 'Bản web', WebSite], ['cai-dat', 'Cài đặt công ty', Settings]] as const),
 ];
 const current = () => TABS.find(t => t[0] === (location.hash.slice(1).split('/')[0] || personal().start)) ?? TABS[0];
 
@@ -67,7 +69,7 @@ export function App() {
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
   }, []);
-  const allowed: Partial<Record<string, boolean>> = { 'ho-so': HAS_DOCS, 'tai-khoan': REMOTE && access.admin, 'nhan-su': true, 'luu-tru': REMOTE && access.admin, 'cai-dat': access.admin };
+  const allowed: Partial<Record<string, boolean>> = { 'ho-so': HAS_DOCS, 'tai-khoan': REMOTE && access.admin, 'nhan-su': true, 'luu-tru': REMOTE && access.admin, 'ban-web': REMOTE && access.admin, 'cai-dat': access.admin };
   const tabs = TABS.filter(t => allowed[t[0]] ?? access.projects);
   const shown = tabs.find(t => t === tab) ?? tabs[0];
   const View = shown[2];
@@ -102,6 +104,7 @@ export function App() {
           <div className="actions">
             {user && <span className="whoami">{user.name}</span>}
             {DESKTOP && user && <UpdateButton admin={access.admin} unsaved={unsaved > 0} ask={ask} />}
+            {__EDITION__ !== 'admin' && REMOTE && <PhoneButton />}
             {user?.person && access.projects && <Bell user={user} onSettings={() => setSettings('thong-bao')} />}
             <button type="button" onClick={undo} disabled={!history.length}>Hoàn tác</button>
             {__EDITION__ !== 'staff' && access.admin && <button type="button" onClick={() => setBackup(true)}>Sao lưu</button>}
@@ -119,6 +122,7 @@ export function App() {
         {__EDITION__ === 'staff' ? <AutoBackup /> : <AutoBackup open={backup} onOpen={() => setBackup(true)} />}
         {__EDITION__ !== 'staff' && shown[0] !== 'luu-tru' && <SpaceAlert />}
         {__EDITION__ !== 'staff' && access.admin && DESKTOP && <HubWork />}
+        {__EDITION__ !== 'staff' && access.admin && DESKTOP && <SiteWork at={shown[0]} />}
         <View />
       </main>
       {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}

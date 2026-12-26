@@ -14,6 +14,8 @@ import type { Db, Project, Site } from './types';
 
 const KEY = 'quan-ly-du-an/v1';
 export const REMOTE = !!CLOUD;
+/** Bản web chỉ để xem, ai đăng nhập cũng vậy. */
+export const VIEW_ONLY = __WEB__;
 /** Thư viện Supabase chỉ được tải ở bản dựng cho Supabase. Chế độ trình duyệt không bao giờ gọi tới. */
 export const backend: Promise<Backend> = __DEMO__ ? import('./demo').then(m => m.demo) : __CLOUD__ ? import('./cloud').then(m => m.cloud) : new Promise<never>(() => {});
 const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [], customers: [] };
@@ -209,6 +211,7 @@ if (CLOUD?.url) {
 
 function commit(changes: Change[], history: Change[][]): boolean {
   if (!changes.length) return true;
+  if (VIEW_ONLY) return false;
   const find = (c: Change) => (state.db[c.table] as unknown as Item[]).find(x => x.id === c.id) ?? null;
   if (REMOTE && !(state.user && changes.every(c => mayChange(state.user as User, c, find(c))))) {
     set({ notice: 'Bạn không có quyền sửa mục này.' });
@@ -248,9 +251,6 @@ export const useStore = () => useSyncExternalStore(f => {
   listeners.add(f);
   return () => { listeners.delete(f); };
 }, () => state);
-
-/** Trang chỉ xem là bản dựng cho web, ai đăng nhập cũng vậy. */
-export const VIEW_ONLY = CLOUD?.target === 'web';
 
 /** Quyền của người đang dùng. Ở chế độ trình duyệt thì được làm mọi thứ. */
 export function useAccess() {

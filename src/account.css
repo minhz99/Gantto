@@ -65,3 +65,12 @@
 .lock { width: min(400px, calc(100vw - 24px)) }
 .lock::backdrop { background: var(--bg) }
 .lock form { display: grid; gap: 14px }
+/* Nối điện thoại bằng mã QR, dùng ở cả Gantto và bản web. */
+.pair-box { display: grid; gap: 12px; justify-items: center; text-align: center }
+.pair-title { font-size: 17px; font-weight: 600 }
+.pair-number { font-size: 56px; line-height: 1.1; font-weight: 700; letter-spacing: .08em; text-align: center; font-variant-numeric: tabular-nums }
+.pair-how, .add-steps-list { margin: 0; padding-left: 22px; display: grid; gap: 8px }
+.body.add-steps-list { padding: 16px 20px 20px 42px }
+.pair-video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: #000 }
+.phones { display: grid; gap: 18px }
+.qr { width: min(260px, 100%); border: 1px solid var(--line); border-radius: 8px }

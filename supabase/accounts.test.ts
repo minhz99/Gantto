@@ -2,9 +2,14 @@
 import { assert, beforeAll, beforeEach, test, vi } from 'vitest';
 
 const ADMIN = 'id-admin', STAFF = 'id-nv';
-let calls: string[], broken: string, caller: string;
+let calls: string[], broken: string, caller: string, pairing: unknown;
 const client = (secret: boolean) => ({
-  rpc: async () => ({ data: caller === ADMIN ? 'admin' : 'nhanvien' }),
+  rpc: async (name: string, args?: object) => {
+    if (name === 'my_role') return { data: caller === ADMIN ? 'admin' : 'nhanvien' };
+    assert.isTrue(secret, 'chỉ khoá bí mật mới gọi được hàm nối điện thoại');
+    calls.push(`${name} ${Object.keys(args ?? {}).join()}`);
+    return broken === name ? { data: null, error: {} } : { data: pairing, error: null };
+  },
   from: (table: string) => ({
     select: () => ({ eq: (_: string, id: string) => ({ maybeSingle: async () => {
       if (table === 'people') assert.isFalse(secret, 'khoá bí mật không được cấp quyền đọc bảng people');
@@ -18,6 +23,7 @@ const client = (secret: boolean) => ({
     admin: {
       updateUserById: async (id: string) => { calls.push(`mật khẩu ${id}`); return { error: broken === 'mật khẩu' ? {} : null }; },
       createUser: async ({ email }: { email: string }) => { calls.push(`tạo ${email}`); return { data: { user: { id: 'moi' } }, error: null }; },
+      generateLink: async ({ type, email }: { type: string; email: string }) => { calls.push(`vé ${type} ${email}`); return broken === 'vé' ? { data: {}, error: {} } : { data: { properties: { hashed_token: 've' } }, error: null }; },
       deleteUser: async (id: string) => { calls.push(`xoá ${id}`); },
     },
   },
@@ -36,7 +42,7 @@ beforeAll(async () => {
 beforeEach(() => { calls = []; broken = ''; caller = ADMIN; });
 async function ask(body: object) {
   const r = await serve(new Request('https://x', { method: 'POST', headers: { Authorization: 'Bearer tk' }, body: JSON.stringify(body) }));
-  return { status: r.status, ...(await r.json()) as { password?: string; error?: string } };
+  return { status: r.status, ...(await r.json()) as { password?: string; error?: string; number?: string; state?: string; ticket?: string } };
 }
 
 test('cấp lại mật khẩu: khoá trước, đổi, rồi khoá lại theo mật khẩu mới; hỏng ở đâu cũng không để ngỏ', async () => {
@@ -69,4 +75,27 @@ test('tạo tài khoản: kiểm tra trước khi tạo, hỏng thì không đ�
   broken = 'ghi';
   assert.equal((await ask({ ...good, person: '' })).status, 422);
   assert.deepEqual(calls.at(-1), 'xoá moi');
+});
+
+test('điện thoại: chỉ được cấp vé sau khi database nói đã cho vào', async () => {
+  const pair = 'm'.repeat(43), phone = 'k'.repeat(43);
+  caller = 'la';
+  pairing = '123';
+  assert.equal((await ask({ pair, phone, device: 'iPhone' })).number, '123');
+  assert.deepEqual(calls, ['pair_scan code,phone,device']);
+  pairing = null;
+  assert.equal((await ask({ pair, phone, device: 'iPhone' })).status, 410);
+  for (const state of ['wait', 'gone']) {
+    calls = []; pairing = { state };
+    const r = await ask({ pair, phone });
+    assert.deepEqual([r.state, r.ticket, calls], [state, undefined, ['pair_claim code,phone']]);
+  }
+  calls = []; pairing = { state: 'in', email: 'nv@vi-du.vn' };
+  const r = await ask({ pair, phone });
+  assert.deepEqual([r.state, r.ticket, Object.keys(r).sort()], ['in', 've', ['state', 'status', 'ticket']]);
+  assert.deepEqual(calls, ['pair_claim code,phone', 'vé magiclink nv@vi-du.vn']);
+  for (const where of ['pair_claim', 'vé']) { broken = where; const bad = await ask({ pair, phone }); assert.deepEqual([bad.status, bad.ticket], [500, undefined], where); }
+  broken = ''; calls = [];
+  for (const over of [{ pair: 'm'.repeat(101) }, { phone: 'ngan' }, { phone: 'k'.repeat(101) }]) assert.equal((await ask({ pair, phone, ...over })).status, 422);
+  assert.deepEqual(calls, []);
 });

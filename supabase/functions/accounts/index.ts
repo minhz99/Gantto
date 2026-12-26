@@ -1,4 +1,4 @@
-// Tạo tài khoản và cấp lại mật khẩu tạm. Cần khoá bí mật nên phải chạy trên Supabase, không nằm trong ứng dụng.
+// Tạo tài khoản, cấp lại mật khẩu tạm và cho điện thoại vào bằng mã QR. Cần khoá bí mật nên phải chạy trên Supabase, không nằm trong ứng dụng.
 // Khoá do Supabase tự đưa vào biến môi trường, không ghi ở đâu trong mã nguồn.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -23,6 +23,26 @@ Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers });
   if (req.method !== 'POST') return reply(405, { error: 'Yêu cầu không hợp lệ.' });
 
+  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+  const text = (k: string) => (typeof body?.[k] === 'string' ? (body[k] as string).trim() : '');
+  const admin = createClient(url, key('SUPABASE_SECRET_KEYS'), { auth: { persistSession: false } });
+
+  // Điện thoại chưa đăng nhập nên không có token. Quyền nằm ở mã trong QR và khoá riêng của điện thoại, xem 20261226160000_dien_thoai.sql.
+  if (text('pair')) {
+    const code = text('pair'), phone = text('phone');
+    if (code.length > 100 || phone.length < 40 || phone.length > 100) return reply(422, { error: 'Mã không hợp lệ.' });
+    if (body?.device !== undefined) {
+      const { data: number, error } = await admin.rpc('pair_scan', { code, phone, device: text('device') || 'Điện thoại' });
+      return error ? reply(500, { error: 'Chưa nối được. Hãy thử lại.' }) : number ? reply(200, { number }) : reply(410, { error: 'Mã đã hết hạn hoặc đã dùng. Tạo mã mới trong Gantto rồi quét lại.' });
+    }
+    const { data, error } = await admin.rpc('pair_claim', { code, phone });
+    if (error) return reply(500, { error: 'Chưa nối được. Hãy thử lại.' });
+    if (data.state !== 'in') return reply(200, { state: data.state });
+    const { data: made, error: failed } = await admin.auth.admin.generateLink({ type: 'magiclink', email: data.email }); // chỉ lấy mã, không gửi email
+    if (failed || !made.properties?.hashed_token) return reply(500, { error: 'Không mở được phiên cho điện thoại. Tạo mã mới rồi quét lại.' });
+    return reply(200, { state: 'in', ticket: made.properties.hashed_token });
+  }
+
   // Đọc bằng token của người gọi. API kiểm tra token, RLS chỉ cho thấy dòng của chính họ (quản trị thấy tất cả).
   const token = req.headers.get('Authorization') ?? '';
   const caller = createClient(url, key('SUPABASE_PUBLISHABLE_KEYS'), {
@@ -31,10 +51,6 @@ Deno.serve(async req => {
   });
   const { data: role } = await caller.rpc('my_role');
   if (role !== 'admin') return reply(403, { error: 'Chỉ quản trị mới quản lý được tài khoản.' });
-
-  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
-  const text = (k: string) => (typeof body?.[k] === 'string' ? (body[k] as string).trim() : '');
-  const admin = createClient(url, key('SUPABASE_SECRET_KEYS'), { auth: { persistSession: false } });
   const password = temporary();
 
   if (text('reset')) {
