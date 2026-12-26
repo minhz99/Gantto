@@ -83,7 +83,7 @@ export function Projects() {
     const x = cols[sort.by][1](a), y = cols[sort.by][1](b);
     return !x || !y ? Number(!x) - Number(!y) : x.localeCompare(y, 'vi') * (sort.down ? -1 : 1);
   });
-  const periods = <PeriodPicker none="Mọi thời gian" units={['thang', 'quy', 'nam']} value={period} onChange={setPeriod} />;
+  const periods = <PeriodPicker compact={view !== 'gantt'} none="Mọi thời gian" units={['thang', 'quy', 'nam']} value={period} onChange={setPeriod} />;
   const open = (id: string) => setEdit(db.projects.find(p => p.id === id) ?? null);
   return (
     <>
@@ -99,11 +99,11 @@ export function Projects() {
           <option value="">Mọi người</option>
           {db.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
+        {view !== 'gantt' && periods}
         <button type="button" onClick={() => setFresh(fresh + 1)}>Làm mới</button></>}
         {view === 'customers' && access.edit && <button type="button" onClick={() => openDialog(close => <CustomerForm initial={{ id: '', name: '', short: '', projects: [] }} onClose={close} />)}>Thêm khách hàng</button>}
         {CLOUD && access.edit && db.projects.some(p => !p.shared) && <button type="button" onClick={() => openDialog(close => <OpenUp onClose={close} />)}>Quyền xem</button>}
         {access.edit && <button type="button" className="primary" onClick={() => setEdit(L.newProject(settingsOf(db), now))}>Thêm dự án</button>}
-        {view !== 'gantt' && view !== 'customers' && periods}
       </div>
       {view !== 'customers' && found.length > 0 && found.length <= 8 && <div className="found" role="group" aria-label="Khách hàng tìm thấy">
         {found.map(c => <button type="button" key={c.id || c.name} title={c.name} onClick={() => openClient(c)}>{calledOf(c)} <small>{c.projects.length} dự án</small></button>)}

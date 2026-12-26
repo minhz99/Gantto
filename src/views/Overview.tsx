@@ -6,6 +6,7 @@ import { useAccess, useStore } from '../store';
 import { isOver, jobName, settingsOf } from '../settings';
 import type { Kind, Stage } from '../types';
 import { dm, wd } from '../ui';
+import { Ahead } from './Ahead';
 import { PeriodPicker } from './PeriodPicker';
 import { Team } from './Team';
 import { Work } from './Work';
@@ -27,9 +28,12 @@ const STAGE_COLOR: Record<Stage, string> = {
 };
 
 export function Overview() {
-  const { db } = useStore();
-  const { sees } = useAccess();
-  const [hoverStage, setHoverStage] = useState<Stage | null>(null);
+  const { db, user } = useStore();
+  const { sees, edit } = useAccess();
+  /** Ngày đang chọn trên dải 5 tuần, rỗng là xem mọi việc. */
+  const [day, setDay] = useState('');
+  // Nhân viên mở lên là thấy việc của mình trước, người quản lý thì thấy của mọi người.
+  const [who, setWho] = useState(edit ? '' : user?.person ?? '');
   /** null là số liệu của hiện tại. */
   const [period, setPeriod] = useState<Period | null>(null);
   const now = L.today(), span = period && spanOf(period);
@@ -38,7 +42,7 @@ export function Overview() {
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? 'Chưa phân công';
 
   const show = (id: string) => { const p = db.projects.find(x => x.id === id); if (p) editProject(p); };
-  const day = (person: string, date: string) => assign({ people: [person], from: date, to: date });
+  const plan = (person: string, date: string) => assign({ people: [person], from: date, to: date });
 
   const open = db.projects.filter(L.isOpen);
   const due = open.filter(p => L.deadlineState(p, now));
@@ -60,24 +64,14 @@ export function Overview() {
   if (max - Math.max(...ticks) >= gap / 2) ticks.push(max);
   ticks.sort((x, y) => x - y);
 
-  // Phân bổ dự án theo giai đoạn (cho biểu đồ tròn SVG)
+  // Số dự án theo giai đoạn
   const stageCounts = STAGE_ORDER.map(s => ({
     stage: s,
     label: L.STAGE[s],
     count: inPeriod.filter(p => L.stageOf(db, p, now) === s).length,
-    color: STAGE_COLOR[s],
   })).filter(item => item.count > 0);
   const totalProjects = inPeriod.length;
-  const radius = 56;
-  const circumference = 2 * Math.PI * radius;
-  let offsetAcc = 0;
-  const donutSlices = stageCounts.map(item => {
-    const len = totalProjects ? (item.count / totalProjects) * circumference : 0;
-    const dashOffset = -offsetAcc;
-    offsetAcc += len;
-    return { ...item, len, dashOffset, pct: totalProjects ? Math.round((item.count / totalProjects) * 100) : 0 };
-  });
-  const activeSlice = hoverStage ? donutSlices.find(s => s.stage === hoverStage) : null;
+  const mostStage = Math.max(1, ...stageCounts.map(x => x.count));
 
   // Phân bổ lượt phân công trong khoảng đang xem theo loại việc
   const mix = span ?? { start: weekStart, end: weekEnd };
@@ -94,15 +88,17 @@ export function Overview() {
   return (
     <>
       <div className="stats">
-        {([[open.length, 'dự án chưa kết thúc', '#du-an', ''], [behind, 'dự án có mốc trễ', '#du-an/behind', behind && 'bad'],
-          [late, 'quá hạn hợp đồng', '#du-an/late', late && 'bad'], [dueSoon, 'đến hạn hợp đồng trong 14 ngày', '#du-an/near', dueSoon && 'warn-accent'],
-          [waiting.length, 'dự án đang chờ', '#du-an/waiting', waiting.length && 'warn-accent'], [clashes.length, 'lượt trùng lịch từ tuần này', '#dieu-phoi', clashes.length && 'bad']] as const).map(([n, label, to, tone]) => (
-          <a key={label} href={to} className={`stat-card${tone ? ` ${tone}` : ''}`}><b>{n}</b><span>{label}</span></a>
+        {([[open.length, 'dự án chưa kết thúc', '#du-an', ''], [behind, 'dự án có mốc trễ', '#du-an/behind', 'bad'],
+          [late, 'quá hạn hợp đồng', '#du-an/late', 'bad'], [dueSoon, 'đến hạn trong 14 ngày', '#du-an/near', ''],
+          [waiting.length, 'dự án đang chờ', '#du-an/waiting', ''], [clashes.length, 'lượt trùng lịch', '#dieu-phoi', 'bad']] as const).map(([n, label, to, tone]) => (
+          <a key={label} href={to} className={n ? tone || undefined : 'zero'}><b>{n}</b><span>{label}</span></a>
         ))}
       </div>
 
+      <Ahead who={who} day={day} onDay={setDay} />
+
       <div className="cols follow">
-        <Work />
+        <Work who={who} onWho={setWho} day={day} onDay={setDay} />
         <div className="stack-col">
           <Team />
 
@@ -126,7 +122,7 @@ export function Overview() {
             </div>
             <ul className="list">{clashes.slice(0, 8).map(c => (
               <li data-person={c.person} key={c.person + c.date}>
-                <div><button type="button" className="link" onClick={() => day(c.person, c.date)}>{name(c.person)}</button><small>{REASON[c.reason]}</small></div>
+                <div><button type="button" className="link" onClick={() => plan(c.person, c.date)}>{name(c.person)}</button><small>{REASON[c.reason]}</small></div>
                 <span className="tag bad">{wd(c.date)} {dm(c.date)}</span>
               </li>
             ))}</ul>
@@ -181,53 +177,18 @@ export function Overview() {
 
         <section className="panel">
           <div className="panel-head">
-            <h2>Phân bổ dự án theo giai đoạn</h2>
+            <h2>Số dự án theo giai đoạn</h2>
             <span className="count-pill">{totalProjects} dự án</span>
           </div>
-          <div className="donut-layout">
-            <div className="donut-wrap">
-              <svg className="donut-svg" viewBox="0 0 144 144" role="img" aria-label={`Biểu đồ phân bổ ${totalProjects} dự án theo giai đoạn`}>
-                <circle cx="72" cy="72" r={radius} fill="none" stroke="var(--zone)" strokeWidth="22" />
-                {donutSlices.map(s => (
-                  <circle
-                    key={s.stage}
-                    className="donut-seg"
-                    cx="72"
-                    cy="72"
-                    r={radius}
-                    fill="none"
-                    stroke={s.color}
-                    strokeWidth={hoverStage === s.stage ? 26 : 22}
-                    strokeDasharray={`${Math.max(0, s.len - 2)} ${circumference}`}
-                    strokeDashoffset={s.dashOffset}
-                    onMouseEnter={() => setHoverStage(s.stage)}
-                    onMouseLeave={() => setHoverStage(null)}
-                  >
-                    <title>{`${s.label}: ${s.count} dự án (${s.pct}%)`}</title>
-                  </circle>
-                ))}
-              </svg>
-              <div className="donut-center">
-                <b>{activeSlice ? activeSlice.count : totalProjects}</b>
-                <span>{activeSlice ? `${activeSlice.pct}%` : 'dự án'}</span>
-              </div>
-            </div>
-            <ul className="donut-legend">
-              {donutSlices.map(s => (
-                <li
-                  key={s.stage}
-                  className={hoverStage === s.stage ? 'active' : ''}
-                  onMouseEnter={() => setHoverStage(s.stage)}
-                  onMouseLeave={() => setHoverStage(null)}
-                >
-                  <span className="donut-swatch" style={{ background: s.color }} />
-                  <a href={`#du-an/${s.stage}`}>{s.label}</a>
-                  <span className="donut-pct">{s.pct}%</span>
-                  <span className="donut-cnt">{s.count}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ul className="load stages">
+            {stageCounts.map(x => (
+              <li key={x.stage}>
+                <a className="load-name" href={`#du-an/${x.stage}`}>{x.label}</a>
+                <span className="track" role="img" aria-label={`${x.label}: ${x.count} trên ${totalProjects} dự án`}><i style={{ width: `${(x.count / mostStage) * 100}%`, background: STAGE_COLOR[x.stage] }} /></span>
+                <span className="load-val"><small>{Math.round((x.count / totalProjects) * 100)}%</small><b>{x.count}</b></span>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section className="panel">

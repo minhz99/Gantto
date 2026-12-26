@@ -7,13 +7,14 @@ import { dueFor, type Due } from '../notices';
 import { store, useStored } from '../personal';
 import { MAX_DAYS, message, prefsKey, readPrefs, shownKey, type Prefs } from '../reminders';
 import { useAccess, useStore } from '../store';
+import { urgency } from '../track';
 import { dmy, Field, leftText } from '../ui';
 
 export function DueItem({ due: { project, step }, now, onOpen }: { due: Due; now: string; onOpen: (id: string) => void }) {
   return (
     <li>
-      <button type="button" className="link" onClick={() => onOpen(project.id)}>{project.company}</button>
-      <div>{step.name}, {dmy(step.plan)} <span className={`tag${step.plan < now ? ' bad' : ''}`}>{leftText(step.plan, now)}</span></div>
+      <div className="due-line"><button type="button" className="link" onClick={() => onOpen(project.id)}>{project.company}</button><span className={`tag ${urgency(step.plan, now)}`}>{leftText(step.plan, now)}</span></div>
+      <div>{step.name}, {dmy(step.plan)}</div>
     </li>
   );
 }

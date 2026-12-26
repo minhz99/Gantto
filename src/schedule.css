@@ -1,5 +1,5 @@
-.plan-tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center }
-.plan-tools > input { flex: 1 1 150px; width: auto; max-width: 260px }
+.plan-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.plan-tools > input { flex: 1 1 110px; width: auto; max-width: 260px }
 .plan-add { margin-left: auto; display: flex; gap: 8px }
 
 /* Thanh việc nối liền nhiều ngày. Thanh nằm đè lên các ô sau, còn bấm và quét vẫn ăn vào từng ô. */
@@ -10,7 +10,7 @@
 .runs td button:hover { background: var(--zone) }
 .runs tbody tr:hover > td { background: none }
 .runs tbody tr:hover > td.sun { background: var(--zone-soft) }
-.runs .mon { border-left: 1px solid light-dark(#b9c3dd, #47527a) }
+.runs .mon { border-left: 1px solid light-dark(#b8c1c9, #4d5864) }
 .runs td.today { background: color-mix(in srgb, var(--link) 7%, transparent) }
 .runs thead .today.now { background: var(--brand) }
 .runs .clash .chip { box-shadow: inset 0 0 0 2px var(--red) }
@@ -31,7 +31,7 @@
 .heat td, .heat thead th:not(.name) { min-width: 64px }
 
 /* Khảo sát theo mốc của dự án: viền đứt, để phân biệt với lịch đã xếp tay. */
-.gantt .block.auto, .legend .k-khaosat.auto { background: light-dark(#fff1cc, #4a3a0c); border: 1.5px dashed light-dark(#b87e00, #e0a92a) }
+.gantt .block.auto, .legend .k-khaosat.auto { background: light-dark(#e6f3ff, #12304c); border: 1.5px dashed light-dark(#0a6fc2, #5db4ff) }
 .gantt .block.auto { color: var(--ink) }
 
 /* Có việc trùng ngày: mỗi việc một làn cao bằng nhau, để thanh nhiều ngày không đè lên việc khác. */

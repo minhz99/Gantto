@@ -14,7 +14,7 @@
 .how button { display: flex; align-items: center; margin-top: 10px }
 .setup-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 6px }
 .aside { padding: 12px 14px; border-radius: 8px; background: var(--zone) }
-.shot { margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; color: #1c1c1c; font-size: 12px; box-shadow: var(--shadow-sm) }
+.shot { margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; color: #1c1c1c; font-size: 12px }
 .shot-bar { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: #ececec; color: #555 }
 .shot-bar i { width: 7px; height: 7px; border-radius: 50%; background: #bbb }
 .shot-bar span { margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px }

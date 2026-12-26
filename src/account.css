@@ -25,21 +25,24 @@
 .progress .done { color: var(--ink) }
 .progress .done::before { content: '✓' }
 .progress .now { color: var(--ink); font-weight: 600 }
-.progress .now::before { content: '●'; color: var(--accent, var(--blue)); animation: pulse 1.2s infinite alternate }
+.progress .now::before { content: '●'; color: var(--link); animation: pulse 1.2s infinite alternate }
 @keyframes pulse { to { opacity: .25 } }
 @media (prefers-reduced-motion: reduce) { .progress .now::before { animation: none } }
 .no-manager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px }
 
 /* Nhắc việc sắp đến hạn, ở góc dưới bên phải. */
-.due-pop { position: fixed; color: var(--ink); z-index: 15; right: 20px; bottom: 20px; width: min(380px, calc(100vw - 28px)); max-height: calc(100vh - 40px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--brand); border-radius: 12px; padding: 14px 16px 16px; box-shadow: var(--shadow-md) }
+.due-pop { position: fixed; color: var(--ink); z-index: 15; right: 20px; bottom: 20px; width: min(340px, calc(100vw - 28px)); max-height: calc(100vh - 40px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 14px; box-shadow: var(--shadow-md) }
 .due-pop h2 { margin: 0 0 6px; font-size: 16px }
-.due-pop ul { list-style: none; margin: 0 0 12px; padding: 0 }
-.due-pop li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; overflow-wrap: anywhere }
+.due-pop ul { list-style: none; margin: 0 0 10px; padding: 0 }
+.due-pop li { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; overflow-wrap: anywhere }
 .due-pop .row { margin: 0 }
 .due-pop .link { min-height: 0 }
+@media (pointer: coarse) { .due-pop .link.link { min-height: 36px } }
+.due-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px }
 .notices > .set { margin-bottom: 14px }
 .reminder { display: grid; gap: 12px }
-@media (max-width: 520px) { .due-pop { right: 14px; bottom: 14px } }
+@media (max-width: 520px) { .due-pop { right: 14px; bottom: 14px } .due-pop ul { display: none } }
+.notices > .set { justify-self: start }
 .issued.key { font-size: 19px; letter-spacing: .02em; text-align: center; overflow-wrap: anywhere }
 .backup .row > p { flex: 1 1 240px; margin: 0; overflow-wrap: anywhere }
 .no-manager + * { margin-top: 0 }

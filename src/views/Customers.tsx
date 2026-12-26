@@ -33,7 +33,7 @@ export function Customers({ words }: { words: string }) {
           <div className="client-head">
             <button type="button" className="expand" disabled={few || !c.projects.length} aria-expanded={shown} aria-label={`Dự án của ${calledOf(c)}`} onClick={() => setOpen(shown ? open.filter(x => x !== key) : [...open, key])}>{shown ? '−' : '+'}</button>
             <div><b>{calledOf(c)}</b>{c.short && <small>{c.name}</small>}</div>
-            <span className="client-sum">{[`${c.projects.length} dự án`, types.join(', '), last && yearOf(last) && `gần nhất ${yearOf(last)}`].filter(Boolean).join(' · ')}</span>
+            <span className="client-sum">{[`${c.projects.length} dự án`, types.join(', '), last && yearOf(last) && `gần nhất ${yearOf(last)}`].filter(Boolean).join(', ')}</span>
             {access.edit && <button type="button" onClick={() => editClient(c)}>Sửa tên</button>}
           </div>
           {shown && c.projects.length > 0 && <History projects={c.projects} onOpen={editProject} />}

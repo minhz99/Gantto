@@ -66,7 +66,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
   useWheel(head, view, setChosen);
 
   const px = (n: number) => ((n - view.at) / view.days) * width;
-  const { major, minor } = ticks(view, width);
+  const { major, minor } = ticks(view, width), todayIn = today >= view.at && today <= view.at + view.days;
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? 'Chưa phân công';
 
   const can = (row: Row, s: L.Step) => movable(access, row, s);
@@ -198,7 +198,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
       <div className="gtrack" style={{ height: HEAD + place.count * LANE + (dense ? 2 : 8) }}>
         {start && end && bar(num(start), num(end) + 1, 'pg-bar' + (paused ? ' paused' : ''))}
         {over && !closed && bar(num(due.plan) + 1, today + 1, 'pg-over')}
-        {today >= view.at && today <= view.at + view.days && <i className="nowline" style={{ left: px(today + 0.5) }} />}
+        {todayIn && <i className="nowline" style={{ left: px(today + 0.5) }} />}
         {signX >= 0 && signX < width && <span className="pg-sign" style={{ left: signX }}>{(px(num(due?.plan || end || r.signed)) - signX > textWidth(signText) + 8) && signText}</span>}
         {due && dueX >= 0 && dueX <= width && (
           <button type="button" data-step={due.key} disabled={!open} className={`pg-due${over ? ' late' : ''}${can(r, due) ? ' can' : ''}${isDragged(r, due) ? ' on' : ''}${dueFlip ? ' flip' : ''}`} style={dueFlip ? { right: width - dueX } : { left: dueX - 4 }}
@@ -292,7 +292,8 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
             <div className="gname">Dự án</div>
             <div className="gtrack" ref={head}>
               {major.map(t => <span key={t.n} className="pg-month" style={{ left: `${t.x}%` }}>{t.label}</span>)}
-              {minor.map(t => <span key={t.n} className="pg-week" style={{ left: `${t.x}%` }}>{t.label}</span>)}
+              {minor.filter(t => !todayIn || Math.abs((t.x / 100) * width + 10 - px(today + 0.5)) > 34).map(t => <span key={t.n} className="pg-week" style={{ left: `${t.x}%` }}>{t.label}</span>)}
+              {todayIn && <b className="pg-today" style={{ left: px(today + 0.5) }}>{dm(now)}</b>}
             </div>
           </div>
           <div className="pg-grid" aria-hidden="true">

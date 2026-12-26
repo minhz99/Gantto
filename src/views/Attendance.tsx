@@ -51,9 +51,10 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
   const totals = useMemo(() => A.totals(db, month), [db, month]);
   const cells = useMemo(() => L.groupBy(db.duties.filter(d => d.date.startsWith(month)), d => d.person + d.date), [db.duties, month]);
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
-  /** Chú giải gồm các loại đang dùng và loại đã ngừng nhưng còn trong tháng này. */
-  const key = [...marks, ...[...new Map([...cells.values()].flat().map(d => markAt(s, d.place)).map(m => [m.key, m])).values()].filter(m => m.off)];
   const people = db.people.filter(p => (p.active || totals.has(p.id)) && sees(p.id) && (!dept || p.dept === dept));
+  /** Nút chọn loại công đã là chú giải. Dưới đó chỉ còn loại đã ngừng nhưng còn trong tháng này, hoặc mọi loại nếu không có nút. */
+  const paints = people.some(p => duty(p.id));
+  const key = [...(paints ? [] : marks), ...[...new Map([...cells.values()].flat().map(d => markAt(s, d.place)).map(m => [m.key, m])).values()].filter(m => m.off)];
   const paint = (list: A.Cell[]) => update(d => A.setMarks(d, list, [...HALVES[half][1]], mark, () => newId('d')));
   const put = (c: A.Cell, shifts: Shift[], m: string) => update(d => A.setMarks(d, [c], shifts, m, () => newId('d')));
   const cellMenu = (c: A.Cell, has: boolean): Entry[] => {
@@ -74,12 +75,15 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
   const canFill = `${month}-01` <= now;
   return (
     <>
-      {(edit || people.some(p => duty(p.id))) && (
+      {(edit || paints) && (
         <div className={all ? 'tools att-tools on' : 'tools att-tools'}>
+          {edit && <select aria-label="Lọc khối" value={dept} onChange={e => setDept(e.target.value as '' | Dept)}>
+          <option value="">Mọi khối</option><option value="KT">{s.tech}</option><option value="KD">{s.sales}</option>
+        </select>}
           {edit && <button type="button" role="switch" aria-checked={others} className="switch" onClick={() => setOthers(!others)}><i />Chấm cho người khác</button>}
-          {people.some(p => duty(p.id)) && <><div className="seg" role="group" aria-label="Loại công sẽ ghi">
+          {paints && <><div className="seg" role="group" aria-label="Loại công sẽ ghi">
             {marks.map(m => (
-              <button type="button" key={m.key} aria-pressed={mark === m.key} onClick={() => setMark(m.key)}>{m.name}</button>
+              <button type="button" key={m.key} aria-pressed={mark === m.key} onClick={() => setMark(m.key)}><i className={TONE[m.base]}>{m.short}</i>{m.name}</button>
             ))}
             <button type="button" aria-pressed={mark === ''} onClick={() => setMark('')}>Xoá</button>
           </div>
@@ -89,14 +93,9 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
           {all && <button type="button" disabled={!canFill} onClick={() => update(d => A.fillFromSchedule(d, month, now, () => newId('d')))}>Điền ngày trống theo lịch</button>}
         </div>
       )}
-      <div className="tools">
-        {edit && <select aria-label="Lọc khối" value={dept} onChange={e => setDept(e.target.value as '' | Dept)}>
-          <option value="">Mọi khối</option><option value="KT">{s.tech}</option><option value="KD">{s.sales}</option>
-        </select>}
-        <ul className="att-key">
+      {key.length > 0 && <ul className="att-key">
           {key.map(m => <li key={m.key}><i className={TONE[m.base]}>{m.short}</i>{m.name}</li>)}
-        </ul>
-      </div>
+      </ul>}
       <div className="scroll" tabIndex={0} role="region" aria-label="Bảng chấm công">
         <table className="att">
           <thead><tr>
