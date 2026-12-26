@@ -8,7 +8,7 @@ const headers = {
   'Access-Control-Allow-Origin': '*', // quyền nằm ở token đăng nhập, không ở cookie
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
-const ROLES = ['dieuphoi', 'nhanvien']; // quản trị chỉ có một, đổi người bằng hand_over()
+const ROLES = ['dieuphoi', 'nhanvien']; // quản trị chỉ có một, đổi người bằng lời mời nhận quyền ở cuối file
 const reply = (status: number, body: unknown) => Response.json(body, { status, headers });
 
 /** Bỏ các ký tự dễ nhầm như 0/O, 1/l. */
@@ -55,8 +55,9 @@ Deno.serve(async req => {
 
   if (text('reset')) {
     const id = text('reset');
-    const { data: known } = await admin.from('accounts').select('id').eq('id', id).maybeSingle();
+    const { data: known } = await admin.from('accounts').select('id, heir').eq('id', id).maybeSingle();
     if (!known) return reply(404, { error: 'Không tìm thấy tài khoản.' });
+    if (known.heir) return reply(422, { error: 'Tài khoản này đang chờ nhận quyền quản trị. Huỷ lời mời rồi mời lại.' }); // mời lại phải nhập mật khẩu của quản trị
     const { data: me } = await caller.auth.getUser(token.replace(/^Bearer\s+/i, ''));
     if (!me.user || me.user.id === id) return reply(422, { error: 'Không tự cấp mật khẩu tạm cho chính mình. Hãy dùng phần đổi mật khẩu.' });
     // Khoá trước rồi mới đổi mật khẩu, để hỏng giữa chừng thì tài khoản đang khoá chứ không để ngỏ.
@@ -71,8 +72,32 @@ Deno.serve(async req => {
 
   const email = text('username').toLowerCase(), name = text('name'), person = text('person');
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(422, { error: 'Email không hợp lệ.' });
-  if (!name || !ROLES.includes(text('role'))) return reply(422, { error: 'Thiếu họ tên hoặc quyền.' });
+  const heir = body?.heir === true;
+  if (!name || (!heir && !ROLES.includes(text('role')))) return reply(422, { error: 'Thiếu họ tên hoặc quyền.' });
   if (name.length > 200) return reply(422, { error: 'Họ tên quá dài.' });
+
+  // Người sẽ nhận quyền quản trị. Tới lúc họ đặt xong mật khẩu thì database mới chuyển quyền, xem password_changed().
+  if (heir) {
+    const { data: old } = await admin.from('accounts').select('id, role, active').eq('username', email).maybeSingle();
+    if (old && (old.role !== 'admin' || old.active)) return reply(422, { error: 'Email này đang dùng cho một tài khoản khác. Quản trị mới cần email chưa dùng trong Gantto.' });
+    let id = old?.id as string | undefined;
+    // Quản trị cũ đã bị khoá thì dùng lại đúng tài khoản đó. Hỏng ở bước nào cũng khoá lại như trước.
+    const undo = async () => { if (old) await admin.from('accounts').update({ role: 'admin', active: false }).eq('id', id); else if (id) await admin.auth.admin.deleteUser(id); };
+    if (old) {
+      const { error } = await admin.auth.admin.updateUserById(old.id, { password });
+      if (error) return reply(422, { error: 'Không tạo được lời mời. Hãy thử lại.' });
+    } else {
+      const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+      if (error || !data.user) return reply(422, { error: error?.code === 'email_exists' ? 'Email này đã có tài khoản.' : 'Không tạo được tài khoản.' });
+      id = data.user.id;
+    }
+    const row = { name, role: 'nhanvien', person: '', active: true, must_change: true };
+    const { error: failed } = old ? await admin.from('accounts').update(row).eq('id', id) : await admin.from('accounts').insert({ ...row, id, username: email });
+    if (failed) { await undo(); return reply(422, { error: 'Không tạo được tài khoản.' }); }
+    const { error: refused } = await caller.rpc('hand_over', { heir: id }); // database hỏi lại quyền và mật khẩu vừa nhập
+    if (refused) { await undo(); return reply(422, { error: /[à-ỹ]/i.test(refused.message) ? refused.message : 'Không tạo được lời mời. Hãy thử lại.' }); }
+    return reply(200, { password });
+  }
   if (person) {
     const { data: known } = await caller.from('people').select('id').eq('id', person).maybeSingle();
     if (!known) return reply(422, { error: 'Người được chọn không còn trong Nhân sự.' });

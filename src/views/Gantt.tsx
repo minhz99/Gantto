@@ -6,10 +6,10 @@ import { editProject, movable, projectMenu, shiftStep, stepMenu } from '../actio
 import { openMenu } from '../menu';
 import type { Span } from '../period';
 import { store, usePersonal, useStored } from '../personal';
-import { hueOf as pickedHue, settingsOf, STEP_COLOR } from '../settings';
+import { hueOf as pickedHue, nearOf, settingsOf, stageName, stagesOf, STEP_COLOR, waitName } from '../settings';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, lanes, num, ticks, zoom, type View } from '../timeline';
-import type { Settings, Stage } from '../types';
+import type { Settings } from '../types';
 import { dm, dmy, leftText } from '../ui';
 import type { Row } from './Projects';
 import { StepForm } from './StepForm';
@@ -124,7 +124,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
 
   /** Đưa khung tới giữa thời gian của dự án, đủ rộng để thấy cả ngày ký lẫn hạn. */
   const goTo = (r: Row) => {
-    const at = [r.signed, L.dueOf(r), ...r.steps.flatMap(s => [s.from, s.plan, s.done])].filter(Boolean).map(num);
+    const at = [r.signed, L.dueOf(r, set), ...r.steps.flatMap(s => [s.from, s.plan, s.done])].filter(Boolean).map(num);
     if (!at.length) return;
     const from = Math.min(...at), days = Math.max(...at) - from;
     setChosen(fit({ at: from - Math.max(7, days * 0.08), days: Math.max(60, days * 1.25) }));
@@ -148,7 +148,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
   };
 
   const groups: [string, string, Row[]][] = group === 'none' ? [['', '', rows]]
-    : group === 'stage' ? (Object.entries(L.STAGE) as [Stage, string][]).map(([k, v]) => [k, v, rows.filter(r => r.stage === k)])
+    : group === 'stage' ? stagesOf(set).map(([k, v]) => [k, v, rows.filter(r => r.stage === k)])
       : [...db.people.map((p): [string, string, Row[]] => [p.id, p.name, rows.filter(r => r.tech === p.id)]),
         ['-', 'Chưa phân công', rows.filter(r => !db.people.some(p => p.id === r.tech))]];
 
@@ -233,10 +233,10 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
     // Thu gọn: chỉ mốc chung, việc kế tiếp và hạn gần nhất chưa xong, để hợp đồng nhiều báo cáo vẫn đọc được.
     const due = dues.find(s => s.state !== 'done') ?? dues.at(-1);
     // Mỗi sản phẩm thêm mốc gấp nhất của nó, để hạn sắp tới không bị mốc trễ khác che.
-    const urgent = new Set(r.products.map(x => L.dueSteps(db, r, now, 14).find(s => s.product === x.id && L.kindOf(s) !== 'han')?.key));
+    const urgent = new Set(r.products.map(x => L.dueSteps(db, r, now, nearOf(set)).find(s => s.product === x.id && L.kindOf(s) !== 'han')?.key));
     const main = steps.filter(s => !s.product || (!expanded && (s.key === r.next?.key || urgent.has(s.key))));
     const next = !closed && !paused && r.next && <div className={'pg-next' + (r.next.state === 'late' ? ' red' : '')}>{r.next.name}{r.next.plan ? `: ${leftText(r.next.plan, now).toLowerCase()}` : ': chưa đặt ngày'}</div>;
-    const ready = r.products.filter(x => L.productDone(r, x.id)).length;
+    const ready = r.products.filter(x => L.productDone(r, x.id, set)).length;
     return (
       <Fragment key={r.id}>
         <div className="grow pg" data-row={r.id}>
@@ -245,10 +245,10 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
               onClick={() => setShownProducts(expanded ? shownProducts.filter(x => x !== r.id) : [...shownProducts, r.id])}>{expanded ? '−' : '+'}</button>}
             {dense ? <div>
               <div className="pg-top"><button type="button" className="link" title={labelOf(db, r)} onClick={() => open?.(r.id)}>{r.company}</button>{extraOf(db, r) && <small className="kind" title={r.type}>{extraOf(db, r)}</small>}{group !== 'tech' && r.tech && <small title={name(r.tech)}>{db.people.find(p => p.id === r.tech)?.short}</small>}</div>
-              <div className="pg-sub"><span className={'tag s-' + r.stage}>{L.STAGE[r.stage]}</span>{next || (many && <span className="pg-next">{ready}/{r.products.length} sản phẩm</span>)}</div>
+              <div className="pg-sub"><span className={'tag s-' + r.stage}>{stageName(set, r.stage)}</span>{next || (many && <span className="pg-next">{ready}/{r.products.length} sản phẩm</span>)}</div>
             </div> : <div>
               {open ? <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button> : <b>{r.company}</b>}
-              <div className="gmeta">{extraOf(db, r) && <span>{extraOf(db, r)}</span>}<span className={'tag s-' + r.stage}>{L.STAGE[r.stage]}</span>{group !== 'tech' && <span>{name(r.tech)}</span>}{L.waited(r, now) !== null && r.waiting && <span className="tag wait">{L.WAITING[r.waiting]} {L.waited(r, now)} ngày</span>}{many && <span className="done-pill">{ready}/{r.products.length} sản phẩm</span>}</div>
+              <div className="gmeta">{extraOf(db, r) && <span>{extraOf(db, r)}</span>}<span className={'tag s-' + r.stage}>{stageName(set, r.stage)}</span>{group !== 'tech' && <span>{name(r.tech)}</span>}{L.waited(r, now) !== null && r.waiting && <span className="tag wait">{waitName(set, r.waiting)} {L.waited(r, now)} ngày</span>}{many && <span className="done-pill">{ready}/{r.products.length} sản phẩm</span>}</div>
               {next}
             </div>}
           </div>
@@ -259,7 +259,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
           const plain = own.map(s => ({ ...s, name: r.milestones.find(m => m.key === s.key)?.name ?? 'Hạn', product: '' }));
           return (
             <div className="grow pg member" key={x.id} data-row={r.id}>
-              <div className="gname">{x.name}{L.productDone(r, x.id) && <small>Đã giao</small>}</div>
+              <div className="gname">{x.name}{L.productDone(r, x.id, set) && <small>Đã giao</small>}</div>
               {track(`${r.id}|${x.id}`, r, plain, han && { ...han, name: 'Hạn', product: x.id }, han?.plan || own.map(s => L.extent(s).to).filter(Boolean).sort().at(-1))}
             </div>
           );

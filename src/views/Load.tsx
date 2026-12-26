@@ -1,7 +1,7 @@
 import * as L from '../logic';
 import { monthsIn, weeksIn, type Span } from '../period';
 import { useAccess, useStore } from '../store';
-import { isOver, settingsOf } from '../settings';
+import { isOver, settingsOf, unitName } from '../settings';
 import type { Db } from '../types';
 import { dm } from '../ui';
 
@@ -15,7 +15,7 @@ export function Load({ span, by, find = '', onPick }: { span: Span; by: 'week' |
   const full = L.withTrips(db);
   const work: Db = { ...full, assignments: [...full.assignments, ...L.surveyWork([...db.projects, ...others], full.assignments, span.start, L.addDays(span.end, 6), s)] };
   const words = find.trim().toLowerCase();
-  const rows = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id) && p.name.toLowerCase().includes(words)).map(p => {
+  const rows = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id) && (p.name.toLowerCase().includes(words) || (!!words && unitName(s, p).toLowerCase().includes(words)))).map(p => {
     const load = cols.map(c => L.loadIn(work, p.id, c.start, c.end));
     return { ...p, load, free: load.reduce((n, w) => n + w.free, 0), projects: L.openCount(db, p.id) };
   }).sort((a, b) => b.free - a.free || a.projects - b.projects);

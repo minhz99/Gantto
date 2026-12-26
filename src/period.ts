@@ -1,4 +1,5 @@
 // Khoảng thời gian đang xem ở các biểu đồ: tuần, tháng, quý, năm. Luôn khớp với lịch, không phải "30 ngày gần đây".
+import { settingsOf } from './settings';
 import { addDays, addMonths, datesOf, dueOf, isOpen, monday, monthDays, today } from './logic';
 import type { Db, Project } from './types';
 
@@ -49,7 +50,7 @@ export const weeksIn = ({ start, end }: Span) => {
 
 /** Dự án có chạy trong khoảng này không: từ ngày ký tới hạn hoặc mốc cuối, chưa xong mà quá hạn thì tính tới hôm nay. Không có ngày nào thì không biết, coi như có. */
 export function during(db: Db, p: Project, { start, end }: Span, now = today()): boolean {
-  const dates = [p.signed, dueOf(p), ...datesOf(db, p)].filter(Boolean).sort();
+  const dates = [p.signed, dueOf(p, settingsOf(db)), ...datesOf(db, p)].filter(Boolean).sort();
   if (!dates.length) return true;
   const from = p.signed || dates[0], last = dates[dates.length - 1], to = isOpen(p) && last < now ? now : last;
   return from <= end && to >= start;

@@ -46,11 +46,11 @@ export function Gate() {
     </Panel>
   );
   if (__EDITION__ === 'staff' && phase !== 'login' && user?.role === 'admin') return <ToAdmin />;
-  if (__EDITION__ === 'admin' && phase !== 'login' && user && user.role !== 'admin') return <NotAdmin />;
+  if (__EDITION__ === 'admin' && phase !== 'login' && user && user.role !== 'admin' && !user.heir) return <NotAdmin />;
   if (phase === 'upgrade') return __EDITION__ !== 'staff' && user?.role === 'admin' && CLOUD.target === 'app' ? <Upgrade /> : <Waiting />;
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
   if (user.mustChange) return (
-    <Panel title="Đặt mật khẩu mới"><PasswordForm known={temporary} onDone={() => { temporary = ''; void connect(); }} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
+    <Panel title={user.heir ? 'Nhận quyền quản trị' : 'Đặt mật khẩu mới'}><PasswordForm known={temporary} onDone={() => { temporary = ''; void connect(); }} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
   );
   if (!started && user.role !== 'dieuphoi' && !db.people.length && !db.projects.length) {
     return __EDITION__ !== 'staff' && user.role === 'admin' ? <FirstData onStart={() => setStarted(true)} />

@@ -5,7 +5,7 @@ import type { Assignment, Db, Dept, Duty, Kind, Person, Project, Shift, Stage, T
 
 export function makeSeed(now: string): Db {
   const D = (n: number) => L.addDays(now, n);
-  const person = (name: string, dept: Dept, i: number): Person => ({ id: dept.toLowerCase() + (i + 1), name, short: name.split(' ').at(-1) ?? name, dept, active: true });
+  const person = (name: string, dept: Dept, i: number): Person => ({ id: dept.toLowerCase() + (i + 1), name, short: name.split(' ').at(-1) ?? name, dept, team: '', active: true });
   const people = [
     ...['Trần Gia Bảo', 'Lê Hữu Phúc', 'Hoàng Nhật Nam', 'Đỗ Khánh Lâm', 'Bùi Tiến Sơn', 'Phan Anh Khoa',
       'Võ Thành Trung', 'Đinh Quốc Việt', 'Hồ Minh Quân', 'Dương Hải Đăng', 'Mai Xuân Tùng', 'Tạ Đình Phong',
@@ -80,7 +80,7 @@ export function makeSeed(now: string): Db {
   const assignments: Assignment[] = [], duties: Duty[] = [];
   const m = L.monday(now);
   const put = (project: string, team: number[], kind: Kind, offsets: number[]) => offsets.forEach(o => team.forEach(t =>
-    assignments.push({ id: 'a' + (assignments.length + 1), person: 'kt' + t, date: L.addDays(m, o), kind, project })));
+    assignments.push({ id: 'a' + (assignments.length + 1), person: 'kt' + t, date: L.addDays(m, o), kind, work: '', project })));
   put('p2', [1, 9, 10], 'hientruong', [0, 1, 2, 8, 9]);
   put('p8', [2, 11], 'dichuyen', [0, 4]);
   put('p8', [2, 11], 'hientruong', [1, 2, 3]);

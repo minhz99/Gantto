@@ -4,8 +4,8 @@ import * as A from '../attendance';
 import * as L from '../logic';
 import { openMenu, type Entry } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
-import { markAt, openMarks, settingsOf } from '../settings';
-import type { Base, Dept, Duty, Settings, Shift } from '../types';
+import { holidayOn, inUnit, isOff, markAt, openMarks, settingsOf, teamsOf } from '../settings';
+import type { Base, Duty, Settings, Shift } from '../types';
 import { dm, Stepper, useSweep, wd } from '../ui';
 
 const num = (n: number) => String(n).replace('.', ',');
@@ -45,13 +45,14 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
   const [picked, setMark] = useState<string | null>(null);
   const mark = picked === '' || marks.some(m => m.key === picked) ? picked! : marks.find(m => m.base === 'lam')?.key ?? '';
   const [half, setHalf] = useState<keyof typeof HALVES>('ngay');
-  const [dept, setDept] = useState<'' | Dept>('');
+  /** Khối hoặc bộ phận. */
+  const [dept, setDept] = useState('');
   const now = L.today();
   const days = L.monthDays(month).filter(d => only === null || L.weekday(d) === only);
   const totals = useMemo(() => A.totals(db, month), [db, month]);
   const cells = useMemo(() => L.groupBy(db.duties.filter(d => d.date.startsWith(month)), d => d.person + d.date), [db.duties, month]);
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
-  const people = db.people.filter(p => (p.active || totals.has(p.id)) && sees(p.id) && (!dept || p.dept === dept));
+  const people = db.people.filter(p => (p.active || totals.has(p.id)) && sees(p.id) && inUnit(s, p, dept));
   /** Nút chọn loại công đã là chú giải. Dưới đó chỉ còn loại đã ngừng nhưng còn trong tháng này, hoặc mọi loại nếu không có nút. */
   const paints = people.some(p => duty(p.id));
   const key = [...(paints ? [] : marks), ...[...new Map([...cells.values()].flat().map(d => markAt(s, d.place)).map(m => [m.key, m])).values()].filter(m => m.off)];
@@ -77,8 +78,8 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
     <>
       {(edit || paints) && (
         <div className={all ? 'tools att-tools on' : 'tools att-tools'}>
-          {edit && <select aria-label="Lọc khối" value={dept} onChange={e => setDept(e.target.value as '' | Dept)}>
-          <option value="">Mọi khối</option><option value="KT">{s.tech}</option><option value="KD">{s.sales}</option>
+          {edit && <select aria-label="Lọc khối" value={dept} onChange={e => setDept(e.target.value)}>
+          <option value="">Mọi khối</option>{(['KT', 'KD'] as const).flatMap(d => [<option key={d} value={d}>{d === 'KT' ? s.tech : s.sales}</option>, ...teamsOf(s).filter(t => t.base === d).map(t => <option key={t.key} value={t.key}>{t.name}</option>)])}
         </select>}
           {edit && <button type="button" role="switch" aria-checked={others} className="switch" onClick={() => setOthers(!others)}><i />Chấm cho người khác</button>}
           {paints && <><div className="seg" role="group" aria-label="Loại công sẽ ghi">
@@ -104,7 +105,7 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
             {days.map(d => {
               const text = <>{wd(d)}<small>{Number(d.slice(8))}</small></>;
               return (
-                <th key={d} className={d === now ? 'now' : only === null && L.weekday(d) % 6 === 0 ? 'off' : ''}>
+                <th key={d} title={holidayOn(s, d) || undefined} className={d === now ? 'now' : only === null && isOff(s, d) ? 'off' : ''}>
                   {all ? <button type="button" aria-label={`Ghi cho mọi người ngày ${dm(d)}`} onClick={() => paint(people.filter(p => p.active).map(p => ({ person: p.id, date: d })))}>{text}</button> : <span>{text}</span>}
                 </th>
               );
@@ -118,7 +119,7 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
                 <td className="sum"><b>{num(t?.score ?? 0)}</b></td><td className="sum">{num(t?.away ?? 0)}</td><td className="sum">{num(t?.leave ?? 0)}</td>
                 {days.map((date, col) => {
                   const list = cells.get(p.id + date) ?? [];
-                  const cls = (only === null && L.weekday(date) % 6 === 0 ? 'off' : '') + (bad.has(p.id + date) ? ' clash' : '')
+                  const cls = (only === null && isOff(s, date) ? 'off' : '') + (bad.has(p.id + date) ? ' clash' : '')
                     + (box && row >= box.top && row <= box.bottom && col >= box.left && col <= box.right ? ' swept' : '');
                   const label = `${p.name}, ${wd(date)} ${dm(date)}: ${describe(list, s)}`;
                   return (

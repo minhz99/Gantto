@@ -10,7 +10,7 @@ export type Base = 'lam' | 'di' | 'nghi';
 export interface Mark { key: string; name: string; short: string; base: Base; day: number; sat: number; off?: boolean }
 export type Shift = 'S' | 'C';
 
-export interface Person { id: string; name: string; short: string; dept: Dept; active: boolean }
+export interface Person { id: string; name: string; short: string; dept: Dept; active: boolean; /** `key` của bộ phận trong Settings.rules.teams, rỗng là chỉ thuộc khối. */ team?: string }
 
 /** Một mục số liệu xin khách hàng. `khong` là không áp dụng cho dự án này. */
 export interface DataItem { name: string; state: 'thieu' | 'co' | 'khong' }
@@ -41,8 +41,8 @@ export interface Project {
   /** Từ đây đến `copies` không còn hiện trên giao diện, đã chép sang `extra`. */
   auditYear: string; auditBy: string; firstAudit: boolean;
   copies: number;
-  /** Dự án đang phải chờ ai, từ ngày nào. */
-  waiting: '' | 'khach' | 'coquan'; waitingSince: string;
+  /** Dự án đang phải chờ ai (`key` trong waitsOf của settings.ts), từ ngày nào. */
+  waiting: string; waitingSince: string;
   /** Rỗng là chưa lập danh sách. */
   data: DataItem[];
   note: string;
@@ -58,6 +58,8 @@ export interface Site { id: string; company: string; tech: string; helpers: stri
 /** Một người làm một việc trong một ngày. */
 export interface Assignment {
   id: string; person: string; date: string; kind: Kind; project: string;
+  /** Việc công ty tự đặt: `key` trong Settings.works. `kind` khi đó là việc có sẵn gần nhất, để máy bản cũ vẫn hiểu. */
+  work?: string;
   /** Ba trường dưới chỉ có ở ô suy ra từ mốc hoặc chuyến đi, không lưu: loại chấm công, mốc của dự án (xem boundTo), tên việc. */
   mark?: string; step?: string; label?: string;
 }
@@ -77,7 +79,9 @@ export interface Trip {
 }
 export interface Crew { person: string; role: string }
 /** Loại việc của chuyến đi, công ty tự đặt. `color` là số màu từ 1 đến 6, `tint` là màu chọn trong bảng màu, xem hueOf trong settings.ts. */
-export interface Work { key: string; name: string; color: number; tint?: number; /** Loại chấm công của ngày đi, không có là công tác. */ mark?: string }
+export interface Work { key: string; name: string; color: number; tint?: number; /** Loại chấm công của ngày đi, không có là công tác. */ mark?: string; /** Dùng ở đâu, không có là chỉ cho chuyến đi. Việc có sẵn trong lịch theo ngày thì theo Settings.jobs. */ use?: Use }
+/** Rỗng là đã xoá, chỉ giữ tên cho lịch cũ. */
+export type Use = 'ca-hai' | 'chuyen' | 'ngay' | '';
 /** Việc xếp theo ngày: tên và loại chấm công do công ty đặt lại. `off` là không cho xếp thêm. */
 export interface Job { key: Kind; name: string; mark?: string; off?: boolean }
 /** Một buổi công của một người: sáng hoặc chiều. */
@@ -86,11 +90,33 @@ export interface Duty { id: string; person: string; date: string; /** `key` củ
 export interface Group { id: string; name: string; members: string[] }
 /** Cài đặt của công ty, nhiều nhất một dòng. `max` bằng 0 là không giới hạn. Công tính cho một ngày, riêng thứ 7 tính cho một buổi. */
 /** Một mục thông tin thêm: chữ, số, ngày, hoặc có/không ('1' là có). */
-export interface OwnField { key: string; name: string; kind: 'chu' | 'so' | 'ngay' | 'co' }
+export interface OwnField { key: string; name: string; kind: 'chu' | 'so' | 'ngay' | 'co'; /** Có thì là danh sách chọn, `kind` là 'chu'. */ options?: string[] }
 /** Loại mốc. `mark` là loại chấm công của những ngày thuộc mốc, rỗng là mốc chỉ để theo dõi, không lên lịch. Không có thì xem markOfStep. `color` như của Work. */
-export interface StepType { key: string; name: string; range: boolean; mark?: string; color?: number; tint?: number }
+export interface StepType { key: string; name: string; range: boolean; mark?: string; color?: number; tint?: number;
+  /** Chỉ có sẵn ở dự án mới thuộc các loại hình này (`key` trong Settings.types), không có là mọi dự án. */
+  types?: string[];
+  /** Xong mốc này thì dự án sang giai đoạn này. */
+  stage?: Stage;
+}
 /** Loại hình dự án. Dự án ghi tên chứ không ghi `key`, `key` để biết khi nào đổi tên. `off` là không cho chọn thêm. */
 export interface ProjectType { key: string; name: string; off?: boolean }
+export interface Holiday { key: string; name: string; from: string; to: string; /** Năm nào cũng nghỉ đúng ngày đó. */ yearly: boolean }
+export interface Team { key: string; name: string; base: Dept }
+export interface Wait { key: string; name: string; off?: boolean }
+/** Phần của dự án mà công ty có thể không dùng. */
+export type Part = 'banhang' | 'hotro' | 'sanpham' | 'cho' | 'solieu' | 'lienhe';
+/** Quy tắc riêng của công ty. Mục nào không có thì theo mặc định, nên thêm mục mới không phải đổi database. */
+export interface Rules {
+  /** Các ngày làm việc trong tuần, 0 là Chủ nhật. */
+  week?: number[];
+  holidays?: Holiday[];
+  stages?: Partial<Record<Stage, { name?: string; off?: boolean }>>;
+  waits?: Wait[];
+  /** Báo sắp đến hạn trước bao nhiêu ngày. */
+  near?: number;
+  teams?: Team[];
+  hide?: Part[];
+}
 export interface Settings {
   id: string; tech: string; sales: string; max: number;
   steps: StepType[];
@@ -104,6 +130,7 @@ export interface Settings {
   /** Rỗng là dùng bộ có sẵn, xem jobsOf. */
   jobs: Job[];
   types: ProjectType[];
+  rules: Rules;
   /** `copies` và `audit` đã thay bằng `fields`, giữ lại cho dữ liệu cũ. */
   copies: boolean;
   audit: string;

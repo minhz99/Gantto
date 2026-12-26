@@ -1,7 +1,7 @@
 // Bản mới của ứng dụng .exe. Địa chỉ kho nằm trong src-tauri/tauri.conf.json.
 
 /** `schema` do scripts/release.mjs ghi thêm: bản nâng cấp database mà bản cài này cần. */
-export interface Release { version: string; date: string; schema: string }
+export interface Release { version: string; date: string; schema: string; /** Database đã có từ bản này trở lên thì tự nâng cấp được, không cần quản trị dán mã. */ self?: string }
 
 /** Nhân viên chỉ thấy bản mới khi database đã đủ cho bản đó, nếu không cài xong sẽ phải chờ quản trị nâng cấp.
     Quản trị thì thấy ngay, vì phải cài trước mới nâng cấp được. */
@@ -9,9 +9,9 @@ export const offered = (r: Release | null, admin: boolean, schema: string) => (r
 
 /** Được tự cài bản này không. `needs` là bản database mà ứng dụng đang chạy cần, `tried` là bản đã tự cài một lần.
     Cài hỏng thì lần mở sau không tự cài lại bản đó, nếu không sẽ chẳng bao giờ vào được phần mềm.
-    Bản phải nâng cấp database thì quản trị tự bấm: máy lưu hồ sơ tự khởi động lại mà dừng ở màn hình nâng cấp là ngừng nhận file. */
+    Bản mà quản trị phải dán mã để nâng cấp database thì quản trị tự bấm: máy lưu hồ sơ tự khởi động lại mà dừng ở màn hình nâng cấp là ngừng nhận file. */
 export const automatic = (r: Release, admin: boolean, schema: string, needs: string, tried: string | null) =>
-  tried !== r.version && (!admin || r.schema <= needs || schema >= r.schema);
+  tried !== r.version && (!admin || r.schema <= needs || schema >= r.schema || (!!r.self && schema >= r.self));
 
 const BUSY = /status: [45]\d\d|valid release/i, NETWORK = new RegExp(`${BUSY.source}|sending request|response body|timed? ?out`, 'i');
 /** Máy chủ tải của GitHub đôi khi quá tải trong chốc lát (lỗi 503), nên thử lại vài lần trước khi báo hỏng. Lỗi khác, như sai chữ ký hay máy chặn bộ cài, thì thử lại vô ích. */

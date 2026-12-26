@@ -1,6 +1,6 @@
 // Lịch công tác: mỗi chuyến đi là một dòng, có thể kéo dài nhiều ngày và gồm nhiều người.
 import * as L from './logic';
-import { hueOf, jobName, markOfStep, settingsOf, stepLook, worksOf } from './settings';
+import { hueOf, markOfStep, workName, settingsOf, stepLook, worksOf } from './settings';
 import type { Assignment, Db, Milestone, Project, Settings, Site, Trip } from './types';
 
 /** Một chuyến trên lịch. `trip` là chuyến đã nhập, `step` suy ra từ mốc được gán loại chấm công, `days` gộp từ lịch xếp theo ngày. */
@@ -32,14 +32,14 @@ export function visitsOf(db: Db, others: Site[] = []): Visit[] {
     out.push({ id: `moc-${p.id}${survey ? '' : `-${step}`}`, project: p.id, survey, step: survey ? '' : step, title: p.company, place: 'address' in p ? placeOf(p.address) : '', from, to, month: '', firm: !!m.done, people, works: survey ? ['khaosat'] : [], source: 'step', rows: [] });
   }
   const title = new Map(sites.map(p => [p.id, p]));
-  for (const list of L.groupBy(manual, a => `${a.project}|${a.kind}`).values()) {
+  for (const list of L.groupBy(manual, a => `${a.project}|${a.kind}|${a.work ?? ''}`).values()) {
     let last: Visit | undefined, crew = '';
     for (const [date, items] of [...L.groupBy(list, a => a.date)].sort((a, b) => a[0].localeCompare(b[0]))) {
       const people = [...new Set(items.map(a => a.person))], key = [...people].sort().join('|');
       if (last && crew === key && L.addDays(last.to, 1) === date) { last.to = date; last.rows.push(...items.map(a => a.id)); continue; }
       const p = title.get(items[0].project);
       crew = key;
-      last = { ...blankTrip(date, people), id: `ngay-${items[0].id}`, project: items[0].project, title: p?.company ?? 'Dự án khác', place: p && 'address' in p ? placeOf(p.address) : '', firm: true, works: [items[0].kind], source: 'days', rows: items.map(a => a.id) };
+      last = { ...blankTrip(date, people), id: `ngay-${items[0].id}`, project: items[0].project, title: p?.company ?? 'Dự án khác', place: p && 'address' in p ? placeOf(p.address) : '', firm: true, works: [items[0].work || items[0].kind], source: 'days', rows: items.map(a => a.id) };
       out.push(last);
     }
   }
@@ -64,7 +64,7 @@ export function busyWith(db: Db, all: Visit[], person: string, v: Trip): string 
   const s = settingsOf(db), other = isOut(s, v) && all.find(x => isOut(s, x) && x.id !== v.id && x.from && x.from <= v.to && x.to >= v.from && !(v.project && x.project === v.project) && x.people.some(c => c.person === person));
   if (other) return other.title;
   const off = db.assignments.find(a => a.person === person && a.date >= v.from && a.date <= v.to && (a.kind === 'nghi' || a.kind === 'dihoc'));
-  return off ? jobName(s, off.kind) : '';
+  return off ? workName(s, off) : '';
 }
 
 /** Các mốc của dự án mà chuyến này gắn được: mốc phải lên lịch và chưa chuyến nào khác nhận. `open` là mốc chưa có ngày và chưa xong. */

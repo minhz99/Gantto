@@ -1,14 +1,12 @@
 import * as L from '../logic';
 import { extraOf } from '../customers';
 import { useStore } from '../store';
-import { isOver, settingsOf } from '../settings';
-import type { ReactNode } from 'react';
+import { isOver, settingsOf, stageName, stagesOf } from '../settings';
+import type { CSSProperties, ReactNode } from 'react';
 import type { Stage } from '../types';
 import { urgency } from '../track';
 import { leftText } from '../ui';
 import type { Row } from './Projects';
-
-const COLS: Stage[] = ['sap', 'lam', 'viet', 'duyet'];
 
 export function Board({ rows, person, filtered, open }: {
   rows: Row[]; person: string; filtered: boolean; open: (id: string) => void;
@@ -16,6 +14,8 @@ export function Board({ rows, person, filtered, open }: {
   const { db } = useStore();
   const s = settingsOf(db);
   const now = L.today();
+  /** Dự án tạm dừng nằm ở cột tên. Giai đoạn đã ngừng dùng mà còn dự án thì vẫn hiện. */
+  const cols = (['sap', 'lam', 'viet', 'duyet'] as Stage[]).filter(c => stagesOf(s).some(([k]) => k === c) || rows.some(r => r.stage === c));
   const joined = new Set(L.withTrips(db).assignments.map(a => a.person + '|' + a.project));
   const active = rows.filter(r => r.stage !== 'xong');
   const people = db.people.filter(p => (person ? p.id === person : p.dept === 'KT' && p.active)).map(p => {
@@ -36,18 +36,18 @@ export function Board({ rows, person, filtered, open }: {
     return (
       <div className="brow" key={key}>
         <div className="bname" data-person={key || undefined}><b>{title}</b>{sub}
-          {paused.map(r => <small key={r.id} data-project={r.id}>Tạm dừng: <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button></small>)}</div>
-        {COLS.map(c => {
+          {paused.map(r => <small key={r.id} data-project={r.id}>{stageName(s, 'tamdung')}: <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button></small>)}</div>
+        {cols.map(c => {
           const list = mine.filter(r => r.stage === c).sort((a, b) => Number(b.lead) - Number(a.lead));
-          return <div key={c} className={list.length ? '' : 'none'}><h3>{L.STAGE[c]}</h3>{list.map(card)}</div>;
+          return <div key={c} className={list.length ? '' : 'none'}><h3>{stageName(s, c)}</h3>{list.map(card)}</div>;
         })}
       </div>
     );
   };
   return (
     <>
-      <div className="board">
-        <div className="brow bhead"><div>Người</div>{COLS.map(c => <div key={c}>{L.STAGE[c]}</div>)}</div>
+      <div className="board" style={{ '--cols': cols.length } as CSSProperties}>
+        <div className="brow bhead"><div>Người</div>{cols.map(c => <div key={c}>{stageName(s, c)}</div>)}</div>
         {orphans.length > 0 && line('', 'Chưa có người phụ trách', null, orphans.map(r => ({ ...r, lead: true })))}
         {people.map(p => line(p.id, p.name,
           p.dept === 'KT' && <small className={isOver(s, p.n) ? 'red' : ''}>Phụ trách {p.n}{s.max > 0 && `/${s.max}`} dự án</small>, p.mine))}

@@ -296,7 +296,7 @@ test('đang chờ ai và danh sách số liệu: chỉ nhận giá trị đúng'
   const p = seed.projects[0], ok = { waiting: 'khach', waitingSince: '2026-12-01', data: [{ name: 'Sản lượng', state: 'thieu' }] };
   await save('admin', edit(p.id, ok));
   assert.deepEqual((await pull('admin')).rows.projects.find((x: { id: string }) => x.id === p.id).data, ok.data);
-  for (const bad of [{ waiting: 'ai đó' }, { waitingSince: 'mai' }, { data: {} }, { data: [{ name: 'x', state: 'khác' }] }, { data: [{ state: 'co' }] }]) assert.equal(await code(as('admin', `update public.projects set "${Object.keys(bad)[0]}" = $1 where id = $2`, [typeof Object.values(bad)[0] === 'string' ? Object.values(bad)[0] : JSON.stringify(Object.values(bad)[0]), p.id])), '23514', JSON.stringify(bad));
+  for (const bad of [{ waiting: 'x'.repeat(61) }, { waitingSince: 'mai' }, { data: {} }, { data: [{ name: 'x', state: 'khác' }] }, { data: [{ state: 'co' }] }]) assert.equal(await code(as('admin', `update public.projects set "${Object.keys(bad)[0]}" = $1 where id = $2`, [typeof Object.values(bad)[0] === 'string' ? Object.values(bad)[0] : JSON.stringify(Object.values(bad)[0]), p.id])), '23514', JSON.stringify(bad));
 });
 
 test('thông báo chỉ tới người phụ trách và người hỗ trợ, chỉ về dự án của họ', async () => {
@@ -709,23 +709,54 @@ test('quản trị bị đóng phiên thì token cũ hết quyền ngay, ngườ
   await pg.query('update public.accounts set active = true where id = $1', [uuid(ids.nhanvien)]);
 });
 
-test('chỉ một quản trị, chuyển quyền được khi vừa nhập lại mật khẩu', async () => {
-  const own = '00000000-0000-4000-9000-000000000002'; // phiên riêng của người nhận quyền
-  await pg.query('insert into auth.sessions values ($1, $2)', [own, uuid(ids.dieuphoi)]);
-  const jwt = (age: number, who: Who = 'admin') => ({ session_id: who === 'dieuphoi' ? own : SESSION, amr: [{ method: 'password', timestamp: Math.round(Date.now() / 1000) - age }] });
-  const roles = async () => (await pg.query<{ id: string }>("select id from public.accounts where role = 'admin' and active")).rows.map(r => r.id);
-  const give = (who: Who, to: Who, age = 10) => code(as(who, 'select public.hand_over($1)', [uuid(ids[to as 'admin'])], jwt(age, who)));
-  assert.equal(await code(as('admin', "update public.accounts set role = 'admin' where id = $1", [uuid(ids.dieuphoi)])), '23514');
-  assert.equal(await code(as('admin', 'update public.accounts set active = true where id = $1', [uuid(ids.khoa)])), '23514', 'mở khoá quản trị cũ cũng là thêm người');
-  assert.equal(await code(pg.query("insert into public.accounts (id, username, name, role) values ($1, 'x', 'x', 'admin')", [uuid(ids.la)])), '23514');
-  assert.equal(await give('admin', 'dieuphoi', 400), '42501', 'nhập mật khẩu đã lâu');
-  for (const to of ['admin', 'khoa', 'la'] as const) assert.equal(await give('admin', to), '23514', to);
-  for (const who of ['dieuphoi', 'nhanvien', 'la'] as const) assert.equal(await give(who, 'nhanvien'), '42501', who);
-  assert.equal(await give('admin', 'dieuphoi'), '');
-  assert.deepEqual(await roles(), [uuid(ids.dieuphoi)]);
-  assert.equal((await as('admin', 'select public.my_role() as r'))[0].r, 'dieuphoi');
-  assert.equal(await give('dieuphoi', 'admin'), '');
-  assert.deepEqual(await roles(), [uuid(ids.admin)]);
+test('chuyển quyền quản trị: chỉ sang tài khoản mới, và chỉ khi người đó đặt xong mật khẩu', async () => {
+  const jwt = (age: number) => ({ session_id: SESSION, amr: [{ method: 'password', timestamp: Math.round(Date.now() / 1000) - age }] });
+  const uid = (who: Who) => uuid(ids[who as 'admin']);
+  const row = async (who: Who) => (await pg.query<{ role: string; active: boolean; heir: boolean }>('select role, active, heir from public.accounts where id = $1', [uid(who)])).rows[0];
+  const give = (who: Who, to: Who, age = 10) => code(as(who, 'select public.hand_over($1)', [uid(to)], jwt(age)));
+  const claim = (who: Who) => code(as(who, 'select public.password_changed()'));
+  const kept = (await pg.query('select * from public.accounts order by id')).rows;
+  assert.equal(await code(as('admin', "update public.accounts set role = 'admin' where id = $1", [uid('dieuphoi')])), '23514');
+  assert.equal(await code(as('admin', 'update public.accounts set active = true where id = $1', [uid('khoa')])), '23514', 'mở khoá quản trị cũ cũng là thêm người');
+  assert.equal(await code(pg.query("insert into public.accounts (id, username, name, role) values ($1, 'x', 'x', 'admin')", [uid('la')])), '23514');
+  for (const to of ['admin', 'khoa', 'la', 'dieuphoi', 'nhanvien'] as const) assert.equal(await give('admin', to), '23514', `${to} không phải tài khoản mới`);
+
+  // Tài khoản mới, như hàm accounts tạo.
+  await pg.query("update auth.users set encrypted_password = 'tam' where id = $1", [uid('la')]);
+  await pg.query("insert into public.accounts (id, username, name, role) values ($1, 'la', 'Người mới', 'nhanvien')", [uid('la')]);
+  assert.equal(await give('admin', 'la', 400), '42501', 'nhập mật khẩu đã lâu');
+  for (const who of ['dieuphoi', 'nhanvien', 'la'] as const) assert.equal(await give(who, 'la'), '42501', who);
+  assert.equal(await give('admin', 'la'), '');
+  assert.equal(await give('admin', 'la'), '23514', 'mỗi lúc chỉ mời một người');
+  assert.notEqual(await code(as('admin', 'update public.accounts set heir = true where id = $1', [uid('nhanvien')])), '', 'không tự ghi được cột heir');
+
+  // Chưa đặt mật khẩu thì chưa ai mất, chưa ai được gì.
+  assert.equal(await claim('la'), '42501');
+  assert.deepEqual([await row('admin'), await row('la')], [{ role: 'admin', active: true, heir: false }, { role: 'nhanvien', active: true, heir: true }]);
+  assert.equal(await code(as('la', 'select public.pull()')), '42501');
+
+  // Huỷ: chỉ quản trị, và lời mời cũ hết tác dụng.
+  for (const who of ['dieuphoi', 'nhanvien', 'la'] as const) assert.equal(await code(as(who, 'select public.cancel_hand_over()')), '42501', who);
+  assert.equal(await code(as('admin', 'select public.cancel_hand_over()')), '');
+  await pg.query("update auth.users set encrypted_password = 'moi' where id = $1", [uid('la')]);
+  await claim('la');
+  assert.deepEqual([await row('admin'), await row('la')], [{ role: 'admin', active: true, heir: false }, { role: 'admin', active: false, heir: false }]);
+
+  // Mời lại đúng tài khoản đó, lần này nhận.
+  await pg.query("update public.accounts set role = 'nhanvien', active = true, must_change = true where id = $1", [uid('la')]);
+  assert.equal(await give('admin', 'la'), '');
+  await pg.query("update auth.users set encrypted_password = 'moi nua' where id = $1", [uid('la')]);
+  assert.equal(await claim('la'), '');
+  assert.deepEqual([await row('admin'), await row('la')], [{ role: 'admin', active: false, heir: false }, { role: 'admin', active: true, heir: false }]);
+  assert.lengthOf((await pg.query('select from auth.sessions where user_id = $1', [uid('admin')])).rows, 0, 'phiên của quản trị trước bị đóng');
+  assert.equal(await code(as('admin', 'select public.pull()')), '42501');
+  const own = '00000000-0000-4000-9000-000000000002';
+  await pg.query('insert into auth.sessions values ($1, $2)', [own, uid('la')]);
+  assert.equal((await as('la', 'select public.my_role() as r', [], { session_id: own }))[0].r, 'admin');
+
+  await pg.query('update public.accounts set active = (id = $1) where id in ($1, $2)', [uid('admin'), uid('la')]);
+  await pg.query('delete from public.accounts where id = $1', [uid('la')]);
+  assert.deepEqual((await pg.query('select * from public.accounts order by id')).rows, kept, 'tài khoản của người khác không đổi');
 });
 
 test('hồ sơ: ai được nộp, tải, gắn; chỉ đúng máy lưu hồ sơ mới trả lời', async () => {

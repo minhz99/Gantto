@@ -4,7 +4,7 @@ import { HAS_DOCS } from './docs';
 import * as L from './logic';
 import { askFirst, openDialog, type Entry } from './menu';
 import { newId, update, type useAccess } from './store';
-import { jobName, jobsOf, settingsOf } from './settings';
+import { dayJobs, hasPart, settingsOf, stagesOf, waitsOf, workName } from './settings';
 import { blankTrip, type Visit } from './trips';
 import type { Assignment, Db, Milestone, Person, Project, Status } from './types';
 import { dm, dmy } from './ui';
@@ -58,7 +58,7 @@ export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { d
     ...db.people.filter(x => x.dept === dept && (x.active || x.id === p[k])).map((x): Entry => ({ label: x.name, checked: p[k] === x.id, run: () => setProject(p.id, y => ({ ...y, [k]: x.id, helpers: y.helpers.filter(h => h !== x.id) })) })),
     { label: 'Chưa phân công', checked: !p[k], run: () => setProject(p.id, y => ({ ...y, [k]: '' })) },
   ];
-  const client = clientOf(db, p.id);
+  const client = clientOf(db, p.id), s = settingsOf(db);
   return [
     { label: own ? 'Sửa dự án' : 'Xem dự án', run: () => editProject(p) },
     client && { label: 'Khách hàng này', run: () => openClient(client) },
@@ -74,12 +74,12 @@ export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { d
     ] : [own && { label: 'Thêm mốc', run: () => openDialog(close => <AddStep project={p.id} day="" onClose={close} />) }]),
     access.edit && { label: day ? `Phân công ngày ${when}` : 'Phân công', run: () => assign({ people: [], from: day ?? L.today(), to: day ?? L.today(), project: p.id }) },
     '-',
-    own && { label: 'Giai đoạn', items: (Object.entries(L.STATUS) as [Status, string][]).map(([k, label]) => ({ label, checked: p.status === k, run: () => setProject(p.id, x => ({ ...x, status: k })) })) },
-    own && { label: 'Đang chờ', items: [
-      ...(Object.entries(L.WAITING) as [keyof typeof L.WAITING, string][]).map(([k, label]) => ({ label, checked: p.waiting === k, run: () => setProject(p.id, x => ({ ...x, waiting: k, waitingSince: x.waiting === k ? x.waitingSince : L.today() })) })),
+    own && { label: 'Giai đoạn', items: ([['auto', L.STATUS.auto], ...stagesOf(s, p.status)] as [Status, string][]).map(([k, label]) => ({ label, checked: p.status === k, run: () => setProject(p.id, x => ({ ...x, status: k })) })) },
+    own && (hasPart(s, 'cho') || p.waiting) && { label: 'Đang chờ', items: [
+      ...waitsOf(s).filter(w => !w.off || w.key === p.waiting).map(({ key: k, name: label }) => ({ label, checked: p.waiting === k, run: () => setProject(p.id, x => ({ ...x, waiting: k, waitingSince: x.waiting === k ? x.waitingSince : L.today() })) })),
       { label: 'Không chờ ai', checked: !p.waiting, run: () => setProject(p.id, x => ({ ...x, waiting: '', waitingSince: '' })) }] },
     access.edit && { label: 'Người phụ trách', items: staff('KT', 'tech') },
-    own && { label: 'Người hỗ trợ', items: db.people.filter(x => (x.active || p.helpers.includes(x.id)) && x.id !== p.tech && x.id !== p.sales).map((x): Entry => ({
+    own && (hasPart(s, 'hotro') || p.helpers.length > 0) && { label: 'Người hỗ trợ', items: db.people.filter(x => (x.active || p.helpers.includes(x.id)) && x.id !== p.tech && x.id !== p.sales).map((x): Entry => ({
       label: x.name, checked: p.helpers.includes(x.id), run: () => setProject(p.id, y => ({ ...y, helpers: y.helpers.includes(x.id) ? y.helpers.filter(h => h !== x.id) : [...y.helpers, x.id] })) })) },
     '-',
     { label: 'Sao chép', items: [
@@ -124,7 +124,7 @@ export function dayMenu(db: Db, access: Access, person: Person, date: string, tr
   const here = db.assignments.filter(a => a.person === person.id && a.date === date);
   const project = (id: string) => db.projects.find(p => p.id === id);
   const s = settingsOf(db);
-  const said = (a: Assignment) => [jobName(s, a.kind), project(a.project)?.company].filter(Boolean).join(': ');
+  const said = (a: Assignment) => [workName(s, a), project(a.project)?.company].filter(Boolean).join(': ');
   const open = db.projects.filter(L.isOpen).sort((a, b) => a.company.localeCompare(b.company, 'vi'));
   const linked = [...here, ...trips].flatMap(a => project(a.project) ?? []).filter((p, i, all) => all.indexOf(p) === i);
   const next = L.addDays(date, 1);
@@ -132,9 +132,9 @@ export function dayMenu(db: Db, access: Access, person: Person, date: string, tr
     ...trips.map((v): Entry => ({ label: `${access.edit ? 'Sửa' : 'Xem'} chuyến ${v.title}`, run: () => openTrip(v) })),
     access.edit && { label: 'Thêm chuyến', run: () => openTrip(blankTrip(date, [person.id])) },
     { label: access.edit ? 'Phân công' : 'Xem ngày này', run: () => assign({ people: [person.id], from: date, to: date }) },
-    ...(access.edit ? jobsOf(s).filter(j => !j.off).map(({ key: kind, name }): Entry => (L.KINDS[kind].project
-      ? { label: name, items: open.map(p => ({ label: labelOf(db, p), run: () => addWork([{ person: person.id, date, kind, project: p.id }]) })) }
-      : { label: name, run: () => addWork([{ person: person.id, date, kind, project: '' }]) })) : []),
+    ...(access.edit ? dayJobs(s).map(({ kind, work, name, project: linkable, need }): Entry => (linkable
+      ? { label: name, items: [!need && { label: 'Không thuộc dự án', run: () => addWork([{ person: person.id, date, kind, work, project: '' }]) }, ...open.map(p => ({ label: labelOf(db, p), run: () => addWork([{ person: person.id, date, kind, work, project: p.id }]) }))] }
+      : { label: name, run: () => addWork([{ person: person.id, date, kind, work, project: '' }]) })) : []),
     '-',
     access.edit && here.length > 0 && { label: `Chép sang ${dm(next)}`, run: () => addWork(here.map(({ id: _, ...a }) => ({ ...a, date: next }))) },
     ...linked.map((p): Entry => ({ label: `Mở ${labelOf(db, p)}`, run: () => editProject(p) })),

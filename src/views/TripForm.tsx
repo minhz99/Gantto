@@ -3,7 +3,7 @@ import '../trips.css';
 import { labelOf } from '../customers';
 import * as L from '../logic';
 import { openDialog } from '../menu';
-import { hueOf, settingsOf, stepLook, worksOf } from '../settings';
+import { hueOf, settingsOf, stepLook, tripWorks, worksOf } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
 import { bind, busyWith, freeSteps, placeOf, removeTrip, saveTrip, visitsOf, workNames, type Visit } from '../trips';
 import { DateInput, DeleteButton, dmy, Field, Modal } from '../ui';
@@ -14,10 +14,10 @@ export const whenOf = (v: Pick<Visit, 'from' | 'to' | 'month'>) => (!v.from ? `T
 function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void }) {
   const { db, others } = useStore();
   const access = useAccess();
-  const s = settingsOf(db), now = L.today(), works = worksOf(s);
+  const s = settingsOf(db), now = L.today(), works = worksOf(s).filter(w => tripWorks(s).some(x => x.key === w.key) || initial.works.includes(w.key));
   const all = useMemo(() => visitsOf(db, others), [db, others]);
   const isNew = !initial.id;
-  const [v, setV] = useState<Visit>(() => (isNew && !initial.works.length ? { ...initial, works: [works[0].key] } : initial));
+  const [v, setV] = useState<Visit>(() => (isNew && !initial.works.length ? { ...initial, works: [tripWorks(s)[0].key] } : initial));
   const [dirty, setDirty] = useState(false);
   const set = (part: Partial<Visit>) => { setV(old => ({ ...old, ...part })); setDirty(true); };
   const company = (id: string) => db.projects.find(p => p.id === id)?.company ?? '';

@@ -3,7 +3,7 @@ import { CLOUD } from '../backend';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { findClient, retitle } from '../customers';
-import { isOver, joinTypes, settingsOf, typesOf } from '../settings';
+import { hasPart, isOver, joinTypes, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
 import type { Milestone, OwnField, Product, Project, Status } from '../types';
 import { dmy, DateInput, Field, Modal } from '../ui';
 import { GroupsForm } from './GroupsForm';
@@ -13,11 +13,14 @@ import { PeoplePicker, Picker } from './PeoplePicker';
 import { DataList } from './DataList';
 import { AfterSigned, cleanStep, missingSteps, openStep, StepDates } from './StepForm';
 
-const STATUSES = Object.entries(L.STATUS) as [Status, string][];
-
 /** Ô nhập của một mục công ty tự đặt. Giá trị cũ không hợp với kiểu mới thì vẫn hiện như chữ, để không bị giấu mất. */
 function OwnInput({ field, value, onChange }: { field: OwnField; value: string; onChange: (v: string) => void }) {
   if (field.kind === 'co' && ['', '1'].includes(value)) return <label className="check"><input type="checkbox" checked={value === '1'} onChange={e => onChange(e.target.checked ? '1' : '')} />{field.name}</label>;
+  if (field.options?.length) return (
+    <Field label={field.name}><select value={value} onChange={e => onChange(e.target.value)}>
+      <option value="">Chưa chọn</option>{[...field.options, ...(value && !field.options.includes(value) ? [value] : [])].map(o => <option key={o}>{o}</option>)}
+    </select></Field>
+  );
   const plain = field.kind === 'ngay' ? !/^(\d{4}-\d{2}-\d{2})?$/.test(value) : field.kind !== 'so' || !Number.isFinite(Number(value));
   return (
     <Field label={field.name}>
@@ -66,7 +69,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
       {db.people.filter(x => x.dept === dept && (x.active || x.id === p[k])).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
     </select>
   );
-  const load = p.tech ? db.projects.filter(x => x.id !== p.id && L.isWorking(x) && x.tech === p.tech).length + (L.isWorking(p) ? 1 : 0) : 0;
+  const load = p.tech ? db.projects.filter(x => x.id !== p.id && L.isWorking(x, s) && x.tech === p.tech).length + (L.isWorking(p, s) ? 1 : 0) : 0;
   const lateSign = p.signed && p.deadline && p.deadline < p.signed || p.products.some(x => x.deadline && x.deadline < p.signed);
   const free = (chosen: string[]) => db.people.filter(x => (x.active || chosen.includes(x.id)) && x.id !== p.tech && x.id !== p.sales);
   const days = db.people
@@ -125,19 +128,19 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
             </div>
             {client?.short && <p className="wide hint">{client.name}</p>}
             {asked && <p className="warn wide" role="alert">Chưa chọn khách hàng.</p>}
-            <Picker label="Loại hình" disabled={!can} none="Chưa chọn" value={kinds} onChange={v => set('type', joinTypes(s, v))}
+            <Picker label="Loại hình" disabled={!can} none="Chưa chọn" value={kinds} onChange={v => setP({ ...p, type: joinTypes(s, v), ...(p.id ? {} : { milestones: stepsFor(p.milestones, s, v) }) })}
               options={[...s.types.filter(t => !t.off || kinds.includes(t.name)).map(t => t.name), ...kinds.filter(k => !s.types.some(t => t.name === k))].map(name => ({ id: name, name }))} />
-            <Field label="Giai đoạn"><select value={p.status} onChange={e => set('status', e.target.value as Status)}>{STATUSES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label="Giai đoạn"><select value={p.status} onChange={e => set('status', e.target.value as Status)}>{([['auto', L.STATUS.auto], ...stagesOf(s, p.status)] as [Status, string][]).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
             <Field label={`${s.tech} phụ trách`}>{who('tech', 'KT')}</Field>
-            <Field label={`${s.sales} phụ trách`}>{who('sales', 'KD')}</Field>
-            <div className="wide"><PeoplePicker label="Người hỗ trợ" disabled={!can} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></div>
+            {(hasPart(s, 'banhang') || first.sales) && <Field label={`${s.sales} phụ trách`}>{who('sales', 'KD')}</Field>}
+            {(hasPart(s, 'hotro') || first.helpers.length > 0) && <div className="wide"><PeoplePicker label="Người hỗ trợ" disabled={!can} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></div>}
             {isOver(s, load) && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {s.max}.</p>}
             <h3 className="wide">Các mốc</h3>
             <Field label="Ngày ký hợp đồng">{date('signed')}</Field>
             {many ? <span className="gap" /> : <div className="due-pair"><Field label="Thời hạn">{date('deadline')}</Field><AfterSigned signed={p.signed} off={!access.edit} value={p.deadline} onChange={v => set('deadline', v)} /></div>}
             {lateSign && <p className="warn wide">Thời hạn đang sớm hơn ngày ký.</p>}
             <div className="wide product-list">{steps()}</div>
-            <h3 className="wide">Sản phẩm bàn giao</h3>
+            {(hasPart(s, 'sanpham') || first.products.length > 0) && <><h3 className="wide">Sản phẩm bàn giao</h3>
             <div className="wide product-list">
               {p.products.map(x => (
                 <section key={x.id} className="product" aria-label={x.name || 'Sản phẩm mới'}>
@@ -152,13 +155,13 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
                 </section>
               ))}
               {can && <div><button type="button" onClick={() => setP(old => { const next = L.addProduct(old, () => newId('s'), s.steps); return { ...next, milestones: next.milestones.map(m => openStep(m, s)) }; })}>Thêm sản phẩm</button></div>}
-            </div>
-            <Field label="Đang chờ"><select value={p.waiting} onChange={e => { const waiting = e.target.value as Project['waiting']; setP({ ...p, waiting, waitingSince: waiting ? p.waitingSince || L.today() : '' }); }}>
-              <option value="">Không chờ ai</option>{Object.entries(L.WAITING).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </div></>}
+            {(hasPart(s, 'cho') || first.waiting) && <><Field label="Đang chờ"><select value={p.waiting} onChange={e => { const waiting = e.target.value as Project['waiting']; setP({ ...p, waiting, waitingSince: waiting ? p.waitingSince || L.today() : '' }); }}>
+              <option value="">Không chờ ai</option>{waitsOf(s).filter(w => !w.off || w.key === p.waiting).map(w => <option key={w.key} value={w.key}>{w.name}</option>)}{p.waiting && !waitsOf(s).some(w => w.key === p.waiting) && <option value={p.waiting}>{waitName(s, p.waiting)}</option>}
             </select></Field>
-            {p.waiting ? <Field label="Chờ từ ngày">{date('waitingSince')}</Field> : <span className="gap" />}
-            <h3 className="wide">Số liệu cần xin{p.data.length > 0 && ` (có ${p.data.filter(x => x.state === 'co').length}/${p.data.filter(x => x.state !== 'khong').length})`}</h3>
-            <div className="wide product-list"><DataList value={p.data} can={can} onChange={v => set('data', v)} /></div>
+            {p.waiting ? <Field label="Chờ từ ngày">{date('waitingSince')}</Field> : <span className="gap" />}</>}
+            {(hasPart(s, 'solieu') || first.data.length > 0) && <><h3 className="wide">Số liệu cần xin{p.data.length > 0 && ` (có ${p.data.filter(x => x.state === 'co').length}/${p.data.filter(x => x.state !== 'khong').length})`}</h3>
+            <div className="wide product-list"><DataList value={p.data} can={can} onChange={v => set('data', v)} /></div></>}
             {CLOUD && access.edit && <>
               <h3 className="wide">Ai được xem</h3>
               <p className="wide hint">Người phụ trách và người hỗ trợ luôn xem được dự án.</p>
@@ -174,11 +177,11 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
                 </div></div>
               </>}
             </>}
-            <h3 className="wide">Khách hàng</h3>
+            {(hasPart(s, 'lienhe') || !!(first.industry || first.address || first.contact || first.phone)) && <><h3 className="wide">Khách hàng</h3>
             <Field label="Ngành nghề">{text('industry')}</Field>
             <Field label="Địa chỉ" wide>{text('address')}</Field>
             <Field label="Người liên hệ">{text('contact')}</Field>
-            <Field label="Số điện thoại">{text('phone')}</Field>
+            <Field label="Số điện thoại">{text('phone')}</Field></>}
             {s.fields.length > 0 && <h3 className="wide">Thông tin thêm</h3>}
             {s.fields.map(f => <OwnInput key={f.key} field={f} value={p.extra[f.key] ?? ''} onChange={v => {
               const { [f.key]: _, ...rest } = p.extra;

@@ -69,7 +69,9 @@ export interface Backend extends DocsApi, HistoryApi {
   /** Đăng xuất tài khoản này ở mọi máy khác. */
   leaveOthers(): Promise<void>;
   /** Hỏi lại mật khẩu, để máy bỏ quên đang mở không chuyển được. */
-  handOver(to: string, password: string): Promise<void>;
+  /** Mời người sẽ làm quản trị bằng một tài khoản mới, trả về mật khẩu tạm. `password` là của quản trị hiện tại. */
+  handOver(to: { name: string; username: string }, password: string): Promise<string>;
+  cancelHandOver(): Promise<void>;
   users(): Promise<Account[]>;
   /** Trả về mật khẩu tạm. */
   createUser(u: Account): Promise<string>;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import '../schedule.css';
 import * as L from '../logic';
 import { spanOf, type Period, type Span, type Unit } from '../period';
-import { jobsOf, settingsOf } from '../settings';
+import { dayJobs, lookOf, settingsOf } from '../settings';
 import { useAccess, useStore } from '../store';
 import { AssignForm, type Draft } from './AssignForm';
 import { ByPerson } from './ByPerson';
@@ -30,7 +30,7 @@ export function Schedule() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const period = periods[view], span = spanOf(period);
   const setPeriod = (v: View, p: Period) => setPeriods(old => ({ ...old, [v]: p }));
-  const jobs = jobsOf(settingsOf(useStore().db)).filter(j => !j.off && L.KINDS[j.key].project);
+  const s = settingsOf(useStore().db), jobs = dayJobs(s).filter(j => j.project);
   const show = (p: Period) => { setPeriod('person', p); setView('person'); };
   const heat = view === 'load' || (view === 'person' && period.unit === 'nam');
   return (
@@ -45,7 +45,7 @@ export function Schedule() {
           <button type="button" className="primary" onClick={() => openTrip(blankTrip(now))}>Thêm chuyến</button></div>}
       </div>
       {(view === 'trips' || view === 'list' || (view === 'person' && !heat)) && <Legend others={view === 'person'} />}
-      {view === 'project' && <p className="legend">{jobs.map(j => <span key={j.key}><i className={'k-' + j.key} />{j.name}</span>)}
+      {view === 'project' && <p className="legend">{jobs.map(j => <span key={j.id}><i className={lookOf(s, j)} />{j.name}</span>)}
         <span><i className="k-khaosat auto" />Theo mốc dự án</span>
         <span><i className="mark done" />Mốc đã xong</span><span><i className="mark todo" />Mốc chưa xong</span><span><i className="mark late" />Mốc trễ</span></p>}
       {view === 'trips' && <TripCalendar span={span} find={q} />}

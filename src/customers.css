@@ -19,6 +19,6 @@
 .own-steps.kinds > li { grid-template-columns: minmax(0, 1fr) auto 44px 116px; align-items: center }
 .own-steps.kinds > li > button.danger { width: 44px }
 .own-steps .count { font-size: 13.5px; color: var(--mute); white-space: nowrap }
-@media (max-width: 700px) { .own-steps.kinds > li { grid-template-columns: minmax(0, 1fr) 44px 116px } .own-steps.kinds .count { grid-column: 1/-1; grid-row: 2 } }
+@media (max-width: 700px) { .own-steps.kinds > li > input { grid-column: auto } .own-steps.kinds > li { grid-template-columns: minmax(0, 1fr) 44px 116px } .own-steps.kinds .count { grid-column: 1/-1; grid-row: 2 } }
 dialog:has(.history) { width: min(980px, calc(100vw - 24px)); max-width: none }
 .history .docs-add { margin-top: 6px }

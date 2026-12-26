@@ -23,6 +23,12 @@ $home2 = Join-Path $env:LOCALAPPDATA 'Gantto'
 $homeP = Join-Path $env:LOCALAPPDATA 'Projanto'
 function Ok($what, $yes) { if ($yes) { "OK   $what" } else { throw "HỎNG $what" } }
 function Install($file, $flags) { $p = Start-Process $file $flags -Wait -PassThru; Ok "$(Split-Path $file -Leaf) $flags trả về 0" ($p.ExitCode -eq 0) }
+# Trình gỡ tự chép mình ra thư mục tạm rồi thoát ngay, việc xoá chạy tiếp ở tiến trình khác. Chờ tới khi thư mục hết file .exe, tối đa một phút, rồi các dòng Ok mới kiểm.
+function Uninstall($dir) {
+  Start-Process (Join-Path $dir 'uninstall.exe') '/S' -Wait
+  for ($i = 0; $i -lt 60 -and (Test-Path (Join-Path $dir '*.exe')); $i++) { Start-Sleep 1 }
+  Start-Sleep 6 # lối tắt và khoá registry xoá sau file
+}
 function Target($lnk) { (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath }
 function Open($exe) {
   $p = Start-Process $exe -PassThru; Start-Sleep 12; $p.Refresh()
@@ -63,7 +69,7 @@ Install $New '/P /UPDATE'
 Ok 'vẫn một chỗ' ((Test-Path $exe) -and -not (Test-Path $home2) -and (Test-Path "$desk\Gantto.lnk"))
 
 '--- Gỡ'
-Start-Process (Join-Path $home1 'uninstall.exe') '/S' -Wait; Start-Sleep 6
+Uninstall $home1
 Ok 'gỡ sạch' (-not (Test-Path $exe) -and -not (Test-Path "$uninstall\Gantto") -and -not (Test-Path "$desk\Gantto.lnk") -and -not (Test-Path "$menu\Gantto.lnk"))
 Ok 'không còn mở cùng máy' (-not (Get-ItemProperty $run).'Quan ly du an')
 
@@ -83,7 +89,7 @@ foreach ($v in @('0.17.0', $old17, "$maker\Projanto"), @('0.19.0', $old19, 'HKCU
   Ok 'dữ liệu trên máy còn nguyên' ((Get-Content (Join-Path $data 'dau.txt')) -eq 'giữ')
   Install $New '/P /UPDATE'
   Ok 'cập nhật lần nữa vẫn một chỗ' ((Test-Path $exeP) -and -not (Test-Path $home2))
-  Start-Process (Join-Path $homeP 'uninstall.exe') '/S' -Wait; Start-Sleep 6
+  Uninstall $homeP
   Ok 'gỡ sạch' (-not (Test-Path $exeP) -and -not (Test-Path "$uninstall\Gantto") -and -not (Test-Path "$desk\Gantto.lnk"))
 }
 
@@ -97,7 +103,7 @@ Ok 'thay đúng chỗ' ((Get-FileHash $exeG).Hash -ne $wasG -and -not (Test-Path
 foreach ($d in $menu, $desk) { Ok "lối tắt còn ở $d" ((Target "$d\Gantto.lnk") -eq $exeG) }
 Ok 'mở được' ((Open $exeG)[-1] -eq 'Gantto')
 Ok 'dữ liệu trên máy còn nguyên' ((Get-Content (Join-Path $data 'dau.txt')) -eq 'giữ')
-Start-Process (Join-Path $home2 'uninstall.exe') '/S' -Wait; Start-Sleep 6
+Uninstall $home2
 Ok 'gỡ sạch' (-not (Test-Path $exeG) -and -not (Test-Path "$uninstall\Gantto"))
 }
 
@@ -105,7 +111,7 @@ Ok 'gỡ sạch' (-not (Test-Path $exeG) -and -not (Test-Path "$uninstall\Gantto
 Install $old '/S'
 Install $New '/S'
 Ok 'cài đè cũng về một chỗ' ((Test-Path $exe) -and -not (Test-Path $home2) -and -not (Test-Path "$desk\Quan ly du an.lnk") -and -not (Test-Path "$uninstall\Quan ly du an"))
-Start-Process (Join-Path $home1 'uninstall.exe') '/S' -Wait; Start-Sleep 6
+Uninstall $home1
 
 '--- Máy mới'
 Install $New '/S'
@@ -125,5 +131,5 @@ Ok 'cập nhật Gantto không đụng Gantto Admin' (Test-Path $exeA)
 Remove-Item "$desk\Gantto Admin.lnk"
 Install $Admin '/P /UPDATE'
 Ok 'cập nhật không tạo lại lối tắt đã xoá' (-not (Test-Path "$desk\Gantto Admin.lnk"))
-Start-Process (Join-Path $homeA 'uninstall.exe') '/S' -Wait; Start-Sleep 6
+Uninstall $homeA
 Ok 'gỡ Gantto Admin thì Gantto còn nguyên' (-not (Test-Path $exeA) -and (Test-Path $exeG) -and (Test-Path "$desk\Gantto.lnk"))

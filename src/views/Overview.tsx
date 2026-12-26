@@ -3,7 +3,7 @@ import { assign, editProject } from '../actions';
 import * as L from '../logic';
 import { during, labelOf, spanOf, type Period } from '../period';
 import { useAccess, useStore } from '../store';
-import { isOver, jobName, settingsOf } from '../settings';
+import { hueOf, isOver, jobName, nearOf, ownWork, settingsOf, stageName, waitName, worksOf } from '../settings';
 import type { Kind, Stage } from '../types';
 import { dm, wd } from '../ui';
 import { Ahead } from './Ahead';
@@ -44,19 +44,19 @@ export function Overview() {
   const show = (id: string) => { const p = db.projects.find(x => x.id === id); if (p) editProject(p); };
   const plan = (person: string, date: string) => assign({ people: [person], from: date, to: date });
 
-  const open = db.projects.filter(L.isOpen);
-  const due = open.filter(p => L.deadlineState(p, now));
+  const set = settingsOf(db), open = db.projects.filter(L.isOpen);
+  const due = open.filter(p => L.deadlineState(p, now, set));
   const behind = open.filter(p => L.dueSteps(db, p, now, -1).length).length;
-  const late = due.filter(p => L.dueOf(p) < now).length;
+  const late = due.filter(p => L.dueOf(p, set) < now).length;
   const dueSoon = due.length - late;
-  const waiting = open.flatMap(p => { const days = L.waited(p, now); return days === null || !p.waiting ? [] : [{ ...p, who: L.WAITING[p.waiting], days }]; }).sort((a, b) => b.days - a.days);
+  const waiting = open.flatMap(p => { const days = L.waited(p, now); return days === null || !p.waiting ? [] : [{ ...p, who: waitName(set, p.waiting), days }]; }).sort((a, b) => b.days - a.days);
   const clashes = L.conflicts(db).filter(c => c.date >= weekStart);
 
   const inPeriod = span ? db.projects.filter(p => during(db, p, span, now)) : db.projects;
   const load = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id))
     .map(p => ({ ...p, n: span ? inPeriod.filter(x => x.tech === p.id).length : L.openCount(db, p.id) })).sort((a, b) => b.n - a.n);
   // Mức tối đa là số dự án cùng lúc, nên không so với tổng của cả tháng hay cả năm.
-  const s = span ? { ...settingsOf(db), max: 0 } : settingsOf(db);
+  const s = span ? { ...set, max: 0 } : set;
   const max = Math.max(s.max + 2, ...load.map(p => p.n));
   const gap = Math.max(2, Math.ceil(max / 6));
   const ticks = Array.from({ length: Math.floor(max / gap) + 1 }, (_, i) => i * gap).filter(t => t === 0 || !s.max || Math.abs(t - s.max) >= gap);
@@ -67,7 +67,7 @@ export function Overview() {
   // Số dự án theo giai đoạn
   const stageCounts = STAGE_ORDER.map(s => ({
     stage: s,
-    label: L.STAGE[s],
+    label: stageName(set, s),
     count: inPeriod.filter(p => L.stageOf(db, p, now) === s).length,
   })).filter(item => item.count > 0);
   const totalProjects = inPeriod.length;
@@ -76,11 +76,11 @@ export function Overview() {
   // Phân bổ lượt phân công trong khoảng đang xem theo loại việc
   const mix = span ?? { start: weekStart, end: weekEnd };
   const weekAssignments = L.withTrips(db).assignments.filter(a => a.date >= mix.start && a.date <= mix.end);
-  const kindCounts = (Object.keys(L.KINDS) as Kind[]).map(k => ({
-    kind: k,
+  const kindCounts = [...(Object.keys(L.KINDS) as Kind[]).map(k => ({
+    kind: k as string, look: `mix-k-${k}`,
     label: jobName(s, k),
-    count: weekAssignments.filter(a => a.kind === k).length,
-  })).filter(x => x.count > 0);
+    count: weekAssignments.filter(a => a.kind === k && !ownWork(set, a)).length,
+  })), ...worksOf(set).map(w => ({ kind: w.key, look: `mix-own w-${hueOf(w)}`, label: w.name, count: weekAssignments.filter(a => a.work === w.key).length }))].filter(x => x.count > 0);
   const totalWeekWork = weekAssignments.length;
 
   const overCount = load.filter(p => isOver(s, p.n)).length;
@@ -89,7 +89,7 @@ export function Overview() {
     <>
       <div className="stats">
         {([[open.length, 'dự án chưa kết thúc', '#du-an', ''], [behind, 'dự án có mốc trễ', '#du-an/behind', 'bad'],
-          [late, 'quá hạn hợp đồng', '#du-an/late', 'bad'], [dueSoon, 'đến hạn trong 14 ngày', '#du-an/near', ''],
+          [late, 'quá hạn hợp đồng', '#du-an/late', 'bad'], [dueSoon, `đến hạn trong ${nearOf(set)} ngày`, '#du-an/near', ''],
           [waiting.length, 'dự án đang chờ', '#du-an/waiting', ''], [clashes.length, 'lượt trùng lịch', '#dieu-phoi', 'bad']] as const).map(([n, label, to, tone]) => (
           <a key={label} href={to} className={n ? tone || undefined : 'zero'}><b>{n}</b><span>{label}</span></a>
         ))}
@@ -203,7 +203,7 @@ export function Overview() {
                 {kindCounts.map(k => (
                   <span
                     key={k.kind}
-                    className={`mix-k-${k.kind}`}
+                    className={k.look}
                     style={{ width: `${(k.count / totalWeekWork) * 100}%` }}
                     title={`${k.label}: ${k.count} lượt (${Math.round((k.count / totalWeekWork) * 100)}%)`}
                   />
@@ -212,7 +212,7 @@ export function Overview() {
               <div className="mix-grid">
                 {kindCounts.map(k => (
                   <div key={k.kind} className="mix-item">
-                    <span className="label"><i className={`mix-k-${k.kind}`} />{k.label}</span>
+                    <span className="label"><i className={k.look} />{k.label}</span>
                     <b>{k.count}</b>
                   </div>
                 ))}

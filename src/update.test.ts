@@ -17,6 +17,9 @@ test('mở phần mềm thì tự cài bản mới, trừ bản đã tự cài h
   assert.isTrue(automatic(r, true, '', 'b', null), 'không hỏi được database nhưng bản mới không đổi gì');
   assert.isFalse(automatic(r, true, 'a', 'a', null));
   assert.isTrue(automatic(r, true, 'b', 'a', null), 'database đã được nâng cấp từ máy khác');
+  assert.isTrue(automatic({ ...r, self: 'a' }, true, 'a', 'a', null), 'database tự nâng cấp được');
+  assert.isFalse(automatic({ ...r, self: 'a5' }, true, 'a', 'a', null), 'database còn cũ hơn mốc tự nâng cấp');
+  assert.isFalse(automatic({ ...r, self: 'a' }, true, '', 'a', null), 'không hỏi được database');
   assert.isFalse(automatic(r, false, 'b', 'b', '1.1.0'), 'đã tự cài một lần');
 });
 

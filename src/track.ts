@@ -1,9 +1,11 @@
 // Theo dõi công việc: gom các mốc của mọi dự án thành danh sách việc theo độ gấp. Không đụng tới giao diện.
 import { diffDays, dueSteps, isEdge, type Step } from './logic';
-import type { Db, Project } from './types';
+import { nearOf, settingsOf } from './settings';
+import type { Db, Project, Settings } from './types';
 
 export type When = 'late' | 'today' | 'week' | 'next';
-export const WHEN: Record<When, string> = { late: 'Trễ', today: 'Hôm nay', week: '7 ngày tới', next: '8 đến 14 ngày' };
+/** Tên các nhóm, theo số ngày công ty đặt để coi là sắp đến hạn. */
+export const whenNames = (s: Settings): Record<When, string> => ({ late: 'Trễ', today: 'Hôm nay', week: `${Math.min(7, nearOf(s))} ngày tới`, next: `8 đến ${nearOf(s)} ngày` });
 export const whenOf = (plan: string, now: string): When => {
   const n = diffDays(now, plan);
   return n < 0 ? 'late' : n === 0 ? 'today' : n <= 7 ? 'week' : 'next';
@@ -15,10 +17,10 @@ export const urgency = (plan: string, now: string): '' | 'bad' | 'near' => {
 };
 
 export interface Job { project: Project; step: Step }
-/** Việc trễ hoặc đến trong 14 ngày. Trong mỗi nhóm, việc cùng dự án đứng liền nhau, dự án gấp nhất ở trên. */
+/** Việc trễ hoặc sắp đến hạn. Trong mỗi nhóm, việc cùng dự án đứng liền nhau, dự án gấp nhất ở trên. */
 export function jobsByTime(db: Db, projects: Project[], now: string): Record<When, Job[]> {
   const out: Record<When, Job[]> = { late: [], today: [], week: [], next: [] };
-  const all = projects.map(project => ({ project, steps: dueSteps(db, project, now, 14) }));
+  const all = projects.map(project => ({ project, steps: dueSteps(db, project, now, nearOf(settingsOf(db))) }));
   for (const w of Object.keys(out) as When[]) {
     out[w] = all.map(x => ({ ...x, steps: x.steps.filter(s => whenOf(s.plan, now) === w) })).filter(x => x.steps.length)
       .sort((a, b) => a.steps[0].plan.localeCompare(b.steps[0].plan))
