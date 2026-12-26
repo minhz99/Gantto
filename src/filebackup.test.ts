@@ -1,9 +1,13 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, assert, test } from 'vitest';
+import { oldProjects, packProject, readPack, SHELF, type Archive, type ArchiveApi, type Kept } from './archive';
 import type { Disk } from './disk';
-import { returnFiles, saveFiles } from './filebackup';
+import { returnFiles, saveFiles, type Item } from './filebackup';
+import { isOpen } from './logic';
+import { makeSeed } from './seed';
 import { disk } from './testdisk';
 import type { Doc } from './transfer';
 import { CHUNK, newKey, openBig, sealBig } from './vault';
@@ -18,7 +22,8 @@ const company = (p: string) => `Công ty ${p}`;
 
 /** Danh sách hồ sơ trong database, chỉ phần cần cho khôi phục. */
 function api(list: Doc[]) {
-  return { list, docs: async () => ({ hub: null, list: [...list] }), async restoreFile(_: string, d: Omit<Doc, 'ready' | 'mine'>) { const i = list.findIndex(x => x.id === d.id), next = { ...d, ready: true, mine: false }; if (i < 0) list.push(next); else list[i] = { ...list[i], path: d.path, size: d.size }; } };
+  const packs: Archive[] = [];
+  return { packs, archives: async () => ({ list: [...packs], history: [] }), async restoreArchive(_: string, a: Kept) { const i = packs.findIndex(x => x.id === a.id); if (i < 0) packs.push({ ...a, state: 'xong', here: true }); else packs[i] = { ...packs[i], path: a.path }; }, list, docs: async () => ({ hub: null, list: [...list] }), async restoreFile(_: string, d: Omit<Doc, 'ready' | 'mine'>) { const i = list.findIndex(x => x.id === d.id), next = { ...d, ready: true, mine: false }; if (i < 0) list.push(next); else list[i] = { ...list[i], path: d.path, size: d.size }; } };
 }
 
 test('khối: đúng ở mọi cỡ, đảo khối, bớt khối, cắt đuôi hay sửa một byte đều không mở được', async () => {
@@ -50,11 +55,11 @@ test('sao lưu rồi hỏng ổ cứng: về đủ, đúng nội dung; lần sau
   fs.writeFileSync(files[0].path, a);
   fs.writeFileSync(files[1].path, '');
   const save = (over = {}) => saveFiles({ disk, dir, docs: files, key: stored, company, ...over });
-  assert.deepEqual(await save(), { added: 2, safe: 2, missing: ['mất.zip'] });
+  assert.deepEqual(await save(), { added: 2, safe: 2, missing: ['mất.zip'], ids: [uuid(1), uuid(2)] });
   const names = fs.readdirSync(dir);
   assert.lengthOf(names, 2);
   assert.isFalse(names.some(n => n.includes('Báo') || fs.readFileSync(path.join(dir, n)).includes('Báo cáo')), 'không lộ tên');
-  assert.deepEqual(await save(), { added: 0, safe: 2, missing: ['mất.zip'] });
+  assert.deepEqual(await save(), { added: 0, safe: 2, missing: ['mất.zip'], ids: [uuid(1), uuid(2)] });
 
   // File sửa thì có bản mới, giữ thêm đúng một bản cũ.
   for (let i = 1; i <= 3; i++) { fs.writeFileSync(files[1].path, 'x'.repeat(i)); fs.utimesSync(files[1].path, 1e9 + i, 1e9 + i); assert.equal((await save()).added, 1); }
@@ -103,3 +108,42 @@ test('ổ đĩa ghi sai, bị dừng, mất mạng: không để lại bản sao
   const late = { ...db, restoreFile: async (d: string, x: Omit<Doc, 'ready' | 'mine'>) => { await db.restoreFile(d, x); throw new Error('mất mạng'); } };
   assert.equal((await returnFiles({ disk, dir, secret: key, hub: { device: 'd', dir: back }, api: late })).restored, 1, 'đã ghi mà câu trả lời không về');
 }, 30_000);
+
+test('gói lưu trữ: đúng chữ database đưa, hỏng thì báo, đi cùng bản sao lưu và về lại được', async () => {
+  const home = at('kho'), dir = at('ban-sao3'), back = at('may-moi3');
+  for (const d of [home, dir, back]) fs.mkdirSync(d);
+  const text = `{"project": {"note": "Ghi chú có dấu"}, "n": 1.10}`, sha = createHash('sha256').update(text).digest('hex'), kept: unknown[][] = [];
+  const db = { archiveStart: async () => ({ id: uuid(7), text, sha }), archiveKept: async (...a: unknown[]) => { kept.push(a); } } as unknown as ArchiveApi;
+  const hub = { device: 'd', dir: home }, p = { id: 'p7', company: 'Công ty: A/B' };
+  await packProject(disk, hub, db, p);
+  await packProject(disk, hub, db, p);
+  const [file, ...more] = fs.readdirSync(path.join(home, SHELF)), full = path.join(home, SHELF, file), size = fs.statSync(full).size;
+  assert.lengthOf(more, 0, 'chạy lại không sinh file thừa');
+  assert.deepEqual(kept, [['d', 'p7', full, size, sha], ['d', 'p7', full, size, sha]]);
+  assert.equal(await readPack(disk, full, sha), text);
+  const lying: Disk = { ...disk, append: async (f, d) => { const x = d.slice(); x[x.length >> 1] ^= 1; await disk.append(f, x); } };
+  assert.match(await packProject(lying, hub, db, p).then(() => '', e => e.message), /hỏng/);
+  assert.lengthOf(kept, 2, 'gói hỏng thì không báo với database');
+  assert.equal(await readPack(disk, full, sha), text, 'gói đúng trước đó còn nguyên');
+
+  const pack: Item = { id: uuid(7), project: 'p7', kind: 'luu', name: 'A, gói lưu trữ', size, ready: true, who: '', at: '2026-12-01T00:00:00Z', path: full, sha, rows: 3 };
+  assert.deepEqual((await saveFiles({ disk, dir, docs: [pack], key: stored, company })).ids, [uuid(7)]);
+  const fresh = api([]), go = () => returnFiles({ disk, dir, secret: key, hub: { device: 'd', dir: back }, api: fresh });
+  assert.deepEqual(await go(), { restored: 1, kept: 0, failed: [] });
+  assert.lengthOf(fresh.list, 0, 'không lẫn vào danh sách hồ sơ');
+  assert.deepInclude(fresh.packs[0], { id: uuid(7), project: 'p7', sha, rows: 3, size });
+  assert.equal(await readPack(disk, fresh.packs[0].path, sha), text);
+  assert.deepEqual(await go(), { restored: 0, kept: 1, failed: [] });
+  fs.writeFileSync(full, 'x');
+  assert.match(await readPack(disk, full, sha).then(() => '', e => e.message), /hỏng/);
+});
+
+test('dự án đủ cũ: đã xong, 90 ngày không ai sửa, chưa lưu trữ', () => {
+  const base = makeSeed('2026-12-24'), seed = { ...base, projects: [...base.projects, { ...base.projects.find(p => !isOpen(p))!, id: 'them' }] }, now = Date.parse('2026-12-24T00:00:00Z'), ago = (d: number) => new Date(now - d * 864e5).toISOString();
+  const closed = seed.projects.filter(p => !isOpen(p)), open = seed.projects.find(isOpen)!;
+  assert.isAtLeast(closed.length, 4);
+  const row = (project: string, d: number) => ({ project, bytes: 5, last: ago(d) });
+  const history = [row(closed[0].id, 91), row(closed[1].id, 400), row(closed[2].id, 89), row(closed[3].id, 400), row(open.id, 400), row('da-xoa', 400)];
+  const list = [{ id: 'x', project: closed[3].id, state: 'xong', path: '', size: 1, sha: '', rows: 1, at: ago(1), here: true }] satisfies Archive[];
+  assert.deepEqual(oldProjects(seed, { list, history }, now).map(x => x.project.id), [closed[1].id, closed[0].id]);
+});

@@ -10,3 +10,6 @@
 .space .row { flex-wrap: wrap; align-items: center }
 .space small { color: var(--mute); overflow-wrap: anywhere }
 .space p { overflow-wrap: anywhere }
+.space .old { max-height: 340px; overflow: auto }
+.space h3 { margin: 6px 0 0 }
+.space td .warn { margin-top: 8px }

@@ -1,5 +1,6 @@
 // Những gì store.ts cần từ nơi lưu dùng chung. Bản đang dùng là cloud.ts (Supabase).
 import type { User } from './access';
+import type { ArchiveApi } from './archive';
 import type { Change } from './changes';
 import type { Staff } from './backup';
 import { savedLink } from './connection';
@@ -38,7 +39,7 @@ interface Listener {
   files(kind: 'goi' | 'ho-so'): void;
   down(): void;
 }
-export interface Backend extends DocsApi {
+export interface Backend extends DocsApi, ArchiveApi {
   me(): Promise<{ user: User | null; upgrade: boolean }>;
   /** `since` và `base` là bản đang có, để chỉ phải tải phần mới. */
   load(since: number, base: Db): Promise<{ seq: number; db: Db }>;

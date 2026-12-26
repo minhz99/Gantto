@@ -1,14 +1,15 @@
 // Phần Hub chạy trên máy lưu hồ sơ: sao lưu đầy đủ (dữ liệu và file hồ sơ) vào một thư mục, và đưa hồ sơ trở lại từ đó.
 // Không dính tới giao diện và các trang nghiệp vụ, để sau này chuyển sang ứng dụng quản trị được.
 import { useSyncExternalStore } from 'react';
+import { packProject, readPack, type Archive, type Archives } from './archive';
 import { CLOUD, DESKTOP } from './backend';
 import { inside, tauriDisk } from './disk';
 import { docs, hubHere, pick } from './docs';
-import { returnFiles, saveFiles, type Progress, type Returned } from './filebackup';
+import { returnFiles, saveFiles, type Item, type Progress, type Returned } from './filebackup';
 import { isDue, saveInto } from './folder';
 import { store, stored } from './personal';
 import { backend } from './store';
-import type { Db } from './types';
+import type { Db, Project } from './types';
 
 const KEY = 'quan-ly-du-an/sao-luu-ho-so';
 export interface Target {
@@ -61,9 +62,16 @@ export async function backUp(db: Db): Promise<void> {
     const [api, disk] = await Promise.all([backend, tauriDisk()]), key = await api.backupKey();
     if (!key) throw new Error('Chưa có khoá khôi phục. Tạo khoá trong phần Sao lưu.');
     await saveInto(t.dir, api, db);
-    const { list } = await api.docs(), names = new Map(db.projects.map(p => [p.id, p.company]));
-    const r = await saveFiles({ disk, dir: t.dir, docs: list, key, company: p => names.get(p) ?? 'Dự án đã xoá', on: show, stop: () => halt });
-    if (!halt) remember({ ...t, at: new Date().toISOString(), error: '', safe: r.safe, missing: r.missing });
+    const { list } = await api.docs(), names = new Map(db.projects.map(p => [p.id, p.company])), packs = (await api.archives()).list.filter(a => a.here && a.state !== 'dang');
+    const items: Item[] = packs.map(a => ({ id: a.id, project: a.project, kind: 'luu', name: `${names.get(a.project) ?? a.project}, gói lưu trữ`, size: a.size, ready: true, who: '', at: a.at, path: a.path, sha: a.sha, rows: a.rows }));
+    const r = await saveFiles({ disk, dir: t.dir, docs: [...items, ...list], key, company: p => names.get(p) ?? 'Dự án đã xoá', on: show, stop: () => halt });
+    // Lịch sử chỉ rời khỏi Supabase khi gói vừa đúng trên máy này, vừa có bản sao trong thư mục sao lưu.
+    // Một gói không chuyển được thì lịch sử của nó cứ nằm lại, việc sao lưu vẫn tính là xong.
+    let error = '';
+    if ('device' in h) for (const a of packs) if (!halt && a.state === 'giu' && r.ids.includes(a.id)) {
+      try { await readPack(disk, a.path, a.sha); await api.archiveTrim(h.device, a.project, a.sha); } catch (e) { error = `${names.get(a.project) ?? a.project}: ${e instanceof Error ? e.message : String(e)}`; }
+    }
+    if (!halt) remember({ ...t, at: new Date().toISOString(), error, safe: r.safe, missing: r.missing });
   } catch (e) {
     if (!halt) remember({ ...t, error: e instanceof Error ? e.message : String(e) });
   } finally { show(null); }
@@ -77,4 +85,36 @@ export async function bringBack(dir: string, secret: string): Promise<Returned> 
   if (!h) throw new Error('Máy này không phải máy lưu hồ sơ.');
   show({ done: 0, total: 0, name: '' });
   try { return await returnFiles({ disk: await tauriDisk(), dir, secret, hub: h, api: await backend, on: show }); } finally { show(null); void docs()?.refresh(); }
+}
+
+/** Đóng gói các dự án đã chọn rồi sao lưu ngay, để lịch sử của chúng được chuyển hẳn khỏi Supabase. Trả về những dự án không làm được. */
+export async function archive(list: Project[], db: Db): Promise<{ name: string; error: string }[]> {
+  if (running) throw new Error('Đang sao lưu, đợi xong rồi lưu trữ.');
+  const api = await backend, failed: { name: string; error: string }[] = [];
+  if (__DEMO__) { for (const p of list) await api.archiveStart('', p.id); return failed; }
+  const h = active(), disk = await tauriDisk();
+  if (!h) throw new Error('Máy này không phải máy lưu hồ sơ.');
+  if (!target()) throw new Error('Chọn thư mục sao lưu trước.');
+  show({ done: 0, total: list.length, name: '' });
+  try {
+    for (const [i, p] of list.entries()) {
+      show({ done: i, total: list.length, name: p.company });
+      // Hỏng thì mở khoá lại ngay, dự án trở về như chưa làm gì.
+      try { await packProject(disk, h, api, p); } catch (e) {
+        failed.push({ name: p.company, error: e instanceof Error ? e.message : String(e) });
+        await cancelHalf(api, p.id);
+      }
+    }
+  } finally { show(null); }
+  if (failed.length < list.length) await backUp(db);
+  return failed;
+}
+async function cancelHalf(api: { archives(): Promise<Archives>; archiveOpen(p: string, body: null): Promise<void> }, project: string) {
+  try { if ((await api.archives()).list.some(a => a.project === project && a.state === 'dang')) await api.archiveOpen(project, null); } catch { /* mất mạng: trang Lưu trữ còn hiện dự án này để mở lại bằng tay */ }
+}
+
+/** Mở lại dự án đã lưu trữ. `drop`: bỏ lịch sử cũ, khi gói không còn ở đâu cả. */
+export async function reopen(a: Archive, drop: boolean): Promise<void> {
+  const api = await backend;
+  await api.archiveOpen(a.project, a.state !== 'xong' || drop || __DEMO__ ? null : await readPack(await tauriDisk(), a.path, a.sha));
 }

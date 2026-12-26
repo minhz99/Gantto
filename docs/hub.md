@@ -41,3 +41,22 @@ Gói miễn phí tính 500 MB cho database, gói Pro có sẵn đĩa 8 GB và t�
 - Mỗi `.qldf` mã hoá từng khối 4 MB bằng AES-256-GCM, khoá riêng từng file, chỉ khoá khôi phục của công ty mở được. Thông tin của file (dự án, tên, người gửi) nằm trong chính nó, nên mất cả database vẫn khôi phục được.
 - Ghi xong thì đọc lại từ đĩa và so mã kiểm tra rồi mới tính là có bản sao. File bị sửa thì chép bản mới và giữ thêm một bản trước đó.
 - File bị gỡ khỏi dự án vẫn còn bản sao, và sẽ hiện lại trong danh sách khi khôi phục vào một công ty mới.
+
+## Lưu trữ một dự án
+
+Dự án đã xong và 90 ngày không ai sửa thì được đề nghị lưu trữ. Quản trị chọn dự án rồi bấm **Lưu trữ**:
+
+1. `archive_start()` khoá dự án (trigger `keep_archived`, chặn ngay trong database) và trả về nội dung gói cùng mã băm SHA-256.
+2. Máy lưu hồ sơ nén gói vào `Lưu trữ dự án/<tên> <mã>.json.gz`, đọc lại từ đĩa, so mã băm.
+3. `archive_kept()` tự tính lại mã băm từ dữ liệu đang có rồi mới công nhận gói. Tới đây chưa xoá gì.
+4. Gói được sao lưu cùng hồ sơ. Khi đã có bản sao đúng, `archive_trim()` đối chiếu lần nữa rồi xoá phần lịch sử đó khỏi `private.log` và ghi mốc đã xoá vào `private.trimmed`.
+
+Dự án, lịch và danh sách hồ sơ không rời Supabase, chỉ chuyển sang chỉ đọc. **Mở lại** đưa lịch sử trong gói về đúng số thứ tự cũ rồi bỏ khoá. File gói vẫn được giữ trên máy.
+
+Giới hạn đã biết:
+
+- Dung lượng chỉ giảm sau lần `vacuum full private.log` hằng tuần. Trong vài giây dọn dẹp, việc ghi phải chờ.
+- Công ty dựng lại từ bản sao lưu đánh số lịch sử từ đầu, nên khi mở lại dự án chỉ những dòng có số còn trống được đưa về. Phần còn lại vẫn nằm trong gói.
+- Mất cả gói lẫn bản sao thì vẫn mở lại được dự án, chỉ mất lịch sử cũ.
+
+Khác với bản đề xuất ban đầu: không cần cài PostgreSQL hay máy chủ riêng trên Hub. Mỗi dự án là một file độc lập, một file hỏng không ảnh hưởng dự án khác, chép sang máy mới là dùng được.
