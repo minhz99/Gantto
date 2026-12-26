@@ -21,7 +21,9 @@ const runKey = name => ['HKCU', 'HKLM'].map(root => {
 }).join('');
 const shared = f => path.join(local, 'vn.quanlyduan.app', f), scope = id => path.join(roaming, id, '.persisted-scope');
 
-for (const id of ['vn.quanlyduan.app', 'vn.quanlyduan.admin']) for (const d of [local, roaming]) fs.rmSync(path.join(d, id), { recursive: true, force: true, maxRetries: 40, retryDelay: 500 }); // cửa sổ của bước trước có thể chưa đóng hẳn
+// Tiến trình WebView2 của bước trước có thể còn giữ file, nên tắt hẳn trước khi xoá.
+for (const name of ['quan-ly-du-an.exe', 'gantto-admin.exe', 'msedgewebview2.exe']) kill(name);
+for (const id of ['vn.quanlyduan.app', 'vn.quanlyduan.admin']) for (const d of [local, roaming]) fs.rmSync(path.join(d, id), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); // mỗi lần thử lại đợi lâu thêm 0,5 giây, cả thảy khoảng 27 giây
 const store = path.join(home, 'Kho hồ sơ');
 fs.mkdirSync(store, { recursive: true });
 fs.writeFileSync(path.join(store, 'báo cáo.txt'), 'nội dung');
