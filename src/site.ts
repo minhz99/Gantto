@@ -4,6 +4,7 @@ import { cloudflare, CloudflareError, domainOf, pickScript, publish, takeDown, t
 import { refOf, type Link } from './connection';
 import { backend } from './store';
 import { store, stored, useStored } from './personal';
+import { hold } from './quiet';
 
 export interface Site extends Place { /** Công ty nào, theo mã dự án Supabase. */ ref: string; name: string; /** Tên miền riêng, rỗng là chưa gắn. */ domain: string; version: string }
 const SITE = 'quan-ly-du-an/ban-web', KEY = 'quan-ly-du-an/khoa-cloudflare', FAILED = 'quan-ly-du-an/ban-web-loi';
@@ -55,7 +56,7 @@ const carried = async (): Promise<WebFile[]> => {
 };
 let last: Promise<void> = Promise.resolve();
 /** Lần lượt từng việc, để lần tự cập nhật không chen vào lúc quản trị đang gỡ trang. */
-const once = (job: () => Promise<void>) => (last = last.catch(() => {}).then(job));
+const once = (job: () => Promise<void>) => (last = hold(last.catch(() => {}).then(job)));
 
 /** Lần đầu, hoặc sau khi đổi khoá. */
 export const open = (key: string, account: string, subdomain: string, name: string) => once(async () => {

@@ -46,7 +46,7 @@ function Form({ now, used, typed, places }: { now: Values; used: (key: string) =
     update(d => ({ ...d, settings: [settle(next, now, places)], projects: retype(d.projects, now, next) }));
   };
   return (
-    <form className="settings" onSubmit={save}>
+    <form className="settings" data-unsaved={!same(next, now) || undefined} onSubmit={save}>
       <section className="panel">
         <h2>Nhân sự</h2>
         <div className="grid">

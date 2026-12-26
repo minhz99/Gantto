@@ -8,6 +8,7 @@ import { forgetLink, inviteIn, takeInvite } from '../connection';
 import { MIN_PASSWORD } from '../install';
 import { browse, projectPage, RELEASES } from '../external';
 import { touch } from '../personal';
+import { hold } from '../quiet';
 import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore } from '../store';
 import type { Db } from '../types';
 import { Field } from '../ui';
@@ -85,7 +86,7 @@ export function useSubmit(send: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
     setError('');
-    try { await send(); } catch (x) { setError(x instanceof Error ? x.message : 'Có lỗi, hãy thử lại.'); }
+    try { await hold(send()); } catch (x) { setError(x instanceof Error ? x.message : 'Có lỗi, hãy thử lại.'); }
     setBusy(false);
   };
   return { submit, busy, error: error && <p className="warn wide" role="alert">{error}</p>, setError };
