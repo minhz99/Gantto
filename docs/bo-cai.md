@@ -8,6 +8,8 @@ Phần mềm quản lý dự án, lịch làm việc và chấm công cho doanh 
 
 Link trên báo lỗi thì [tải file .zip]({zip}), giải nén rồi chạy `{name}`.
 
+Mã kiểm tra SHA-256: `{sha256}`
+
 ## Cài đặt
 
 1. Chạy file vừa tải. Nếu Windows hiện bảng xanh "Windows protected your PC", bấm **More info** rồi **Run anyway**. Bảng này hiện vì bộ cài chưa mua chứng chỉ của Microsoft.

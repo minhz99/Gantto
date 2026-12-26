@@ -97,3 +97,20 @@ Script không cài thử, vì `scripts/try-installer.ps1` gỡ ứng dụng đan
 - Hai máy khác mạng thì hỏi địa chỉ của mình ở máy chủ STUN của Cloudflare và Google. Các máy chủ này không nhận nội dung nào. Không có máy chủ trung chuyển, nên có mạng (một số 4G, khách sạn) không nối được. Khi đó file chờ tới lúc đổi mạng.
 - Ai xem được dự án thì tải được hồ sơ của dự án. Người phụ trách và người quản lý dự án nộp được. Gỡ khỏi dự án không xoá file trên máy.
 - File sao lưu của phần mềm không gồm hồ sơ và danh sách hồ sơ. Thư mục hồ sơ cần được sao lưu riêng.
+
+## Ký số Windows (SignPath Foundation)
+
+Ứng dụng phân phối mã nguồn mở phi thương mại theo giấy phép MIT. Để tránh cảnh báo SmartScreen và báo nhầm từ phần mềm diệt virus, workflow [`.github/workflows/exe.yml`](.github/workflows/exe.yml) hỗ trợ ký số Windows Authenticode qua **SignPath Foundation** (tự động ký lại chữ ký minisign của Tauri sau khi ký Authenticode để giữ tương thích tự cập nhật).
+
+Bước này mặc định tắt cho tới khi bạn hoàn tất đăng ký tại [signpath.org](https://signpath.org/), cài SignPath GitHub App và đặt các cấu hình sau trong GitHub repository:
+
+- **Variables:** `SIGNPATH_ENABLED=true`, `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIG_SLUG`
+- **Secrets:** `SIGNPATH_API_TOKEN`
+
+Mỗi bản phát hành phải được duyệt tay trên SignPath. Lần dựng chờ tối đa 60 phút, quá hạn thì chạy lại. Bản dựng bằng `scripts/local-release.mjs` không có chữ ký này.
+
+Khi được duyệt, hãy bổ sung dòng ghi nhận sau vào phần này: *Free code signing provided by SignPath.io, certificate by SignPath Foundation.*
+
+## Giấy phép
+
+Phát hành theo giấy phép [MIT](LICENSE).

@@ -10,10 +10,11 @@ on:
     paths: ['src-tauri/src/**', 'src-tauri/capabilities/**', 'src-tauri/build.rs', 'src-tauri/nsis/**', 'scripts/try-installer.ps1', 'scripts/try-files.mjs', '.github/workflows/exe.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   exe:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: ${{ vars.SIGNPATH_ENABLED == 'true' && 100 || 40 }} # khi ký số phải chờ người duyệt trên SignPath
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,6 +46,33 @@ jobs:
       - run: npx --yes @tauri-apps/cli@2.13.1 build
         env:
           QLDA_BUILT_IN: ${{ github.event_name == 'pull_request' && '1' || '' }} # bản thử nội bộ giữ địa chỉ cũ, bản phát hành thì không
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+      # Ký số Windows Authenticode qua SignPath Foundation khi repo đã bật SIGNPATH_ENABLED=true.
+      - if: vars.SIGNPATH_ENABLED == 'true' && github.event_name != 'pull_request'
+        id: unsigned-installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+      - if: vars.SIGNPATH_ENABLED == 'true' && github.event_name != 'pull_request'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_SLUG }}
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600 # mặc định 10 phút, không đủ cho việc duyệt tay
+          output-artifact-directory: src-tauri/target/release/bundle/nsis
+      # Ký Authenticode làm đổi nội dung byte của .exe nên phải ký lại .exe.sig cho bộ tự cập nhật Tauri.
+      - if: vars.SIGNPATH_ENABLED == 'true' && github.event_name != 'pull_request'
+        run: npx --yes @tauri-apps/cli@2.13.1 signer sign src-tauri/target/release/bundle/nsis/*-setup.exe
+        shell: bash
+        env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
       - run: node scripts/check-signature.mjs src-tauri/target/release/bundle/nsis/*-setup.exe

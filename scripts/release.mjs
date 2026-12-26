@@ -1,5 +1,6 @@
 // Chuẩn bị thư mục phát hành công khai: file cài đã ký và latest.json mà nút Cập nhật đọc.
 // node scripts/release.mjs <thư mục nsis> <giao diện đã dựng> <thư mục ra>
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -26,7 +27,10 @@ const exe = fs.readdirSync(from).find(f => f.endsWith(`_${version}_x64-setup.exe
 if (!exe) stop(`Không thấy bộ cài ${version}.`);
 const name = `gantto_${version}_x64-setup.exe`;
 fs.mkdirSync(out, { recursive: true });
-fs.copyFileSync(path.join(from, exe), path.join(out, name));
+const outExe = path.join(out, name);
+fs.copyFileSync(path.join(from, exe), outExe);
+const sha256 = createHash('sha256').update(fs.readFileSync(outExe)).digest('hex');
+fs.writeFileSync(path.join(out, `${name}.sha256`), `${sha256}  ${name}\n`);
 const schema = fs.readdirSync(new URL('supabase/migrations/', root)).sort().at(-1).replace('.sql', '');
 const signature = fs.readFileSync(path.join(from, `${exe}.sig`), 'utf8').trim();
 const latest = {
@@ -34,6 +38,6 @@ const latest = {
   platforms: { 'windows-x86_64': { signature, url: `${HOME}/${name}` }, 'du-phong': { signature, url: `${SPARE}/${name}` } }, // tên 'du-phong' dùng trong src/views/Update.tsx
 };
 fs.writeFileSync(path.join(out, 'latest.json'), `${JSON.stringify(latest, null, 2)}\n`);
-const readme = { version, name, url: `${HOME}/${name}`, zip: 'https://github.com/minhz99/setup-qlda/archive/refs/heads/main.zip' };
+const readme = { version, name, url: `${HOME}/${name}`, zip: 'https://github.com/minhz99/setup-qlda/archive/refs/heads/main.zip', sha256 };
 fs.writeFileSync(path.join(out, 'README.md'), read('docs/bo-cai.md').replaceAll('\r\n', '\n').replace(/\{(\w+)\}/g, (_, k) => readme[k]));
-console.log(`Đã chuẩn bị bản ${version}, cần database ${schema}.`);
+console.log(`Đã chuẩn bị bản ${version}, cần database ${schema}, SHA-256 ${sha256}.`);

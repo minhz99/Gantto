@@ -62,7 +62,7 @@ await step('Kiểm chữ ký bộ cài', `node scripts/check-signature.mjs "${ns
 await step('Chuẩn bị thư mục phát hành', `node scripts/release.mjs ${nsis} dist-app ${out}`);
 
 if (push) {
-  // Nhánh phat-hanh chỉ có một commit chứa đúng ba file, giống lần chạy trên GitHub.
+  // Nhánh phat-hanh chỉ có một commit chứa đúng các file phát hành, giống lần chạy trên GitHub.
   const index = { GIT_INDEX_FILE: path.resolve('src-tauri/target/phat-hanh.index') };
   fs.rmSync(index.GIT_INDEX_FILE, { force: true });
   git(['-c', 'core.autocrlf=false', `--work-tree=${path.resolve(out)}`, 'add', '-A', '-f', '.'], index);

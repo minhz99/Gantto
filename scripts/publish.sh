@@ -18,8 +18,9 @@ node -e '
 node scripts/check-signature.mjs "$new/$name"
 
 git -C "$public" pull -q --ff-only
-find "$public" -maxdepth 1 -name '*_x64-setup.exe' ! -name "$name" -delete
+find "$public" -maxdepth 1 \( -name '*_x64-setup.exe' ! -name "$name" -o -name '*_x64-setup.exe.sha256' ! -name "$name.sha256" \) -delete
 cp "$new/README.md" "$new/latest.json" "$new/$name" "$public/"
+[ -f "$new/$name.sha256" ] && cp "$new/$name.sha256" "$public/"
 cp "$new/$name" "$public/$fixed" # link trong lời mời trỏ tới tên này
 git -C "$public" add -A
 git -C "$public" commit -qm "Bản $version"
