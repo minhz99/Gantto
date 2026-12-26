@@ -98,14 +98,6 @@ Script không cài thử, vì `scripts/try-installer.ps1` gỡ ứng dụng đan
 - Ai xem được dự án thì tải được hồ sơ của dự án. Người phụ trách và người quản lý dự án nộp được. Gỡ khỏi dự án không xoá file trên máy.
 - File sao lưu của phần mềm không gồm hồ sơ và danh sách hồ sơ. Thư mục hồ sơ cần được sao lưu riêng.
 
-## Nhập file Excel cũ
-
-Quản trị chọn ở lần chạy đầu, hoặc vào **Sao lưu**, **Nhập từ file Excel cũ**. Tệp được đọc ngay trên máy, có bản xem trước và bảng ghép tên viết tắt. Chỉ thêm những gì chưa có, nhập lại không nhân đôi. Không lấy số giấy tờ, ngày sinh, điện thoại nhân viên.
-
-## Dữ liệu thật
-
-Không đưa file Excel, số giấy tờ, điện thoại hay liên hệ khách hàng lên repo này. `.gitignore` đã chặn các tệp Excel và CSV.
-
 ## Ký số Windows (SignPath Foundation)
 
 Ứng dụng phân phối mã nguồn mở phi thương mại theo giấy phép MIT. Để tránh cảnh báo SmartScreen và báo nhầm từ phần mềm diệt virus, workflow [`.github/workflows/exe.yml`](.github/workflows/exe.yml) hỗ trợ ký số Windows Authenticode qua **SignPath Foundation** (tự động ký lại chữ ký minisign của Tauri sau khi ký Authenticode để giữ tương thích tự cập nhật).
@@ -115,9 +107,10 @@ Bước này mặc định tắt cho tới khi bạn hoàn tất đăng ký tạ
 - **Variables:** `SIGNPATH_ENABLED=true`, `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIG_SLUG`
 - **Secrets:** `SIGNPATH_API_TOKEN`
 
+Mỗi bản phát hành phải được duyệt tay trên SignPath. Lần dựng chờ tối đa 60 phút, quá hạn thì chạy lại. Bản dựng bằng `scripts/local-release.mjs` không có chữ ký này.
+
 Khi được duyệt, hãy bổ sung dòng ghi nhận sau vào phần này: *Free code signing provided by SignPath.io, certificate by SignPath Foundation.*
 
 ## Giấy phép
 
 Phát hành theo giấy phép [MIT](LICENSE).
-

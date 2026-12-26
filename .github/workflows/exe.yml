@@ -14,7 +14,7 @@ permissions:
 jobs:
   exe:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: ${{ vars.SIGNPATH_ENABLED == 'true' && 100 || 40 }} # khi ký số phải chờ người duyệt trên SignPath
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,7 +57,7 @@ jobs:
           path: src-tauri/target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
       - if: vars.SIGNPATH_ENABLED == 'true' && github.event_name != 'pull_request'
-        uses: SignPath/github-action-submit-signing-request@v1
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -66,6 +66,7 @@ jobs:
           artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_SLUG }}
           github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
           wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600 # mặc định 10 phút, không đủ cho việc duyệt tay
           output-artifact-directory: src-tauri/target/release/bundle/nsis
       # Ký Authenticode làm đổi nội dung byte của .exe nên phải ký lại .exe.sig cho bộ tự cập nhật Tauri.
       - if: vars.SIGNPATH_ENABLED == 'true' && github.event_name != 'pull_request'
