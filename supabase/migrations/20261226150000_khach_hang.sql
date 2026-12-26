@@ -85,7 +85,7 @@ language plpgsql stable security invoker set search_path = '' as $$
 declare
   v bigint := private.latest(); boss boolean := private.manages();
   t text; list jsonb; ids text[]; touched jsonb := '[]'; out jsonb := '{}';
-  whole boolean := since is null or since > v or v - since > 2000;
+  whole boolean := since is null or since > v or v - since > 2000 or since < private.trimmed_to();
 begin
   if private.role() is null then
     raise exception 'Tài khoản này không đọc được dữ liệu.' using errcode = '42501';
@@ -180,4 +180,17 @@ begin
   delete from private.snapshots s where (wanted = 'auto') = (s.kind = 'auto') and s.id not in (
     select k.id from private.snapshots k where (wanted = 'auto') = (k.kind = 'auto') order by k.id desc limit case when wanted = 'auto' then 30 else 20 end);
   return made;
+end $$;
+
+create or replace function public.storage_use() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare total bigint := pg_catalog.pg_database_size(pg_catalog.current_database()); parts jsonb; used bigint;
+begin
+  if private.role() is distinct from 'admin' then raise exception 'Chỉ quản trị mới xem được dung lượng.' using errcode = '42501'; end if;
+  select jsonb_object_agg(g.part, g.size), sum(g.size) into parts, used from (
+    select t.part, sum(pg_catalog.pg_total_relation_size(t.tbl::regclass))::bigint as size
+    from (values ('projects', 'public.projects'), ('projects', 'public.assignments'), ('projects', 'public.trips'), ('projects', 'public.customers'),
+      ('duties', 'public.duties'), ('history', 'private.log'), ('snapshots', 'private.snapshots')) t (part, tbl)
+    group by t.part) g;
+  return jsonb_build_object('total', total, 'quota', (select q.bytes from private.quota q), 'parts', parts || jsonb_build_object('other', greatest(total - used, 0)));
 end $$;

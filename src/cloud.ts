@@ -8,6 +8,8 @@ import { received, type Change, type Received } from './changes';
 import { blankProject, today } from './logic';
 import type { Notices } from './notices';
 import { sessionStore } from './personal';
+import type { HistoryState, Pack } from './history';
+import type { Use } from './storage';
 import type { Call, Docs } from './transfer';
 import type { Db, Site } from './types';
 import type { BackupKey } from './vault';
@@ -168,6 +170,8 @@ export const cloud: Backend = {
     try { await run(aside.rpc('set_backup_key', k)); } finally { await aside.auth.signOut({ scope: 'local' }); }
   },
   backupStaff: () => run<Staff[]>(db.rpc('backup_accounts')),
+  storageUse: () => run<Use>(db.rpc('storage_use')),
+  async setQuota(bytes) { await run(db.rpc('set_quota', { bytes })); },
   docs: () => run<Docs>(db.rpc('files')),
   offerFile: (project, name, size) => run<string>(db.rpc('offer_file', { project, name, size })),
   async linkFile(device, project, name, size, path) { await run(db.rpc('link_file', { device, project, name, size, path })); },
@@ -178,6 +182,9 @@ export const cloud: Backend = {
   hubCalls: device => run<Call[] | null>(db.rpc('hub_calls', { device })),
   async answerCall(device, call, answer) { await run(db.rpc('answer_call', { device, call, answer })); },
   async fileDone(device, file, path) { await run(db.rpc('file_done', { device, file, path })); },
+  historyState: () => run<HistoryState>(db.rpc('history_state')),
+  historyNext: device => run<Pack | null>(db.rpc('history_next', { device })),
+  async historyTrim(device, last, sha, size, path) { await run(db.rpc('history_trim', { device, last, sha, size, path })); },
   async openSignup() {
     const r = await fetch(`${CLOUD?.url}/auth/v1/settings`, { headers: { apikey: CLOUD?.key ?? '' } });
     return r.ok && (await r.json() as { disable_signup?: boolean }).disable_signup === false;
