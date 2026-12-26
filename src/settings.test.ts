@@ -5,7 +5,7 @@ import { diff } from './changes';
 import { addProduct, blankProject, newProject, validate } from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
-import { DEFAULTS, EARLIER, isOver, jobName, jobShort, markAt, markOfJob, markOfStep, marksOf, newSteps, openMarks, settingsError, settingsOf, settle, setTask, setUse, tasksOf, typesFrom, useOf, usesOf, dropTask, canDrop, worksOf } from './settings';
+import { DEFAULTS, EARLIER, isOver, jobName, jobShort, markAt, markOfJob, markOfStep, marksOf, newSteps, openMarks, settingsError, settingsOf, settle, setTask, setUse, tasksOf, typesFrom, hueOf, paint, TINTS, useOf, usesOf, dropTask, canDrop, worksOf } from './settings';
 import type { Duty, Project, Settings } from './types';
 
 const seed = makeSeed('2026-12-24');
@@ -137,4 +137,14 @@ test('xoá loại việc: việc có sẵn chỉ ẩn, lịch cũ còn tên và 
   assert.deepEqual([jobName(s, 'dihoc'), markOfJob(s, 'dihoc').key], ['Đào tạo', 'CT']);
   s = { ...s, ...setUse(s, at(s, 'dihoc'), 'ngay') };
   assert.deepEqual([useOf(at(s, 'dihoc')), at(s, 'dihoc').name], ['ngay', 'Đào tạo']);
+});
+
+test('bảng màu: database và máy bản cũ vẫn thấy một trong 6 màu, máy cũ đổi màu thì theo máy cũ', () => {
+  for (let n = 1; n <= 6 + TINTS; n++) {
+    const x = { ...worksOf(DEFAULTS)[0], ...paint(n) };
+    assert.isTrue(x.color >= 1 && x.color <= 6 && hueOf(x) === n, String(n));
+    assert.equal(settingsError({ ...DEFAULTS, works: [x] }), '');
+  }
+  assert.equal(hueOf({ ...paint(7), color: 2 }), 2);
+  assert.notEqual(settingsError({ ...DEFAULTS, works: [{ ...worksOf(DEFAULTS)[0], tint: 7 + TINTS }] }), '');
 });

@@ -393,12 +393,18 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 .own-steps { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0 }
 .own-steps > li { display: grid; grid-template-columns: minmax(0, 1fr) 150px 44px 44px; gap: 8px }
 .own-steps.marks > li { grid-template-columns: minmax(0, 1fr) 84px 150px 118px 150px 44px 116px }
-.own-steps.types > li { grid-template-columns: minmax(0, 1fr) 140px 190px 170px 44px 44px }
-.own-steps.works > li { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .8fr) 150px 44px 44px }
+.own-steps.types > li { grid-template-columns: minmax(0, 1fr) 140px 190px 56px 44px 44px }
+.own-steps.works > li { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .8fr) 56px 44px 44px }
 .own-steps > .heads { gap: 8px; font-size: 13px; color: var(--mute) }
 .own-steps > .off > :not(.toggle) { opacity: .55 }
 .own-steps button { padding: 0 }
-.color-pick { display: flex; align-items: center; gap: 8px } .color-pick select { min-width: 0; flex: 1 }
+.color-pick { position: relative; display: block }
+.color-pick > button { display: grid; place-items: center; width: 100% } .color-pick > button .dot { width: 22px; height: 22px; border-radius: 5px }
+.palette { position: absolute; z-index: 7; top: calc(100% + 4px); right: 0; display: grid; gap: 4px; width: 366px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-md) }
+.palette > div { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px } .palette > div:first-child { margin-bottom: 6px }
+.palette button { min-height: 28px; border: 0; border-radius: 5px; background: var(--s, var(--c)) }
+.palette button:hover { transform: scale(1.12) }
+.palette [aria-pressed=true] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink) }
 .own-steps.marks button.danger { width: 44px }
 .own-steps .row { grid-column: 1/-1 }
 .own-steps .row button { padding: 0 14px }
@@ -411,6 +417,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .own-steps:is(.marks, .types, .works) > li { grid-template-columns: 1fr 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
   .own-steps.marks > li > input:not(:first-child) { grid-column: auto }
   .own-steps > li.heads { display: none }
+  .own-steps > li { position: relative } .color-pick { position: static } .palette { top: 100%; left: 0; width: auto } .palette button { min-height: 34px }
 }
 
 /* Menu chuột phải */

@@ -17,6 +17,15 @@ export const DEFAULTS: Settings = {
 /** Bộ loại việc có sẵn. Hai mục đầu trùng mã với việc cùng tên trong lịch theo ngày. */
 const WORKS: Work[] = [{ key: 'khaosat', name: 'Khảo sát', color: 1 }, { key: 'hientruong', name: 'Hiện trường', color: 2 }, { key: 'sukien', name: 'Sự kiện', color: 3 }];
 export const COLORS = ['Xanh dương', 'Xanh lá', 'Tím', 'Hồng', 'Xanh ngọc', 'Cam'];
+/** Các cột của bảng màu trong palette.css: tên để đọc màn hình, và màu gần nhất trong COLORS. */
+const PALETTE: [string, number][] = [['Đỏ', 4], ['Cam', 6], ['Vàng', 6], ['Xanh nõn chuối', 2], ['Xanh lá', 2], ['Xanh ngọc', 5], ['Xanh dương', 1], ['Chàm', 1], ['Tím', 3], ['Hồng', 4], ['Xám', 3]];
+export const HUES = PALETTE.length, TONES = 5, TINTS = HUES * TONES;
+const near = (n: number) => PALETTE[Math.floor((n - COLORS.length - 1) / TONES)][1];
+const isTint = (n: unknown) => Number.isInteger(n) && (n as number) > COLORS.length && (n as number) <= COLORS.length + TINTS;
+/** Số màu đang dùng, 0 là xám mặc định. Database và máy bản cũ chỉ nhận 6 màu ở `color`, nên màu khác nằm ở `tint`. Máy cũ đổi `color` thì `tint` hết hiệu lực. */
+export const hueOf = (x: { color?: number; tint?: number }) => (x.tint && isTint(x.tint) && near(x.tint) === x.color ? x.tint : x.color ?? 0);
+export const paint = (n: number): { color: number; tint?: number } => (n > COLORS.length ? { color: near(n), tint: n } : { color: n, tint: undefined });
+export const hueName = (n: number) => (n > COLORS.length ? `${PALETTE[Math.floor((n - COLORS.length - 1) / TONES)][0]} ${(n - COLORS.length - 1) % TONES + 1}` : COLORS[n - 1] ?? 'Xám');
 /** Khảo sát, Hiện trường có ở cả chuyến đi và lịch theo ngày nhưng là một việc. Dữ liệu cũ đặt hai nơi khác nhau thì lấy phần của chuyến đi, chỗ nào bên đó chưa sửa thì lấy phần theo ngày. */
 const joined = (s: Settings, w: Work): Work => {
   const own = WORKS.find(x => x.key === w.key), job = own && s.jobs.find(j => j.key === w.key);
@@ -101,7 +110,7 @@ export function setUse(s: Settings, t: Task, use: Use): Partial<Settings> {
 export const STEP_COLOR: Record<string, number> = { khaosat: 1, mem: 6, cung: 5, nop: 3, thamdinh: 3, nghiemthu: 3 };
 export const stepLook = (s: Settings, m: { key: string }) => {
   const kind = kindOf(m), own = s.steps.find(x => x.key === kind);
-  return { name: own?.name ?? '', color: own?.color ?? STEP_COLOR[kind] ?? 0 };
+  return { name: own?.name ?? '', color: own?.color ? hueOf(own) : STEP_COLOR[kind] ?? 0 };
 };
 
 /** Trước khi lưu: loại mới tên VP1, VP2 nhận luôn các ca VP1, VP2 nhập từ Excel, và bốn mức công cũ theo kịp cho máy chưa cập nhật. */
@@ -192,8 +201,8 @@ export function settingsError(s: Settings): string {
   if (!Array.isArray(s.fields) || s.fields.length > 50 || new Set(s.fields.map(x => x?.key)).size !== s.fields.length
     || !s.fields.every(x => x && text(x.key, 60) && x.key && text(x.name, 100) && x.name.trim() && Object.hasOwn(FIELD_KINDS, x.kind))) return 'Thông tin thêm không hợp lệ.';
   if (!Array.isArray(s.works) || s.works.length > 20 || new Set(s.works.map(x => x?.key)).size !== s.works.length
-    || !s.works.every(x => x && text(x.key, 60) && x.key && text(x.name, 60) && x.name.trim() && Number.isInteger(x.color) && x.color >= 1 && x.color <= COLORS.length && link(x.mark))) return 'Loại việc không hợp lệ.';
+    || !s.works.every(x => x && text(x.key, 60) && x.key && text(x.name, 60) && x.name.trim() && Number.isInteger(x.color) && x.color >= 1 && x.color <= COLORS.length && (x.tint === undefined || isTint(x.tint)) && link(x.mark))) return 'Loại việc không hợp lệ.';
   if (!Array.isArray(s.steps) || s.steps.length > 30 || new Set(s.steps.map(x => x?.key)).size !== s.steps.length
-    || !s.steps.every(x => x && text(x.key, 60) && /^[^@]+$/.test(x.key) && text(x.name, 100) && x.name.trim() && typeof x.range === 'boolean' && link(x.mark) && (x.color === undefined || (Number.isInteger(x.color) && x.color >= 1 && x.color <= COLORS.length)))) return 'Mốc có sẵn không hợp lệ.';
+    || !s.steps.every(x => x && text(x.key, 60) && /^[^@]+$/.test(x.key) && text(x.name, 100) && x.name.trim() && typeof x.range === 'boolean' && link(x.mark) && (x.color === undefined || (Number.isInteger(x.color) && x.color >= 1 && x.color <= COLORS.length)) && (x.tint === undefined || isTint(x.tint)))) return 'Mốc có sẵn không hợp lệ.';
   return '';
 }

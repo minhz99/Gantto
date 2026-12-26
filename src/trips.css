@@ -7,13 +7,13 @@
 .w-5 { --c: light-dark(#0b6d74, #54d3dc); --b: light-dark(#cdf0f2, #0f4348) }
 .w-6 { --c: light-dark(#b34a12, #ff9f6b); --b: light-dark(#ffe1d1, #562713) }
 .w-many { --c: light-dark(#8f5e00, #f6c445); --b: light-dark(#ffebb8, #503a05) }
-.legend i[class^=w-], .dot { background: var(--c) }
+.legend i[class^=w-], .dot { background: var(--s, var(--c)) }
 .legend i[class^=s-] { border: 1.5px solid var(--mute); background: var(--zone) }
 .legend i.s-plan { border-style: dashed; background: none }
 .legend i.s-done { border-color: transparent; background: var(--line) }
 .dot { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px }
 
-.trip { background: var(--b); border: 1.5px solid var(--c); border-radius: 6px; padding: 4px 8px; font-size: 13px; line-height: 1.35; cursor: pointer; overflow: hidden; user-select: none }
+.trip { background: var(--b); border: 1.5px solid var(--s, var(--c)); border-radius: 6px; padding: 4px 8px; font-size: 13px; line-height: 1.35; cursor: pointer; overflow: hidden; user-select: none }
 .trip b, .trip > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .trip > span { min-height: 1.35em }
 .trip b { font-weight: 600 } .trip em { font-style: normal; font-weight: 400; color: var(--mute) }

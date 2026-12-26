@@ -3,7 +3,7 @@ import '../trips.css';
 import { labelOf } from '../customers';
 import * as L from '../logic';
 import { openDialog } from '../menu';
-import { settingsOf, stepLook, worksOf } from '../settings';
+import { hueOf, settingsOf, stepLook, worksOf } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
 import { bind, busyWith, freeSteps, placeOf, removeTrip, saveTrip, visitsOf, workNames, type Visit } from '../trips';
 import { DateInput, DeleteButton, dmy, Field, Modal } from '../ui';
@@ -72,7 +72,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
             <label className="check"><input type="checkbox" disabled={!v.from} checked={v.firm} onChange={e => set({ firm: e.target.checked })} />Kế hoạch chính thức</label>
           </div>
           <fieldset className="wide trip-box"><legend>Loại việc</legend><div className="trip-checks">
-            {works.map(w => <label key={w.key} className="check"><input type="checkbox" checked={v.works.includes(w.key)} onChange={e => set({ works: e.target.checked ? [...v.works, w.key] : v.works.filter(k => k !== w.key) })} /><i className={`dot w-${w.color}`} />{w.name}</label>)}
+            {works.map(w => <label key={w.key} className="check"><input type="checkbox" checked={v.works.includes(w.key)} onChange={e => set({ works: e.target.checked ? [...v.works, w.key] : v.works.filter(k => k !== w.key) })} /><i className={`dot w-${hueOf(w)}`} />{w.name}</label>)}
           </div></fieldset>
           <fieldset className="wide trip-box"><legend>Người đi</legend><div className="trip-crew">
             {[...staff, ...rest].map(p => {
