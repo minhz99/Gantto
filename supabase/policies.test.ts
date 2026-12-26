@@ -611,6 +611,24 @@ test('dung lượng: chỉ quản trị xem và chọn gói, các phần cộng 
   await pg.exec('delete from private.quota');
 });
 
+test('khôi phục hồ sơ: chỉ máy lưu hồ sơ ghi lại được, không đè file đang chờ gửi', async () => {
+  const A = 'may-a-0000000000', id = '00000000-0000-4000-8000-0000000000a1', at = '2026-12-01T03:00:00+00:00';
+  await pg.exec('delete from private.files; delete from private.hub');
+  await as('admin', 'select public.set_hub($1, $2)', [A, 'Máy A']);
+  const put = (who: Who, file = id, path = 'D:\\a.zip', device = A) => code(as(who, 'select public.restore_file($1, $2, $3, $4, $5, $6, $7, $8, $9)', [device, file, 'p1', 'nop', 'a.zip', 5, 'Người gửi', at, path]));
+  for (const who of ['anon', 'dieuphoi', 'nhanvien', 'khoa', 'la'] as const) assert.equal(await put(who), '42501', who);
+  assert.equal(await put('admin', id, 'x', 'may-b-0000000000'), '42501');
+  assert.equal(await put('admin'), '');
+  assert.equal(await put('admin', id, 'E:\\a.zip'), '', 'chạy lại thì chỉ đổi chỗ nằm');
+  const list = (await as('admin', 'select public.files() as r'))[0].r.list;
+  assert.lengthOf(list, 1);
+  assert.deepInclude(list[0], { id, project: 'p1', name: 'a.zip', who: 'Người gửi', ready: true, path: 'E:\\a.zip', mine: false });
+  assert.equal(new Date(list[0].at).getTime(), Date.parse(at));
+  const [{ r: waiting }] = await as('dieuphoi', "select public.offer_file('p1', 'b.zip', 5) as r");
+  assert.equal(await put('admin', waiting), '22023');
+  await pg.exec('delete from private.files; delete from private.hub');
+});
+
 test('khoá khôi phục: quản trị đặt, người quản lý dự án dùng để mã hoá, nhân viên không thấy', async () => {
   const { stored } = await newKey(), get = async (who: Who) => (await as(who, 'select public.backup_key() as r'))[0].r;
   assert.isNull(await get('admin'));

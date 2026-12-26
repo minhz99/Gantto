@@ -189,6 +189,7 @@ export const cloud: Backend = {
   hubCalls: device => run<Call[] | null>(db.rpc('hub_calls', { device })),
   async answerCall(device, call, answer) { await run(db.rpc('answer_call', { device, call, answer })); },
   async fileDone(device, file, path) { await run(db.rpc('file_done', { device, file, path })); },
+  async restoreFile(device, { id, project, kind, name, size, who, at, path }) { await run(db.rpc('restore_file', { device, file: id, project, kind, name, size, who, at, path })); },
   async openSignup() {
     const r = await fetch(`${CLOUD?.url}/auth/v1/settings`, { headers: { apikey: CLOUD?.key ?? '' } });
     return r.ok && (await r.json() as { disable_signup?: boolean }).disable_signup === false;

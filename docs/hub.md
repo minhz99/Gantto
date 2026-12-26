@@ -34,3 +34,10 @@ Số thật phụ thuộc cách từng công ty làm việc, xem ở trang **Lư
 ## Giới hạn của Supabase
 
 Gói miễn phí tính 500 MB cho database, gói Pro có sẵn đĩa 8 GB và tự nở thêm. Database chuyển sang chỉ đọc khi đĩa đầy 95%. Xoá dòng thì chỗ trống được dùng lại cho dòng mới, nhưng con số dung lượng không giảm ngay. Nguồn: https://supabase.com/docs/guides/platform/database-size
+
+## Sao lưu đầy đủ
+
+- Thư mục sao lưu chứa `sao-luu-<ngày>.qlda` (dữ liệu) và `ho-so-<mã>-….qldf` (mỗi file hồ sơ một bản). Không gộp thành một file duy nhất: kho hồ sơ có thể hàng chục GB, gộp lại thì ngày nào cũng phải chép lại toàn bộ.
+- Mỗi `.qldf` mã hoá từng khối 4 MB bằng AES-256-GCM, khoá riêng từng file, chỉ khoá khôi phục của công ty mở được. Thông tin của file (dự án, tên, người gửi) nằm trong chính nó, nên mất cả database vẫn khôi phục được.
+- Ghi xong thì đọc lại từ đĩa và so mã kiểm tra rồi mới tính là có bản sao. File bị sửa thì chép bản mới và giữ thêm một bản trước đó.
+- File bị gỡ khỏi dự án vẫn còn bản sao, và sẽ hiện lại trong danh sách khi khôi phục vào một công ty mới.

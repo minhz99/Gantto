@@ -50,9 +50,9 @@ export async function keyId(k: BackupKey): Promise<string> {
   return Array.from(hash.slice(0, 3), b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
 }
 
-async function shared(secret: CryptoKey, pub: string, iv: Bytes, use: KeyUsage) {
+async function shared(secret: CryptoKey, pub: string, iv: Bytes, use: KeyUsage, info = 'qlda file sao luu') {
   const other = await crypto.subtle.importKey('raw', bytesOf(pub), CURVE, false, []);
-  return derive(await crypto.subtle.deriveBits({ name: 'ECDH', public: other }, secret, 256), iv, 'qlda file sao luu', use);
+  return derive(await crypto.subtle.deriveBits({ name: 'ECDH', public: other }, secret, 256), iv, info, use);
 }
 
 /** Bố cục: QLDA2, độ dài phần đầu (4 byte), phần đầu dạng JSON, iv, nội dung. Phần đầu bị sửa thì không mở được. */
@@ -66,6 +66,16 @@ export async function seal(data: unknown, { pub, wrapped }: BackupKey): Promise<
   return join(head, iv, body);
 }
 
+/** Mở nửa bí mật bằng khoá khôi phục người dùng gõ. */
+async function secretOf(key: BackupKey, typed: string): Promise<CryptoKey> {
+  try {
+    const w = bytesOf(key.wrapped);
+    const raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: w.slice(SALT, SALT + IV) }, await derive(text(clean(typed)), w.slice(0, SALT), 'qlda khoa khoi phuc', 'decrypt'), w.slice(SALT + IV));
+    return await crypto.subtle.importKey('pkcs8', raw, CURVE, false, ['deriveBits']);
+  } catch { throw new WrongKeyError(`Khoá khôi phục không đúng. File này dùng khoá có mã ${await keyId(key)}.`); }
+}
+export class WrongKeyError extends Error {}
+
 const NOT_OURS = 'Đây không phải file sao lưu của phần mềm.', BROKEN = 'File sao lưu đã bị hỏng.';
 
 /** Mở file của mọi bản. `secret` là khoá khôi phục, hoặc mật khẩu với file cũ. `key` là khoá đi kèm file. */
@@ -78,16 +88,67 @@ export async function unseal(file: ArrayBuffer, secret: string): Promise<{ data:
   let info: BackupKey & { once: string };
   try { info = JSON.parse(new TextDecoder().decode(all.slice(9, end))); await keyId(info); } catch { throw new Error(BROKEN); }
   const key = { pub: info.pub, wrapped: info.wrapped };
-  let mine: CryptoKey;
-  try {
-    const w = bytesOf(info.wrapped);
-    const raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: w.slice(SALT, SALT + IV) }, await derive(text(clean(secret)), w.slice(0, SALT), 'qlda khoa khoi phuc', 'decrypt'), w.slice(SALT + IV));
-    mine = await crypto.subtle.importKey('pkcs8', raw, CURVE, false, ['deriveBits']);
-  } catch { throw new Error(`Khoá khôi phục không đúng. File này dùng khoá có mã ${await keyId(key)}.`); }
+  const mine = await secretOf(key, secret);
   const iv = all.slice(end, end + IV);
   let packed: ArrayBuffer;
   try { packed = await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: all.slice(0, end) }, await shared(mine, info.once, iv, 'decrypt'), all.slice(end + IV)); } catch { throw new Error(BROKEN); }
   return { data: await unpack(packed), key };
+}
+
+// ---------- File lớn, mã hoá từng khối ----------
+// Bố cục: QLDF1, độ dài phần đầu (4 byte), phần đầu dạng JSON, iv, khối 0 là thông tin của file, rồi tới nội dung.
+// Mỗi file một khoá. Số thứ tự và dấu "khối cuối" nằm trong nonce, nên đảo khối, bớt khối hay cắt đuôi đều không mở được.
+
+const BIG = 'QLDF1', TAG = 16, FILE_INFO = 'qlda ho so';
+export const CHUNK = 4 << 20;
+function nonce(n: number, last: boolean): Bytes {
+  const out = new Uint8Array(IV);
+  new DataView(out.buffer).setUint32(4, n);
+  out[IV - 1] = last ? 1 : 0;
+  return out;
+}
+
+/** `head` ghi trước, sau đó gọi `block` lần lượt cho từng khối CHUNK byte. Khối cuối có thể ngắn hoặc rỗng. */
+export async function sealBig({ pub, wrapped }: BackupKey, about: unknown): Promise<{ head: Bytes; block(data: Uint8Array, last: boolean): Promise<Bytes> }> {
+  const once = await crypto.subtle.generateKey(CURVE, true, ['deriveBits']), iv = random(IV), first = text(JSON.stringify(about));
+  const info = text(JSON.stringify({ pub, wrapped, once: base64(new Uint8Array(await crypto.subtle.exportKey('raw', once.publicKey))), about: first.length }));
+  const size = new Uint8Array(4);
+  new DataView(size.buffer).setUint32(0, info.length);
+  const additionalData = join(text(BIG), size, info, iv), key = await shared(once.privateKey, pub, iv, 'encrypt', FILE_INFO);
+  let n = 0;
+  const block = async (data: Uint8Array, last: boolean) => new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce(n++, last), additionalData }, key, data as Bytes));
+  return { head: join(additionalData, await block(first, false)), block };
+}
+
+/** Mở file do sealBig tạo. `read` đọc một đoạn của file. `blocks` ném lỗi nếu file hỏng ở bất kỳ đâu, kể cả bị cắt đuôi. */
+export async function openBig(size: number, read: (at: number, length: number) => Promise<Uint8Array>, secret: string): Promise<{ about: unknown; blocks(): AsyncGenerator<Bytes> }> {
+  const start = new Uint8Array(await read(0, 9));
+  if (start.length < 9 || new TextDecoder().decode(start.subarray(0, 5)) !== BIG) throw new Error(NOT_OURS);
+  const length = new DataView(start.buffer).getUint32(5);
+  if (length > 10_000 || 9 + length + IV > size) throw new Error(BROKEN);
+  const additionalData = new Uint8Array(await read(0, 9 + length + IV));
+  let info: BackupKey & { once: string; about: number };
+  try { info = JSON.parse(new TextDecoder().decode(additionalData.subarray(9, 9 + length))); await keyId(info); } catch { throw new Error(BROKEN); }
+  if (!Number.isInteger(info.about) || info.about < 0 || info.about > 100_000) throw new Error(BROKEN);
+  const iv = additionalData.slice(9 + length), mine = await secretOf(info, secret);
+  const open = async (at: number, n: number, last: boolean, long: number) => {
+    try { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce(n, last), additionalData }, key, (await read(at, long)) as Bytes)); } catch { throw new Error(BROKEN); }
+  };
+  let key: CryptoKey;
+  try { key = await shared(mine, info.once, iv, 'decrypt', FILE_INFO); } catch { throw new Error(BROKEN); }
+  const body = additionalData.length + info.about + TAG;
+  const about = JSON.parse(new TextDecoder().decode(await open(additionalData.length, 0, false, info.about + TAG))) as unknown;
+  return {
+    about,
+    async *blocks() {
+      for (let at = body, n = 1; ; n++) {
+        const last = size - at <= CHUNK + TAG;
+        yield await open(at, n, last, last ? size - at : CHUNK + TAG);
+        if (last) return;
+        at += CHUNK + TAG;
+      }
+    },
+  };
 }
 
 // ---------- File cũ có mật khẩu ----------

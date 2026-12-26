@@ -25,6 +25,8 @@ export interface DocsApi {
   hubCalls(device: string): Promise<Call[] | null>;
   answerCall(device: string, call: string, answer: string): Promise<void>;
   fileDone(device: string, file: string, path: string): Promise<void>;
+  /** Ghi lại một file vừa khôi phục từ bản sao lưu, xem 20261226140000_khoi_phuc_ho_so.sql. */
+  restoreFile(device: string, d: Omit<Doc, 'ready' | 'mine'>): Promise<void>;
 }
 
 /** Một việc của máy này. `local` là file chờ gửi, hoặc nơi đang nhận. `saved` là chỗ file đã tải về. */

@@ -37,24 +37,30 @@ export async function sealNow(backend: Backend, db: Db) {
 
 let last: Promise<unknown> = Promise.resolve();
 /** Mỗi lúc một lần ghi, vì bấm lưu đúng lúc phần mềm đang tự lưu thì cả hai cùng dùng một file tạm. */
-export function saveToFolder(backend: Backend, db: Db): Promise<Folder | null> {
-  const mine = last.then(() => write(backend, db));
-  last = mine;
+function inTurn<T>(job: () => Promise<T>): Promise<T> {
+  const mine = last.then(job);
+  last = mine.catch(() => {});
   return mine;
+}
+export const saveToFolder = (backend: Backend, db: Db) => inTurn(() => write(backend, db));
+/** Ghi bản sao của ngày hôm nay vào thư mục và bỏ những bản quá cũ. Phần sao lưu hồ sơ cũng dùng, xem hub.ts. */
+export const saveInto = (dir: string, backend: Backend, db: Db) => inTurn(() => writeInto(dir, backend, db));
+async function writeInto(dir: string, backend: Backend, db: Db) {
+  const bytes = await sealNow(backend, db), at = (name: string) => `${dir}${dir.includes('\\') ? '\\' : '/'}${name}`;
+  const fs = await import('@tauri-apps/plugin-fs');
+  // Ghi xong hẳn rồi mới đổi tên, để mất điện giữa chừng không làm hỏng bản đang có.
+  await fs.writeFile(at('sao-luu-dang-ghi.tmp'), bytes);
+  await fs.rename(at('sao-luu-dang-ghi.tmp'), at(fileName()));
+  for (const old of extra((await fs.readDir(dir)).filter(x => x.isFile).map(x => x.name))) await fs.remove(at(old));
 }
 async function write(backend: Backend, db: Db): Promise<Folder | null> {
   const f = folder();
   if (!f) return null;
   try {
-    const bytes = await sealNow(backend, db), at = (name: string) => `${f.dir}${f.dir.includes('\\') ? '\\' : '/'}${name}`;
-    const fs = await import('@tauri-apps/plugin-fs');
-    // Ghi xong hẳn rồi mới đổi tên, để mất điện giữa chừng không làm hỏng bản đang có.
-    await fs.writeFile(at('sao-luu-dang-ghi.tmp'), bytes);
-    await fs.rename(at('sao-luu-dang-ghi.tmp'), at(fileName()));
-    for (const old of extra((await fs.readDir(f.dir)).filter(x => x.isFile).map(x => x.name))) await fs.remove(at(old));
+    await writeInto(f.dir, backend, db);
     return remember({ ...f, at: new Date().toISOString(), error: '' });
   } catch (e) {
     return remember({ ...f, error: e instanceof Error ? e.message : String(e) });
   }
 }
-export const isDue = (f: Folder | null, now = Date.now()) => !!f && !(now - Date.parse(f.at) < EVERY);
+export const isDue = (f: { at: string } | null, now = Date.now()) => !!f && !(now - Date.parse(f.at) < EVERY);

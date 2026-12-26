@@ -19,7 +19,7 @@ import { PersonalSettings, type Group } from './views/Personal';
 import { Projects } from './views/Projects';
 import { Schedule } from './views/Schedule';
 import { Settings } from './views/Settings';
-import { SpaceAlert, Storage } from './views/Storage';
+import { HubBackup, SpaceAlert, Storage } from './views/Storage';
 import { UpdateButton } from './views/Update';
 
 const TABS = [
@@ -112,6 +112,7 @@ export function App() {
         </p>}
         <AutoBackup open={backup} onOpen={() => setBackup(true)} />
         {shown[0] !== 'luu-tru' && <SpaceAlert />}
+        {access.admin && HAS_DOCS && <HubBackup quiet={shown[0] === 'luu-tru'} />}
         <View />
       </main>
       {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}

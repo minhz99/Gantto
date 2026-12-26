@@ -30,6 +30,7 @@ Mỗi công ty có đúng một quản trị, database chặn việc thêm ngư�
 - **Khoá khôi phục:** quản trị tạo một lần trong **Sao lưu**, khoá chỉ hiện lúc đó. Mỗi công ty một khoá, không có khoá chung. Mất khoá thì không ai mở được file sao lưu.
 - File `.qlda` mã hoá bằng AES-256-GCM. File cũ khoá bằng mật khẩu vẫn mở được.
 - **Lưu tự động ra thư mục:** chọn một thư mục trên máy hoặc OneDrive, ứng dụng tự ghi file mỗi ngày và giữ 30 ngày. Bản trên Supabase nằm cùng dự án nên mất tài khoản Supabase là mất cả bản đó.
+- **Sao lưu dữ liệu và hồ sơ:** ở trang **Lưu trữ**, trên máy lưu hồ sơ. Mỗi 3 giờ ghi file `.qlda` của ngày và chép thêm những file hồ sơ chưa có bản sao, mỗi file mã hoá riêng bằng cùng khoá khôi phục. Nên chọn ổ đĩa khác hoặc máy khác. Hỏng máy lưu hồ sơ: chọn máy mới ở trang **Hồ sơ**, rồi bấm **Khôi phục hồ sơ**.
 - **Dựng lại công ty từ file sao lưu** ở màn hình đầu tiên: cài một dự án Supabase mới, đưa dữ liệu vào và tạo lại tài khoản nhân viên với mật khẩu tạm mới.
 - Gói miễn phí của Supabase tạm dừng dự án sau một thời gian không dùng, phải bật lại trên trang Supabase.
 

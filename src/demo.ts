@@ -159,6 +159,6 @@ export const demo: Backend = {
   linkFile: async (_, project, name, size, path) => { admin(); addFile({ project, kind: 'cu', name, size, ready: true, path }); },
   dropFile: async id => { files = files.filter(f => f.id !== id); },
   setHub: async () => admin(),
-  callHub: off, callAnswer: off, hubCalls: off, answerCall: off,
+  restoreFile: off, callHub: off, callAnswer: off, hubCalls: off, answerCall: off,
   fileDone: async (_, id, path) => { files = files.map(f => (f.id === id ? { ...f, ready: true, path } : f)); },
 };
