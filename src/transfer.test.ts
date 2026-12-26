@@ -4,27 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { afterAll, assert, test } from 'vitest';
-import { bytes, freePath, safeName, type Disk } from './disk';
+import { bytes, freePath, safeName, sameDrive } from './disk';
 import { agree, inbox, LinkError, RefusedError, sendFile, takeFile, type Message, type Pipe } from './peer';
+import { disk } from './testdisk';
 import { crc32, zipFolder } from './zipper';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ho-so-')), at = (...p: string[]) => path.join(tmp, ...p);
 afterAll(() => fs.rmSync(tmp, { recursive: true }));
-const disk: Disk = {
-  sep: path.sep,
-  async open(p) {
-    const f = await fs.promises.open(p);
-    return { size: (await f.stat()).size, read: async (from, n) => { const b = Buffer.alloc(n), r = await f.read(b, 0, n, from); return new Uint8Array(b.buffer, 0, r.bytesRead); }, close: () => f.close() };
-  },
-  stat: async p => { try { const s = fs.statSync(p); return { size: s.size, at: s.mtime }; } catch { return null; } },
-  append: async (p, d) => fs.appendFileSync(p, d),
-  patch: async (p, from, d) => { const f = fs.openSync(p, 'r+'); fs.writeSync(f, d, 0, d.length, from); fs.closeSync(f); },
-  list: async p => fs.readdirSync(p, { withFileTypes: true }).map(e => ({ name: e.name, dir: e.isDirectory() })),
-  mkdir: async p => { fs.mkdirSync(p, { recursive: true }); },
-  copy: async (a, b) => fs.copyFileSync(a, b),
-  rename: async (a, b) => fs.renameSync(a, b),
-  remove: async p => fs.rmSync(p),
-};
 const noise = (n: number, seed = 1) => { const b = new Uint8Array(n); for (let i = 0; i < n; i++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; b[i] = seed >> 16; } return b; };
 
 /** Hai đầu nối trong bộ nhớ. `cut` là đứt sau bấy nhiêu byte. */
@@ -130,4 +116,8 @@ test('tên file từ máy khác không trỏ ra ngoài thư mục, không ghi đ
   fs.writeFileSync(at('y (2).zip'), '');
   assert.equal(await freePath(disk, tmp, 'y.zip'), at('y (3).zip'));
   assert.deepEqual([0, 999, 1500, 86_400_000].map(bytes), ['0 B', '999 B', '1,5 KB', '82 MB']);
+});
+
+test('nhận ra thư mục sao lưu nằm cùng ổ đĩa', () => {
+  assert.deepEqual([sameDrive('D:\\a', 'd:\\b'), sameDrive('D:\\a', 'E:\\b'), sameDrive('\\\\may\\a', '\\\\may\\b')], [true, false, false]);
 });

@@ -1,0 +1,12 @@
+/* Trang Lưu trữ của quản trị. */
+.space { max-width: 720px }
+.space p { margin: 0 }
+.space progress { width: 100%; height: 12px; accent-color: var(--green) }
+.space progress.near { accent-color: var(--amber) }
+.space progress.full { accent-color: var(--red) }
+.space .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+.space select { width: auto }
+.space .row { flex-wrap: wrap; align-items: center }
+.space p { overflow-wrap: anywhere }
+.space label.row { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0 }
+.space label.row input { width: auto; margin: 0; flex: none }

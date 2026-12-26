@@ -97,3 +97,6 @@ export const bytes = (n: number) => {
   while (n >= 1000 && i < 4) { n /= 1024; i++; }
   return `${i && n < 10 ? n.toFixed(1).replace('.', ',') : Math.round(n)} ${units[i]}`;
 };
+
+/** Cùng ổ đĩa thì hỏng ổ là mất cả bản gốc lẫn bản sao. */
+export const sameDrive = (a: string, b: string) => { const d = (p: string) => /^[a-z]:/i.exec(p)?.[0].toLowerCase(); return !!d(a) && d(a) === d(b); };

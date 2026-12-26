@@ -21,6 +21,7 @@ import { PersonalSettings, type Group } from './views/Personal';
 import { Projects } from './views/Projects';
 import { Schedule } from './views/Schedule';
 import { Settings } from './views/Settings';
+import { HubWork, SpaceAlert, Storage } from './views/Storage';
 import { UpdateButton } from './views/Update';
 
 /** Gantto không có phần quản trị, Gantto Admin không có phần dự án. */
@@ -34,7 +35,7 @@ const TABS: (readonly [id: string, label: string, view: ComponentType])[] = [
   ...(__EDITION__ === 'staff' ? [] : [['tai-khoan', 'Tài khoản', Accounts]] as const),
   ['ho-so', 'Hồ sơ', Docs],
   ['nhan-su', 'Nhân sự', People],
-  ...(__EDITION__ === 'staff' ? [] : [['cai-dat', 'Cài đặt công ty', Settings]] as const),
+  ...(__EDITION__ === 'staff' ? [] : [['luu-tru', 'Lưu trữ', Storage], ['cai-dat', 'Cài đặt công ty', Settings]] as const),
 ];
 const current = () => TABS.find(t => t[0] === (location.hash.slice(1).split('/')[0] || personal().start)) ?? TABS[0];
 
@@ -66,7 +67,7 @@ export function App() {
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
   }, []);
-  const allowed: Partial<Record<string, boolean>> = { 'ho-so': HAS_DOCS, 'tai-khoan': REMOTE && access.admin, 'nhan-su': true, 'cai-dat': access.admin };
+  const allowed: Partial<Record<string, boolean>> = { 'ho-so': HAS_DOCS, 'tai-khoan': REMOTE && access.admin, 'nhan-su': true, 'luu-tru': REMOTE && access.admin, 'cai-dat': access.admin };
   const tabs = TABS.filter(t => allowed[t[0]] ?? access.projects);
   const shown = tabs.find(t => t === tab) ?? tabs[0];
   const View = shown[2];
@@ -116,6 +117,8 @@ export function App() {
           {!online && asleep && __EDITION__ !== 'staff' && access.admin && <button type="button" onClick={() => void browse(projectPage())}>Mở trang Supabase</button>}
         </p>}
         {__EDITION__ === 'staff' ? <AutoBackup /> : <AutoBackup open={backup} onOpen={() => setBackup(true)} />}
+        {__EDITION__ !== 'staff' && shown[0] !== 'luu-tru' && <SpaceAlert />}
+        {__EDITION__ !== 'staff' && access.admin && DESKTOP && <HubWork />}
         <View />
       </main>
       {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}
