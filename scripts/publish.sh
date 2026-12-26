@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Đưa bản đã ký ở nhánh phat-hanh sang kho bộ cài công khai và xoá bộ cài của bản cũ.
+# Đưa bản đã phát hành sang kho setup-qlda, nơi các máy từ 0.21.0 trở về trước còn hỏi bản mới. Từ bản kế tiếp, ứng dụng hỏi thẳng repo này.
+# Chỉ cần chạy cho bản đầu tiên sau 0.21.0: máy cũ lên bản đó rồi tự đi tiếp. Link trong lời mời cũ cũng trỏ tới kho này nên không xoá kho.
 # scripts/publish.sh <phiên bản> <thư mục đã clone setup-qlda>
 set -euo pipefail
 version=$1 public=$(cd "$2" && pwd)
