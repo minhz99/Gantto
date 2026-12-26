@@ -3,13 +3,13 @@
 param([Parameter(Mandatory)][string]$New, [Parameter(Mandatory)][string]$Admin)
 $ErrorActionPreference = 'Stop'
 $old = Join-Path $env:RUNNER_TEMP 'cu.exe'
-Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/16871835153260ff786ccaa061526595f1e80b91/quan-ly-du-an_0.16.0_x64-setup.exe' -OutFile $old
+Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/16871835153260ff786ccaa061526595f1e80b91/quan-ly-du-an_0.16.0_x64-setup.exe' -OutFile $old -MaximumRetryCount 5 -RetryIntervalSec 10
 $old17 = Join-Path $env:RUNNER_TEMP 'cu17.exe'
-Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/39e38a73a5c1f0318e31391c36a51166c90ae589/projanto_0.17.0_x64-setup.exe' -OutFile $old17
+Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/39e38a73a5c1f0318e31391c36a51166c90ae589/projanto_0.17.0_x64-setup.exe' -OutFile $old17 -MaximumRetryCount 5 -RetryIntervalSec 10
 $old19 = Join-Path $env:RUNNER_TEMP 'cu19.exe'
-Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/c37b4e1ef44c51551c404e20c27e808677bc0275/projanto_0.19.0_x64-setup.exe' -OutFile $old19
+Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/c37b4e1ef44c51551c404e20c27e808677bc0275/projanto_0.19.0_x64-setup.exe' -OutFile $old19 -MaximumRetryCount 5 -RetryIntervalSec 10
 $old20 = Join-Path $env:RUNNER_TEMP 'cu20.exe'
-Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/d12f408a3c0a966d59cb136f5e12c3a253237701/gantto_0.20.0_x64-setup.exe' -OutFile $old20
+Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/d12f408a3c0a966d59cb136f5e12c3a253237701/gantto_0.20.0_x64-setup.exe' -OutFile $old20 -MaximumRetryCount 5 -RetryIntervalSec 10
 $maker = 'HKCU:\Software\quanlyduan'
 $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
