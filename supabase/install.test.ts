@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { assert, test } from 'vitest';
 import { codeOf, inviteIn, linkOf, savedLink } from '../src/connection';
-import { invite } from '../src/invite';
+import { invite, inviteAdmin } from '../src/invite';
 import { makeSeed } from '../src/seed';
 import { DEFAULTS, typesFrom } from '../src/settings';
 import { apiCall, findCompanies, InstallError, recover, setUp, temporary, upgrade, type Call, type Sources } from '../src/install';
@@ -116,6 +116,9 @@ test('nâng cấp nơi đã chạy SQL bằng tay ở bất kỳ bản nào', as
   }
 }, 90_000);
 
+/** Cột mới ở bảng tài khoản: không ai tự thành người chờ nhận quyền. Bỏ cột đó ra để so phần cũ. */
+const oldAccounts = (rows: unknown) => (rows as Record<string, unknown>[]).map(({ heir, ...old }) => { assert.isFalse(heir); return old; });
+
 /** Công ty đang dùng bản 0.16.0, bản đầu tiên có người dùng thật: đủ dữ liệu, đủ loại tài khoản. */
 const company016 = () => companyAt('20261225100000_tu_cham_cong');
 async function companyAt(last: string) {
@@ -142,7 +145,7 @@ test('nâng cấp công ty đang dùng 0.16.0: không đổi một dòng nào, t
   assert.isAbove(await upgrade(s.call, REF, sources), 0);
   const after = await s.all();
   const { works, marks, jobs, types, ...kept } = (after['public.settings'] as Record<string, unknown>[])[0];
-  assert.deepEqual({ ...after, 'public.settings': [kept] }, before);
+  assert.deepEqual({ ...after, 'public.settings': [kept], 'public.accounts': oldAccounts(after['public.accounts']) }, before);
   assert.deepEqual([works, marks, jobs], [[], [], []], 'cột mới để trống, dùng bộ có sẵn');
   assert.deepEqual(types, typesFrom(s.db.projects), 'danh sách loại hình lấy từ loại dự án đang có, giống cách ứng dụng làm');
   assert.lengthOf(await s.rows('select from public.trips'), 0);
@@ -171,7 +174,7 @@ test('máy quản trị ở 0.22.0 lên thẳng bản này: một lần nâng c�
   const s = await companyAt('20261226040000_tuy_bien'), before = await s.all();
   assert.isAtLeast(await upgrade(s.call, REF, sources), 5);
   const after = await s.all(), settings = after['public.settings'] as Record<string, unknown>[], was = before['public.settings'] as Record<string, unknown>[];
-  assert.deepEqual({ ...after, 'public.settings': settings.map((x, i) => Object.fromEntries(Object.keys(was[i]).map(k => [k, x[k]]))) }, before);
+  assert.deepEqual({ ...after, 'public.settings': settings.map((x, i) => Object.fromEntries(Object.keys(was[i]).map(k => [k, x[k]]))), 'public.accounts': oldAccounts(after['public.accounts']) }, before);
   const [{ id, phien }] = await s.rows("select a.id, s.id as phien from public.accounts a join auth.sessions s on s.user_id = a.id where a.role = 'admin'");
   const seen = await s.pg.transaction(async tx => {
     await tx.query("select set_config('test.uid', $1, true), set_config('test.jwt', $2, true)", [id, JSON.stringify({ session_id: phien, amr: [{ method: 'password', timestamp: 1 }] })]);
@@ -243,6 +246,8 @@ test('mã công ty và kết nối đã lưu', () => {
     assert.deepEqual(linkOf(t), link);
     assert.deepEqual(inviteIn(t), wanted);
   }
+  const key = inviteAdmin({ name: 'Trần Văn A', username: 'A.Tran@vi-du.vn' }, 'abcDEF23456789', codeOf(link)).replaceAll('\n', ' ');
+  assert.deepEqual([linkOf(key), inviteIn(key)], [link, wanted], 'lời mời nhận quyền quản trị');
   // Lời mời gửi từ bản cũ.
   assert.deepEqual(inviteIn(`3. Đăng nhập bằng email a.tran@vi-du.vn, mật khẩu tạm abcDEF23456789\n4. Đặt mật khẩu mới khi được hỏi.`), wanted);
   assert.isNull(inviteIn(codeOf(link)));

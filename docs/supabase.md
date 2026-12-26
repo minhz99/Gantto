@@ -24,7 +24,7 @@ Tài khoản quản trị vào Gantto thì Gantto tải, cài Gantto Admin rồi
 
 ## Tài khoản quản trị
 
-Mỗi công ty có đúng một quản trị, database chặn việc thêm người thứ hai. Đổi người bằng **Chuyển quyền quản trị** ở trang **Tài khoản**, phải nhập lại mật khẩu. Quên mật khẩu: bấm **Quản trị quên mật khẩu** ở màn hình đăng nhập và dán mã truy cập Supabase.
+Mỗi công ty có đúng một quản trị, database chặn việc thêm người thứ hai. Đổi người bằng **Chuyển quyền quản trị** ở trang **Tài khoản**: nhập lại mật khẩu, họ tên và một email chưa dùng trong Gantto, rồi gửi lời mời cho người mới. Quyền chỉ chuyển khi người đó đặt xong mật khẩu, lúc ấy tài khoản quản trị trước bị khoá. Trước đó huỷ lời mời được. Quên mật khẩu: bấm **Quản trị quên mật khẩu** ở màn hình đăng nhập và dán mã truy cập Supabase.
 
 ## Nâng cấp
 

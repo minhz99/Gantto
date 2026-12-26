@@ -2,20 +2,26 @@
 import { assert, beforeAll, beforeEach, test, vi } from 'vitest';
 
 const ADMIN = 'id-admin', STAFF = 'id-nv';
-let calls: string[], broken: string, caller: string, pairing: unknown;
+let calls: string[], broken: string, caller: string, pairing: unknown, had: Record<string, unknown> | null;
 const client = (secret: boolean) => ({
   rpc: async (name: string, args?: object) => {
     if (name === 'my_role') return { data: caller === ADMIN ? 'admin' : 'nhanvien' };
+    if (name === 'hand_over') {
+      assert.isFalse(secret, 'phải hỏi bằng quyền của người gọi');
+      calls.push(`mời ${(args as { heir: string }).heir}`);
+      return { error: broken === name ? { message: 'Nhập lại mật khẩu rồi chuyển quyền.' } : null };
+    }
     assert.isTrue(secret, 'chỉ khoá bí mật mới gọi được hàm nối điện thoại');
     calls.push(`${name} ${Object.keys(args ?? {}).join()}`);
     return broken === name ? { data: null, error: {} } : { data: pairing, error: null };
   },
   from: (table: string) => ({
-    select: () => ({ eq: (_: string, id: string) => ({ maybeSingle: async () => {
+    select: () => ({ eq: (by: string, id: string) => ({ maybeSingle: async () => {
+      if (by === 'username') return { data: had };
       if (table === 'people') assert.isFalse(secret, 'khoá bí mật không được cấp quyền đọc bảng people');
       return { data: (table === 'people' ? ['n1'] : [ADMIN, STAFF]).includes(id) ? { id } : null };
     } }) }),
-    update: (row: { must_change: boolean }) => ({ eq: async (_: string, id: string) => { calls.push(`khoá ${id} ${row.must_change}`); return { error: broken === `khoá ${calls.length}` ? {} : null }; } }),
+    update: (row: { must_change?: boolean; role?: string; active?: boolean }) => ({ eq: async (_: string, id: string) => { calls.push(row.role ? `sửa ${id} ${row.role} ${row.active}` : `khoá ${id} ${row.must_change}`); return { error: broken === `khoá ${calls.length}` ? {} : null }; } }),
     insert: async (row: { username: string; person: string }) => { calls.push(`ghi ${row.username} ${row.person}`); return { error: broken === 'ghi' ? {} : null }; },
   }),
   auth: {
@@ -39,7 +45,7 @@ beforeAll(async () => {
   const file = './functions/accounts/index.ts';
   await import(/* @vite-ignore */ file);
 });
-beforeEach(() => { calls = []; broken = ''; caller = ADMIN; });
+beforeEach(() => { calls = []; broken = ''; caller = ADMIN; had = null; });
 async function ask(body: object) {
   const r = await serve(new Request('https://x', { method: 'POST', headers: { Authorization: 'Bearer tk' }, body: JSON.stringify(body) }));
   return { status: r.status, ...(await r.json()) as { password?: string; error?: string; number?: string; state?: string; ticket?: string } };
@@ -75,6 +81,27 @@ test('tạo tài khoản: kiểm tra trước khi tạo, hỏng thì không đ�
   broken = 'ghi';
   assert.equal((await ask({ ...good, person: '' })).status, 422);
   assert.deepEqual(calls.at(-1), 'xoá moi');
+});
+
+test('mời quản trị mới: luôn là tài khoản mới, database từ chối thì dọn lại như trước', async () => {
+  const to = { heir: true, username: ' Moi@Vi-Du.vn ', name: 'Mới' };
+  assert.match((await ask(to)).password!, /^[a-zA-Z2-9]{14}$/);
+  assert.deepEqual(calls, ['tạo moi@vi-du.vn', 'ghi moi@vi-du.vn ', 'mời moi']);
+  calls = []; broken = 'hand_over';
+  const no = await ask(to);
+  assert.deepEqual([no.status, no.error, no.password, calls.at(-1)], [422, 'Nhập lại mật khẩu rồi chuyển quyền.', undefined, 'xoá moi']);
+  // Email của tài khoản đang có thì không, trừ quản trị cũ đã khoá.
+  broken = '';
+  for (const old of [{ id: 'x', role: 'nhanvien', active: true }, { id: 'x', role: 'nhanvien', active: false }, { id: 'x', role: 'admin', active: true }]) { calls = []; had = old; assert.equal((await ask(to)).status, 422); assert.deepEqual(calls, []); }
+  had = { id: 'cu', role: 'admin', active: false };
+  assert.equal((await ask(to)).status, 200);
+  assert.deepEqual(calls, ['mật khẩu cu', 'sửa cu nhanvien true', 'mời cu']);
+  calls = []; broken = 'hand_over';
+  assert.equal((await ask(to)).status, 422);
+  assert.equal(calls.at(-1), 'sửa cu admin false', 'khoá lại, không xoá');
+  calls = []; caller = STAFF;
+  assert.equal((await ask(to)).status, 403);
+  assert.deepEqual(calls, []);
 });
 
 test('điện thoại: chỉ được cấp vé sau khi database nói đã cho vào', async () => {

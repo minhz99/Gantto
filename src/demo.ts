@@ -126,10 +126,12 @@ export const demo: Backend = {
   leaveOthers: async () => {},
   async handOver(to) {
     admin();
-    if (!accounts.some(a => a.id === to && a.active && !a.mustChange)) throw new ApiError(409, 'Chỉ chuyển được cho người đang dùng tài khoản và đã đổi mật khẩu tạm.');
-    accounts = accounts.map(a => (a.id === to ? { ...a, role: 'admin' } : a.role === 'admin' ? { ...a, role: 'dieuphoi' } : a));
-    me = accounts.find(a => a.id === me?.id) ?? null;
+    const username = to.username.trim().toLowerCase(), old = accounts.find(a => a.username === username);
+    if (old && (old.role !== 'admin' || old.active)) throw new ApiError(422, 'Email này đang dùng cho một tài khoản khác. Quản trị mới cần email chưa dùng trong Gantto.');
+    accounts = [...accounts.filter(a => a !== old), { id: old?.id ?? `tk-${accounts.length + 1}`, username, name: to.name.trim(), role: 'nhanvien', person: '', active: true, mustChange: true, heir: true }];
+    return TEMPORARY;
   },
+  async cancelHandOver() { admin(); accounts = accounts.map(a => (a.heir ? { ...a, heir: false, active: false, role: 'admin' } : a)); },
   users: async () => { admin(); return accounts; },
   async createUser(u) {
     admin();
