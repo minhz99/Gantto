@@ -57,9 +57,9 @@ await step('Xoá phần đệm của ứng dụng', 'cargo clean --release -p ga
 fs.rmSync(nsis, { recursive: true, force: true });
 fs.rmSync(out, { recursive: true, force: true });
 await step('Dựng bộ cài', `${TAURI} build`, { TAURI_SIGNING_PRIVATE_KEY: key, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '' });
-const exe = fs.readdirSync(nsis).find(f => f.endsWith(`_${version}_x64-setup.exe`)) ?? stop(`Không thấy bộ cài ${version}.`);
-await step('Kiểm chữ ký bộ cài', `node scripts/check-signature.mjs "${nsis}/${exe}"`);
-await step('Chuẩn bị thư mục phát hành', `node scripts/release.mjs ${nsis} dist-app ${out}`);
+await step('Dựng bộ cài Gantto Admin', `${TAURI} build --config src-tauri/tauri.admin.conf.json`, { TAURI_SIGNING_PRIVATE_KEY: key, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '' });
+for (const name of ['Gantto', 'Gantto Admin']) await step(`Kiểm chữ ký bộ cài ${name}`, `node scripts/check-signature.mjs "${nsis}/${name}_${version}_x64-setup.exe"`);
+await step('Chuẩn bị thư mục phát hành', `node scripts/release.mjs ${nsis} dist-app dist-admin ${out}`);
 
 if (push) {
   // Nhánh phat-hanh chỉ có một commit chứa đúng các file phát hành, giống lần chạy trên GitHub.

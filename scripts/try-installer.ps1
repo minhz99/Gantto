@@ -1,6 +1,6 @@
-# Chạy trên máy Windows của GitHub: cài bản 0.16.0 (tên đầu tiên), 0.17.0 (tên Projanto, nhà phát hành cũ) 0.19.0 (tên Projanto) và 0.20.0 (tên Gantto), cập nhật lên bộ cài vừa dựng, rồi gỡ. Máy đang dùng không được mất gì.
-# scripts/try-installer.ps1 <bộ cài vừa dựng>
-param([Parameter(Mandatory)][string]$New)
+# Chạy trên máy Windows của GitHub: cài bản 0.16.0 (tên đầu tiên), 0.17.0 (tên Projanto, nhà phát hành cũ) 0.19.0 (tên Projanto) 0.20.0 và 0.22.0 (tên Gantto), cập nhật lên bộ cài vừa dựng, rồi gỡ. Máy đang dùng không được mất gì.
+# scripts/try-installer.ps1 <bộ cài Gantto vừa dựng> <bộ cài Gantto Admin vừa dựng>
+param([Parameter(Mandatory)][string]$New, [Parameter(Mandatory)][string]$Admin)
 $ErrorActionPreference = 'Stop'
 $old = Join-Path $env:RUNNER_TEMP 'cu.exe'
 Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/16871835153260ff786ccaa061526595f1e80b91/quan-ly-du-an_0.16.0_x64-setup.exe' -OutFile $old
@@ -10,6 +10,8 @@ $old19 = Join-Path $env:RUNNER_TEMP 'cu19.exe'
 Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/c37b4e1ef44c51551c404e20c27e808677bc0275/projanto_0.19.0_x64-setup.exe' -OutFile $old19
 $old20 = Join-Path $env:RUNNER_TEMP 'cu20.exe'
 Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/d12f408a3c0a966d59cb136f5e12c3a253237701/gantto_0.20.0_x64-setup.exe' -OutFile $old20
+$old22 = Join-Path $env:RUNNER_TEMP 'cu22.exe'
+Invoke-WebRequest 'https://github.com/minhz99/Gantto/releases/download/v0.22.0/gantto_0.22.0_x64-setup.exe' -OutFile $old22
 $maker = 'HKCU:\Software\quanlyduan'
 $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -85,8 +87,9 @@ foreach ($v in @('0.17.0', $old17, "$maker\Projanto"), @('0.19.0', $old19, 'HKCU
   Ok 'gỡ sạch' (-not (Test-Path $exeP) -and -not (Test-Path "$uninstall\Gantto") -and -not (Test-Path "$desk\Gantto.lnk"))
 }
 
-'--- Từ 0.20.0 tên Gantto'
-Install $old20 '/S'
+foreach ($v in @('0.20.0', $old20), @('0.22.0', $old22)) {
+"--- Từ $($v[0]) tên Gantto"
+Install $v[1] '/S'
 $exeG = Join-Path $home2 'quan-ly-du-an.exe'
 $wasG = (Get-FileHash $exeG).Hash
 Install $New '/P /UPDATE'
@@ -96,6 +99,7 @@ Ok 'mở được' ((Open $exeG)[-1] -eq 'Gantto')
 Ok 'dữ liệu trên máy còn nguyên' ((Get-Content (Join-Path $data 'dau.txt')) -eq 'giữ')
 Start-Process (Join-Path $home2 'uninstall.exe') '/S' -Wait; Start-Sleep 6
 Ok 'gỡ sạch' (-not (Test-Path $exeG) -and -not (Test-Path "$uninstall\Gantto"))
+}
 
 '--- Cài đè bằng tay lên bản cũ'
 Install $old '/S'
@@ -106,3 +110,20 @@ Start-Process (Join-Path $home1 'uninstall.exe') '/S' -Wait; Start-Sleep 6
 '--- Máy mới'
 Install $New '/S'
 Ok 'máy mới cài vào thư mục Gantto' ((Test-Path (Join-Path $home2 'quan-ly-du-an.exe')) -and (Test-Path "$desk\Gantto.lnk"))
+
+'--- Gantto Admin cài cạnh Gantto'
+$exeG = Join-Path $home2 'quan-ly-du-an.exe'
+$was = (Get-FileHash $exeG).Hash
+Install $Admin '/S'
+$homeA = Join-Path $env:LOCALAPPDATA 'Gantto Admin'
+$exeA = Join-Path $homeA 'gantto-admin.exe'
+Ok 'hai ứng dụng ở hai chỗ' ((Test-Path $exeA) -and (Get-FileHash $exeG).Hash -eq $was -and (Test-Path "$uninstall\Gantto") -and (Test-Path "$uninstall\Gantto Admin"))
+foreach ($d in $menu, $desk) { Ok "đủ hai lối tắt ở $d" ((Target "$d\Gantto.lnk") -eq $exeG -and (Target "$d\Gantto Admin.lnk") -eq $exeA) }
+Ok 'tên cửa sổ là Gantto Admin' ((Open $exeA)[-1] -eq 'Gantto Admin')
+Install $New '/P /UPDATE'
+Ok 'cập nhật Gantto không đụng Gantto Admin' (Test-Path $exeA)
+Remove-Item "$desk\Gantto Admin.lnk"
+Install $Admin '/P /UPDATE'
+Ok 'cập nhật không tạo lại lối tắt đã xoá' (-not (Test-Path "$desk\Gantto Admin.lnk"))
+Start-Process (Join-Path $homeA 'uninstall.exe') '/S' -Wait; Start-Sleep 6
+Ok 'gỡ Gantto Admin thì Gantto còn nguyên' (-not (Test-Path $exeA) -and (Test-Path $exeG) -and (Test-Path "$desk\Gantto.lnk"))

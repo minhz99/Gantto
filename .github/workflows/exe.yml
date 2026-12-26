@@ -7,14 +7,14 @@ on:
     paths: ['src-tauri/tauri.conf.json'] # tăng phiên bản là phát hành
   # Tăng phiên bản không dựng thử ở đây nữa, vì lần phát hành đã dựng đúng thứ đó. Chỉ dựng thử khi đổi phần vỏ Windows.
   pull_request:
-    paths: ['src-tauri/src/**', 'src-tauri/capabilities/**', 'src-tauri/build.rs', 'src-tauri/nsis/**', 'scripts/try-installer.ps1', 'scripts/try-files.mjs', '.github/workflows/exe.yml']
+    paths: ['src-tauri/src/**', 'src-tauri/capabilities/**', 'src-tauri/build.rs', 'src-tauri/nsis/**', 'src-tauri/tauri.admin.conf.json', 'src/handover.ts', 'scripts/try-*', 'scripts/inside.mjs', '.github/workflows/exe.yml']
 permissions:
   contents: read
   actions: read
 jobs:
   exe:
     runs-on: windows-latest
-    timeout-minutes: ${{ vars.SIGNPATH_ENABLED == 'true' && 100 || 40 }} # khi ký số phải chờ người duyệt trên SignPath
+    timeout-minutes: ${{ vars.SIGNPATH_ENABLED == 'true' && 100 || 60 }} # khi ký số phải chờ người duyệt trên SignPath
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -43,7 +43,11 @@ jobs:
             src-tauri/target/release/deps
       # Phần của chính ứng dụng luôn dựng lại từ đầu, để không bao giờ gói nhầm giao diện cũ.
       - run: cargo clean --release -p gantto --manifest-path src-tauri/Cargo.toml
-      - run: npx --yes @tauri-apps/cli@2.13.1 build
+      # Hai bộ cài từ cùng mã nguồn: Gantto cho mọi người, Gantto Admin cho quản trị.
+      - run: |
+          npx --yes @tauri-apps/cli@2.13.1 build
+          npx --yes @tauri-apps/cli@2.13.1 build --config src-tauri/tauri.admin.conf.json
+        shell: bash
         env:
           QLDA_BUILT_IN: ${{ github.event_name == 'pull_request' && '1' || '' }} # bản thử nội bộ giữ địa chỉ cũ, bản phát hành thì không
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -70,15 +74,15 @@ jobs:
           output-artifact-directory: src-tauri/target/release/bundle/nsis
       # Ký Authenticode làm đổi nội dung byte của .exe nên phải ký lại .exe.sig cho bộ tự cập nhật Tauri.
       - if: vars.SIGNPATH_ENABLED == 'true' && github.event_name != 'pull_request'
-        run: npx --yes @tauri-apps/cli@2.13.1 signer sign src-tauri/target/release/bundle/nsis/*-setup.exe
+        run: for f in src-tauri/target/release/bundle/nsis/*-setup.exe; do npx --yes @tauri-apps/cli@2.13.1 signer sign "$f"; done
         shell: bash
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
-      - run: node scripts/check-signature.mjs src-tauri/target/release/bundle/nsis/*-setup.exe
+      - run: for f in src-tauri/target/release/bundle/nsis/*-setup.exe; do node scripts/check-signature.mjs "$f"; done
         shell: bash
       # Cài thật trên Windows: từ bản cũ lên bản này không được mất dữ liệu hay cài ra hai ứng dụng.
-      - run: scripts/try-installer.ps1 (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe).FullName
+      - run: scripts/try-installer.ps1 (Get-Item src-tauri/target/release/bundle/nsis/Gantto_*-setup.exe).FullName (Get-Item 'src-tauri/target/release/bundle/nsis/Gantto Admin_*-setup.exe').FullName
         shell: pwsh
         timeout-minutes: 8
       # Quyền đọc ghi file và đường nối giữa hai máy, thử ngay trong ứng dụng.
@@ -88,9 +92,15 @@ jobs:
         run: |
           node scripts/try-files.mjs --config thu.json
           npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config thu.json
+          node scripts/try-files.mjs --config thu-admin.json src-tauri/tauri.admin.conf.json
+          npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config src-tauri/tauri.admin.conf.json --config thu-admin.json
       - if: github.event_name == 'pull_request'
         run: node scripts/try-files.mjs src-tauri/target/release/quan-ly-du-an.exe
         timeout-minutes: 3
+      # Máy quản trị đang dùng Gantto tự cài Gantto Admin bằng đúng bộ cài vừa dựng, không được mất phiên, máy lưu hồ sơ hay quyền vào thư mục.
+      - if: github.event_name == 'pull_request'
+        run: node scripts/try-handover.mjs src-tauri/target/release src-tauri/target/release/bundle/nsis
+        timeout-minutes: 5
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gantto-setup
@@ -99,7 +109,7 @@ jobs:
             src-tauri/target/release/bundle/nsis/*.exe.sig
           if-no-files-found: error
       - if: github.event_name == 'push'
-        run: node scripts/release.mjs src-tauri/target/release/bundle/nsis dist-app phat-hanh
+        run: node scripts/release.mjs src-tauri/target/release/bundle/nsis dist-app dist-admin phat-hanh
       - if: github.event_name == 'push'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: phat-hanh, path: phat-hanh, if-no-files-found: error }

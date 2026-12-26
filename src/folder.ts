@@ -6,6 +6,8 @@ import { today } from './logic';
 import type { Db } from './types';
 import { seal } from './vault';
 
+/** Gantto và Gantto Admin có thể cùng lưu vào một thư mục nên mỗi bên một file tạm. */
+const TEMP = __EDITION__ === 'admin' ? 'sao-luu-dang-ghi-admin.tmp' : 'sao-luu-dang-ghi.tmp';
 const KEY = 'quan-ly-du-an/thu-muc-sao-luu', KEEP = 30, EVERY = 3 * 3_600_000;
 export interface Folder { dir: string; /** Địa chỉ Supabase của công ty. Máy chuyển sang công ty khác thì phải chọn thư mục khác, kẻo hai công ty ghi đè file của nhau. */ company: string; /** Lần lưu gần nhất, dạng ISO. */ at: string; error: string }
 
@@ -49,8 +51,8 @@ async function write(backend: Backend, db: Db): Promise<Folder | null> {
     const bytes = await sealNow(backend, db), at = (name: string) => `${f.dir}${f.dir.includes('\\') ? '\\' : '/'}${name}`;
     const fs = await import('@tauri-apps/plugin-fs');
     // Ghi xong hẳn rồi mới đổi tên, để mất điện giữa chừng không làm hỏng bản đang có.
-    await fs.writeFile(at('sao-luu-dang-ghi.tmp'), bytes);
-    await fs.rename(at('sao-luu-dang-ghi.tmp'), at(fileName()));
+    await fs.writeFile(at(TEMP), bytes);
+    await fs.rename(at(TEMP), at(fileName()));
     for (const old of extra((await fs.readDir(f.dir)).filter(x => x.isFile).map(x => x.name))) await fs.remove(at(old));
     return remember({ ...f, at: new Date().toISOString(), error: '' });
   } catch (e) {

@@ -1,7 +1,8 @@
 // Lần đầu mở ứng dụng: vào công ty đã có, hoặc cài cho một công ty mới. Và nâng cấp database khi ứng dụng mới hơn.
-import { useState } from 'react';
-import { CLOUD } from '../backend';
+import { useState, type ReactNode } from 'react';
+import { APP, CLOUD } from '../backend';
 import type { Restored } from '../backup';
+import { useHubMeanwhile } from '../docs';
 import { inviteIn, keepInvite, linkOf, refOf, saveLink, type Link } from '../connection';
 import { caller } from '../external';
 import * as I from '../install';
@@ -25,7 +26,7 @@ export function Start() {
   if (mode === 'rescue' && from) return <NewCompany from={from} onBack={() => setFrom(null)} onDone={() => location.reload()} />;
   if (mode === 'new') return <NewCompany onBack={() => setMode('')} onDone={() => location.reload()} />;
   return (
-    <Panel title="Gantto">
+    <Panel title={APP}>
       <div className="choices">
         <button type="button" className="primary" onClick={() => setMode('join')}>Vào công ty đã có</button>
         <button type="button" onClick={() => setMode('new')}>Cài đặt cho công ty mới</button>
@@ -65,7 +66,8 @@ function Forgot({ onBack }: { onBack: () => void }) {
   );
 }
 
-function Join({ onBack, onForgot }: { onBack: () => void; onForgot: () => void }) {
+/** Gantto mở thẳng màn hình này, `children` là phần thêm ở dưới. */
+export function Join({ onBack, onForgot, children }: { onBack?: () => void; onForgot?: () => void; children?: ReactNode }) {
   const [code, setCode] = useState('');
   const { submit, busy, error } = useSubmit(async () => {
     const link = linkOf(code);
@@ -84,14 +86,17 @@ function Join({ onBack, onForgot }: { onBack: () => void; onForgot: () => void }
         {error}
         <button className="primary" disabled={busy}>Tiếp tục</button>
       </form>
-      <button type="button" className="link" onClick={onForgot}>Quên mã công ty</button>
-      <Back onBack={onBack} />
+      {children}
+      {onForgot && <button type="button" className="link" onClick={onForgot}>Quên mã công ty</button>}
+      {onBack && <Back onBack={onBack} />}
     </Panel>
   );
 }
 
+const SignOut = () => <button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button>;
+
 export function Upgrade() {
-  const { user } = useStore();
+  useHubMeanwhile(useStore().user);
   const [token, setToken] = useState('');
   const { submit, busy, error } = useSubmit(async () => {
     await I.upgrade(await caller(token), refOf(CLOUD?.url ?? ''), await I.sources());
@@ -100,16 +105,24 @@ export function Upgrade() {
     await connect();
   });
   return (
-    <Panel wide title={user?.role === 'admin' ? 'Nâng cấp cơ sở dữ liệu' : 'Chờ quản trị nâng cấp cơ sở dữ liệu'}>
-      {user?.role === 'admin' && CLOUD?.target === 'app' ? (
-        <form onSubmit={submit}>
-          <TokenGuide />
-          <TokenField value={token} onChange={setToken} />
-          {error}
-          <button className="primary" disabled={busy}>{busy ? 'Đang nâng cấp' : 'Nâng cấp'}</button>
-        </form>
-      ) : <button type="button" className="primary" onClick={() => void connect()}>Thử lại</button>}
-      <button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button>
+    <Panel wide title="Nâng cấp cơ sở dữ liệu">
+      <form onSubmit={submit}>
+        <TokenGuide />
+        <TokenField value={token} onChange={setToken} />
+        {error}
+        <button className="primary" disabled={busy}>{busy ? 'Đang nâng cấp' : 'Nâng cấp'}</button>
+      </form>
+      <SignOut />
+    </Panel>
+  );
+}
+
+/** Không phải quản trị thì chỉ chờ. */
+export function Waiting() {
+  return (
+    <Panel wide title="Chờ quản trị nâng cấp cơ sở dữ liệu">
+      <button type="button" className="primary" onClick={() => void connect()}>Thử lại</button>
+      <SignOut />
     </Panel>
   );
 }

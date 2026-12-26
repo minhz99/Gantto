@@ -1,6 +1,6 @@
 {
   "name": "gantto",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "private": true,
   "type": "module",
   "description": "Quản lý dự án và điều phối nhân lực",
@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:app": "tsc --noEmit && vite build --mode app",
+    "build:admin": "tsc --noEmit && vite build --mode admin",
     "build:xemthu": "tsc --noEmit && vite build --mode xemthu",
     "build:vai": "tsc --noEmit && vite build --mode vai",
     "build:web": "tsc --noEmit && vite build --mode web",

@@ -12,7 +12,7 @@ test('ứng dụng .exe chỉ nối được tới Supabase, và repo chỉ có 
 });
 
 test('cập nhật phải có chữ ký, giao diện không có quyền nào khác trên máy', () => {
-  const conf = read('./tauri.conf.json'), { pubkey, endpoints } = conf.plugins.updater;
+  const conf = read('./tauri.conf.json'), admin = read('./tauri.admin.conf.json'), { pubkey, endpoints } = conf.plugins.updater;
   assert.deepEqual(endpoints, ['https://github.com/minhz99/Gantto/releases/latest/download/latest.json', 'https://raw.githubusercontent.com/minhz99/Gantto/phat-hanh/latest.json']);
   assert.match(Buffer.from(pubkey, 'base64').toString(), /^untrusted comment: minisign public key/);
   assert.isTrue(conf.bundle.createUpdaterArtifacts);
@@ -26,8 +26,13 @@ test('cập nhật phải có chữ ký, giao diện không có quyền nào kh�
     { identifier: 'fs:scope', allow: [{ path: '$DOWNLOAD/Gantto' }, { path: '$DOWNLOAD/Gantto/**' }, { path: '$DOWNLOAD/Projanto' }, { path: '$DOWNLOAD/Projanto/**' }, { path: '$APPLOCALDATA/cho-gui' }, { path: '$APPLOCALDATA/cho-gui/**' }] },
     'core:path:allow-resolve-directory', 'core:resources:allow-close', 'opener:allow-reveal-item-in-dir',
     'core:event:allow-listen', 'core:event:allow-unlisten',
-    { identifier: 'http:default', allow: [{ url: 'https://api.supabase.com/v1/*' }] },
     { identifier: 'opener:allow-open-url', allow: [{ url: 'https://supabase.com/dashboard/*' }, { url: 'https://github.com/minhz99/Gantto/releases/latest' }] }]);
+  assert.deepEqual(conf.app.security.capabilities, ['default']);
+  // Gantto Admin thêm đúng một quyền, các phần khác lấy nguyên từ cấu hình chung.
+  const [base, more, ...rest] = admin.app.security.capabilities;
+  assert.deepEqual([base, more.permissions, rest], ['default', [{ identifier: 'http:default', allow: [{ url: 'https://api.supabase.com/v1/*' }] }], []]);
+  assert.deepEqual([Object.keys(admin.app.security), admin.plugins, admin.version], [['capabilities'], undefined, undefined]);
+  assert.deepEqual(admin.app.windows, conf.app.windows.map((w: object) => ({ ...w, title: 'Gantto Admin' })));
   assert.equal(conf.version, read('../package.json').version);
 });
 
@@ -35,7 +40,17 @@ test('đổi tên phần mềm không đụng tới chỗ lưu trên máy đang 
   const conf = read('./tauri.conf.json');
   assert.equal(conf.identifier, 'vn.quanlyduan.app', 'đổi là mất đăng nhập và mã công ty');
   assert.equal(conf.mainBinaryName, 'quan-ly-du-an', 'biểu tượng đã ghim và mục mở cùng máy trỏ tới file này');
-  assert.include(fs.readFileSync(new URL('./src/main.rs', import.meta.url), 'utf8'), '.app_name("Quan ly du an")');
+  assert.include(fs.readFileSync(new URL('./src/main.rs', import.meta.url), 'utf8'), 'else { "Quan ly du an" }');
   assert.include(fs.readFileSync(new URL(`./${conf.bundle.windows.nsis.installerHooks}`, import.meta.url), 'utf8'), '!insertmacro TakeOver "Quan ly du an"');
   assert.include(fs.readFileSync(new URL(`./${conf.bundle.windows.nsis.installerHooks}`, import.meta.url), 'utf8'), '!insertmacro TakeOver "Projanto"');
+});
+
+test('Gantto Admin cài cạnh Gantto, không dùng chung chỗ nào', () => {
+  const conf = read('./tauri.conf.json'), admin = read('./tauri.admin.conf.json');
+  for (const k of ['productName', 'mainBinaryName', 'identifier']) assert.notEqual(admin[k], conf[k]);
+  assert.equal(admin.identifier, 'vn.quanlyduan.admin', 'đổi là mất đăng nhập và máy lưu hồ sơ');
+  assert.deepEqual(admin.build.features, ['admin']);
+  const rust = fs.readFileSync(new URL('./src/handover.rs', import.meta.url), 'utf8');
+  assert.include(rust, conf.identifier);
+  assert.include(rust, admin.identifier);
 });

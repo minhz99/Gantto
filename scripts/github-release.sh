@@ -22,11 +22,15 @@ else
   cp "$new"/* "$tmp/"
 fi
 
-name="gantto_${version}_x64-setup.exe"
-node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).platforms["windows-x86_64"].signature' "$tmp/latest.json" > "$tmp/$name.sig"
-node scripts/check-signature.mjs "$tmp/$name"
-rm "$tmp/$name.sig"
-(cd "$tmp" && sha256sum "$name" > "$name.sha256")
+files=()
+for pair in gantto:windows-x86_64 gantto-admin:admin; do
+  name="${pair%%:*}_${version}_x64-setup.exe"
+  node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).platforms[process.argv[2]].signature' "$tmp/latest.json" "${pair#*:}" > "$tmp/$name.sig"
+  node scripts/check-signature.mjs "$tmp/$name"
+  rm "$tmp/$name.sig"
+  (cd "$tmp" && sha256sum "$name" > "$name.sha256")
+  files+=("$tmp/$name" "$tmp/$name.sha256")
+done
 
 if [ "$old" != "$version" ]; then
   export GIT_INDEX_FILE="$tmp.index"
@@ -38,5 +42,5 @@ if [ "$old" != "$version" ]; then
 fi
 
 target=$(git log -1 --format=%H -G'"version":' -- src-tauri/tauri.conf.json)
-gh release create "v$version" "$tmp/$name" "$tmp/$name.sha256" "$tmp/latest.json" \
+gh release create "v$version" "${files[@]}" "$tmp/latest.json" \
   --target "$target" --title "Gantto $version" --notes-file "$tmp/README.md" --latest

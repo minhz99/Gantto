@@ -1,5 +1,5 @@
 // Nối phần chuyển hồ sơ (transfer.ts) với tài khoản đang đăng nhập, với Tauri và với giao diện.
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type { User } from './access';
 import { DESKTOP } from './backend';
 import { setBackground, setOpensWithWindows } from './desktop';
@@ -46,6 +46,14 @@ export function startDocs(user: User): () => void {
     use(t);
   })();
   return () => { live = false; stop(); use(null); };
+}
+
+/** Quản trị đang dừng ở màn hình chuyển ứng dụng hoặc nâng cấp database: máy lưu hồ sơ vẫn nhận và gửi file cho nhân viên.
+    Các hàm hồ sơ trong database phải chạy được với cả ứng dụng mới hơn, nên đừng đổi tham số của chúng. */
+export function useHubMeanwhile(user: User | null) {
+  const on = HAS_DOCS && user && !user.mustChange && hubHere() ? user : null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => (on ? startDocs(on) : undefined), [on?.id]);
 }
 
 // ---------- Chọn và mở file ----------
