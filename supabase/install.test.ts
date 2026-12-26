@@ -119,6 +119,10 @@ test('nâng cấp nơi đã chạy SQL bằng tay ở bất kỳ bản nào', as
 /** Cột mới ở bảng tài khoản: không ai tự thành người chờ nhận quyền. Bỏ cột đó ra để so phần cũ. */
 const oldAccounts = (rows: unknown) => (rows as Record<string, unknown>[]).map(({ heir, ...old }) => { assert.isFalse(heir); return old; });
 
+/** Cột mới ở nhân sự và lịch theo ngày: mọi dòng cũ để trống. Bỏ hai cột đó ra để so phần cũ. */
+const without = (rows: unknown, col: string) => (rows as Record<string, unknown>[]).map(({ [col]: added, ...old }) => { assert.equal(added, ''); return old; });
+const filled = (after: Record<string, unknown>) => ({ 'public.people': without(after['public.people'], 'team'), 'public.assignments': without(after['public.assignments'], 'work') });
+
 /** Công ty đang dùng bản 0.16.0, bản đầu tiên có người dùng thật: đủ dữ liệu, đủ loại tài khoản. */
 const company016 = () => companyAt('20261225100000_tu_cham_cong');
 async function companyAt(last: string) {
@@ -144,8 +148,9 @@ test('nâng cấp công ty đang dùng 0.16.0: không đổi một dòng nào, t
   assert.isAbove((before['public.projects'] as unknown[]).length, 20);
   assert.isAbove(await upgrade(s.call, REF, sources), 0);
   const after = await s.all();
-  const { works, marks, jobs, types, ...kept } = (after['public.settings'] as Record<string, unknown>[])[0];
-  assert.deepEqual({ ...after, 'public.settings': [kept], 'public.accounts': oldAccounts(after['public.accounts']) }, before);
+  const { works, marks, jobs, types, rules, ...kept } = (after['public.settings'] as Record<string, unknown>[])[0];
+  assert.deepEqual(rules, {}, 'chưa đặt quy tắc riêng nào');
+  assert.deepEqual({ ...after, ...filled(after), 'public.settings': [kept], 'public.accounts': oldAccounts(after['public.accounts']) }, before);
   assert.deepEqual([works, marks, jobs], [[], [], []], 'cột mới để trống, dùng bộ có sẵn');
   assert.deepEqual(types, typesFrom(s.db.projects), 'danh sách loại hình lấy từ loại dự án đang có, giống cách ứng dụng làm');
   assert.lengthOf(await s.rows('select from public.trips'), 0);
@@ -167,14 +172,27 @@ test('nâng cấp công ty đang dùng 0.16.0: không đổi một dòng nào, t
   const { extra: _, ...old } = { ...s.db.projects[0], id: 'tu-may-cu' };
   await as('quanly', 'select public.save($1::jsonb)', [JSON.stringify([{ table: 'projects', id: old.id, before: null, after: old }])]);
   assert.deepEqual(await s.rows("select extra from public.projects where id = 'tu-may-cu'"), [{ extra: {} }]);
+  const { work: _w, ...day } = s.db.assignments[0], shift = { ...day, id: 'lich-cu', person: 'nguoi-cu' }, person = { id: 'nguoi-cu', name: 'Người Cũ', short: 'Cũ', dept: 'KT', active: true };
+  await as('quanly', 'select public.save($1::jsonb)', [JSON.stringify([{ table: 'people', id: person.id, before: null, after: person }, { table: 'assignments', id: shift.id, before: null, after: shift }])]);
+  assert.deepEqual(await s.rows("select p.team, a.work from public.people p join public.assignments a on a.person = p.id where p.id = 'nguoi-cu'"), [{ team: '', work: '' }]);
+  // Máy mở sẵn từ trước khi nâng cấp giữ dòng thiếu cột mới, vẫn xoá được.
+  await as('quanly', 'select public.save($1::jsonb)', [JSON.stringify([{ table: 'assignments', id: shift.id, before: shift, after: null }])]);
+  assert.lengthOf(await s.rows("select from public.assignments where id = 'lich-cu'"), 0);
+  // Quản trị đặt quy tắc riêng, rồi máy quản trị bản cũ đổi tên khối: quy tắc còn nguyên.
+  const [row] = await s.rows('select to_jsonb(x) as r from public.settings x'), mine = { ...row.r as object, rules: { week: [1, 2, 3, 4, 5, 6] } };
+  await as('sep', 'select public.save($1::jsonb)', [JSON.stringify([{ table: 'settings', id: 'company', before: row.r, after: mine }])]);
+  const { rules: __, ...older } = mine as Record<string, unknown>;
+  await as('sep', 'select public.save($1::jsonb)', [JSON.stringify([{ table: 'settings', id: 'company', before: older, after: { ...older, tech: 'Sản xuất' } }])]);
+  assert.deepEqual(await s.rows('select tech, rules from public.settings'), [{ tech: 'Sản xuất', rules: { week: [1, 2, 3, 4, 5, 6] } }]);
+  for (const bad of ['[]', '"x"', 'null']) await s.pg.query('update public.settings set rules = $1::jsonb', [bad]).then(() => assert.fail(bad), () => {});
   await s.pg.close();
 }, 60_000);
 
-test('máy quản trị ở 0.22.0 lên thẳng bản này: một lần nâng cấp, không đổi dòng nào, phiên đang mở vẫn dùng được', async () => {
-  const s = await companyAt('20261226040000_tuy_bien'), before = await s.all();
-  assert.isAtLeast(await upgrade(s.call, REF, sources), 5);
+test.each([['0.22.0', '20261226040000_tuy_bien', 5], ['1.0.0', '20261226160000_dien_thoai', 3]] as const)('máy quản trị ở %s lên thẳng bản này: một lần nâng cấp, không đổi dòng nào, phiên đang mở vẫn dùng được', async (_, last, files) => {
+  const s = await companyAt(last), before = await s.all();
+  assert.isAtLeast(await upgrade(s.call, REF, sources), files);
   const after = await s.all(), settings = after['public.settings'] as Record<string, unknown>[], was = before['public.settings'] as Record<string, unknown>[];
-  assert.deepEqual({ ...after, 'public.settings': settings.map((x, i) => Object.fromEntries(Object.keys(was[i]).map(k => [k, x[k]]))), 'public.accounts': oldAccounts(after['public.accounts']) }, before);
+  assert.deepEqual({ ...after, ...filled(after), 'public.settings': settings.map((x, i) => Object.fromEntries(Object.keys(was[i]).map(k => [k, x[k]]))), 'public.accounts': oldAccounts(after['public.accounts']) }, before);
   const [{ id, phien }] = await s.rows("select a.id, s.id as phien from public.accounts a join auth.sessions s on s.user_id = a.id where a.role = 'admin'");
   const seen = await s.pg.transaction(async tx => {
     await tx.query("select set_config('test.uid', $1, true), set_config('test.jwt', $2, true)", [id, JSON.stringify({ session_id: phien, amr: [{ method: 'password', timestamp: 1 }] })]);

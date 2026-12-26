@@ -3,7 +3,7 @@ import { workMenu } from '../actions';
 import * as L from '../logic';
 import { during } from '../period';
 import { openMenu } from '../menu';
-import { jobName, settingsOf } from '../settings';
+import { lookOf, settingsOf, workName } from '../settings';
 import { useAccess, useStore } from '../store';
 import type { Assignment, Project } from '../types';
 import { dm, dmy, wd } from '../ui';
@@ -26,7 +26,7 @@ export function ByProject({ span: { start, end: last }, find = '', open }: ViewP
   const inRange = [...assigned, ...L.surveyWork(db.projects, assigned, start, last, s)];
   const rows = db.projects
     .filter(p => during(db, p, { start, end: last }, now) && p.company.toLowerCase().includes(words))
-    .map(p => ({ ...p, due: L.dueOf(p) }))
+    .map(p => ({ ...p, due: L.dueOf(p, s) }))
     .sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
   const ticks = L.range(start, last).filter(d => (scale === 'day' ? true : scale === 'week' ? L.weekday(d) === 1 : d.endsWith('-01')));
 
@@ -36,9 +36,9 @@ export function ByProject({ span: { start, end: last }, find = '', open }: ViewP
       const items = list.filter(a => a.date === date);
       const people = new Set(items.map(a => a.person));
       const clash = items.some(a => bad.has(a.person + date));
-      const said = `${wd(date)} ${dm(date)}: ${items.map(a => `${person(a.person)} (${(a.label ?? jobName(s, a.kind)).toLowerCase()})`).join(', ')}${clash ? '. Trùng lịch' : ''}`;
+      const said = `${wd(date)} ${dm(date)}: ${items.map(a => `${person(a.person)} (${workName(s, a).toLowerCase()})`).join(', ')}${clash ? '. Trùng lịch' : ''}`;
       return (
-        <button type="button" key={date} className={`block k-${items[0].kind}${clash ? ' clash' : ''}${items.every(L.isSurvey) ? ' auto' : ''}`} title={said} aria-label={said}
+        <button type="button" key={date} className={`block ${lookOf(s, items[0])}${clash ? ' clash' : ''}${items.every(L.isSurvey) ? ' auto' : ''}`} title={said} aria-label={said}
           style={{ left: pct(L.diffDays(start, date)), width: scale === 'month' ? `max(4px, ${pct(1)})` : pct(1) }} onClick={() => click(date, items)}
           onContextMenu={e => openMenu(e, `${p.company}, ${wd(date)} ${dm(date)}`, workMenu(db, access, p, date, items.filter(a => !L.isSurvey(a) && !L.isTrip(a))))}>
           {n <= 31 && people.size}
@@ -69,7 +69,7 @@ export function ByProject({ span: { start, end: last }, find = '', open }: ViewP
           const from = p.signed && p.signed > start ? p.signed : start;
           const to = p.due && p.due < last ? p.due : last;
           const bar = p.signed && p.due && from <= to;
-          const state = L.deadlineState(p, now);
+          const state = L.deadlineState(p, now, s);
           const allSteps = L.steps(db, p, now);
           const marks = allSteps.filter(s => !L.isEdge(s))
             .map(s => ({ ...s, at: s.done || s.plan })).filter(s => s.at >= start && s.at <= last);

@@ -1,5 +1,5 @@
 // Quy tắc nghiệp vụ. Không đụng tới giao diện hay nơi lưu dữ liệu, nên kiểm thử được bằng máy.
-import { DEFAULTS, jobName, markAt, markOfJob, markOfStep, markOfWorks, newSteps, settingsError, settingsOf, stepLook, worksOf } from './settings';
+import { DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, settingsError, settingsOf, stepLook, usedStage, worksOf } from './settings';
 import type { Assignment, Conflict, Db, Duty, Kind, Mark, Milestone, Project, Settings, Site, Stage, Status, Trip } from './types';
 
 export const STAGE: Record<Stage, string> = {
@@ -59,17 +59,17 @@ export const KINDS: Record<Kind, { label: string; short: string; away?: boolean;
 const toUTC = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
 export const addDays = (d: string, n: number) => new Date(toUTC(d) + n * 864e5).toISOString().slice(0, 10);
 export const diffDays = (a: string, b: string) => Math.round((toUTC(b) - toUTC(a)) / 864e5);
-/** Cộng một thời hạn ghi trong hợp đồng, tính từ ngày hôm sau. Ngày làm việc bỏ thứ 7 và Chủ nhật, chưa trừ ngày lễ. */
+/** Cộng một thời hạn ghi trong hợp đồng, tính từ ngày hôm sau. Ngày làm việc bỏ những ngày `off`, không nói gì thì là thứ 7 và Chủ nhật. */
 export type Unit = 'ngay' | 'lamviec' | 'thang';
 export const UNITS: Record<Unit, string> = { ngay: 'ngày', lamviec: 'ngày làm việc', thang: 'tháng' };
-export function addSpan(from: string, n: number, unit: Unit): string {
+export function addSpan(from: string, n: number, unit: Unit, off = (d: string) => weekday(d) % 6 === 0): string {
   if (unit === 'ngay') return addDays(from, n);
   if (unit === 'thang') { // 31/01 cộng 1 tháng là ngày cuối tháng 2
     const [y, m, d] = from.split('-').map(Number), last = new Date(Date.UTC(y, m - 1 + n + 1, 0));
     return new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth(), Math.min(d, last.getUTCDate()))).toISOString().slice(0, 10);
   }
   let day = from;
-  for (let left = n; left > 0;) { day = addDays(day, 1); if (weekday(day) % 6) left--; }
+  for (let left = n, tries = 0; left > 0 && tries < 40_000; tries++) { day = addDays(day, 1); if (!off(day)) left--; } // cài đặt cho nghỉ quanh năm thì vẫn phải dừng
   return day;
 }
 export const weekday = (d: string) => new Date(toUTC(d)).getUTCDay(); // 0 = Chủ nhật
@@ -116,24 +116,35 @@ const allDone = (p: Project) => {
   return p.milestones.length > 0 && p.milestones.every(m => m.done || standard(m)?.optional);
 };
 export const isOpen = (p: Project) => p.status !== 'xong' && !(p.status === 'auto' && allDone(p));
-/** Đã in hết báo cáo, chỉ còn các mốc sau đó: mốc thêm tay chưa xong, hoặc nộp, thẩm định, nghiệm thu. */
-const delivered = (p: Project) => {
+const RANK: Stage[] = ['sap', 'lam', 'viet', 'duyet'];
+/** Giai đoạn xa nhất mà các mốc đã xong đưa tới, theo Cài đặt. Rỗng là chưa xong mốc nào như vậy, null là dự án không có mốc nào được gán. */
+function reached(p: Project, s: Settings): Stage | '' | null {
+  const to = new Map(s.steps.flatMap(x => (x.stage ? [[x.key, x.stage] as const] : [])));
+  const own = p.milestones.filter(m => to.has(kindOf(m)));
+  if (!own.length) return null;
+  return own.filter(m => own.every(o => kindOf(o) !== kindOf(m) || o.done)).map(m => to.get(kindOf(m))!).sort((a, b) => RANK.indexOf(b) - RANK.indexOf(a))[0] ?? '';
+}
+/** Đã giao xong, chỉ còn chờ. Công ty gán giai đoạn cho mốc thì theo đó. Không thì là đã in hết báo cáo, chỉ còn các mốc sau đó: mốc thêm tay chưa xong, hoặc nộp, thẩm định, nghiệm thu. */
+const delivered = (p: Project, s: Settings) => {
+  if (p.status === 'duyet') return true;
+  const at = reached(p, s);
+  if (at !== null) return at === 'duyet';
   const hard = p.milestones.filter(m => kindOf(m) === 'cung');
-  return p.status === 'duyet' || (hard.length > 0 && hard.every(m => m.done) && p.milestones.some(m => (standard(m) ? ['nop', 'thamdinh', 'nghiemthu'].includes(kindOf(m)) : !m.done)));
+  return (hard.length > 0 && hard.every(m => m.done) && p.milestones.some(m => (standard(m) ? ['nop', 'thamdinh', 'nghiemthu'].includes(kindOf(m)) : !m.done)));
 };
 /** Còn phải làm báo cáo. Mức dự án tối đa mỗi người và thời hạn hợp đồng chỉ tính tới lúc giao bản cứng. */
-export const isWorking = (p: Project) => isOpen(p) && !delivered(p);
-export const openCount = (db: Db, person: string) => db.projects.filter(p => isWorking(p) && p.tech === person).length;
+export const isWorking = (p: Project, s: Settings) => isOpen(p) && !delivered(p, s);
+export const openCount = (db: Db, person: string) => { const s = settingsOf(db); return db.projects.filter(p => p.tech === person && isWorking(p, s)).length; };
 
-export const productDone = (p: Project, id: string) => {
+export const productDone = (p: Project, id: string, s: Settings) => {
   const own = p.milestones.filter(m => m.product === id), hard = own.filter(m => kindOf(m) === 'cung');
-  return !isWorking(p) || (hard.length ? hard.every(m => m.done) : own.length > 0 && own.every(m => m.done || standard(m)?.optional));
+  return !isWorking(p, s) || (hard.length ? hard.every(m => m.done) : own.length > 0 && own.every(m => m.done || standard(m)?.optional));
 };
 /** Hạn gần nhất còn phải lo. Có nhiều sản phẩm thì lấy hạn sớm nhất của sản phẩm chưa giao; giao hết rồi thì lấy hạn cuối. */
-export function dueOf(p: Project): string {
+export function dueOf(p: Project, s: Settings): string {
   if (!p.products.length) return p.deadline;
   const all = [...p.products.map(x => x.deadline), p.deadline].filter(Boolean).sort();
-  return p.products.filter(x => x.deadline && !productDone(p, x.id)).map(x => x.deadline).sort()[0] ?? all.at(-1) ?? '';
+  return p.products.filter(x => x.deadline && !productDone(p, x.id, s)).map(x => x.deadline).sort()[0] ?? all.at(-1) ?? '';
 }
 
 /** Các loại hình của dự án, xem Project.type. */
@@ -160,6 +171,7 @@ export function repeatProduct(p: Project, id: string, next: string): Project {
   return { ...p, products: [...p.products.slice(0, i + 1), { ...old, id: next, name, deadline: year(old.deadline) }, ...p.products.slice(i + 1)], milestones: [...p.milestones, ...steps] };
 }
 
+/** Hai lý do chờ có sẵn, xem waitsOf. */
 export const WAITING = { khach: 'Chờ khách hàng', coquan: 'Chờ bên khác' };
 /** Số ngày đã chờ, null là không chờ ai. Thiếu ngày bắt đầu thì tính là 0. */
 export const waited = (p: Project, now: string) => (p.waiting && isOpen(p) ? Math.max(0, p.waitingSince ? diffDays(p.waitingSince, now) : 0) : null);
@@ -175,12 +187,12 @@ export function removeProduct(p: Project, id: string): Project {
   return { ...p, products: [], deadline: products[0].deadline || p.deadline, copies: products[0].copies, milestones: own.reduce(insertStep, common) };
 }
 
-// 'qua' = quá hạn, 'sap' = còn tối đa 14 ngày. Dự án đã xong hoặc tạm dừng thì không báo.
-export const deadlineState = (p: Project, now: string): '' | 'qua' | 'sap' => {
-  const due = dueOf(p);
-  if (!due || !isWorking(p) || p.status === 'tamdung') return '';
+// 'qua' = quá hạn, 'sap' = sắp đến hạn, xem nearOf. Dự án đã xong hoặc tạm dừng thì không báo.
+export const deadlineState = (p: Project, now: string, s: Settings): '' | 'qua' | 'sap' => {
+  const due = dueOf(p, s);
+  if (!due || !isWorking(p, s) || p.status === 'tamdung') return '';
   const left = diffDays(now, due);
-  return left < 0 ? 'qua' : left <= 14 ? 'sap' : '';
+  return left < 0 ? 'qua' : left <= nearOf(s) ? 'sap' : '';
 };
 
 /** `from` khác rỗng là một khoảng, kết thúc ở `plan`. */
@@ -248,7 +260,7 @@ export const tripWork = (trips: Trip[], s: Settings): Assignment[] => trips.filt
   return range(t.from, t.to).flatMap(date => t.people.map((c): Assignment => ({ id: `${TRIP}${t.firm ? 'f' : 'p'}:${t.id}:${c.person}:${date}`, person: c.person, date, kind, project: t.project, mark: mark.key, step, label })));
 });
 /** Việc này phải chấm công loại nào. */
-export const markOfWork = (s: Settings, a: Assignment): Mark => (a.mark ? markAt(s, a.mark) : markOfJob(s, a.kind));
+export const markOfWork = (s: Settings, a: Assignment): Mark => (a.mark ? markAt(s, a.mark) : ownWork(s, a) ? markOfWorks(s, [a.work!]) : markOfJob(s, a.kind));
 /** Ngày đi công tác. Đi học không tính, dù cũng vắng mặt ở công ty. */
 export const onTrip = (s: Settings, a: Assignment) => markOfWork(s, a).base === 'di';
 const expanded = new WeakMap<Db, Db>();
@@ -283,12 +295,12 @@ export function steps(db: Db, p: Project, now: string): Step[] {
     if (m.key !== 'khaosat') return s.state !== 'done' && standard(m)?.optional && printed(m.product) ? { ...s, state: 'done' } : s;
     return step(m.key, m.name, m.plan || surveys.find(d => d >= now) || '', m.done || surveys.findLast(d => d < now) || '', m.from);
   });
-  const signed = p.signed && p.signed <= now;
+  const signed = p.signed && p.signed <= now, set = settingsOf(db);
   return [
     step('ky', 'Ký hợp đồng', p.signed, signed ? p.signed : ''),
     ...middle,
-    ...p.products.map(x => step(`han@${x.id}`, label('Hạn', x.id), x.deadline, productDone(p, x.id) ? x.deadline : '', '', x.id)),
-    ...(p.products.length && !p.deadline ? [] : [step('han', 'Thời hạn hợp đồng', p.deadline, isWorking(p) ? '' : p.deadline)]),
+    ...p.products.map(x => step(`han@${x.id}`, label('Hạn', x.id), x.deadline, productDone(p, x.id, set) ? x.deadline : '', '', x.id)),
+    ...(p.products.length && !p.deadline ? [] : [step('han', 'Thời hạn hợp đồng', p.deadline, isWorking(p, set) ? '' : p.deadline)]),
   ];
 }
 /** Mọi ngày có ghi của một dự án: mốc, hạn, và những ngày có người làm. */
@@ -304,13 +316,18 @@ export function nextStep(list: Step[]): Step | undefined {
 }
 
 export function stageOf(db: Db, p: Project, now: string): Stage {
-  if (p.status !== 'auto') return p.status;
+  return p.status === 'auto' ? usedStage(settingsOf(db), autoStage(db, p, now)) : p.status;
+}
+function autoStage(db: Db, p: Project, now: string): Stage {
   if (!isOpen(p)) return 'xong';
-  if (delivered(p)) return 'duyet';
+  const set = settingsOf(db), at = reached(p, set);
+  if (at) return at;
+  if (delivered(p, set)) return 'duyet';
   const list = steps(db, p, now);
   const done = (kind: string) => list.some(s => kindOf(s) === kind && s.state === 'done');
   const visits = [...db.assignments, ...tripDays(db, p.id, now)].filter(a => a.project === p.id && a.kind === 'hientruong').map(a => a.date);
   const visited = visits.some(d => d < now);
+  if (at === '') return visited || list.some(s => !isEdge(s) && s.state === 'done') ? 'lam' : 'sap';
   if (done('mem')) return 'viet';
   // Công ty tự đặt hết các mốc thì xong mốc đầu tiên là đang làm.
   if (!p.milestones.some(standard) && list.some(s => !isEdge(s) && s.state === 'done')) return 'lam';
@@ -363,17 +380,17 @@ export function newConflicts(db: Db, added: Assignment[]) {
 }
 
 export const sameWork = (a: Assignment, b: Assignment) =>
-  a.person === b.person && a.date === b.date && a.kind === b.kind && (a.project || '') === (b.project || '');
+  a.person === b.person && a.date === b.date && a.kind === b.kind && (a.work || '') === (b.work || '') && (a.project || '') === (b.project || '');
 
 // Mức bận của một người từ ngày `start` đến ngày `end`.
-// Chỉ so trên thứ 2 đến thứ 6; ngày nghỉ được trừ khỏi số ngày có thể làm. Việc cuối tuần đếm riêng.
+// Chỉ so trên các ngày làm việc của công ty; ngày xin nghỉ được trừ khỏi số ngày có thể làm. Việc vào ngày nghỉ đếm riêng.
 export function loadIn(db: Db, person: string, start: string, end: string) {
   const mine = withTrips(db).assignments.filter(a => a.person === person && a.date >= start && a.date <= end);
   const off = new Set(mine.filter(a => a.kind === 'nghi').map(a => a.date));
   const busy = new Set(mine.filter(a => a.kind !== 'nghi' && a.kind !== 'trong').map(a => a.date));
-  const days = range(start, end), workdays = days.filter(d => weekday(d) % 6 && !off.has(d));
+  const s = settingsOf(db), days = range(start, end), workdays = days.filter(d => !isOff(s, d) && !off.has(d));
   const used = workdays.filter(d => busy.has(d)).length;
-  const weekend = days.filter(d => weekday(d) % 6 === 0 && busy.has(d)).length;
+  const weekend = days.filter(d => isOff(s, d) && busy.has(d)).length;
   return { used, capacity: workdays.length, free: workdays.length - used, weekend };
 }
 
@@ -390,7 +407,7 @@ export function validate(input: unknown): string {
   const ids = (v: unknown) => Array.isArray(v) && v.every(str);
   const people = new Set(db.people.map(p => p && p.id));
   const projects = new Set(db.projects.map(p => p && p.id));
-  if (!db.people.every(p => p && str(p.id) && str(p.name) && str(p.short) && typeof p.active === 'boolean' && ['KT', 'KD'].includes(p.dept))) return 'Danh sách nhân sự không hợp lệ.';
+  if (!db.people.every(p => p && str(p.id) && str(p.name) && str(p.short) && typeof p.active === 'boolean' && (p.team === undefined || str(p.team)) && ['KT', 'KD'].includes(p.dept))) return 'Danh sách nhân sự không hợp lệ.';
   if (!db.projects.every(p => p && typeof p.toe === 'number' && TEXT.every(k => str(p[k])) && Object.hasOwn(STATUS, p.status)
     && optDay(p.signed) && optDay(p.deadline)
     && typeof p.shared === 'boolean' && ids(p.viewers) && ids(p.helpers)
@@ -400,11 +417,11 @@ export function validate(input: unknown): string {
     && p.milestones.every(m => m && str(m.key) && str(m.name) && optDay(m.plan) && optDay(m.done) && optDay(m.from) && !badRange(m))
     && Array.isArray(p.products) && new Set(p.products.map(x => x?.id)).size === p.products.length
     && p.products.every(x => x && str(x.id) && x.id && str(x.name) && optDay(x.deadline) && Number.isInteger(x.copies) && x.copies >= 0)
-    && ['', 'khach', 'coquan'].includes(p.waiting) && optDay(p.waitingSince)
+    && str(p.waiting) && p.waiting.length <= 60 && optDay(p.waitingSince)
     && Array.isArray(p.data) && p.data.every(x => x && str(x.name) && ['thieu', 'co', 'khong'].includes(x.state))
     && p.milestones.every(m => m.product === undefined || p.products.some(x => x.id === m.product))
     && [p.tech, p.sales].every(x => !x || people.has(x)))) return 'Danh sách dự án không hợp lệ.';
-  if (!db.assignments.every(a => a && str(a.id) && str(a.project) && day(a.date) && Object.hasOwn(KINDS, a.kind)
+  if (!db.assignments.every(a => a && str(a.id) && str(a.project) && day(a.date) && Object.hasOwn(KINDS, a.kind) && (a.work === undefined || str(a.work))
     && people.has(a.person) && (!a.project || projects.has(a.project)))) return 'Lịch phân công không hợp lệ.';
   if (!db.duties.every(d => d && str(d.id) && day(d.date) && people.has(d.person)
     && str(d.place) && d.place && d.place.length <= 60 && ['S', 'C'].includes(d.shift))) return 'Bảng chấm công không hợp lệ.';

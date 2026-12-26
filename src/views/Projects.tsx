@@ -7,7 +7,7 @@ import { openDialog } from '../menu';
 import { during, spanOf, type Period } from '../period';
 import { store, stored } from '../personal';
 import { useAccess, useStore } from '../store';
-import { settingsOf } from '../settings';
+import { hasPart, settingsOf, stageName, stagesOf } from '../settings';
 import type { Db, Project, Stage } from '../types';
 import { progress, urgency } from '../track';
 import { dmy, leftText } from '../ui';
@@ -34,18 +34,18 @@ export function rowsOf(db: Db, now: string): Row[] {
 
 type Filter = '' | 'open' | 'behind' | 'late' | 'near' | 'waiting' | Stage;
 const QUICK: [Filter, string][] = [['open', 'Chưa kết thúc'], ['behind', 'Có mốc trễ'], ['late', 'Quá hạn hợp đồng'], ['near', 'Sắp đến hạn hợp đồng'], ['waiting', 'Đang chờ'], ['', 'Tất cả']];
-const FILTERS: [Filter, string][] = [...QUICK, ...(Object.entries(L.STAGE) as [Stage, string][])];
 /** Góc nhìn dùng lần trước, nhớ trên từng máy. */
 const VIEW = 'quan-ly-du-an/goc-nhin';
 
 export function Projects() {
-  const { db } = useStore();
+  const { db } = useStore(), set = settingsOf(db);
   const access = useAccess();
   const [view, setView] = useState<View>(() => VIEWS.find(v => v[0] === stored(VIEW))?.[0] ?? 'gantt');
   const [q, setQ] = useState('');
+  const filters: [Filter, string][] = [...QUICK, ...(Object.keys(L.STAGE) as Stage[]).map((k): [Stage, string] => [k, stageName(set, k)])];
   // Trang Tổng quan mở trang này kèm bộ lọc: #du-an/<giai đoạn>/<người>.
   const [, asked = '', askedPerson = ''] = location.hash.split('/');
-  const [stage, setStage] = useState<Filter>(() => FILTERS.find(f => f[0] && f[0] === asked)?.[0] ?? 'open');
+  const [stage, setStage] = useState<Filter>(() => filters.find(f => f[0] && f[0] === asked)?.[0] ?? 'open');
   const [person, setPerson] = useState(askedPerson);
   const [period, setPeriod] = useState<Period | null>(null);
   const [sort, setSort] = useState<{ by: number; down: boolean } | null>(null);
@@ -62,8 +62,8 @@ export function Projects() {
       case '': return true;
       case 'open': return p.stage !== 'xong';
       case 'behind': return L.isOpen(p) && p.status !== 'tamdung' && p.steps.some(s => s.state === 'late');
-      case 'late': return L.isOpen(p) && L.deadlineState(p, now) === 'qua';
-      case 'near': return L.isOpen(p) && L.deadlineState(p, now) === 'sap';
+      case 'late': return L.isOpen(p) && L.deadlineState(p, now, set) === 'qua';
+      case 'near': return L.isOpen(p) && L.deadlineState(p, now, set) === 'sap';
       case 'waiting': return L.waited(p, now) !== null;
       default: return p.stage === f;
     }
@@ -75,10 +75,11 @@ export function Projects() {
       && (!person || p.tech === person || p.sales === person || p.helpers.includes(person) || L.withTrips(db).assignments.some(a => a.project === p.id && a.person === person))
       && (!words || plain(`${p.company} ${clientOf(db, p.id)?.name ?? ''} ${p.industry} ${p.type}`).includes(words)));
   const rows = matched.filter(p => fits(p, stage));
+  const sales = hasPart(set, 'banhang') || db.projects.some(p => p.sales);
   // Bảng: bấm tên cột để xếp, bấm lần nữa để đảo chiều. Ô trống luôn nằm cuối.
   const cols: [string, (r: Row) => string][] = [['Công ty', r => r.company], ['Giai đoạn', r => String(Object.keys(L.STAGE).indexOf(r.stage))],
     ['Việc kế tiếp', r => (r.stage === 'xong' || r.stage === 'tamdung' ? '' : r.next?.plan ?? '')], ['Tiến độ', r => { const { done, total } = progress(r.steps); return total ? (done / total).toFixed(3) : ''; }],
-    [settingsOf(db).tech, r => name(r.tech)], [settingsOf(db).sales, r => name(r.sales)], ['Ngày ký hợp đồng', r => r.signed], ['Thời hạn', r => L.dueOf(r)], ['Loại hình', r => r.type]];
+    [set.tech, r => name(r.tech)], ...(sales ? [[set.sales, (r: Row) => name(r.sales)] as [string, (r: Row) => string]] : []), ['Ngày ký hợp đồng', r => r.signed], ['Thời hạn', r => L.dueOf(r, set)], ['Loại hình', r => r.type]];
   const sorted = !sort ? rows : [...rows].sort((a, b) => {
     const x = cols[sort.by][1](a), y = cols[sort.by][1](b);
     return !x || !y ? Number(!x) - Number(!y) : x.localeCompare(y, 'vi') * (sort.down ? -1 : 1);
@@ -93,7 +94,7 @@ export function Projects() {
         </div>
         <input type="search" aria-label="Tìm dự án" placeholder="Tìm khách hàng, loại hình" value={q} onChange={e => setQ(e.target.value)} />
         {view !== 'customers' && <><select aria-label="Giai đoạn" value={stage} onChange={e => setStage(e.target.value as typeof stage)}>
-          {FILTERS.map(([k, label]) => <option key={k} value={k}>{label} ({matched.filter(p => fits(p, k)).length})</option>)}
+          {filters.filter(([k]) => k === stage || !Object.hasOwn(L.STAGE, k) || stagesOf(set).some(x => x[0] === k) || matched.some(p => p.stage === k)).map(([k, label]) => <option key={k} value={k}>{label} ({matched.filter(p => fits(p, k)).length})</option>)}
         </select>
         <select aria-label="Người tham gia" value={person} onChange={e => setPerson(e.target.value)}>
           <option value="">Mọi người</option>
@@ -103,7 +104,7 @@ export function Projects() {
         <button type="button" onClick={() => setFresh(fresh + 1)}>Làm mới</button></>}
         {view === 'customers' && access.edit && <button type="button" onClick={() => openDialog(close => <CustomerForm initial={{ id: '', name: '', short: '', projects: [] }} onClose={close} />)}>Thêm khách hàng</button>}
         {CLOUD && access.edit && db.projects.some(p => !p.shared) && <button type="button" onClick={() => openDialog(close => <OpenUp onClose={close} />)}>Quyền xem</button>}
-        {access.edit && <button type="button" className="primary" onClick={() => setEdit(L.newProject(settingsOf(db), now))}>Thêm dự án</button>}
+        {access.edit && <button type="button" className="primary" onClick={() => setEdit(L.newProject(set, now))}>Thêm dự án</button>}
       </div>
       {view !== 'customers' && found.length > 0 && found.length <= 8 && <div className="found" role="group" aria-label="Khách hàng tìm thấy">
         {found.map(c => <button type="button" key={c.id || c.name} title={c.name} onClick={() => openClient(c)}>{calledOf(c)} <small>{c.projects.length} dự án</small></button>)}
@@ -119,14 +120,14 @@ export function Projects() {
                 <button type="button" className="sort" onClick={() => setSort({ by: i, down: sort?.by === i && !sort.down })}>{label}<i aria-hidden="true">{sort?.by === i ? (sort.down ? '↓' : '↑') : ''}</i></button></th>
             ))}</tr></thead>
             <tbody>{sorted.map(p => {
-              const s = L.deadlineState(p, now), due = L.dueOf(p), { done, total } = progress(p.steps), next = p.stage !== 'xong' && p.stage !== 'tamdung' && p.next;
+              const s = L.deadlineState(p, now, set), due = L.dueOf(p, set), { done, total } = progress(p.steps), next = p.stage !== 'xong' && p.stage !== 'tamdung' && p.next;
               return (
                 <tr key={p.id} data-project={p.id}>
                   <td className="name"><button type="button" className="link" onClick={() => open(p.id)}>{p.company}</button>{clientOf(db, p.id)?.short && <small>{clientOf(db, p.id)!.name}</small>}</td>
-                  <td><span className={'tag s-' + p.stage}>{L.STAGE[p.stage]}</span></td>
+                  <td><span className={'tag s-' + p.stage}>{stageName(set, p.stage)}</span></td>
                   <td>{next && <span className="next-cell">{next.name}{next.plan && <span className={`tag ${urgency(next.plan, now)}`}>{leftText(next.plan, now)}</span>}</span>}</td>
                   <td>{total > 0 && <span className="meter" role="img" aria-label={`${done} trên ${total} mốc đã xong`}><i><b style={{ width: `${(done / total) * 100}%` }} /></i>{done}/{total}</span>}</td>
-                  <td>{name(p.tech)}</td><td>{name(p.sales)}</td>
+                  <td>{name(p.tech)}</td>{sales && <td>{name(p.sales)}</td>}
                   <td>{dmy(p.signed)}</td>
                   <td><span className="next-cell">{dmy(due)}{s && <span className={`tag ${urgency(due, now)}`}>{leftText(due, now)}</span>}</span></td>
                   <td>{p.type}</td>

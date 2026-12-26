@@ -4,7 +4,8 @@ import { editProject, finish, finishable, stepMenu } from '../actions';
 import * as L from '../logic';
 import { openMenu } from '../menu';
 import { useAccess, useStore } from '../store';
-import { jobsByTime, takesPart, urgency, WHEN, type Job, type When } from '../track';
+import { jobsByTime, takesPart, urgency, whenNames, type Job, type When } from '../track';
+import { nearOf, settingsOf } from '../settings';
 import { visitsOf } from '../trips';
 import { dm, leftText, wd } from '../ui';
 import { openTrip } from './TripForm';
@@ -12,7 +13,7 @@ import { openTrip } from './TripForm';
 /** Mỗi nhóm hiện trước bấy nhiêu việc, để nhóm trễ quá dài không đẩy việc hôm nay ra khỏi màn hình. */
 const FIRST = 10;
 
-/** Việc của mọi dự án theo độ gấp: trễ, hôm nay, 7 ngày tới, 8 đến 14 ngày. */
+/** Việc của mọi dự án theo độ gấp: trễ, hôm nay, 7 ngày tới, rồi tới hết số ngày công ty đặt. */
 export function Work({ who, onWho, day, onDay }: { who: string; onWho: (id: string) => void; day: string; onDay: (d: string) => void }) {
   const { db, user, others: hidden } = useStore();
   const access = useAccess(), now = L.today(), me = user?.person ?? '';
@@ -21,7 +22,7 @@ export function Work({ who, onWho, day, onDay }: { who: string; onWho: (id: stri
   const [full, setFull] = useState<When[]>([]);
   const flip = (list: When[], w: When) => (list.includes(w) ? list.filter(x => x !== w) : [...list, w]);
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? 'Chưa phân công';
-  const groups = jobsByTime(db, mine, now);
+  const groups = jobsByTime(db, mine, now), names = whenNames(settingsOf(db));
   const total = Object.values(groups).reduce((n, g) => n + g.length, 0);
   const others = db.people.filter(p => p.id !== me && db.projects.some(x => L.isOpen(x) && takesPart(x, p.id)));
   const rows = (list: Job[]) => (
@@ -68,19 +69,19 @@ export function Work({ who, onWho, day, onDay }: { who: string; onWho: (id: stri
           {others.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </div>
-      {(Object.keys(WHEN) as When[]).filter(w => groups[w].length).map(w => {
+      {(Object.keys(names) as When[]).filter(w => groups[w].length).map(w => {
         const list = groups[w], closed = shut.includes(w), shown = full.includes(w) ? list : list.slice(0, FIRST);
         return (
           <div className={`work-group ${w}`} key={w}>
             <button type="button" className="work-head" aria-expanded={!closed} onClick={() => setShut(flip(shut, w))}>
-              <i aria-hidden="true" />{WHEN[w]}<b>{list.length}</b>
+              <i aria-hidden="true" />{names[w]}<b>{list.length}</b>
             </button>
             {!closed && rows(shown)}
             {!closed && list.length > FIRST && <button type="button" className="link more" onClick={() => setFull(flip(full, w))}>{full.includes(w) ? 'Thu gọn' : `Xem thêm ${list.length - FIRST} việc`}</button>}
           </div>
         );
       })}
-      {!total && <p className="empty-note">Không có việc trễ hoặc đến trong 14 ngày</p>}
+      {!total && <p className="empty-note">Không có việc trễ hoặc đến trong {nearOf(settingsOf(db))} ngày</p>}
     </section>
   );
 }

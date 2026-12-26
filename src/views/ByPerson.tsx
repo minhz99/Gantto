@@ -4,7 +4,7 @@ import { dayMenu } from '../actions';
 import * as L from '../logic';
 import { openMenu } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
-import { jobName, jobShort, settingsOf } from '../settings';
+import { holidayOn, isOff, lookOf, settingsOf, unitName, workName, workShort } from '../settings';
 import { lanes } from '../timeline';
 import { useDrag } from '../drag';
 import { daysOf, isVisit, moveTrip, stateOf, toneOf, visitsOf, type Visit } from '../trips';
@@ -45,7 +45,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
     return d >= at && d <= L.addDays(at, L.diffDays(live.item.v.from, live.item.v.to));
   };
   const busy = new Set(work.map(a => a.person));
-  const people = db.people.filter(p => p.dept === 'KT' && p.name.toLowerCase().includes(words) && ((p.active && access.sees(p.id)) || busy.has(p.id)));
+  const people = db.people.filter(p => p.dept === 'KT' && (p.name.toLowerCase().includes(words) || (!!words && unitName(s, p).toLowerCase().includes(words))) && ((p.active && access.sees(p.id)) || busy.has(p.id)));
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
   const cells = useMemo(() => L.groupBy(work, a => a.person + a.date), [work]);
   const at = (person: string, d: string): Assignment[] => cells.get(person + d) ?? [];
@@ -56,7 +56,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
   const bars = (person: string) => {
     const list: { a: Assignment; from: number; to: number }[] = [];
     days.forEach((d, i) => at(person, d).forEach(a => {
-      const same = list.find(b => b.to === i - 1 && b.a.kind === a.kind && b.a.project === a.project && tripOf(b.a) === tripOf(a));
+      const same = list.find(b => b.to === i - 1 && b.a.kind === a.kind && b.a.work === a.work && b.a.project === a.project && tripOf(b.a) === tripOf(a));
       if (same) same.to = i; else list.push({ a, from: i, to: i });
     }));
     const lane = lanes(list.map(b => ({ left: b.from, right: b.to + 1 })));
@@ -64,16 +64,16 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
   };
   const active = people.filter(p => p.active && access.sees(p.id));
   const free = (d: string) => active.filter(p => !at(p.id, d).length).length;
-  const side = (d: string) => (L.weekday(d) % 6 === 0 ? 'sun ' : '') + (L.weekday(d) === 1 ? 'mon ' : '') + (d === now ? 'today ' : '');
+  const side = (d: string) => (isOff(s, d) ? 'sun ' : '') + (L.weekday(d) === 1 ? 'mon ' : '') + (d === now ? 'today ' : '');
   return (
     <div className="scroll" tabIndex={0} role="region" aria-label="Lịch điều phối theo người">
       <table className={`plan runs${tight ? ' tight' : ''}${live ? ' dragging' : ''}`}>
         <thead><tr><th className="name">{s.tech}</th>
-          {days.map(d => <th key={d} className={side(d) + (d === now ? 'now' : '')}>{wd(d)}<small>{tight ? Number(d.slice(8)) : dm(d)}</small></th>)}
+          {days.map(d => <th key={d} title={holidayOn(s, d) || undefined} className={side(d) + (d === now ? 'now' : '')}>{wd(d)}<small>{tight ? Number(d.slice(8)) : dm(d)}</small></th>)}
         </tr></thead>
         <tbody>
           {open && access.edit && !words && <tr className="free"><th className="name" scope="row">Còn trống</th>
-            {days.map(d => { const n = free(d); return <td key={d} className={side(d)}><button type="button" className={L.weekday(d) % 6 === 0 ? 'off' : n ? '' : 'none'} aria-label={`${dm(d)}: ${n} người còn trống`} onClick={() => open({ people: [], from: d, to: d })}>{n}</button></td>; })}</tr>}
+            {days.map(d => { const n = free(d); return <td key={d} className={side(d)}><button type="button" className={isOff(s, d) ? 'off' : n ? '' : 'none'} aria-label={`${dm(d)}: ${n} người còn trống`} onClick={() => open({ people: [], from: d, to: d })}>{n}</button></td>; })}</tr>}
           {people.map(p => {
             const row = bars(p.id), rows = Math.max(1, ...row.map(b => b.lane + 1));
             return (
@@ -81,7 +81,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
               <th className="name" scope="row" data-person={p.id}>{p.name}</th>
               {days.map((d, i) => {
                 const items = at(p.id, d), isBad = bad.has(p.id + d) || items.some((a, k) => L.isTrip(a) && L.onTrip(s, a) && items.slice(k + 1).some(b => L.isTrip(b) && L.onTrip(s, b) && !(a.project && a.project === b.project)));
-                const said = items.map(a => (tripOf(a) ? `${a.label}: ${nameOf(a)}` : `${jobName(s, a.kind)} ${nameOf(a)}`)).join(', ') || 'trống';
+                const said = items.map(a => (tripOf(a) ? `${a.label}: ${nameOf(a)}` : `${workName(s, a)} ${nameOf(a)}`)).join(', ') || 'trống';
                 const chip = (a: Assignment, days: number, lane: number) => {
                   const v = tripOf(a), place = rows > 1 ? { gridRow: lane + 1 } : {};
                   if (v) return (
@@ -89,7 +89,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
                       onPointerDown={e => { if (open && access.edit) lift(e, { v, person: p.id }); }} onClick={e => { if (!open) return; e.stopPropagation(); if (!dragged()) openTrip(v); }}>{tight && days < 2 ? initials(brief(a)) : brief(a)}</span>
                   );
                   return (
-                  <span key={a.id} className={`chip k-${a.kind}${days > 1 ? ' long' : ''}`} style={{ width: `calc(${days * 100}% + ${(days - 1) * 5}px)`, ...(rows > 1 ? { gridRow: lane + 1 } : {}) }}><b>{jobShort(s, a.kind)}</b>{(!tight || days > 1) && brief(a)}</span>
+                  <span key={a.id} className={`chip ${lookOf(s, a)}${days > 1 ? ' long' : ''}`} style={{ width: `calc(${days * 100}% + ${(days - 1) * 5}px)`, ...(rows > 1 ? { gridRow: lane + 1 } : {}) }}><b>{workShort(s, a)}</b>{(!tight || days > 1) && brief(a)}</span>
                   );
                 };
                 return (

@@ -1,6 +1,6 @@
 // Quy tắc chấm công. Mức công của từng công ty nằm trong Cài đặt.
 import { groupBy, isPlanned, markOfWork, monthDays, surveyWork, weekday, withTrips } from './logic';
-import { markAt, markOfJob, openMarks, settingsOf } from './settings';
+import { isOff, markAt, markOfJob, openMarks, settingsOf } from './settings';
 import type { Db, Duty, Settings, Shift } from './types';
 
 const isSaturday = (date: string) => weekday(date) === 6;
@@ -48,7 +48,7 @@ export function setMarks(db: Db, cells: Cell[], shifts: Shift[], mark: string, i
   return { ...db, duties };
 }
 
-/** Điền các ngày thứ 2 đến thứ 6 còn trống, tới hết `until`, dựa vào lịch điều phối. Ngày đã chấm thì giữ nguyên.
+/** Điền các ngày làm việc còn trống, tới hết `until`, dựa vào lịch điều phối. Ngày đã chấm thì giữ nguyên.
     Mốc được gán loại chấm công thì tính luôn, chuyến không gắn với mốc nào thì phải là kế hoạch chính thức. */
 export function fillFromSchedule(db: Db, month: string, until: string, id: () => string): Db {
   const s = settingsOf(db), days = monthDays(month);
@@ -61,7 +61,7 @@ export function fillFromSchedule(db: Db, month: string, until: string, id: () =>
     const list = (work.get(c.person + c.date) ?? []).map(a => markOfWork(s, a));
     return (list.find(m => m.base === 'di') ?? list.find(m => m.base === 'nghi') ?? list.find(m => m.key !== usual.key) ?? usual).key;
   };
-  const cells = days.filter(d => d <= until && weekday(d) % 6 !== 0).flatMap(date => db.people.filter(p => p.active && !marked.has(p.id + date)).map(p => ({ person: p.id, date })));
+  const cells = days.filter(d => d <= until && !isOff(s, d)).flatMap(date => db.people.filter(p => p.active && !marked.has(p.id + date)).map(p => ({ person: p.id, date })));
   let out = db;
   for (const [mark, list] of groupBy(cells, markFor)) out = setMarks(out, list, SHIFTS, mark, id);
   return out;

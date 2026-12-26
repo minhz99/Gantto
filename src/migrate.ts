@@ -15,15 +15,16 @@ function upgrade<T extends object>(p: T) {
   const full = { shared, viewers, helpers, phone, auditYear, auditBy, firstAudit, copies, products, waiting, waitingSince, data, ...p };
   return { extra: Array.isArray(full.products) ? oldExtra(full) : {}, ...full };
 }
-const upgradeSettings = <T extends Partial<Settings>>(s: T, projects: ProjectV1[]) => ({ types: typesFrom(projects.filter(p => typeof p?.type === 'string')), works: [], marks: [], jobs: [], fields: oldFields({ copies: s.copies ?? false, audit: s.audit ?? '' }), ...s });
+const upgradeSettings = <T extends Partial<Settings>>(s: T, projects: ProjectV1[]) => ({ types: typesFrom(projects.filter(p => typeof p?.type === 'string')), works: [], marks: [], jobs: [], rules: {}, fields: oldFields({ copies: s.copies ?? false, audit: s.audit ?? '' }), ...s });
 const upgradeTrip = <T extends Partial<Trip>>(t: T) => ({ step: '', ...t });
 
 const { types: _, ...earlier } = EARLIER;
 
 export function migrate(input: unknown): unknown {
-  const raw = input as { version?: number; projects?: ProjectV1[]; settings?: Settings[]; trips?: Trip[] } | null;
+  const raw = input as { version?: number; projects?: ProjectV1[]; settings?: Settings[]; trips?: Trip[]; people?: object[]; assignments?: object[] } | null;
   if (!Array.isArray(raw?.projects)) return input;
-  const db = { ...raw, projects: raw.projects, ...(Array.isArray(raw.settings) ? { settings: raw.settings.map(s => upgradeSettings(s, raw.projects!)) } : {}), ...(Array.isArray(raw.trips) ? { trips: raw.trips.map(upgradeTrip) } : {}) };
+  const db = { ...raw, projects: raw.projects, ...(Array.isArray(raw.settings) ? { settings: raw.settings.map(s => upgradeSettings(s, raw.projects!)) } : {}), ...(Array.isArray(raw.trips) ? { trips: raw.trips.map(upgradeTrip) } : {}),
+    ...(Array.isArray(raw.people) ? { people: raw.people.map(p => ({ team: '', ...p })) } : {}), ...(Array.isArray(raw.assignments) ? { assignments: raw.assignments.map(a => ({ work: '', ...a })) } : {}) };
   if (db.version !== 1) return { groups: [], customers: [], trips: [], settings: [upgradeSettings(earlier, db.projects)], ...db, projects: db.projects.map(upgrade) };
   const sample = makeSeed(today()).projects;
   return {

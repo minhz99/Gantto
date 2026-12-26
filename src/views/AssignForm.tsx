@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { labelOf } from '../customers';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
-import { jobName, jobsOf, settingsOf } from '../settings';
+import { dayJobs, settingsOf, skipped, workName } from '../settings';
 import { blankTrip, visitsOf } from '../trips';
-import type { Assignment, Kind } from '../types';
+import type { Assignment } from '../types';
 import { openTrip } from './TripForm';
 import { DateInput, dm, Field, Modal, wd } from '../ui';
 
@@ -17,21 +17,22 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const [people, setPeople] = useState(draft.people);
   const [from, setFrom] = useState(draft.from);
   const [to, setTo] = useState(draft.to);
-  const s = settingsOf(db), jobs = jobsOf(s).filter(j => !j.off);
-  const [kind, setKind] = useState<Kind>(() => (jobs.find(j => j.key === 'hientruong') ?? jobs[0])?.key ?? 'hientruong');
+  const s = settingsOf(db), jobs = dayJobs(s);
+  const [picked, setPicked] = useState(() => (jobs.find(j => j.id === 'hientruong') ?? jobs[0])?.id ?? '');
+  const job = jobs.find(j => j.id === picked) ?? jobs[0];
   const [project, setProject] = useState(draft.project ?? '');
-  const [sunday, setSunday] = useState(false);
+  const [rest, setRest] = useState(false);
   const single = draft.people.length === 1 && draft.from === draft.to ? db.people.find(p => p.id === draft.people[0]) : undefined;
   const existing = single ? db.assignments.filter(a => a.person === single.id && a.date === draft.from) : [];
   const visits = single ? visitsOf(db, others).filter(v => v.source !== 'days' && v.from && v.from <= draft.from && v.to >= draft.from) : [];
   const trips = visits.filter(v => v.source === 'trip' && v.people.some(c => c.person === single?.id));
   const surveys = single ? L.surveyWork([...db.projects, ...others], [...existing, ...L.tripWork(visits.filter(v => v.source === 'trip'), s)], draft.from, draft.from, s).filter(a => a.person === single.id) : [];
-  const needs = !!L.KINDS[kind].project;
+  const linkable = !!job?.project, needs = !!job?.need;
   const span = from && to ? L.diffDays(from, to) : -1;
-  // Chỉ có một ngày thì tôn trọng đúng ngày đã chọn, kể cả Chủ nhật.
-  const days = span < 0 || span > 92 ? [] : L.range(from, to).filter(d => span === 0 || sunday || L.weekday(d) !== 0);
-  const added = days.flatMap(date => people.map((person): Assignment =>
-    ({ id: `${person}-${date}`, person, date, kind, project: needs ? project : '' })))
+  // Chỉ có một ngày thì tôn trọng đúng ngày đã chọn, kể cả ngày nghỉ.
+  const days = span < 0 || span > 92 ? [] : L.range(from, to).filter(d => span === 0 || rest || !skipped(s, d));
+  const added = !job ? [] : days.flatMap(date => people.map((person): Assignment =>
+    ({ id: `${person}-${date}`, person, date, kind: job.kind, work: job.work, project: linkable ? project : '' })))
     .filter(a => !db.assignments.some(b => L.sameWork(a, b)));
   const ready = added.length > 0 && (!needs || !!project);
   const clashes = ready ? L.newConflicts(db, added) : [];
@@ -43,7 +44,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
     update(d => ({ ...d, assignments: [...d.assignments, ...added.map(a => ({ ...a, id: newId('a') }))] }));
     onClose();
   };
-  const label = (a: Assignment) => [a.label ?? jobName(s, a.kind), [...db.projects, ...others].find(p => p.id === a.project)?.company].filter(Boolean).join(': ');
+  const label = (a: Assignment) => [workName(s, a), [...db.projects, ...others].find(p => p.id === a.project)?.company].filter(Boolean).join(': ');
   return (
     <Modal guard title={single ? `${single.name}, ${wd(draft.from)} ${dm(draft.from)}` : 'Phân công nhóm'} onClose={onClose}>
       {existing.length + surveys.length + trips.length > 0 && <ul className="list body">{existing.map(a => (
@@ -54,14 +55,14 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
       {!access.edit && !existing.length && !surveys.length && !trips.length && <p className="body">Chưa có việc nào trong ngày này.</p>}
       {access.edit && <form onSubmit={save}>
         <div className="body grid">
-          <Field label="Việc"><select data-first value={kind} onChange={e => setKind(e.target.value as Kind)}>{jobs.map(j => <option key={j.key} value={j.key}>{j.name}</option>)}</select></Field>
-          {needs && <Field label="Dự án"><select value={project} onChange={e => setProject(e.target.value)}>
-            <option value="">Chọn dự án</option>
+          <Field label="Việc"><select data-first value={job?.id ?? ''} onChange={e => setPicked(e.target.value)}>{jobs.map(j => <option key={j.id} value={j.id}>{j.name}</option>)}</select></Field>
+          {linkable && <Field label="Dự án"><select value={project} onChange={e => setProject(e.target.value)}>
+            <option value="">{needs ? 'Chọn dự án' : 'Không thuộc dự án'}</option>
             {db.projects.filter(p => L.isOpen(p) || p.id === project).map(p => <option key={p.id} value={p.id}>{labelOf(db, p)}</option>)}
           </select></Field>}
           <Field label="Từ ngày"><DateInput required value={from} onChange={d => { setFrom(d); if (to < d) setTo(d); }} /></Field>
           <Field label="Đến ngày"><DateInput required min={from} value={to} onChange={setTo} /></Field>
-          <label className="check wide"><input type="checkbox" checked={sunday} onChange={e => setSunday(e.target.checked)} />Tính cả Chủ nhật</label>
+          <label className="check wide"><input type="checkbox" checked={rest} onChange={e => setRest(e.target.checked)} />{s.rules.week || s.rules.holidays?.length ? 'Tính cả ngày nghỉ' : 'Tính cả Chủ nhật'}</label>
           <fieldset className="wide"><legend>Người tham gia</legend>
             {db.people.filter(p => p.dept === 'KT' && p.active).map(p => (
               <label key={p.id} className="check"><input type="checkbox" checked={people.includes(p.id)}

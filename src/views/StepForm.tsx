@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
-import { settingsOf } from '../settings';
+import { isOff, settingsOf } from '../settings';
 import type { Milestone, Project, Settings } from '../types';
 import { DateInput, dm, Field, Modal } from '../ui';
 
@@ -13,9 +13,10 @@ export const openStep = (m: Milestone, s: Settings): Milestone => (L.isRanged(m,
 
 /** Đặt thời hạn bằng cách đếm từ ngày ký, như cách hợp đồng hay ghi. Sửa ngày trực tiếp thì con số tự đổi theo. */
 export function AfterSigned({ signed, value, off, onChange }: { signed: string; value: string; off?: boolean; onChange: (d: string) => void }) {
+  const s = settingsOf(useStore().db);
   const [unit, setUnit] = useState<L.Unit>('ngay');
   const [typed, setTyped] = useState('');
-  const at = (n: string, u: L.Unit) => (signed && /^\d{1,4}$/.test(n) ? L.addSpan(signed, Number(n), u) : '');
+  const at = (n: string, u: L.Unit) => (signed && /^\d{1,4}$/.test(n) ? L.addSpan(signed, Number(n), u, d => isOff(s, d)) : '');
   const shown = typed && at(typed, unit) === value ? typed : unit === 'ngay' && signed && value && value >= signed ? String(L.diffDays(signed, value)) : '';
   const apply = (n: string, u: L.Unit) => { setTyped(n); setUnit(u); const d = at(n, u); if (d) onChange(d); };
   return (

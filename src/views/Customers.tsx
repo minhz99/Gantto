@@ -5,7 +5,7 @@ import { calledOf, clientsOf, mergeClient, plain, saveClient, twinOf, yearOf, ty
 import { HAS_DOCS, useDocs } from '../docs';
 import * as L from '../logic';
 import { openDialog } from '../menu';
-import { nameKey } from '../settings';
+import { nameKey, settingsOf, stageName } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
 import type { Project } from '../types';
 import { DeleteButton, dmy, Field, Modal } from '../ui';
@@ -58,7 +58,7 @@ function History({ projects, onOpen }: { projects: Project[]; onOpen?: (p: Proje
             <tr key={p.id} data-project={onOpen ? p.id : undefined}>
               <td>{yearOf(p)}</td>
               <td className="name">{onOpen ? <button type="button" className="link" onClick={() => onOpen(p)}>{what}</button> : what}{products && products !== L.partsOf(p.type).join(', ') && <small>{products}</small>}</td>
-              <td><span className={'tag s-' + stage}>{L.STAGE[stage]}</span></td>
+              <td><span className={'tag s-' + stage}>{stageName(settingsOf(db), stage)}</span></td>
               <td>{name(p.tech)}</td>
               <td>{dmy(p.signed)}</td>
               {HAS_DOCS && <td>{files.length ? <DocList list={files} company={p.company} /> : 'Chưa có'}<Add project={p} /></td>}

@@ -296,7 +296,7 @@ test('đang chờ ai và danh sách số liệu: chỉ nhận giá trị đúng'
   const p = seed.projects[0], ok = { waiting: 'khach', waitingSince: '2026-12-01', data: [{ name: 'Sản lượng', state: 'thieu' }] };
   await save('admin', edit(p.id, ok));
   assert.deepEqual((await pull('admin')).rows.projects.find((x: { id: string }) => x.id === p.id).data, ok.data);
-  for (const bad of [{ waiting: 'ai đó' }, { waitingSince: 'mai' }, { data: {} }, { data: [{ name: 'x', state: 'khác' }] }, { data: [{ state: 'co' }] }]) assert.equal(await code(as('admin', `update public.projects set "${Object.keys(bad)[0]}" = $1 where id = $2`, [typeof Object.values(bad)[0] === 'string' ? Object.values(bad)[0] : JSON.stringify(Object.values(bad)[0]), p.id])), '23514', JSON.stringify(bad));
+  for (const bad of [{ waiting: 'x'.repeat(61) }, { waitingSince: 'mai' }, { data: {} }, { data: [{ name: 'x', state: 'khác' }] }, { data: [{ state: 'co' }] }]) assert.equal(await code(as('admin', `update public.projects set "${Object.keys(bad)[0]}" = $1 where id = $2`, [typeof Object.values(bad)[0] === 'string' ? Object.values(bad)[0] : JSON.stringify(Object.values(bad)[0]), p.id])), '23514', JSON.stringify(bad));
 });
 
 test('thông báo chỉ tới người phụ trách và người hỗ trợ, chỉ về dự án của họ', async () => {

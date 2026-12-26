@@ -3,7 +3,7 @@ import '../trips.css';
 import { useDrag } from '../drag';
 import * as L from '../logic';
 import type { Span } from '../period';
-import { hueOf, jobsOf, markOfStep, settingsOf, stepLook, worksOf } from '../settings';
+import { holidayOn, hueOf, isOff, jobsOf, markOfStep, settingsOf, stepLook, worksOf } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
 import { lanes } from '../timeline';
 import { blankTrip, busyWith, moveTrip, saveTrip, stateOf, toneOf, visitsOf, workNames, type State, type Visit } from '../trips';
@@ -72,8 +72,8 @@ export function TripCalendar({ span: { start, end }, find }: { span: Span; find:
             return (
               <div className="trip-week" key={w} style={{ gridTemplateRows: `28px repeat(${Math.max(1, ...lane.map(n => n + 1))}, auto) 14px` }}>
                 {L.range(w, last).map((d, i) => (
-                  <button type="button" key={d} data-day={d} disabled={!access.edit} aria-label={`Thêm chuyến ngày ${dm(d)}`} style={{ gridColumn: i + 1 }} onClick={() => openTrip(blankTrip(d))}
-                    className={`trip-day${L.weekday(d) % 6 ? '' : ' off'}${d === now ? ' now' : d < now ? ' past' : ''}${over(d) ? ' over' : ''}`}><span>{!i || d.endsWith('-01') ? dm(d) : Number(d.slice(8))}</span></button>
+                  <button type="button" key={d} data-day={d} disabled={!access.edit} aria-label={`Thêm chuyến ngày ${dm(d)}`} title={holidayOn(s, d) || undefined} style={{ gridColumn: i + 1 }} onClick={() => openTrip(blankTrip(d))}
+                    className={`trip-day${isOff(s, d) ? ' off' : ''}${d === now ? ' now' : d < now ? ' past' : ''}${over(d) ? ' over' : ''}`}><span>{!i || d.endsWith('-01') ? dm(d) : Number(d.slice(8))}</span></button>
                 ))}
                 {list.map(({ v, a, b }, i) => chip(v, `${v.from < w ? ' cut-l' : ''}${v.to > last ? ' cut-r' : ''}`, { gridColumn: `${a + 1} / ${b + 2}`, gridRow: lane[i] + 2 }))}
               </div>
