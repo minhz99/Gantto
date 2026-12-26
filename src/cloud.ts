@@ -7,6 +7,7 @@ import { received, type Change, type Received } from './changes';
 import { blankProject } from './logic';
 import type { Notices } from './notices';
 import { sessionStore } from './personal';
+import type { Use } from './storage';
 import type { Call, Docs } from './transfer';
 import type { Db, Site } from './types';
 import type { BackupKey } from './vault';
@@ -162,6 +163,8 @@ export const cloud: Backend = {
     try { await run(aside.rpc('set_backup_key', k)); } finally { await aside.auth.signOut({ scope: 'local' }); }
   },
   backupStaff: () => run<Staff[]>(db.rpc('backup_accounts')),
+  storageUse: () => run<Use>(db.rpc('storage_use')),
+  async setQuota(bytes) { await run(db.rpc('set_quota', { bytes })); },
   docs: () => run<Docs>(db.rpc('files')),
   offerFile: (project, name, size) => run<string>(db.rpc('offer_file', { project, name, size })),
   async linkFile(device, project, name, size, path) { await run(db.rpc('link_file', { device, project, name, size, path })); },

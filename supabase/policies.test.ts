@@ -593,6 +593,24 @@ test('bản xem thử báo cho đúng người', () => {
   assert.deepEqual(ACCOUNTS.map(a => noticesFor(log, db, a.user).map(n => n.added)), [[], [], [true]]);
 });
 
+test('dung lượng: chỉ quản trị xem và chọn gói, các phần cộng lại đúng bằng tổng', async () => {
+  const use = async (who: Who) => (await as(who, 'select public.storage_use() as r'))[0].r;
+  const u = await use('admin');
+  assert.isNull(u.quota);
+  assert.sameMembers(Object.keys(u.parts), ['history', 'snapshots', 'projects', 'duties', 'other']);
+  assert.equal(Object.values(u.parts as Record<string, number>).reduce((a, b) => a + b), u.total);
+  assert.isAbove(u.parts.history, 0);
+  await as('admin', 'select public.set_quota(8000000000)');
+  assert.equal((await use('admin')).quota, 8e9);
+  assert.equal(await code(as('admin', 'select public.set_quota(5)')), '23514');
+  for (const who of ['anon', 'dieuphoi', 'nhanvien', 'khoa', 'la'] as const) {
+    assert.equal(await code(use(who)), '42501', who);
+    assert.equal(await code(as(who, 'select public.set_quota(500000000)')), '42501', who);
+    assert.equal(await code(as(who, 'select * from private.quota')), '42501', who);
+  }
+  await pg.exec('delete from private.quota');
+});
+
 test('khoá khôi phục: quản trị đặt, người quản lý dự án dùng để mã hoá, nhân viên không thấy', async () => {
   const { stored } = await newKey(), get = async (who: Who) => (await as(who, 'select public.backup_key() as r'))[0].r;
   assert.isNull(await get('admin'));
