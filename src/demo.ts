@@ -34,6 +34,7 @@ export function visible(db: Db, u: User): Db {
   return {
     ...db, groups: [],
     projects: db.projects.filter(p => mine.has(p.id)),
+    customers: db.customers.filter(c => db.projects.some(p => mine.has(p.id) && [c.name, c.short].includes(p.company))),
     assignments: db.assignments.filter(a => a.person === u.person || mine.has(a.project)),
     duties: db.duties.filter(d => d.person === u.person),
     // Chuyến của dự án không được xem thì chỉ có tên dự án, người đi, ngày, như hàm hidden_trips().

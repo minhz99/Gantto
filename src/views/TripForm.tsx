@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import '../trips.css';
+import { labelOf } from '../customers';
 import * as L from '../logic';
 import { openDialog } from '../menu';
 import { settingsOf, stepLook, worksOf } from '../settings';
@@ -57,7 +58,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
         <div className="body grid">
           <Field label="Dự án"><select data-first={isNew || undefined} value={v.project} onChange={e => pick(e.target.value)}>
             <option value="">Không thuộc dự án</option>
-            {db.projects.filter(p => L.isOpen(p) || p.id === v.project).sort((a, b) => a.company.localeCompare(b.company, 'vi')).map(p => <option key={p.id} value={p.id}>{p.company}</option>)}
+            {db.projects.filter(p => L.isOpen(p) || p.id === v.project).sort((a, b) => a.company.localeCompare(b.company, 'vi')).map(p => <option key={p.id} value={p.id}>{labelOf(db, p)}</option>)}
           </select></Field>
           <Field label="Tên chuyến"><input required maxLength={300} value={v.title} onChange={e => set({ title: e.target.value })} /></Field>
           {steps.length > 0 && <Field label="Mốc của dự án" wide><select value={L.boundTo(v)} onChange={e => set(bind(e.target.value))}><option value="">Không gắn với mốc</option>{steps.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</select></Field>}

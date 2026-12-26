@@ -1,12 +1,12 @@
 // Những gì mỗi công ty đặt khác nhau. Chưa đặt gì thì dùng DEFAULTS.
-import { KINDS, kindOf } from './logic';
-import type { Base, Db, Job, Kind, Mark, Milestone, OwnField, Person, Project, Settings, Work } from './types';
+import { KINDS, kindOf, partsOf } from './logic';
+import type { Base, Db, Job, Kind, Mark, Milestone, OwnField, Person, Project, ProjectType, Settings, Work } from './types';
 
 const SETTINGS_ID = 'company';
 export const DEFAULTS: Settings = {
   id: SETTINGS_ID, tech: 'Kỹ thuật', sales: 'Kinh doanh', max: 0,
   steps: [{ key: 'khaosat', name: 'Khảo sát', range: true }, { key: 'mem', name: 'Gửi BC', range: false }, { key: 'cung', name: 'In BC', range: false }],
-  office: 1, trip: 1, satOffice: 0.5, satTrip: 0.5, fields: [], works: [], jobs: [], copies: false, audit: '',
+  office: 1, trip: 1, satOffice: 0.5, satTrip: 0.5, fields: [], works: [], jobs: [], types: [], copies: false, audit: '',
   marks: [
     { key: 'VP', name: 'Chấm công', short: 'X', base: 'lam', day: 1, sat: 0.5 },
     { key: 'CT', name: 'Công tác', short: 'CT', base: 'di', day: 1, sat: 0.5 },
@@ -77,6 +77,37 @@ export function settle(s: Settings, before: Settings, places: Set<string>): Sett
     ...(office ? { office: office.day, satOffice: office.sat } : {}), ...(trip ? { trip: trip.day, satTrip: trip.sat } : {}) };
 }
 
+/** So tên không kể chữ hoa, khoảng trắng thừa. */
+export const nameKey = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+/** Danh sách loại hình ban đầu, lấy từ loại dự án đã gõ tay, dùng nhiều đứng trước. Phải khớp với file SQL 20261226150000_khach_hang. */
+export function typesFrom(projects: Pick<Project, 'type'>[]): ProjectType[] {
+  const used = new Map<string, Map<string, number>>();
+  for (const name of projects.flatMap(p => partsOf(p.type))) {
+    if (name.length > 60) continue;
+    const same = used.get(nameKey(name)) ?? new Map<string, number>();
+    used.set(nameKey(name), same.set(name, (same.get(name) ?? 0) + 1));
+  }
+  const first = (a: [string, number], b: [string, number]) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1);
+  return [...used.values()].map((m): [string, number] => [[...m].sort(first)[0][0], [...m.values()].reduce((x, y) => x + y)])
+    .sort(first).slice(0, 50).map(([name], i) => ({ key: `loai${i + 1}`, name }));
+}
+/** Các loại hình của một dự án, viết theo tên trong Cài đặt. Tên không có trong đó thì giữ nguyên. */
+export const typesOf = (s: Settings, type: string) => partsOf(type).map(x => s.types.find(t => nameKey(t.name) === nameKey(x))?.name ?? x);
+/** Ghi lại theo thứ tự trong Cài đặt, tên lạ đứng cuối. */
+export const joinTypes = (s: Settings, names: string[]) => {
+  const at = (n: string) => { const i = s.types.findIndex(t => t.name === n); return i < 0 ? s.types.length : i; };
+  return [...new Set(names)].sort((a, b) => at(a) - at(b)).join(' + ');
+};
+/** Loại hình đổi tên trong Cài đặt thì các dự án đổi theo. */
+export function retype(projects: Project[], before: Settings, after: Settings): Project[] {
+  const to = new Map(after.types.flatMap(t => { const old = before.types.find(x => x.key === t.key); return old && old.name !== t.name ? [[nameKey(old.name), t.name]] : []; }));
+  if (!to.size) return projects;
+  return projects.map(p => {
+    const now = partsOf(p.type);
+    return now.some(x => to.has(nameKey(x))) ? { ...p, type: now.map(x => to.get(nameKey(x)) ?? x).join(' + ') } : p;
+  });
+}
+
 export const FIELD_KINDS: Record<OwnField['kind'], string> = { chu: 'Chữ', so: 'Số', ngay: 'Ngày', co: 'Có / Không' };
 
 /** Hai mục có sẵn trước đây thành mục tự đặt. Phải khớp với file SQL 20261225080000_thong_tin_them. */
@@ -114,6 +145,8 @@ export function settingsError(s: Settings): string {
     && Object.hasOwn(BASES, x.base) && amount(x.day) && amount(x.sat) && (x.off === undefined || typeof x.off === 'boolean'))) return 'Loại chấm công không hợp lệ.';
   if (s.marks.length && !(['lam', 'nghi'] as const).every(b => s.marks.some(x => x.base === b && !x.off))) return 'Cần ít nhất một loại làm việc và một loại nghỉ đang dùng.';
   if (!Array.isArray(s.jobs) || !unique(s.jobs) || !s.jobs.every(x => x && Object.hasOwn(KINDS, x.key) && text(x.name, 60) && x.name.trim() && link(x.mark) && (x.off === undefined || typeof x.off === 'boolean'))) return 'Việc xếp theo ngày không hợp lệ.';
+  if (!Array.isArray(s.types) || s.types.length > 50 || !unique(s.types) || new Set(s.types.map(x => nameKey(x?.name ?? ''))).size !== s.types.length
+    || !s.types.every(x => x && text(x.key, 60) && x.key && text(x.name, 60) && x.name.trim() && !x.name.includes('+') && (x.off === undefined || typeof x.off === 'boolean'))) return 'Loại hình dự án không hợp lệ: mỗi tên chỉ dùng một lần và không có dấu +.';
   if (typeof s.copies !== 'boolean' || !text(s.audit, 60)) return 'Thông tin thêm không hợp lệ.';
   if (!Array.isArray(s.fields) || s.fields.length > 50 || new Set(s.fields.map(x => x?.key)).size !== s.fields.length
     || !s.fields.every(x => x && text(x.key, 60) && x.key && text(x.name, 100) && x.name.trim() && Object.hasOwn(FIELD_KINDS, x.kind))) return 'Thông tin thêm không hợp lệ.';

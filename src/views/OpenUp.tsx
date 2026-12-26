@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { labelOf } from '../customers';
 import { update, useStore } from '../store';
 import { Modal } from '../ui';
 
@@ -22,7 +23,7 @@ export function OpenUp({ onClose }: { onClose: () => void }) {
           <label className="check"><input type="checkbox" checked={list.length > 0 && picked.length === list.length} onChange={e => setChosen(e.target.checked ? list.map(p => p.id) : [])} /><b>Chọn tất cả ({list.length})</b></label>
           {list.map(p => (
             <label key={p.id} className="check"><input type="checkbox" checked={chosen.includes(p.id)} onChange={e => setChosen(e.target.checked ? [...chosen, p.id] : chosen.filter(x => x !== p.id))} />
-              <span>{p.company}{p.viewers.length > 0 && <small>Cho xem: {p.viewers.map(name).filter(Boolean).join(', ')}</small>}</span></label>
+              <span>{labelOf(db, p)}{p.viewers.length > 0 && <small>Cho xem: {p.viewers.map(name).filter(Boolean).join(', ')}</small>}</span></label>
           ))}
         </div>
         <footer><button className="primary" disabled={!picked.length}>Cho mọi nhân viên xem{picked.length > 0 && ` (${picked.length})`}</button></footer>

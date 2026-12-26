@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { labelOf } from '../customers';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { jobName, jobsOf, settingsOf } from '../settings';
@@ -56,7 +57,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
           <Field label="Việc"><select data-first value={kind} onChange={e => setKind(e.target.value as Kind)}>{jobs.map(j => <option key={j.key} value={j.key}>{j.name}</option>)}</select></Field>
           {needs && <Field label="Dự án"><select value={project} onChange={e => setProject(e.target.value)}>
             <option value="">Chọn dự án</option>
-            {db.projects.filter(p => L.isOpen(p) || p.id === project).map(p => <option key={p.id} value={p.id}>{p.company}</option>)}
+            {db.projects.filter(p => L.isOpen(p) || p.id === project).map(p => <option key={p.id} value={p.id}>{labelOf(db, p)}</option>)}
           </select></Field>}
           <Field label="Từ ngày"><DateInput required value={from} onChange={d => { setFrom(d); if (to < d) setTo(d); }} /></Field>
           <Field label="Đến ngày"><DateInput required min={from} value={to} onChange={setTo} /></Field>

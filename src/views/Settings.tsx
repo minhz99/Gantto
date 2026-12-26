@@ -2,8 +2,8 @@ import '../trips.css';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { same } from '../changes';
 import { newId, update, useAccess, useStore } from '../store';
-import { BASES, COLORS, FIELD_KINDS, jobsOf, markAt, markOfJob, markOfStep, markOfWorks, marksOf, openMarks, settingsError, settingsOf, settle, stepLook, worksOf } from '../settings';
-import type { Base, Job, Mark, OwnField, Settings as Values, Work } from '../types';
+import { BASES, COLORS, FIELD_KINDS, jobsOf, markAt, markOfJob, markOfStep, markOfWorks, marksOf, openMarks, retype, settingsError, settingsOf, settle, stepLook, typesOf, worksOf } from '../settings';
+import type { Base, Job, Mark, OwnField, ProjectType, Settings as Values, Work } from '../types';
 import { DeleteButton, Field } from '../ui';
 
 /** Mở lại biểu mẫu mỗi khi cài đặt đổi, để không ghi đè lên bản người khác vừa lưu. */
@@ -14,11 +14,13 @@ export function Settings() {
   /** Bao nhiêu dự án đang có giá trị ở mục này. */
   const used = (key: string) => db.projects.filter(p => p.extra[key]).length;
   const places = useMemo(() => new Set(db.duties.map(d => d.place)), [db.duties]);
-  return access.admin && <Form key={JSON.stringify(now)} now={now} used={used} places={places} />;
+  /** Bao nhiêu dự án thuộc loại hình này. */
+  const typed = (name: string) => db.projects.filter(p => typesOf(now, p.type).includes(name)).length;
+  return access.admin && <Form key={JSON.stringify(now)} now={now} used={used} typed={typed} places={places} />;
 }
 
 /** `places` là các loại chấm công đang có trong bảng chấm công. */
-function Form({ now, used, places }: { now: Values; used: (key: string) => number; places: Set<string> }) {
+function Form({ now, used, typed, places }: { now: Values; used: (key: string) => number; typed: (name: string) => number; places: Set<string> }) {
   const [v, setV] = useState(now);
   const [error, setError] = useState('');
   const set = (part: Partial<Values>) => { setV({ ...v, ...part }); setError(''); };
@@ -26,6 +28,7 @@ function Form({ now, used, places }: { now: Values; used: (key: string) => numbe
   const works = worksOf(v), setWorks = (list: Work[]) => set({ works: list });
   const marks = marksOf(v), live = openMarks(v), setMark = (m: Mark, part: Partial<Mark>) => set({ marks: marks.map(x => (x === m ? { ...m, ...part } : x)) });
   const marked = useMemo(() => new Set([...places].map(p => markAt(now, p).key)), [places, now]);
+  const setType = (t: ProjectType, part: Partial<ProjectType>) => set({ types: v.types.map(x => (x === t ? { ...t, ...part } : x)) });
   const jobs = jobsOf(v), setJob = (j: Job, part: Partial<Job>) => set({ jobs: jobs.map(x => (x === j ? { ...j, ...part } : x)) });
   /** Bỏ hoặc ngừng một loại thì mốc và việc đang gán loại đó chuyển sang loại cùng nhóm. */
   const retire = (m: Mark, next: Mark[]) => {
@@ -35,12 +38,12 @@ function Form({ now, used, places }: { now: Values; used: (key: string) => numbe
   };
   const field = (i: number, part: Partial<OwnField>) => set({ fields: v.fields.map((x, k) => (k === i ? { ...x, ...part } : x)) });
   const up = <T,>(list: T[], i: number) => { const out = [...list]; out.splice(i - 1, 0, ...out.splice(i, 1)); return out; };
-  const next: Values = { ...v, marks: v.marks.map(x => ({ ...x, name: x.name.trim(), short: x.short.trim() })), jobs: v.jobs.map(x => ({ ...x, name: x.name.trim() })), tech: v.tech.trim(), sales: v.sales.trim(), works: v.works.map(x => ({ ...x, name: x.name.trim() })), fields: v.fields.map(x => ({ ...x, name: x.name.trim() })), steps: v.steps.map(x => ({ ...x, name: x.name.trim() })) };
+  const next: Values = { ...v, types: v.types.map(x => ({ ...x, name: x.name.replace(/\s+/g, ' ').trim() })), marks: v.marks.map(x => ({ ...x, name: x.name.trim(), short: x.short.trim() })), jobs: v.jobs.map(x => ({ ...x, name: x.name.trim() })), tech: v.tech.trim(), sales: v.sales.trim(), works: v.works.map(x => ({ ...x, name: x.name.trim() })), fields: v.fields.map(x => ({ ...x, name: x.name.trim() })), steps: v.steps.map(x => ({ ...x, name: x.name.trim() })) };
   const save = (e: FormEvent) => {
     e.preventDefault();
     const wrong = settingsError(next);
     if (wrong) return setError(wrong);
-    update(d => ({ ...d, settings: [settle(next, now, places)] }));
+    update(d => ({ ...d, settings: [settle(next, now, places)], projects: retype(d.projects, now, next) }));
   };
   return (
     <form className="settings" onSubmit={save}>
@@ -68,6 +71,22 @@ function Form({ now, used, places }: { now: Values; used: (key: string) => numbe
           </li>
         ))}</List>
         <div><button type="button" disabled={marks.length >= 30} onClick={() => { const like = live.find(m => m.base === 'lam'); set({ marks: [...marks, { key: newId('l'), name: '', short: '', base: 'lam', day: like?.day ?? 1, sat: like?.sat ?? 0.5 }] }); }}>Thêm loại chấm công</button></div>
+      </section>
+      <section className="panel">
+        <h2>Loại hình dự án</h2>
+        {v.types.length > 0 && <ul className="own-steps kinds">{v.types.map((x, i) => {
+          const old = now.types.find(t => t.key === x.key), n = old ? typed(old.name) : 0;
+          return (
+            <li key={x.key} className={x.off ? 'off' : ''}>
+              <input required maxLength={60} pattern="[^+]*" aria-label="Tên loại hình" value={x.name} onChange={e => setType(x, { name: e.target.value })} />
+              <span className="count">{n > 0 && `${n} dự án`}</span>
+              <button type="button" aria-label={`Đưa ${x.name} lên trên`} title="Đưa lên trên" disabled={!i} onClick={() => set({ types: up(v.types, i) })}>↑</button>
+              {n || x.off ? <button type="button" className="toggle" onClick={() => setType(x, { off: !x.off })}>{x.off ? 'Dùng lại' : 'Ngừng dùng'}</button>
+                : <button type="button" className="danger" aria-label={`Xoá loại hình ${x.name}`} title="Xoá loại hình" onClick={() => set({ types: v.types.filter(y => y !== x) })}>✕</button>}
+            </li>
+          );
+        })}</ul>}
+        <div><button type="button" disabled={v.types.length >= 50} onClick={() => set({ types: [...v.types, { key: newId('h'), name: '' }] })}>Thêm loại hình</button></div>
       </section>
       <section className="panel wide">
         <h2>Loại mốc của dự án</h2>

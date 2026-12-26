@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import '../gantt.css';
+import { extraOf, labelOf } from '../customers';
 import * as L from '../logic';
 import { editProject, movable, projectMenu, shiftStep, stepMenu } from '../actions';
 import { openMenu } from '../menu';
@@ -243,11 +244,11 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
             {many && <button type="button" className="expand" aria-expanded={expanded} aria-label={`Sản phẩm của ${r.company}`}
               onClick={() => setShownProducts(expanded ? shownProducts.filter(x => x !== r.id) : [...shownProducts, r.id])}>{expanded ? '−' : '+'}</button>}
             {dense ? <div>
-              <div className="pg-top"><button type="button" className="link" title={r.company} onClick={() => open?.(r.id)}>{r.company}</button>{group !== 'tech' && r.tech && <small title={name(r.tech)}>{db.people.find(p => p.id === r.tech)?.short}</small>}</div>
+              <div className="pg-top"><button type="button" className="link" title={labelOf(db, r)} onClick={() => open?.(r.id)}>{r.company}</button>{extraOf(db, r) && <small className="kind" title={r.type}>{extraOf(db, r)}</small>}{group !== 'tech' && r.tech && <small title={name(r.tech)}>{db.people.find(p => p.id === r.tech)?.short}</small>}</div>
               <div className="pg-sub"><span className={'tag s-' + r.stage}>{L.STAGE[r.stage]}</span>{next || (many && <span className="pg-next">{ready}/{r.products.length} sản phẩm</span>)}</div>
             </div> : <div>
               {open ? <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button> : <b>{r.company}</b>}
-              <div className="gmeta"><span className={'tag s-' + r.stage}>{L.STAGE[r.stage]}</span>{group !== 'tech' && <span>{name(r.tech)}</span>}{L.waited(r, now) !== null && r.waiting && <span className="tag wait">{L.WAITING[r.waiting]} {L.waited(r, now)} ngày</span>}{many && <span className="done-pill">{ready}/{r.products.length} sản phẩm</span>}</div>
+              <div className="gmeta">{extraOf(db, r) && <span>{extraOf(db, r)}</span>}<span className={'tag s-' + r.stage}>{L.STAGE[r.stage]}</span>{group !== 'tech' && <span>{name(r.tech)}</span>}{L.waited(r, now) !== null && r.waiting && <span className="tag wait">{L.WAITING[r.waiting]} {L.waited(r, now)} ngày</span>}{many && <span className="done-pill">{ready}/{r.products.length} sản phẩm</span>}</div>
               {next}
             </div>}
           </div>

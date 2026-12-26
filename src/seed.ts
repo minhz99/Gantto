@@ -15,11 +15,11 @@ export function makeSeed(now: string): Db {
   ];
   // công ty, loại, kỹ thuật, kinh doanh, tình trạng, ký cách đây, hạn còn, ngành
   const rows: [string, string, number, number, Stage, number, number, string][] = [
-    ['Nhà máy Gạch men Bình Minh', 'Tư vấn', 1, 1, 'viet', 70, -6, 'Gạch ốp lát'],
+    ['Gạch men Bình Minh', 'Tư vấn', 1, 1, 'viet', 70, -6, 'Gạch ốp lát'],
     ['Nhà máy Dệt Sông Xanh', 'Tư vấn', 1, 2, 'lam', 40, 9, 'Dệt nhuộm'],
-    ['Nhà máy Thép Đại Thành', 'Đánh giá', 1, 3, 'viet', 60, 4, 'Cán thép'],
+    ['Thép Đại Thành', 'Đánh giá', 1, 3, 'viet', 60, 4, 'Cán thép'],
     ['Toà nhà Văn phòng Hướng Dương', 'Tư vấn', 1, 1, 'sap', 12, 48, 'Toà nhà'],
-    ['Nhà máy Sữa Đồng Cỏ', 'Tư vấn và đánh giá', 1, 4, 'viet', 82, 20, 'Chế biến sữa'],
+    ['Nhà máy Sữa Đồng Cỏ', 'Tư vấn + Đánh giá', 1, 4, 'viet', 82, 20, 'Chế biến sữa'],
     ['Nhà máy Giấy Tre Việt', 'Đánh giá', 1, 5, 'tamdung', 120, -30, 'Giấy bao bì'],
     ['Nhà máy Nhựa Tân Kỳ', 'Tư vấn', 1, 2, 'sap', 5, 62, 'Ép nhựa'],
     ['Nhà máy Xi măng Núi Đá', 'Tư vấn', 2, 3, 'lam', 33, 27, 'Xi măng'],
@@ -28,7 +28,7 @@ export function makeSeed(now: string): Db {
     ['Nhà máy Bia Mùa Vàng', 'Tư vấn', 3, 4, 'lam', 28, 34, 'Đồ uống'],
     ['Nhà máy Thức ăn chăn nuôi Hoà Phú', 'Tư vấn', 3, 5, 'sap', 9, 55, 'Thức ăn chăn nuôi'],
     ['Khách sạn Biển Bạc', 'Tư vấn', 4, 7, 'viet', 61, 7, 'Khách sạn'],
-    ['Nhà máy Cáp điện Trường Sơn', 'Tư vấn và đánh giá', 4, 2, 'lam', 30, 31, 'Dây và cáp điện'],
+    ['Nhà máy Cáp điện Trường Sơn', 'Tư vấn + Đánh giá', 4, 2, 'lam', 30, 31, 'Dây và cáp điện'],
     ['Nhà máy Cao su Đất Đỏ', 'Đánh giá', 4, 3, 'sap', 7, 58, 'Cao su'],
     ['Nhà máy Ô tô Thăng Tiến', 'Tư vấn', 5, 1, 'viet', 74, 16, 'Lắp ráp ô tô'],
     ['Nhà máy May Cánh Diều', 'Đánh giá', 5, 6, 'viet', 52, 23, 'May mặc'],
@@ -41,6 +41,10 @@ export function makeSeed(now: string): Db {
     ['Nhà máy Hoá chất Bắc Hà', 'Tư vấn', 2, 1, 'xong', 160, -40, 'Hoá chất'],
     ['Nhà máy Pin Tia Chớp', 'Tư vấn', 3, 2, 'xong', 150, -35, 'Pin và ắc quy'],
     ['Nhà máy Thuỷ sản Cửa Biển', 'Đánh giá', 5, 4, 'xong', 140, -28, 'Thuỷ sản'],
+    // Dự án các năm trước của khách hàng cũ.
+    ['Gạch men Bình Minh', 'Đánh giá', 2, 1, 'xong', 760, -690, 'Gạch ốp lát'],
+    ['Gạch men Bình Minh', 'Tư vấn', 3, 1, 'xong', 1150, -1080, 'Gạch ốp lát'],
+    ['Thép Đại Thành', 'Tư vấn + Đánh giá', 1, 3, 'xong', 800, -720, 'Cán thép'],
   ];
   const projects: Project[] = rows.map(([company, type, t, s, status, ago, left, industry], i) => ({
     ...L.blankProject(), id: 'p' + (i + 1), company, type, tech: 'kt' + t, sales: 'kd' + s,
@@ -141,5 +145,10 @@ export function makeSeed(now: string): Db {
   go('', 'Triển lãm công nghiệp', 'TP. HCM', 30, 2, [9, 12], ['sukien'], false);
   go('p21', '', 'Lâm Đồng', null, 0, [8], ['hientruong'], false);
   go('p16', 'Nhà máy Ô tô Thăng Tiến (Đợt 2)', 'Ninh Bình', null, 0, [5, 10], ['hientruong'], false);
-  return { version: 2, people, projects, assignments, duties, trips, groups: [], settings: [{ ...DEFAULTS, max: 6 }] };
+  return { version: 2, people, projects, assignments, duties, trips, groups: [],
+    settings: [{ ...DEFAULTS, max: 6, types: [{ key: 'tuvan', name: 'Tư vấn' }, { key: 'danhgia', name: 'Đánh giá' }] }],
+    customers: [
+      { id: 'kh1', name: 'Công ty Cổ phần Gạch men và Vật liệu xây dựng Bình Minh', short: 'Gạch men Bình Minh' },
+      { id: 'kh2', name: 'Công ty TNHH Sản xuất và Thương mại Thép Đại Thành', short: 'Thép Đại Thành' },
+    ] };
 }

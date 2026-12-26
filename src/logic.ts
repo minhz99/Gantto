@@ -136,17 +136,19 @@ export function dueOf(p: Project): string {
   return p.products.filter(x => x.deadline && !productDone(p, x.id)).map(x => x.deadline).sort()[0] ?? all.at(-1) ?? '';
 }
 
-/** Thêm một sản phẩm bàn giao. Lần đầu thì phần đang có của dự án thành sản phẩm thứ nhất, giữ nguyên các ngày. */
+/** Các loại hình của dự án, xem Project.type. */
+export const partsOf = (type: string) => type.split('+').map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
+/** Thêm một sản phẩm bàn giao. Lần đầu thì phần đang có của dự án thành sản phẩm thứ nhất, giữ nguyên các ngày. Mỗi sản phẩm lấy tên một loại hình của dự án, nếu còn. */
 export function addProduct(p: Project, id: () => string, own: Settings['steps'] = DEFAULTS.steps): Project {
   let { products, milestones } = p;
   if (!products.length) {
     const first = id();
-    products = [{ id: first, name: p.type, deadline: p.deadline, copies: p.copies }];
+    products = [{ id: first, name: partsOf(p.type)[0] ?? '', deadline: p.deadline, copies: p.copies }];
     milestones = milestones.map(m => (standard(m)?.each ? { ...m, key: `${m.key}@${first}`, product: first } : m));
   }
   const next = id(), used = new Set(milestones.filter(m => m.product).map(kindOf));
   const steps = KNOWN.filter(s => s.each && (used.size ? used.has(s.kind) : own.some(x => x.key === s.kind))).map(s => newStep({ ...s, name: milestones.find(m => kindOf(m) === s.kind)?.name ?? own.find(x => x.key === s.kind)?.name ?? s.name }, next));
-  return { ...p, deadline: p.products.length ? p.deadline : '', copies: 0, products: [...products, { id: next, name: '', deadline: '', copies: 0 }], milestones: [...milestones, ...steps] };
+  return { ...p, deadline: p.products.length ? p.deadline : '', copies: 0, products: [...products, { id: next, name: partsOf(p.type).find(x => !products.some(y => y.name.trim() === x)) ?? '', deadline: '', copies: 0 }], milestones: [...milestones, ...steps] };
 }
 /** Sản phẩm phải làm lại hằng năm: thêm bản của năm sau, ngay sau bản này, chưa xong mốc nào. */
 export function repeatProduct(p: Project, id: string, next: string): Project {
@@ -379,7 +381,7 @@ export function loadIn(db: Db, person: string, start: string, end: string) {
 export function validate(input: unknown): string {
   // Dữ liệu từ bên ngoài, chưa biết hình dạng nên kiểm tra từng phần.
   const db = input as Db;
-  const lists = ['people', 'projects', 'assignments', 'duties', 'trips', 'groups', 'settings'] as const;
+  const lists = ['people', 'projects', 'assignments', 'duties', 'trips', 'groups', 'settings', 'customers'] as const;
   if (!db || typeof db !== 'object' || lists.some(k => !Array.isArray(db[k]))) return 'Thiếu danh sách dữ liệu.';
   const TEXT = ['id', 'code', 'company', 'type', 'tech', 'sales', 'signed', 'deadline', 'industry', 'address', 'contact', 'phone', 'auditYear', 'auditBy', 'proposed', 'applied', 'note'] as const;
   const str = (v: unknown): v is string => typeof v === 'string';
@@ -410,6 +412,7 @@ export function validate(input: unknown): string {
     && (t.from === '' && t.to === '' ? /^\d{4}-\d{2}$/.test(t.month) : day(t.from) && day(t.to) && t.from <= t.to && t.month === '')
     && Array.isArray(t.people) && t.people.every(c => c && str(c.person) && str(c.role)) && ids(t.works))) return 'Danh sách chuyến đi không hợp lệ.';
   if (db.settings.length > 1 || db.settings.some(settingsError)) return 'Cài đặt không hợp lệ.';
+  if (!db.customers.every(c => c && str(c.id) && c.id && str(c.name) && c.name.trim() && str(c.short))) return 'Danh sách khách hàng không hợp lệ.';
   if (!db.groups.every(g => g && str(g.id) && str(g.name) && ids(g.members))) return 'Danh sách nhóm không hợp lệ.';
   return '';
 }

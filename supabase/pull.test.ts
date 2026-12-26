@@ -45,17 +45,20 @@ const job = (id: string, over: object = {}) => ({ ...seed.assignments[0], id, pe
 test('hàng nghìn thay đổi ngẫu nhiên: tải phần đổi luôn khớp tải toàn bộ', async () => {
   let x = 20261226, serial = 0;
   const rnd = (n: number) => { x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff; return (x >> 8) % n; }, one = <T>(l: readonly T[]) => l[rnd(l.length)];
-  const some = () => WHO.filter(() => rnd(4) === 0), ids: Record<'projects' | 'assignments' | 'trips' | 'duties', string[]> = { projects: [], assignments: [], trips: [], duties: [] };
+  const some = () => WHO.filter(() => rnd(4) === 0), ids: Record<'projects' | 'assignments' | 'trips' | 'duties' | 'customers', string[]> = { projects: [], assignments: [], trips: [], duties: [], customers: [] };
+  const called = () => `Khách ${rnd(6)}`, client = (id: string) => ({ id, name: rnd(2) ? called() : `Công ty ${id}`, short: rnd(3) ? called() : '' });
   const add = async (t: keyof typeof ids, make: (id: string) => object) => { const id = `${t[0]}${++serial}`; await row(t, make(id)); ids[t].push(id); };
   const drop = async (t: keyof typeof ids) => { const id = one(ids[t]); if (id) { await pg.query(`delete from public.${t} where id = $1`, [id]); ids[t] = ids[t].filter(i => i !== id); } };
   const lead = () => (rnd(3) ? '' : one(WHO)), crew = () => some().map(person => ({ person, role: 'Vai' })), of = () => (rnd(5) ? one(ids.projects) ?? '' : '');
   const ops = [
     () => add('projects', id => project(id, { tech: lead(), sales: lead(), helpers: some(), viewers: some(), shared: !rnd(4) })),
     () => put('projects', one(ids.projects), { note: `n${++serial}` }), () => put('projects', one(ids.projects), { note: `n${++serial}` }),
-    () => put('projects', one(ids.projects), one([{ shared: !!rnd(2) }, { viewers: some() }, { helpers: some() }, { tech: lead() }, { sales: lead() }, { company: `Đổi tên ${++serial}` }])),
+    () => put('projects', one(ids.projects), one([{ shared: !!rnd(2) }, { viewers: some() }, { helpers: some() }, { tech: lead() }, { sales: lead() }, { company: `Đổi tên ${++serial}` }, { company: called() }, { company: called() }])),
     () => add('assignments', id => job(id, { person: one(WHO), project: of() })), () => put('assignments', one(ids.assignments), one([{ person: one(WHO) }, { project: of() }, { date: '2027-01-02' }])), () => drop('assignments'),
     () => add('trips', id => trip(id, { project: of(), people: crew() })), () => put('trips', one(ids.trips), one([{ people: crew() }, { project: of() }, { title: `T${++serial}` }])), () => drop('trips'),
     () => add('duties', id => ({ ...seed.duties[0], id, person: one(WHO) })), () => put('duties', one(ids.duties), { person: one(WHO) }), () => drop('duties'),
+    () => add('customers', client), () => put('customers', one(ids.customers), client('x').short ? { short: called() } : { name: called() }), () => drop('customers'),
+    () => add('projects', id => project(id, { company: called(), helpers: some(), shared: !rnd(3) })),
     () => put('people', one(WHO), { short: `s${++serial}` }), () => put('groups', 'g', { name: `g${++serial}` }),
     async () => { const id = one(ids.projects); await pg.query('delete from public.assignments where project = $1', [id]); await pg.query('delete from public.trips where project = $1', [id]); await pg.query('delete from public.projects where id = $1', [id]); for (const t of ['assignments', 'trips'] as const) { const left = new Set((await pg.query<{ id: string }>(`select id from public.${t}`)).rows.map(r => r.id)); ids[t] = ids[t].filter(i => left.has(i)); } ids.projects = ids.projects.filter(i => i !== id); },
     async () => { if (!rnd(4)) await pg.query('update public.accounts set person = $2 where id = $1', [uuid(one(STAFF)), rnd(3) ? one(WHO) : '']); },
@@ -78,6 +81,12 @@ test('hàng nghìn thay đổi ngẫu nhiên: tải phần đổi luôn khớp t
         const { rows } = await pg.query<{ b: Item | null; a: Item | null }>('select before as b, after as a from private.log where seq > $1 and tbl = $2 and id = $3', [was.seq, t, id]);
         const seen = rows.flatMap(l => [l.b, l.a]).filter(v => !!v);
         if (t === 'projects') assert.isTrue(mine.has(id) || !seen.at(-1) || rows[0].b === null, `dự án ${id} không được xem`);
+        if (t === 'customers') { // khách hàng của dự án người đó đang hoặc vừa xem được
+          const { rows: old } = await pg.query<{ b: Item | null; a: Item | null }>("select before as b, after as a from private.log where seq > $1 and tbl = 'projects' and id = any ($2)", [was.seq, [...mine, ...r.touched.filter(x => x[0] === 'projects').map(x => x[1])]]);
+          const names = new Set([...was.db.projects, ...full.projects, ...old.flatMap(l => [l.b, l.a]).filter(v => !!v)].map(p => p.company));
+          const { rows: at } = await pg.query<{ r: Item }>('select to_jsonb(c) as r from public.customers c where id = $1', [id]);
+          assert.isTrue([...seen, ...at.map(x => x.r)].some(v => names.has(v.name as string) || names.has(v.short as string)), `khách hàng ${id} không được xem`);
+        }
         if (t === 'assignments' || t === 'duties') assert.isTrue(seen.some(v => (me && v.person === me) || mine.has(v.project as string) || r.touched.some(x => x[0] === 'projects' && x[1] === v.project)), `${t} ${id} không được xem`);
       }
       assert.isFalse(r.touched.some(x => x[0] === 'groups'));
