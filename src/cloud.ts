@@ -1,10 +1,11 @@
 // Nối với Supabase. Mọi quyền do Postgres quyết định, xem supabase/migrations.
 import { createClient, FunctionsHttpError, isAuthRetryableFetchError } from '@supabase/supabase-js';
 import type { Role } from './access';
-import { ApiError, CLOUD, type Account, type Backend, type Snapshot } from './backend';
+import { ASLEEP, beat, isAsleep, patient } from './awake';
+import { ApiError, CLOUD, DESKTOP, type Account, type Backend, type Snapshot } from './backend';
 import type { Staff } from './backup';
 import { received, type Change, type Received } from './changes';
-import { blankProject } from './logic';
+import { blankProject, today } from './logic';
 import type { Notices } from './notices';
 import { sessionStore } from './personal';
 import type { Call, Docs } from './transfer';
@@ -12,7 +13,7 @@ import type { Db, Site } from './types';
 import type { BackupKey } from './vault';
 
 const POLL_MS = 60_000; // phòng khi kênh báo thay đổi bị đứt mà không hay
-const db = createClient(CLOUD?.url || 'http://chua-cau-hinh.invalid', CLOUD?.key || 'chua-cau-hinh', { auth: { detectSessionInUrl: false, storage: sessionStore } });
+const db = createClient(CLOUD?.url || 'http://chua-cau-hinh.invalid', CLOUD?.key || 'chua-cau-hinh', { auth: { detectSessionInUrl: false, storage: sessionStore }, global: { fetch: patient((...a) => fetch(...a)) } });
 const OFFLINE = 'Không kết nối được Supabase.';
 
 interface Failure { code?: string; message: string }
@@ -92,9 +93,14 @@ export const cloud: Backend = {
   },
   surveys: () => run<Site[]>(db.rpc('surveys')),
   save: changes => run<{ from: number; seq: number; saved: Change[] }>(db.rpc('save', { changes })),
+  asleep: () => isAsleep(CLOUD?.url ?? '', DESKTOP),
   listen(on) {
     const ask = async () => {
-      try { on.version(await run<number>(db.rpc('version'))); } catch (e) {
+      try {
+        on.version(await run<number>(db.rpc('version')));
+        // Ghi đè dòng "đã xem thông báo tới đâu" của chính tài khoản này. Số 0 không làm đổi chỗ đã xem, không vào lịch sử thay đổi.
+        void beat(CLOUD?.url ?? '', today(), () => cloud.seen(0)).catch(() => {});
+      } catch (e) {
         if (e instanceof ApiError && (e.status === 401 || e.status === 403)) on.account(''); else on.down();
       }
     };
@@ -122,7 +128,7 @@ export const cloud: Backend = {
   async login(email, password) {
     const { error } = await db.auth.signInWithPassword({ email: email.trim(), password });
     if (error) {
-      if (isAuthRetryableFetchError(error)) throw new ApiError(0, OFFLINE);
+      if (isAuthRetryableFetchError(error)) throw new ApiError(0, await cloud.asleep() ? ASLEEP : OFFLINE);
       throw new ApiError(error.status ?? 400, error.status === 429 ? 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.' : 'Email hoặc mật khẩu không đúng.');
     }
     const user = await self();

@@ -3,7 +3,7 @@
 import { APP, DESKTOP } from './backend';
 import { store, stored, useWindowZoom } from './personal';
 
-const BACK = 'quan-ly-du-an/chay-nen', SMALL = 'quan-ly-du-an/mo-thu-nho', DEMO_AUTO = 'quan-ly-du-an/xem-thu-mo-cung', TRAY = 'chinh';
+const BACK = 'quan-ly-du-an/chay-nen', SMALL = 'quan-ly-du-an/mo-thu-nho', DEMO_AUTO = 'quan-ly-du-an/xem-thu-mo-cung', CHOSEN = 'quan-ly-du-an/da-chon-mo-cung', TRAY = 'chinh';
 /** Đóng cửa sổ thì ẩn xuống khay thay vì thoát. Đặt theo máy vì khay có từ trước khi đăng nhập. */
 export const inBackground = () => stored(BACK) === '1';
 /** Mở cùng Windows thì nằm sẵn ở khay, không bật cửa sổ. */
@@ -62,7 +62,14 @@ export async function setOpensWithWindows(on: boolean) {
   if (!DESKTOP) return store(DEMO_AUTO, on ? '1' : null);
   const auto = await autostart();
   if (on) await auto.enable(); else if (await auto.isEnabled()) await auto.disable();
+  store(CHOSEN, '1');
   await arrange();
+}
+/** Gantto mở cùng Windows ngay từ đầu, để ngày nào cũng có máy nối tới Supabase. Chỉ đặt một lần, và không bật lại cho người đã tự tắt. */
+export async function openByDefault() {
+  if (!DESKTOP || __EDITION__ !== 'staff' || stored(CHOSEN)) return;
+  if (await (await import('@tauri-apps/api/core')).invoke<boolean>('never_started')) await setOpensWithWindows(true);
+  else store(CHOSEN, '1');
 }
 export async function setStartsSmall(on: boolean) {
   store(SMALL, on ? null : '0');

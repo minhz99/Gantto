@@ -58,6 +58,13 @@ async function inside(outside) {
   const said = await Promise.race([heard, new Promise(r => setTimeout(() => r('hết giờ'), 15000))]);
   ok('hai đầu WebRTC nối được', said === 'chào', said);
   ok('dùng địa chỉ mạng nội bộ thật, không qua tên .local', found.length && found.every(c => !c.includes('.local')), found.join(' | '));
+  ok('hỏi được Supabase có tạm dừng không', await call('asleep', { project: 'khong hop le' }).catch(String) === false && await call('asleep', { project: 'abcdefghijklmnopqrst' }).catch(String) === false);
+  const fresh = () => call('never_started').catch(String);
+  const before = await fresh();
+  await call('plugin:autostart|enable'); const on = await fresh();
+  await call('plugin:autostart|disable'); const off = await fresh();
+  ok('máy mới thì chưa từng đặt mở cùng Windows, bật rồi thì đã đặt', before === true && on === false, `${before} ${on}`);
+  ok('đã tự tắt mở cùng Windows thì còn dấu', off === false, off);
   return out;
 }
 const said = await app.evaluate(`(${inside})(${JSON.stringify(outside)})`, 60_000);
