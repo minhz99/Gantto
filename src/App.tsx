@@ -114,7 +114,6 @@ export function App() {
         </p>}
         {__EDITION__ === 'staff' ? <AutoBackup /> : <AutoBackup open={backup} onOpen={() => setBackup(true)} />}
         {__EDITION__ !== 'staff' && shown[0] !== 'luu-tru' && <SpaceAlert />}
-        {__EDITION__ !== 'staff' && shown[0] !== 'luu-tru' && <SpaceAlert />}
         {__EDITION__ !== 'staff' && access.admin && DESKTOP && <HubWork />}
         <View />
       </main>

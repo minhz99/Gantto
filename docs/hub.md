@@ -1,6 +1,6 @@
 # Hub: chuyển lịch sử thay đổi về máy lưu hồ sơ
 
-Hub là phần tuỳ chọn của máy lưu hồ sơ. Không có Hub thì Gantto vẫn chạy đủ, chỉ cảnh báo khi database gần đầy.
+Hub là phần tuỳ chọn của máy lưu hồ sơ, chỉ có trong Gantto Admin. Không có Hub thì Gantto vẫn chạy đủ, chỉ cảnh báo khi database gần đầy.
 
 ## Cái gì làm database lớn lên
 
