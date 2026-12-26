@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Update } from '@tauri-apps/plugin-updater';
+import { rememberWindow } from '../desktop';
 import { browse, RELEASES } from '../external';
 import { personal, store, stored } from '../personal';
+import { EVENTS, holding, quietClock } from '../quiet';
 import { automatic, explain, offered, retry, type Release } from '../update';
 import { dmy, Modal } from '../ui';
 
-const CHECK_MS = 3_600_000;
+const CHECK_MS = 3_600_000, IDLE_LOOK_MS = 30_000;
 /** Bản đã tự cài một lần trên máy này. */
 const TRIED = 'quan-ly-du-an/tu-cap-nhat';
-/** Người dùng đang gõ hoặc đang mở biểu mẫu thì không chen ngang. */
 /** latest.json có riêng bộ cài cho từng ứng dụng, tên do scripts/release.mjs ghi. */
 const MAIN = __EDITION__ === 'admin' ? { target: 'admin' } : {}, SPARE = { target: __EDITION__ === 'admin' ? 'admin-du-phong' : 'du-phong' };
+/** Người dùng đang gõ hoặc đang mở biểu mẫu thì không chen ngang. */
 const working = () => !!document.querySelector('dialog[open]') || (document.activeElement?.matches('input, textarea, select') ?? false);
+/** Đã lâu không ai dùng thì con trỏ nằm trong ô tìm kiếm không sao, chỉ giữ lại những gì đang nhập dở. Màn hình khoá không phải biểu mẫu. */
+const drafting = () => !!document.querySelector('dialog[open]:not(.lock), [data-unsaved]') || !!(document.activeElement?.closest('form:not(.lock form)') && (document.activeElement as HTMLInputElement).value);
 
 /** Đã vào phần mềm thì nút chỉ hiện khi có bản mới; `ask` tăng là người dùng bấm kiểm tra trong Cài đặt. `signedIn` sai ở các màn hình trước khi vào phần mềm: chưa hỏi được database nên ai cũng được mời cập nhật. */
 export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { admin: boolean; unsaved: boolean; signedIn?: boolean; ask?: number }) {
@@ -24,7 +28,9 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
   const found = useRef<Update | null>(null);
   /** Bản đã hoặc đang tải sẵn. `done` cho biết tải được không. */
   const ahead = useRef<{ version: string; done: Promise<boolean> } | null>(null);
-  /** Chỉ tự cài ở lần kiểm tra đầu, ngay sau khi vào phần mềm. */
+  /** Bản đã tải xong và được tự cài, đang chờ lúc rảnh. */
+  const ready = useRef('');
+  /** Lần kiểm tra đầu, ngay sau khi vào phần mềm, thì cài luôn không chờ rảnh. */
   const opening = useRef(true);
   const pending = useRef(unsaved);
   useEffect(() => { pending.current = unsaved; }, [unsaved]);
@@ -39,7 +45,8 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
     setOpen(true);
     try {
       // Tải hỏng, hoặc người dùng đã đóng hộp thoại, thì vào làm việc bình thường, nút Cập nhật vẫn còn đó.
-      if (await done && !closed.current && !pending.current) {
+      if (await done && !closed.current && !pending.current && !holding()) {
+        await rememberWindow().catch(() => {});
         store(TRIED, version);
         setPart(1);
         await found.current?.install();
@@ -60,7 +67,7 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
       const schema = signedIn && u ? await (await import('../cloud')).schemaVersion().catch(e => { if (admin) return ''; throw e; }) : '';
       if (!busy.current) {
         if (!u || ahead.current?.version !== u.version) { found.current = u; ahead.current = null; }
-        const r = u && { version: u.version, date: String(u.rawJson.pub_date ?? ''), schema: String(u.rawJson.schema ?? '') };
+        const r = u && { version: u.version, date: String(u.rawJson.pub_date ?? ''), schema: String(u.rawJson.schema ?? ''), self: String(u.rawJson.self ?? '') };
         const offer = offered(r, admin || !signedIn, schema);
         setNext(offer);
         if (u && offer && signedIn && !ahead.current && personal().download) {
@@ -74,7 +81,12 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
         }
         setWaiting(r && !offer ? r.version : '');
         setError('');
-        if (offer && opening.current && signedIn && ahead.current && !pending.current && !working() && automatic(offer, admin, schema, __SCHEMA__, stored(TRIED))) void byItself(offer.version, ahead.current.done);
+        ready.current = '';
+        if (offer && signedIn && ahead.current && automatic(offer, admin, schema, __SCHEMA__, stored(TRIED))) {
+          const { version, done } = ahead.current;
+          if (opening.current && !pending.current && !working() && !holding()) void byItself(version, done);
+          else void done.then(ok => { if (ok && ahead.current?.version === version) ready.current = version; });
+        }
         opening.current = false;
       }
     } catch (e) { if (!quiet) setError(`Không kiểm tra được bản mới. ${explain(e)}`); }
@@ -85,6 +97,19 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
     const timer = setInterval(() => void look(true), CHECK_MS);
     return () => clearInterval(timer);
   }, [look]);
+
+  // Bản ra lúc đang dùng thì chờ tới khi không ai dùng nữa rồi tự cài.
+  useEffect(() => {
+    if (!signedIn) return;
+    const clock = quietClock(Date.now()), used = () => clock.use(Date.now());
+    const timer = setInterval(() => {
+      const quiet = clock.look(Date.now()), version = ready.current;
+      if (!quiet || !version || busy.current || ahead.current?.version !== version || stored(TRIED) === version || !personal().download || pending.current || holding() || drafting()) return;
+      void byItself(version, ahead.current.done);
+    }, IDLE_LOOK_MS);
+    EVENTS.forEach(e => addEventListener(e, used, { capture: true, passive: true }));
+    return () => { clearInterval(timer); EVENTS.forEach(e => removeEventListener(e, used, { capture: true })); };
+  }, [signedIn]);
 
   useEffect(() => { if (ask) { setOpen(true); void look(false); } }, [ask, look]);
 
@@ -97,6 +122,7 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
     let total = 0, got = 0;
     try {
       const update = found.current;
+      await rememberWindow().catch(() => {});
       if (await ahead.current?.done) { setPart(1); await update.install(); return; }
       const { check } = await import('@tauri-apps/plugin-updater');
       const install = (from: Update) => from.downloadAndInstall(e => {

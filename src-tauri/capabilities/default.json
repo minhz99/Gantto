@@ -7,7 +7,7 @@
     "updater:allow-download-and-install", "updater:allow-download", "updater:allow-install",
     "notification:allow-notify", "notification:allow-is-permission-granted", "notification:allow-register-listener", "notification:allow-remove-listener",
     "autostart:allow-enable", "autostart:allow-disable", "autostart:allow-is-enabled",
-    "core:window:allow-show", "core:window:allow-hide", "core:window:allow-unminimize", "core:window:allow-set-focus", "core:window:allow-destroy", "core:webview:allow-set-webview-zoom",
+    "core:window:allow-show", "core:window:allow-hide", "core:window:allow-is-visible", "core:window:allow-is-minimized", "core:window:allow-unminimize", "core:window:allow-set-focus", "core:window:allow-destroy", "core:webview:allow-set-webview-zoom",
     "core:tray:allow-new", "core:tray:allow-remove-by-id", "core:menu:allow-new", "core:app:allow-default-window-icon",
     "dialog:allow-open", "fs:allow-write-file", "fs:allow-rename", "fs:allow-read-dir", "fs:allow-remove",
     "fs:allow-open", "fs:allow-read", "fs:allow-write", "fs:allow-seek", "fs:allow-fstat", "fs:allow-stat", "fs:allow-exists", "fs:allow-mkdir", "fs:allow-copy-file",

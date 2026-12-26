@@ -3,6 +3,7 @@
 import { packed } from './backup';
 import { CLOUD, DESKTOP, type Backend } from './backend';
 import { today } from './logic';
+import { hold } from './quiet';
 import type { Db } from './types';
 import { seal } from './vault';
 
@@ -40,7 +41,7 @@ export async function sealNow(backend: Backend, db: Db) {
 let last: Promise<unknown> = Promise.resolve();
 /** Mỗi lúc một lần ghi, vì bấm lưu đúng lúc phần mềm đang tự lưu thì cả hai cùng dùng một file tạm. */
 export function saveToFolder(backend: Backend, db: Db): Promise<Folder | null> {
-  const mine = last.then(() => write(backend, db));
+  const mine = hold(last.then(() => write(backend, db)));
   last = mine;
   return mine;
 }

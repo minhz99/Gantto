@@ -6,6 +6,7 @@ import { docs, hubHere } from './docs';
 import { folder } from './folder';
 import { moveHistory } from './history';
 import { store, stored } from './personal';
+import { watchBusy } from './quiet';
 import { backend } from './store';
 
 export const AUTO_KEY = 'quan-ly-du-an/chuyen-lich-su';
@@ -20,6 +21,7 @@ export function active() {
 }
 
 let running = false;
+watchBusy(() => running);
 const listeners = new Set<() => void>();
 const show = (on: boolean) => { running = on; listeners.forEach(f => f()); };
 export const useMoving = () => useSyncExternalStore(f => { listeners.add(f); return () => { listeners.delete(f); }; }, () => running);

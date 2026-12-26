@@ -17,3 +17,5 @@ data/
 .start/
 src-tauri/target/
 src-tauri/gen/
+# Tạo lúc dựng bản phát hành, xem scripts/sign-db.mjs
+supabase/signatures.json

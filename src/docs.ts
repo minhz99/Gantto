@@ -5,6 +5,7 @@ import { DESKTOP } from './backend';
 import { setBackground, setOpensWithWindows } from './desktop';
 import { tauriDisk } from './disk';
 import { store, stored } from './personal';
+import { watchBusy } from './quiet';
 import { backend, filesHeard } from './store';
 import { transfers, type Shown, type Transfers } from './transfer';
 
@@ -22,8 +23,9 @@ export function hubHere(): Here | null {
 }
 
 const EMPTY: Shown = { docs: null, error: '', jobs: [], live: {}, hubError: '', lost: false };
-export type Engine = Pick<Transfers, 'get' | 'subscribe' | 'refresh' | 'submit' | 'fetchDoc' | 'cancel' | 'attach' | 'drop' | 'now' | 'clearHubError'>;
+export type Engine = Pick<Transfers, 'get' | 'busy' | 'subscribe' | 'refresh' | 'submit' | 'fetchDoc' | 'cancel' | 'attach' | 'drop' | 'now' | 'clearHubError'>;
 let engine: Engine | null = null;
+watchBusy(() => engine?.busy() ?? false);
 const listeners = new Set<() => void>();
 let unhook = () => {};
 const use = (e: Engine | null) => { unhook(); engine = e; unhook = e?.subscribe(() => listeners.forEach(f => f())) ?? (() => {}); listeners.forEach(f => f()); };

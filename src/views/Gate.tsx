@@ -8,6 +8,7 @@ import { forgetLink, inviteIn, takeInvite } from '../connection';
 import { MIN_PASSWORD } from '../install';
 import { browse, projectPage, RELEASES } from '../external';
 import { touch } from '../personal';
+import { hold } from '../quiet';
 import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore } from '../store';
 import type { Db } from '../types';
 import { Field } from '../ui';
@@ -45,11 +46,11 @@ export function Gate() {
     </Panel>
   );
   if (__EDITION__ === 'staff' && phase !== 'login' && user?.role === 'admin') return <ToAdmin />;
-  if (__EDITION__ === 'admin' && phase !== 'login' && user && user.role !== 'admin') return <NotAdmin />;
+  if (__EDITION__ === 'admin' && phase !== 'login' && user && user.role !== 'admin' && !user.heir) return <NotAdmin />;
   if (phase === 'upgrade') return __EDITION__ !== 'staff' && user?.role === 'admin' && CLOUD.target === 'app' ? <Upgrade /> : <Waiting />;
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
   if (user.mustChange) return (
-    <Panel title="Đặt mật khẩu mới"><PasswordForm known={temporary} onDone={() => { temporary = ''; void connect(); }} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
+    <Panel title={user.heir ? 'Nhận quyền quản trị' : 'Đặt mật khẩu mới'}><PasswordForm known={temporary} onDone={() => { temporary = ''; void connect(); }} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
   );
   if (!started && user.role !== 'dieuphoi' && !db.people.length && !db.projects.length) {
     return __EDITION__ !== 'staff' && user.role === 'admin' ? <FirstData onStart={() => setStarted(true)} />
@@ -85,7 +86,7 @@ export function useSubmit(send: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
     setError('');
-    try { await send(); } catch (x) { setError(x instanceof Error ? x.message : 'Có lỗi, hãy thử lại.'); }
+    try { await hold(send()); } catch (x) { setError(x instanceof Error ? x.message : 'Có lỗi, hãy thử lại.'); }
     setBusy(false);
   };
   return { submit, busy, error: error && <p className="warn wide" role="alert">{error}</p>, setError };

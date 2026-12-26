@@ -46,7 +46,7 @@ function SetUp({ old, onDone }: { old: Site | null; onDone: () => void }) {
       <ol className="how">
         {!old && <li><div>Tạo tài khoản Cloudflare miễn phí. Đã có thì bỏ qua.<button type="button" onClick={() => void browse(SIGN_UP)}>Tạo tài khoản ↗</button></div></li>}
         <li><div>Mở trang lấy khoá, bấm <b>Continue to summary</b>, <b>Create Token</b> rồi <b>Copy</b>.<button type="button" onClick={() => void browse(KEY_PAGE)}>Lấy khoá ↗</button></div></li>
-        <li><form onSubmit={look.submit}>
+        <li><form data-unsaved={!!key || undefined} onSubmit={look.submit}>
           <Field label="Dán khoá vào đây (Ctrl+V)"><input required type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} /></Field>
           {look.error}
           <div className="row"><button className="primary" disabled={look.busy}>{look.busy ? 'Đang kiểm tra' : 'Tiếp tục'}</button>{old && <button type="button" onClick={onDone}>Huỷ</button>}</div>

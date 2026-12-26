@@ -9,6 +9,7 @@ import { today } from './logic';
 import type { Notices } from './notices';
 import { sessionStore } from './personal';
 import type { HistoryState, Pack } from './history';
+import type { Step } from './install';
 import type { Use } from './storage';
 import type { Call, Docs } from './transfer';
 import type { Site } from './types';
@@ -36,8 +37,8 @@ async function run<T>(call: PromiseLike<{ data: unknown; error: Failure | null; 
   if (error) throw problem(error, status);
   return data as T;
 }
-async function manage(body: object): Promise<string> {
-  const { data, error } = await db.functions.invoke<{ password: string }>('accounts', { body });
+async function manage(body: object, as = db): Promise<string> {
+  const { data, error } = await as.functions.invoke<{ password: string }>('accounts', { body });
   if (data?.password) return data.password;
   if (!(error instanceof FunctionsHttpError)) throw new ApiError(0, 'Không gọi được hàm accounts trên Supabase. Kiểm tra mạng, hoặc hàm chưa được cài.');
   const said = await (error.context as Response).json().catch(() => null) as { error?: string } | null;
@@ -52,7 +53,7 @@ async function pair<T>(body: object): Promise<T> {
   throw new ApiError(r.status, said?.error ?? 'Supabase gặp lỗi.');
 }
 
-interface AccountRow { id: string; username: string; name: string; role: Role; person: string; active: boolean; must_change: boolean; temp_until?: string | null }
+interface AccountRow { id: string; username: string; name: string; role: Role; person: string; active: boolean; must_change: boolean; heir?: boolean; temp_until?: string | null }
 const account = ({ must_change, temp_until, ...u }: AccountRow): Account => ({ ...u, mustChange: must_change, expired: must_change && !!temp_until && Date.parse(temp_until) < Date.now() });
 
 async function self(): Promise<Account | null> {
@@ -74,6 +75,8 @@ async function again(password: string) {
 
 /** Bản nâng cấp mới nhất mà database đã có. */
 export const schemaVersion = () => run<string>(db.rpc('schema_version'));
+/** Database tự kiểm chữ ký, tự sao lưu rồi chạy, xem public.upgrade(). */
+export const upgradeDatabase = (steps: Step[]) => run<number>(db.rpc('upgrade', { steps }));
 /** Database có đủ cho bản ứng dụng này không. Database mới hơn ứng dụng thì vẫn dùng được. */
 async function upToDate(): Promise<boolean> {
   try { return (await schemaVersion()) >= __SCHEMA__; } catch (e) {
@@ -157,8 +160,9 @@ export const cloud: Backend = {
   },
   async handOver(to, password) {
     const aside = await again(password);
-    try { await run(aside.rpc('hand_over', { heir: to })); } finally { await aside.auth.signOut({ scope: 'local' }); }
+    try { return await manage({ heir: true, username: to.username, name: to.name }, aside); } finally { await aside.auth.signOut({ scope: 'local' }); }
   },
+  async cancelHandOver() { await run(db.rpc('cancel_hand_over')); },
   users: async () => (await run<AccountRow[]>(db.from('accounts').select('*').order('name'))).map(account),
   createUser: u => manage({ username: u.username, name: u.name, role: u.role, person: u.person }),
   async updateUser(u) { await run(db.from('accounts').update({ name: u.name.trim(), role: u.role, person: u.person, active: u.active }).eq('id', u.id)); },

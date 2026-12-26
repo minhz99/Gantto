@@ -1,11 +1,12 @@
 // Lần đầu mở ứng dụng: vào công ty đã có, hoặc cài cho một công ty mới. Và nâng cấp database khi ứng dụng mới hơn.
-import { useState, type ReactNode } from 'react';
-import { APP, CLOUD } from '../backend';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ApiError, APP, CLOUD } from '../backend';
 import type { Restored } from '../backup';
 import { useHubMeanwhile } from '../docs';
 import { inviteIn, keepInvite, linkOf, refOf, saveLink, type Link } from '../connection';
 import { caller } from '../external';
 import * as I from '../install';
+import { hold } from '../quiet';
 import { backend, connect, logout, useStore } from '../store';
 import { Field } from '../ui';
 import { OpenFile } from './Backup';
@@ -95,17 +96,50 @@ export function Join({ onBack, onForgot, children }: { onBack?: () => void; onFo
 
 const SignOut = () => <button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button>;
 
+/** API của Supabase cần vài giây mới thấy bảng và hàm mới. */
+async function enterUpgraded() {
+  for (let i = 0; i < 15 && (await (await backend).me()).upgrade; i++) await new Promise(r => setTimeout(r, 1000));
+  await connect();
+}
+/** Database tự nâng cấp bằng các file đã ký. false là bản này phải dán mã truy cập. */
+async function byItself(): Promise<boolean> {
+  const { schemaVersion, upgradeDatabase } = await import('../cloud');
+  // Database cũ tới mức chưa có sổ ghi thì phải nâng cấp bằng tay.
+  const have = await schemaVersion().catch(e => { if (e instanceof ApiError && e.status === 422) return ''; throw e; });
+  const steps = I.selfSteps(have, await I.sources());
+  if (!steps) return false;
+  await upgradeDatabase(steps);
+  await enterUpgraded();
+  return true;
+}
+const RETRY_MS = 60_000;
+
 export function Upgrade() {
   useHubMeanwhile(useStore().user);
   const [token, setToken] = useState('');
+  const [turn, setTurn] = useState(0);
+  const [trying, setTrying] = useState(true);
+  const [failed, setFailed] = useState('');
+  useEffect(() => {
+    let timer = 0, over = false;
+    hold(byItself()).then(done => { if (!done && !over) setTrying(false); }, e => {
+      if (over) return;
+      setFailed(e instanceof Error ? e.message : String(e));
+      setTrying(false);
+      // Máy lưu hồ sơ thường không có ai ngồi trước, nên mất mạng thì tự thử lại.
+      if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) timer = window.setTimeout(() => setTurn(n => n + 1), RETRY_MS);
+    });
+    return () => { over = true; clearTimeout(timer); };
+  }, [turn]);
   const { submit, busy, error } = useSubmit(async () => {
-    await I.upgrade(await caller(token), refOf(CLOUD?.url ?? ''), await I.sources());
-    // API của Supabase cần vài giây mới thấy bảng và hàm mới.
-    for (let i = 0; i < 15 && (await (await backend).me()).upgrade; i++) await new Promise(r => setTimeout(r, 1000));
-    await connect();
+    await hold(I.upgrade(await caller(token), refOf(CLOUD?.url ?? ''), await I.sources()));
+    await enterUpgraded();
   });
+  if (trying) return <Panel title="Đang nâng cấp cơ sở dữ liệu" />;
   return (
     <Panel wide title="Nâng cấp cơ sở dữ liệu">
+      {failed && <p className="warn" role="alert">{failed}</p>}
+      {failed && <button type="button" disabled={busy} onClick={() => { setFailed(''); setTrying(true); setTurn(n => n + 1); }}>Thử lại</button>}
       <form onSubmit={submit}>
         <TokenGuide />
         <TokenField value={token} onChange={setToken} />
