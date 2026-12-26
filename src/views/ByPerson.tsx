@@ -4,7 +4,7 @@ import { dayMenu } from '../actions';
 import * as L from '../logic';
 import { openMenu } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
-import { settingsOf } from '../settings';
+import { jobName, jobShort, settingsOf } from '../settings';
 import { lanes } from '../timeline';
 import { useDrag } from '../drag';
 import { daysOf, isVisit, moveTrip, stateOf, toneOf, visitsOf, type Visit } from '../trips';
@@ -19,7 +19,7 @@ const initials = (name: string) => name.split(/\s+/).map(w => w[0]).join('').sli
 export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewProps, 'open'> & Partial<Pick<ViewProps, 'open'>>) {
   const access = useAccess();
   const { db, others } = useStore();
-  const now = L.today();
+  const now = L.today(), s = settingsOf(db);
   // Quét chuột qua nhiều ngày của một người để phân công cả đoạn.
   const { span, start: grab, over } = useSweep((a, b) => {
     const [person, x] = a.split('|'), y = b.split('|')[1];
@@ -35,7 +35,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
   const visits = useMemo(() => visitsOf(db, others), [db, others]);
   const trips = useMemo(() => new Map(visits.map(v => [v.id, v])), [visits]);
   /** Chuyến đi, kể cả mốc khảo sát và lịch hiện trường xếp theo ngày, rồi tới các việc khác. */
-  const work = useMemo(() => [...daysOf(visits, start, end), ...db.assignments.filter(a => a.date >= start && a.date <= end && !isVisit(a))], [db.assignments, visits, start, end]);
+  const work = useMemo(() => [...daysOf(visits, start, end, s), ...db.assignments.filter(a => a.date >= start && a.date <= end && !isVisit(a))], [db.assignments, visits, start, end, s]);
   const tripOf = (a: Assignment): Visit | undefined => (L.isTrip(a) ? trips.get(L.tripId(a)) : undefined);
   // Kéo thanh chuyến đi: ngang là dời ngày, sang dòng khác là đổi người.
   const { live, grab: lift, dragged } = useDrag<{ v: Visit; person: string }>(({ v, person }, from, to) => { if (from) update(d => moveTrip(d, v, L.addDays(v.from, L.diffDays(from.day, to.day)), [person, to.row], () => newId('c'))); });
@@ -68,7 +68,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
   return (
     <div className="scroll" tabIndex={0} role="region" aria-label="Lịch điều phối theo người">
       <table className={`plan runs${tight ? ' tight' : ''}${live ? ' dragging' : ''}`}>
-        <thead><tr><th className="name">{settingsOf(db).tech}</th>
+        <thead><tr><th className="name">{s.tech}</th>
           {days.map(d => <th key={d} className={side(d) + (d === now ? 'now' : '')}>{wd(d)}<small>{tight ? Number(d.slice(8)) : dm(d)}</small></th>)}
         </tr></thead>
         <tbody>
@@ -80,16 +80,16 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
             <tr key={p.id} className={rows > 1 ? 'stacked' : ''} style={{ '--lanes': rows } as CSSProperties}>
               <th className="name" scope="row" data-person={p.id}>{p.name}</th>
               {days.map((d, i) => {
-                const items = at(p.id, d), isBad = bad.has(p.id + d) || items.some((a, k) => L.isTrip(a) && items.slice(k + 1).some(b => L.isTrip(b) && !(a.project && a.project === b.project)));
-                const said = items.map(a => (tripOf(a) ? nameOf(a) : `${L.KINDS[a.kind].label} ${nameOf(a)}`)).join(', ') || 'trống';
+                const items = at(p.id, d), isBad = bad.has(p.id + d) || items.some((a, k) => L.isTrip(a) && L.onTrip(s, a) && items.slice(k + 1).some(b => L.isTrip(b) && L.onTrip(s, b) && !(a.project && a.project === b.project)));
+                const said = items.map(a => (tripOf(a) ? `${a.label}: ${nameOf(a)}` : `${jobName(s, a.kind)} ${nameOf(a)}`)).join(', ') || 'trống';
                 const chip = (a: Assignment, days: number, lane: number) => {
                   const v = tripOf(a), place = rows > 1 ? { gridRow: lane + 1 } : {};
                   if (v) return (
-                    <span key={a.id} data-trip={v.id} className={`chip go ${toneOf(v, settingsOf(db))} s-${stateOf(v, now)}${days > 1 ? ' long' : ''}${live?.item.v.id === v.id ? ' held' : ''}`} style={{ width: `calc(${days * 100}% + ${(days - 1) * 5}px)`, ...place }}
+                    <span key={a.id} data-trip={v.id} className={`chip go ${toneOf(v, s)} s-${stateOf(v, now)}${days > 1 ? ' long' : ''}${live?.item.v.id === v.id ? ' held' : ''}`} style={{ width: `calc(${days * 100}% + ${(days - 1) * 5}px)`, ...place }}
                       onPointerDown={e => { if (open && access.edit) lift(e, { v, person: p.id }); }} onClick={e => { if (!open) return; e.stopPropagation(); if (!dragged()) openTrip(v); }}>{tight && days < 2 ? initials(brief(a)) : brief(a)}</span>
                   );
                   return (
-                  <span key={a.id} className={`chip k-${a.kind}${days > 1 ? ' long' : ''}`} style={{ width: `calc(${days * 100}% + ${(days - 1) * 5}px)`, ...(rows > 1 ? { gridRow: lane + 1 } : {}) }}><b>{L.KINDS[a.kind].short}</b>{(!tight || days > 1) && brief(a)}</span>
+                  <span key={a.id} className={`chip k-${a.kind}${days > 1 ? ' long' : ''}`} style={{ width: `calc(${days * 100}% + ${(days - 1) * 5}px)`, ...(rows > 1 ? { gridRow: lane + 1 } : {}) }}><b>{jobShort(s, a.kind)}</b>{(!tight || days > 1) && brief(a)}</span>
                   );
                 };
                 return (

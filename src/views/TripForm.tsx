@@ -2,9 +2,9 @@ import { useMemo, useState, type FormEvent } from 'react';
 import '../trips.css';
 import * as L from '../logic';
 import { openDialog } from '../menu';
-import { settingsOf, worksOf } from '../settings';
+import { settingsOf, stepLook, worksOf } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
-import { busyWith, canSurvey, placeOf, removeTrip, saveTrip, surveyOpen, visitsOf, workNames, type Visit } from '../trips';
+import { bind, busyWith, freeSteps, placeOf, removeTrip, saveTrip, visitsOf, workNames, type Visit } from '../trips';
 import { DateInput, DeleteButton, dmy, Field, Modal } from '../ui';
 
 export const openTrip = (v: Visit) => openDialog(close => <TripForm initial={v} onClose={close} />);
@@ -24,7 +24,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
   const pick = (project: string) => {
     const p = db.projects.find(x => x.id === project);
     // Tên và nơi đến theo dự án, trừ khi người dùng đã tự gõ.
-    set({ project, survey: !!p && surveyOpen(db, project) && canSurvey(db, project, initial.id),
+    set({ project, ...bind(freeSteps(db, project, initial.id).some(x => x.key === 'khaosat' && x.open) ? 'khaosat' : ''),
       ...(!v.title.trim() || v.title === company(v.project) ? { title: p?.company ?? '' } : {}),
       ...(!v.place.trim() || v.place === placeOf(db.projects.find(x => x.id === v.project)?.address ?? '') ? { place: placeOf(p?.address ?? '') } : {}) });
   };
@@ -47,6 +47,8 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
       </dl>
     </Modal>
   );
+  /** Mốc đang gắn vẫn hiện, kể cả khi Cài đặt không còn cho lên lịch. */
+  const at = L.boundTo(v), free = freeSteps(db, v.project, initial.id), steps = at && !free.some(x => x.key === at) ? [...free, { key: at, name: stepLook(s, { key: at }).name || at }] : free;
   const staff = db.people.filter(p => (p.active && p.dept === 'KT') || v.people.some(c => c.person === p.id));
   const rest = db.people.filter(p => p.active && !staff.includes(p));
   return (
@@ -58,6 +60,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
             {db.projects.filter(p => L.isOpen(p) || p.id === v.project).sort((a, b) => a.company.localeCompare(b.company, 'vi')).map(p => <option key={p.id} value={p.id}>{p.company}</option>)}
           </select></Field>
           <Field label="Tên chuyến"><input required maxLength={300} value={v.title} onChange={e => set({ title: e.target.value })} /></Field>
+          {steps.length > 0 && <Field label="Mốc của dự án" wide><select value={L.boundTo(v)} onChange={e => set(bind(e.target.value))}><option value="">Không gắn với mốc</option>{steps.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</select></Field>}
           <Field label="Nơi đến" wide><input maxLength={300} value={v.place} onChange={e => set({ place: e.target.value })} /></Field>
           {v.from ? <>
             <Field label="Từ ngày"><DateInput required value={v.from} onChange={d => d && set({ from: d, to: v.to < d ? d : v.to })} /></Field>
@@ -66,7 +69,6 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
           <div className="trip-checks wide">
             <label className="check"><input type="checkbox" checked={!v.from} onChange={e => (e.target.checked ? set({ month: (v.from || now).slice(0, 7), from: '', to: '', firm: false }) : (d => set({ from: d, to: d, month: '' }))(v.month > now.slice(0, 7) ? `${v.month}-01` : now))} />Chưa có ngày</label>
             <label className="check"><input type="checkbox" disabled={!v.from} checked={v.firm} onChange={e => set({ firm: e.target.checked })} />Kế hoạch chính thức</label>
-            {(v.survey || (v.project && canSurvey(db, v.project, initial.id))) && <label className="check"><input type="checkbox" checked={v.survey} onChange={e => set({ survey: e.target.checked })} />Là mốc khảo sát của dự án</label>}
           </div>
           <fieldset className="wide trip-box"><legend>Loại việc</legend><div className="trip-checks">
             {works.map(w => <label key={w.key} className="check"><input type="checkbox" checked={v.works.includes(w.key)} onChange={e => set({ works: e.target.checked ? [...v.works, w.key] : v.works.filter(k => k !== w.key) })} /><i className={`dot w-${w.color}`} />{w.name}</label>)}

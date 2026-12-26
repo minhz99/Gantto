@@ -3,6 +3,7 @@ import { workMenu } from '../actions';
 import * as L from '../logic';
 import { during } from '../period';
 import { openMenu } from '../menu';
+import { jobName, settingsOf } from '../settings';
 import { useAccess, useStore } from '../store';
 import type { Assignment, Project } from '../types';
 import { dm, dmy, wd } from '../ui';
@@ -14,7 +15,7 @@ export function ByProject({ span: { start, end: last }, find = '', open }: ViewP
   const access = useAccess();
   const [shown, setShown] = useState<string[]>([]);
   const [edit, setEdit] = useState<Project | null>(null);
-  const now = L.today();
+  const now = L.today(), s = settingsOf(db);
   const n = L.diffDays(start, last) + 1, words = find.trim().toLowerCase();
   /** Đến 2 tuần thì chia theo ngày, đến 1 quý thì theo tuần, xa hơn thì theo tháng. */
   const scale = n <= 14 ? 'day' : n <= 92 ? 'week' : 'month';
@@ -22,7 +23,7 @@ export function ByProject({ span: { start, end: last }, find = '', open }: ViewP
   const person = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
   const bad = new Set(L.conflicts(db).map(c => c.person + c.date));
   const assigned = L.withTrips(db).assignments.filter(a => a.project && a.date >= start && a.date <= last);
-  const inRange = [...assigned, ...L.surveyWork(db.projects, assigned, start, last)];
+  const inRange = [...assigned, ...L.surveyWork(db.projects, assigned, start, last, s)];
   const rows = db.projects
     .filter(p => during(db, p, { start, end: last }, now) && p.company.toLowerCase().includes(words))
     .map(p => ({ ...p, due: L.dueOf(p) }))
@@ -35,7 +36,7 @@ export function ByProject({ span: { start, end: last }, find = '', open }: ViewP
       const items = list.filter(a => a.date === date);
       const people = new Set(items.map(a => a.person));
       const clash = items.some(a => bad.has(a.person + date));
-      const said = `${wd(date)} ${dm(date)}: ${items.map(a => `${person(a.person)} (${L.KINDS[a.kind].label.toLowerCase()})`).join(', ')}${clash ? '. Trùng lịch' : ''}`;
+      const said = `${wd(date)} ${dm(date)}: ${items.map(a => `${person(a.person)} (${(a.label ?? jobName(s, a.kind)).toLowerCase()})`).join(', ')}${clash ? '. Trùng lịch' : ''}`;
       return (
         <button type="button" key={date} className={`block k-${items[0].kind}${clash ? ' clash' : ''}${items.every(L.isSurvey) ? ' auto' : ''}`} title={said} aria-label={said}
           style={{ left: pct(L.diffDays(start, date)), width: scale === 'month' ? `max(4px, ${pct(1)})` : pct(1) }} onClick={() => click(date, items)}

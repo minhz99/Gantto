@@ -4,7 +4,8 @@ import type { BackupKey } from './vault';
 import { leads, mayChange, type User } from './access';
 import { ApiError, type Account, type Backend, type Snapshot } from './backend';
 import { apply, ConflictError, merge, same, type Change, type Item } from './changes';
-import { addDays, kindOf, today } from './logic';
+import { addDays, boundKey, placedSteps, today } from './logic';
+import { settingsOf } from './settings';
 import type { Dates, Notice } from './notices';
 import { makeSeed } from './seed';
 import type { Doc } from './transfer';
@@ -45,10 +46,9 @@ export function visible(db: Db, u: User): Db {
 }
 
 /** Như hàm surveys() trong database. */
-export const surveysOf = (db: Db): Site[] => db.projects.map(({ id, company, tech, helpers, status, milestones }) => ({
-  id, company, tech, helpers,
-  milestones: milestones.filter(m => kindOf(m) === 'khaosat' && (m.done || (m.plan && status !== 'tamdung')))
-    .map(({ from = '', plan, done }) => ({ key: 'khaosat', from, plan, done })),
+export const surveysOf = (db: Db): Site[] => db.projects.map(p => ({
+  id: p.id, company: p.company, tech: p.tech, helpers: p.helpers,
+  milestones: placedSteps(p, settingsOf(db)).map(({ m: { from = '', plan, done, ...m } }) => ({ key: boundKey(m), from, plan, done })),
 })).filter(p => p.milestones.length);
 
 interface Log { seq: number; at: string; who: string; before: Project | null; after: Project }

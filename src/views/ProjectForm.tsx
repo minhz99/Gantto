@@ -8,7 +8,7 @@ import { dmy, DateInput, Field, Modal } from '../ui';
 import { GroupsForm } from './GroupsForm';
 import { PeoplePicker } from './PeoplePicker';
 import { DataList } from './DataList';
-import { AfterSigned, cleanStep, openStep, StepDates } from './StepForm';
+import { AfterSigned, cleanStep, missingSteps, openStep, StepDates } from './StepForm';
 
 const STATUSES = Object.entries(L.STATUS) as [Status, string][];
 
@@ -74,6 +74,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   /** Các mốc chung của dự án, hoặc mốc riêng của một sản phẩm. */
   const steps = (product = '') => {
     const list = p.milestones.filter(m => (m.product ?? '') === product);
+    const types = missingSteps(p, s, product);
     const add = () => set('milestones', [...p.milestones, { key: newId('m'), name: '', ...(product ? { product } : {}), plan: '', done: '' }]);
     return (
       <>
@@ -87,7 +88,11 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
             </li>
           ))}
         </ul>
-        {can && <button type="button" className="add-step" onClick={add}>Thêm mốc</button>}
+        {can && <div className="add-steps"><button type="button" className="add-step" onClick={add}>Thêm mốc</button>
+          {types.length > 0 && <select aria-label="Thêm mốc có sẵn" value="" onChange={e => {
+            const t = types.find(x => x.key === e.target.value);
+            if (t) set('milestones', [...p.milestones, openStep(L.newStep({ kind: t.key, name: t.name }, product), s)]);
+          }}><option value="">Thêm mốc có sẵn</option>{types.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</select>}</div>}
       </>
     );
   };

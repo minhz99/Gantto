@@ -17,6 +17,7 @@ Cài cho công ty mới, thêm máy nhân viên, nâng cấp và sao lưu: [docs
 - **Hồ sơ:** người phụ trách nộp thư mục hoặc file của dự án, phần mềm tự nén và gửi thẳng sang máy lưu hồ sơ của quản trị. Quản trị gắn tài liệu cũ có sẵn trên máy đó vào dự án để nhân viên tải.
 - **Thông báo:** người phụ trách và người hỗ trợ được báo khi có thay đổi, khi một mốc trễ hoặc còn 7 ngày.
 - **Nhân sự, Tài khoản, Cài đặt công ty, Sao lưu:** quản trị làm hết trong ứng dụng.
+- **Tùy biến theo công ty:** quản trị tự đặt loại chấm công (tên, ký hiệu, nhóm, số công), loại mốc và loại việc (tên, màu), rồi gán mốc và việc với loại chấm công. Mốc được gán thì ngày của mốc tự lên Điều phối.
 - **Cài đặt:** mỗi người tự chỉnh trên máy mình: màn hình, khởi động cùng Windows, thông báo, đăng nhập và tự khóa, cập nhật, chép thông tin lỗi.
 - **Menu chuột phải** ở dự án, mốc, lịch, bảng chấm công và nhân sự.
 
@@ -88,7 +89,7 @@ Script không cài thử, vì `scripts/try-installer.ps1` gỡ ứng dụng đan
 - Mốc là một ngày hoặc một khoảng ngày, có ngày dự kiến và ngày xong. Quá ngày dự kiến mà chưa xong là trễ. Ngày khảo sát để trống thì lấy từ lịch điều phối.
 - Giai đoạn tự suy ra: chưa khảo sát là sắp làm, đã khảo sát là đang làm, hết lịch hiện trường hoặc đã gửi báo cáo là đang viết báo cáo, xong mọi mốc là hoàn thành. Có thể chọn tay để thay thế.
 - Trùng lịch: hai dự án phải đi trong cùng ngày, có việc trong ngày nghỉ, chấm công không khớp lịch, hoặc một buổi chấm hai lần. Viết báo cáo làm kèm việc khác được.
-- Công tính theo mức trong Cài đặt công ty, nửa ngày tính một nửa, thứ 7 có mức riêng cho từng buổi. Nghỉ phép đếm riêng. Chủ nhật tính như ngày thường.
+- Công tính theo mức của từng loại chấm công trong Cài đặt công ty, nửa ngày tính một nửa, thứ 7 có mức riêng cho từng buổi. Quy tắc tính theo nhóm (làm việc, đi công tác, nghỉ), không theo tên. Ngày nghỉ đếm riêng. Chủ nhật tính như ngày thường.
 
 ## Hồ sơ gửi giữa hai máy
 

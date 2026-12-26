@@ -1,22 +1,16 @@
 // Quy tắc chấm công. Mức công của từng công ty nằm trong Cài đặt.
-import { groupBy, isPlanned, KINDS, monthDays, weekday, withTrips } from './logic';
-import { settingsOf } from './settings';
+import { groupBy, isPlanned, markOfWork, monthDays, surveyWork, weekday, withTrips } from './logic';
+import { markAt, markOfJob, openMarks, settingsOf } from './settings';
 import type { Db, Duty, Settings, Shift } from './types';
 
 const isSaturday = (date: string) => weekday(date) === 6;
 /** Số công của một buổi. Ngày thường, mỗi buổi là nửa ngày. */
 export function credit(d: Duty, s: Settings): number {
-  if (d.place === 'NP') return 0;
-  const trip = d.place === 'CT';
-  return isSaturday(d.date) ? (trip ? s.satTrip : s.satOffice) : (trip ? s.trip : s.office) / 2;
+  const m = markAt(s, d.place);
+  return isSaturday(d.date) ? m.sat : m.day / 2;
 }
 
 export const SHIFTS: Shift[] = ['S', 'C'];
-/** Loại công chấm được. */
-export const MARKS = { VP: 'Văn phòng', CT: 'Công tác', NP: 'Nghỉ phép' } as const;
-export type Mark = keyof typeof MARKS;
-/** VP1, VP2 là hai văn phòng của ca thứ 7 nhập từ trước, tính như văn phòng. */
-export const markOf = (d: Duty): Mark => (d.place === 'CT' || d.place === 'NP' ? d.place : 'VP');
 
 export interface Total { person: string; score: number; away: number; leave: number }
 /** Tổng tháng của từng người. `away` và `leave` tính bằng ngày, mỗi buổi là nửa ngày. */
@@ -27,22 +21,24 @@ export function totals(db: Db, month: string): Map<string, Total> {
     let t = out.get(d.person);
     if (!t) out.set(d.person, (t = { person: d.person, score: 0, away: 0, leave: 0 }));
     t.score = Math.round((t.score + credit(d, s)) * 1000) / 1000;
-    if (d.place === 'CT') t.away += 0.5;
-    if (d.place === 'NP') t.leave += 0.5;
+    const { base } = markAt(s, d.place);
+    if (base === 'di') t.away += 0.5;
+    if (base === 'nghi') t.leave += 0.5;
   }
   return out;
 }
 
 export interface Cell { person: string; date: string }
 /** Ghi `mark` cho các ô, thay những gì đang có ở đúng buổi đó. `mark` rỗng là xoá. */
-export function setMarks(db: Db, cells: Cell[], shifts: Shift[], mark: Mark | '', id: () => string): Db {
+export function setMarks(db: Db, cells: Cell[], shifts: Shift[], mark: string, id: () => string): Db {
+  const s = settingsOf(db);
   const key = (c: Cell, s: Shift) => `${c.person}|${c.date}|${s}`;
-  const target = new Set(cells.flatMap(c => shifts.map(s => key(c, s))));
+  const target = new Set(cells.flatMap(c => shifts.map(x => key(c, x))));
   const kept = new Set<string>();
   const duties = db.duties.filter(d => {
     const k = key(d, d.shift);
     if (!target.has(k)) return true;
-    if (markOf(d) !== mark || kept.has(k)) return false;
+    if (markAt(s, d.place).key !== mark || kept.has(k)) return false;
     kept.add(k);
     return true;
   });
@@ -52,21 +48,21 @@ export function setMarks(db: Db, cells: Cell[], shifts: Shift[], mark: Mark | ''
   return { ...db, duties };
 }
 
-/** Điền các ngày thứ 2 đến thứ 6 còn trống, tới hết `until`, dựa vào lịch điều phối. Ngày đã chấm thì giữ nguyên. */
+/** Điền các ngày thứ 2 đến thứ 6 còn trống, tới hết `until`, dựa vào lịch điều phối. Ngày đã chấm thì giữ nguyên.
+    Mốc được gán loại chấm công thì tính luôn, chuyến không gắn với mốc nào thì phải là kế hoạch chính thức. */
 export function fillFromSchedule(db: Db, month: string, until: string, id: () => string): Db {
+  const s = settingsOf(db), days = monthDays(month);
   const marked = new Set(db.duties.map(d => d.person + d.date));
-  const work = groupBy(withTrips(db).assignments.filter(a => !isPlanned(a)), a => a.person + a.date);
+  const all = withTrips(db).assignments, planned = [...all, ...surveyWork(db.projects, all, days[0], days.at(-1)!, s)];
+  const work = groupBy(planned.filter(a => !isPlanned(a) || a.step), a => a.person + a.date);
+  const usual = openMarks(s).find(m => m.base === 'lam') ?? markOfJob(s, 'baocao');
+  /** Việc phải đi công tác được tính trước, rồi tới nghỉ, rồi tới việc được gán loại khác thường ngày. */
+  const markFor = (c: Cell) => {
+    const list = (work.get(c.person + c.date) ?? []).map(a => markOfWork(s, a));
+    return (list.find(m => m.base === 'di') ?? list.find(m => m.base === 'nghi') ?? list.find(m => m.key !== usual.key) ?? usual).key;
+  };
+  const cells = days.filter(d => d <= until && weekday(d) % 6 !== 0).flatMap(date => db.people.filter(p => p.active && !marked.has(p.id + date)).map(p => ({ person: p.id, date })));
   let out = db;
-  for (const mark of Object.keys(MARKS) as Mark[]) {
-    const cells = monthDays(month).filter(d => d <= until && weekday(d) % 6 !== 0).flatMap(date =>
-      db.people.filter(p => p.active && !marked.has(p.id + date)).map(p => ({ person: p.id, date })))
-      .filter(c => {
-        const kinds = (work.get(c.person + c.date) ?? []).map(a => a.kind);
-        // Đi học không phải công tác dự án nên tính như ngày làm việc bình thường.
-        const away = kinds.some(k => KINDS[k].away && KINDS[k].project);
-        return mark === (away ? 'CT' : kinds.includes('nghi') ? 'NP' : 'VP');
-      });
-    out = setMarks(out, cells, SHIFTS, mark, id);
-  }
+  for (const [mark, list] of groupBy(cells, markFor)) out = setMarks(out, list, SHIFTS, mark, id);
   return out;
 }

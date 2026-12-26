@@ -11,6 +11,8 @@ export function People() {
   const access = useAccess();
   const [edit, setEdit] = useState<Person | null>(null);
   const month = L.today().slice(0, 7);
+  const days = L.monthDays(month), all = L.withTrips(db).assignments;
+  const trips = [...all, ...L.surveyWork(db.projects, all, days[0], days.at(-1)!, s)].filter(a => a.date.startsWith(month) && L.onTrip(s, a));
   return (
     <>
       {access.admin && <div className="tools">
@@ -21,7 +23,7 @@ export function People() {
           <thead><tr><th>Họ tên</th><th>Khối</th>{access.projects && <><th>Dự án đang phụ trách</th><th>Ngày đi trong tháng</th></>}<th>Tình trạng</th></tr></thead>
           <tbody>{db.people.map(p => {
             const n = db.projects.filter(x => L.isOpen(x) && (x.tech === p.id || x.sales === p.id)).length;
-            const away = new Set(L.withTrips(db).assignments.filter(a => a.person === p.id && a.date.startsWith(month) && L.KINDS[a.kind].away && a.kind !== 'dihoc').map(a => a.date)).size;
+            const away = new Set(trips.filter(a => a.person === p.id).map(a => a.date)).size;
             return (
               <tr key={p.id} data-person={p.id}>
                 <td className="name">{access.admin ? <button type="button" className="link" onClick={() => setEdit(p)}>{p.name}</button> : p.name}</td>

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { settingsOf } from '../settings';
-import type { Milestone, Settings } from '../types';
+import type { Milestone, Project, Settings } from '../types';
 import { DateInput, dm, Field, Modal } from '../ui';
 
 /** Chỉ giữ `from` khi mốc kéo dài nhiều ngày. */
@@ -76,10 +76,15 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
   );
 }
 
-/** Thêm một mốc tự đặt tên, `day` là ngày dự kiến điền sẵn. */
+/** Các loại mốc trong Cài đặt mà dự án, hoặc sản phẩm này của dự án, chưa có. */
+export const missingSteps = (p: Pick<Project, 'milestones'> | undefined, s: Settings, product = '') =>
+  s.steps.filter(x => !p?.milestones.some(m => (m.product ?? '') === product && L.kindOf(m) === x.key));
+
+/** Thêm một mốc có sẵn trong Cài đặt hoặc tự đặt tên, `day` là ngày dự kiến điền sẵn. */
 export function AddStep({ project, day, onClose }: { project: string; day: string; onClose: () => void }) {
-  const p = useStore().db.projects.find(x => x.id === project);
-  const [m, setM] = useState<Milestone>(() => ({ key: newId('m'), name: '', plan: day, done: '' }));
+  const { db } = useStore(), p = db.projects.find(x => x.id === project), types = missingSteps(p, settingsOf(db));
+  const [own] = useState(() => newId('m'));
+  const [m, setM] = useState<Milestone>(() => ({ key: own, name: '', plan: day, done: '' }));
   const save = (e: FormEvent) => {
     e.preventDefault();
     const name = m.name.trim();
@@ -92,6 +97,7 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
       <form onSubmit={save}>
         <div className="body grid">
           <p className="wide">{p?.company}</p>
+          {types.length > 0 && <Field label="Loại mốc" wide><select value={m.key === own ? '' : m.key} onChange={e => { const t = types.find(x => x.key === e.target.value); setM({ ...m, key: t?.key ?? own, name: t?.name ?? '' }); }}><option value="">Mốc khác</option>{types.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</select></Field>}
           <Field label="Tên mốc" wide><input required data-first value={m.name} onChange={e => setM({ ...m, name: e.target.value })} /></Field>
           <StepDates value={m} onChange={setM} />
         </div>

@@ -4,8 +4,10 @@ export type Stage = 'sap' | 'lam' | 'viet' | 'duyet' | 'tamdung' | 'xong';
 /** 'auto' là để phần mềm tự suy ra giai đoạn từ mốc và lịch. */
 export type Status = 'auto' | Stage;
 export type Kind = 'khaosat' | 'hientruong' | 'nghi' | 'trong' | 'dichuyen' | 'baocao' | 'dihoc';
-/** CT công tác, VP văn phòng, NP nghỉ phép. VP1, VP2 chỉ còn ở dữ liệu thứ 7 nhập từ trước. */
-export type Place = 'CT' | 'VP1' | 'VP2' | 'VP' | 'NP';
+/** Loại chấm công thuộc nhóm nào: làm việc, đi công tác, nghỉ. Mọi quy tắc tính theo nhóm, không theo tên. */
+export type Base = 'lam' | 'di' | 'nghi';
+/** Một loại chấm công, công ty tự đặt. `day` là công của một ngày thường, `sat` là công của một buổi thứ 7. `off` là không cho chấm thêm, công đã chấm vẫn giữ. */
+export interface Mark { key: string; name: string; short: string; base: Base; day: number; sat: number; off?: boolean }
 export type Shift = 'S' | 'C';
 
 export interface Person { id: string; name: string; short: string; dept: Dept; active: boolean }
@@ -47,12 +49,18 @@ export interface Project {
 /** Phần của dự án mà ai cũng thấy trên trang Điều phối: tên, người đi và mốc khảo sát. */
 export interface Site { id: string; company: string; tech: string; helpers: string[]; status?: Status; milestones: Pick<Milestone, 'key' | 'from' | 'plan' | 'done'>[] }
 /** Một người làm một việc trong một ngày. */
-export interface Assignment { id: string; person: string; date: string; kind: Kind; project: string }
+export interface Assignment {
+  id: string; person: string; date: string; kind: Kind; project: string;
+  /** Ba trường dưới chỉ có ở ô suy ra từ mốc hoặc chuyến đi, không lưu: loại chấm công, mốc của dự án (xem boundTo), tên việc. */
+  mark?: string; step?: string; label?: string;
+}
 /** Một chuyến đi của cả nhóm: khảo sát của một dự án, hoặc sự kiện không thuộc dự án nào. Chưa chốt ngày thì `from`, `to` rỗng và `month` là tháng dự kiến (YYYY-MM). */
 export interface Trip {
   id: string; project: string;
   /** Chuyến này chính là mốc khảo sát của dự án: ngày lấy theo mốc, sửa ở đâu cũng đổi cả hai. */
   survey: boolean;
+  /** Như `survey` cho các mốc khác: `key` của mốc trong dự án, rỗng là không gắn. */
+  step: string;
   title: string; place: string; from: string; to: string; month: string;
   /** Kế hoạch chính thức. Sai là dự kiến. */
   firm: boolean;
@@ -62,22 +70,30 @@ export interface Trip {
 }
 export interface Crew { person: string; role: string }
 /** Loại việc của chuyến đi, công ty tự đặt. `color` là số màu từ 1 đến 5. */
-export interface Work { key: string; name: string; color: number }
+export interface Work { key: string; name: string; color: number; /** Loại chấm công của ngày đi, không có là công tác. */ mark?: string }
+/** Việc xếp theo ngày: tên và loại chấm công do công ty đặt lại. `off` là không cho xếp thêm. */
+export interface Job { key: Kind; name: string; mark?: string; off?: boolean }
 /** Một buổi công của một người: sáng hoặc chiều. */
-export interface Duty { id: string; person: string; date: string; place: Place; shift: Shift }
+export interface Duty { id: string; person: string; date: string; /** `key` của loại chấm công trong Settings.marks. */ place: string; shift: Shift }
 /** Nhóm người đặt sẵn, để chọn nhanh ai được xem dự án. Sửa nhóm không đổi những dự án đã chọn. */
 export interface Group { id: string; name: string; members: string[] }
 /** Cài đặt của công ty, nhiều nhất một dòng. `max` bằng 0 là không giới hạn. Công tính cho một ngày, riêng thứ 7 tính cho một buổi. */
 /** Một mục thông tin thêm: chữ, số, ngày, hoặc có/không ('1' là có). */
 export interface OwnField { key: string; name: string; kind: 'chu' | 'so' | 'ngay' | 'co' }
+/** Loại mốc. `mark` là loại chấm công của những ngày thuộc mốc, rỗng là mốc chỉ để theo dõi, không lên lịch. Không có thì xem markOfStep. `color` như của Work. */
+export interface StepType { key: string; name: string; range: boolean; mark?: string; color?: number }
 export interface Settings {
   id: string; tech: string; sales: string; max: number;
-  steps: { key: string; name: string; range: boolean }[];
+  steps: StepType[];
   office: number; trip: number; satOffice: number; satTrip: number;
   /** Thông tin thêm của dự án, người dùng tự đặt. */
   fields: OwnField[];
   /** Loại việc của chuyến đi. Rỗng là dùng bộ có sẵn, xem worksOf. */
   works: Work[];
+  /** Loại chấm công. Rỗng là bộ cũ tính theo bốn mức ở trên, xem marksOf. */
+  marks: Mark[];
+  /** Rỗng là dùng bộ có sẵn, xem jobsOf. */
+  jobs: Job[];
   /** `copies` và `audit` đã thay bằng `fields`, giữ lại cho dữ liệu cũ. */
   copies: boolean;
   audit: string;

@@ -4,7 +4,7 @@ import { makeSeed } from './seed';
 import { DEFAULTS, EARLIER } from './settings';
 import { fillFromSchedule } from './attendance';
 import { migrate } from './migrate';
-import { blankTrip, busyWith, canSurvey, moveTrip, removeTrip, saveTrip, stateOf, surveyOpen, toneOf, visitsOf } from './trips';
+import { blankTrip, bind, busyWith, freeSteps, moveTrip, removeTrip, saveTrip, stateOf, toneOf, visitsOf, workNames } from './trips';
 import type { Assignment, Db, Project } from './types';
 
 const now = '2026-12-25';
@@ -29,7 +29,7 @@ test('mốc khảo sát của dự án tự thành chuyến, không phải nhậ
   const swapped = moveTrip(db, v, v.from, ['b', 'c'], id);
   assert.deepEqual(swapped.trips[0].people.map(c => c.person), ['a', 'c']);
   assert.lengthOf(visitsOf(swapped), 1);
-  assert.deepEqual(L.surveyWork(swapped.projects, L.withTrips(swapped).assignments, '2027-01-01', '2027-01-31'), [], 'không hiện thêm ô khảo sát của người cũ');
+  assert.deepEqual(L.surveyWork(swapped.projects, L.withTrips(swapped).assignments, '2027-01-01', '2027-01-31', DEFAULTS), [], 'không hiện thêm ô khảo sát của người cũ');
   // Sửa ngày ở dự án thì chuyến đi theo, sửa ngày ở chuyến thì mốc đi theo.
   const later = { ...swapped, projects: [project('p', survey('2027-02-01', '2027-02-02'))] };
   assert.deepEqual(visitsOf(later).map(x => [x.from, x.to]), [['2027-02-01', '2027-02-02']]);
@@ -41,10 +41,10 @@ test('mốc khảo sát của dự án tự thành chuyến, không phải nhậ
 
 test('nhập chuyến cho dự án chưa có ngày khảo sát thì mốc có ngày luôn; đợt hai không đụng tới mốc', () => {
   const db = base([project('p')]);
-  assert.isTrue(surveyOpen(db, 'p') && canSurvey(db, 'p', ''));
+  assert.deepEqual(freeSteps(db, 'p', ''), [{ key: 'khaosat', name: 'Khảo sát', open: true }]);
   const one = saveTrip(db, null, { ...blankTrip('2027-01-05', ['a']), project: 'p', survey: true, title: 'Công ty p' }, id);
   assert.deepEqual(step(one), ['', '2027-01-05', '']);
-  assert.isFalse(canSurvey(one, 'p', ''));
+  assert.deepEqual(freeSteps(one, 'p', ''), []);
   const two = saveTrip(one, null, { ...blankTrip('2027-01-20', ['a']), project: 'p', title: 'Công ty p (Đợt 2)' }, id);
   assert.deepEqual([step(two), visitsOf(two).length], [['', '2027-01-05', ''], 2]);
   const undated = saveTrip(one, visitsOf(one)[0], { ...visitsOf(one)[0], from: '', to: '', month: '2027-01' }, id);
@@ -92,4 +92,44 @@ test('màu theo loại việc, dữ liệu mẫu và bản sao lưu cũ', () => 
   const { trips: _, ...old } = makeSeed(now);
   assert.deepEqual((migrate(old) as Db).trips, []);
   assert.equal(L.validate(migrate(old)), '');
+});
+
+test('mốc tự đặt được gán loại chấm công thì lên lịch, gắn được với chuyến và tính công', () => {
+  const settings = [{ ...DEFAULTS, steps: [{ key: 'khaosat', name: 'Gặp khách', range: true, mark: 'VP', color: 4 }, { key: 'lap', name: 'Lắp đặt', range: true, mark: 'CT', color: 2 }, { key: 'han', name: 'Nộp', range: false, mark: '' }] }], s = settings[0];
+  const milestones = [{ key: 'khaosat', name: 'Gặp khách', plan: '2026-12-21', done: '' }, { key: 'lap', name: 'Lắp đặt', from: '2026-12-22', plan: '2026-12-23', done: '' }, { key: 'nop', name: 'Nộp', plan: '2026-12-24', done: '' }];
+  const db: Db = { ...base([project('p', { milestones })]), settings };
+  const all = visitsOf(db);
+  assert.deepEqual(all.map(v => [v.id, v.from, v.to, L.boundTo(v), v.step]), [['moc-p', '2026-12-21', '2026-12-21', 'khaosat', ''], ['moc-p-lap', '2026-12-22', '2026-12-23', 'lap', 'lap']]);
+  assert.deepEqual([workNames(all[1], s), toneOf(all[1], s)], ['Lắp đặt', 'w-2']);
+  // Ngày của mốc tính công luôn, theo đúng loại đã gán.
+  const marks = (d: Db) => fillFromSchedule(d, '2026-12', now, id).duties.filter(x => x.person === 'a' && x.shift === 'S' && x.date >= '2026-12-21').map(x => x.date.slice(8) + x.place).sort();
+  assert.deepEqual(marks(db), ['21VP', '22CT', '23CT', '24VP', '25VP']);
+  // Đổi người thì thành chuyến gắn với đúng mốc đó, dời chuyến thì mốc đi theo.
+  const swapped = moveTrip(db, all[1], '2026-12-24', ['b', 'c'], id), moved = swapped.projects[0].milestones;
+  assert.deepEqual([swapped.trips[0].step, swapped.trips[0].survey, moved[1].from, moved[1].plan, moved[0].plan], ['lap', false, '2026-12-24', '2026-12-25', '2026-12-21']);
+  assert.lengthOf(visitsOf(swapped), 2);
+  assert.deepEqual(freeSteps(swapped, 'p', '').map(x => x.key), ['khaosat']);
+  assert.deepEqual(L.surveyWork(swapped.projects, L.withTrips(swapped).assignments, '2026-12-01', '2026-12-31', s).map(a => a.step), ['khaosat', 'khaosat']);
+  const gone = removeTrip(swapped, visitsOf(swapped).find(v => v.step)!);
+  assert.deepEqual([gone.trips.length, gone.projects[0].milestones[1].plan, gone.projects[0].milestones[0].plan], [0, '', '2026-12-21']);
+  assert.equal(L.validate(swapped), '');
+  // Chuyến chính thức đi xong thì mốc xong.
+  const firm = { ...swapped, trips: swapped.trips.map(t => ({ ...t, firm: true })) };
+  assert.deepEqual(['2026-12-25', '2026-12-26'].map(d => L.steps(firm, firm.projects[0], d).find(x => x.key === 'lap')!.state), ['todo', 'done']);
+  // Không gán gì thì khảo sát là công tác như trước, mốc khác không lên lịch.
+  assert.deepEqual(visitsOf({ ...db, settings: [EARLIER] }).map(v => v.id), ['moc-p']);
+  assert.deepEqual(marks({ ...db, settings: [EARLIER] }).slice(0, 2), ['21CT', '22VP']);
+  assert.deepEqual([bind('khaosat'), bind('lap')], [{ survey: true, step: '' }, { survey: false, step: 'lap' }]);
+});
+
+test('loại việc của chuyến gán ở văn phòng thì không tính công tác, không trùng lịch', () => {
+  const settings = [{ ...DEFAULTS, works: [{ key: 'hop', name: 'Họp', color: 1, mark: 'VP' }, { key: 'di', name: 'Đi', color: 2 }] }];
+  const put = (db: Db, works: string[], p: string) => saveTrip(db, null, { ...blankTrip('2026-12-21', ['a']), title: p, project: p, works, firm: true }, id);
+  const db: Db = { ...base([project('p'), project('q')]), settings }, place = (d: Db) => fillFromSchedule(d, '2026-12', '2026-12-21', id).duties.find(x => x.person === 'a' && x.date === '2026-12-21')!.place;
+  const office = put(db, ['hop'], 'p');
+  assert.deepEqual([place(office), place(put(office, ['hop', 'di'], 'q'))], ['VP', 'CT']);
+  const both = put(office, ['di'], 'q'), all = visitsOf(both);
+  assert.deepEqual(all.map(v => busyWith(both, all, 'a', v)), ['', ''], 'họp ở công ty không làm người đó bận');
+  assert.lengthOf(L.conflicts(put(office, ['hop'], 'q')), 0);
+  assert.lengthOf(L.conflicts(put(put(db, ['di'], 'p'), ['di'], 'q')), 1);
 });

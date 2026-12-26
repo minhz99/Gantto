@@ -2,7 +2,7 @@
 // Không đọc số giấy tờ, ngày sinh hay điện thoại nhân viên.
 import { addDays, blankProject, defaultMilestones, groupBy, weekday } from './logic';
 import { settingsOf } from './settings';
-import type { Assignment, Db, Dept, Duty, Kind, Person, Place, Project, Shift } from './types';
+import type { Assignment, Db, Dept, Duty, Kind, Person, Project, Shift } from './types';
 import { ExcelError, readWorkbook, type Sheet, type Value } from './xlsx';
 
 interface OldProject {
@@ -14,7 +14,7 @@ export interface OldData {
   people: { name: string; dept: Dept }[];
   projects: OldProject[];
   schedule: { name: string; date: string; kind: Kind }[];
-  duties: { name: string; date: string; place: Place; shift: Shift }[];
+  duties: { name: string; date: string; place: string; shift: Shift }[];
   /** Những chỗ không đọc được, để người dùng tự xem lại. */
   warnings: string[];
 }
@@ -111,7 +111,7 @@ function readDuties(sheets: Sheet[], warnings: string[]): OldData['duties'] {
     for (let start = 3; start <= 35; start += 8) {
       const date = toDate(s.at(3, start + 2));
       if (!date) continue;
-      let place: Place = 'CT', offices = 0;
+      let place: string = 'CT', offices = 0;
       const found: OldData['duties'] = [];
       for (let r = 5; r <= s.rows; r++) {
         const label = clean(s.at(r, 2));
