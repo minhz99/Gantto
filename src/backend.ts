@@ -49,6 +49,8 @@ export interface Backend extends DocsApi {
   save(changes: Change[]): Promise<{ from: number; seq: number; saved: Change[] }>;
   /** Trả về hàm ngừng nghe. */
   listen(on: Listener): () => void;
+  /** Không tới được nơi lưu là vì dự án Supabase đang tạm dừng. */
+  asleep(): Promise<boolean>;
   login(username: string, password: string): Promise<void>;
   logout(): Promise<void>;
   password(current: string, next: string): Promise<void>;

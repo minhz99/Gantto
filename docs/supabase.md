@@ -37,7 +37,7 @@ Mỗi công ty có đúng một quản trị, database chặn việc thêm ngư�
 - File `.qlda` mã hoá bằng AES-256-GCM. File cũ khoá bằng mật khẩu vẫn mở được.
 - **Lưu tự động ra thư mục:** chọn một thư mục trên máy hoặc OneDrive, ứng dụng tự ghi file mỗi ngày và giữ 30 ngày. Bản trên Supabase nằm cùng dự án nên mất tài khoản Supabase là mất cả bản đó.
 - **Dựng lại công ty từ file sao lưu** ở màn hình đầu tiên: cài một dự án Supabase mới, đưa dữ liệu vào và tạo lại tài khoản nhân viên với mật khẩu tạm mới.
-- Gói miễn phí của Supabase tạm dừng dự án sau một thời gian không dùng, phải bật lại trên trang Supabase.
+- Gói miễn phí của Supabase tạm dừng dự án khi gần như không ai dùng trong 7 ngày, dữ liệu vẫn còn. Máy nào đang mở và đã đăng nhập thì hỏi database mỗi phút và ghi đè một dòng mỗi ngày (`src/awake.ts`), nên chỉ bị dừng khi mọi máy tắt nhiều ngày, ví dụ dịp Tết. Bị dừng thì ứng dụng báo đúng nguyên nhân, Gantto Admin có nút mở trang để bấm **Resume project**. Supabase gửi email cho chủ tài khoản trước khi dừng.
 
 ## Dựng và phát hành
 
