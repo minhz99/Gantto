@@ -394,8 +394,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 .own-steps > li { display: grid; grid-template-columns: minmax(0, 1fr) 150px 44px 44px; gap: 8px }
 .own-steps.marks > li { grid-template-columns: minmax(0, 1fr) 84px 150px 118px 150px 44px 116px }
 .own-steps.types > li { grid-template-columns: minmax(0, 1fr) 140px 190px 170px 44px 44px }
-.own-steps.works > li { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) 150px 44px 44px }
-.own-steps.jobs > li { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) 116px }
+.own-steps.works > li { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .8fr) 150px 44px 44px }
 .own-steps > .heads { gap: 8px; font-size: 13px; color: var(--mute) }
 .own-steps > .off > :not(.toggle) { opacity: .55 }
 .own-steps button { padding: 0 }
@@ -408,7 +407,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .settings .grid { grid-template-columns: 1fr }
   .own-steps > li { grid-template-columns: minmax(0, 1fr) 44px 44px }
   .own-steps > li > input { grid-column: 1/-1 }
-  .own-steps:is(.marks, .types, .works, .jobs) > li { grid-template-columns: 1fr 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
+  .own-steps:is(.marks, .types, .works) > li { grid-template-columns: 1fr 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
   .own-steps.marks > li > input:not(:first-child) { grid-column: auto }
   .own-steps > li.heads { display: none }
 }

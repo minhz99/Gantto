@@ -5,7 +5,7 @@ import { diff } from './changes';
 import { addProduct, blankProject, newProject, validate } from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
-import { DEFAULTS, EARLIER, isOver, jobName, jobShort, markAt, markOfJob, markOfStep, marksOf, newSteps, openMarks, settingsError, settingsOf, settle, typesFrom } from './settings';
+import { DEFAULTS, EARLIER, isOver, jobName, jobShort, markAt, markOfJob, markOfStep, marksOf, newSteps, openMarks, settingsError, settingsOf, settle, setTask, setUse, tasksOf, typesFrom, useOf, usesOf, worksOf } from './settings';
 import type { Duty, Project, Settings } from './types';
 
 const seed = makeSeed('2026-12-24');
@@ -98,4 +98,32 @@ test('đặt loại tên VP1, VP2 thì nhận luôn ca nhập từ Excel, mức 
 test('đổi tên việc theo ngày', () => {
   const s: Settings = { ...DEFAULTS, jobs: [{ key: 'dihoc', name: 'Đào tạo nội bộ' }] };
   assert.deepEqual([jobName(s, 'dihoc'), jobShort(s, 'dihoc'), jobShort(s, 'baocao')], ['Đào tạo nội bộ', 'ĐTN', 'BC']);
+});
+
+test('Khảo sát, Hiện trường là một việc: một dòng trong Cài đặt, sửa một lần đổi cả hai nơi', () => {
+  const keys = tasksOf(DEFAULTS).map(t => `${t.key} ${useOf(t)}`);
+  assert.deepEqual(keys, ['khaosat ca-hai', 'hientruong ca-hai', 'sukien chuyen', 'nghi ngay', 'trong ngay', 'dichuyen ngay', 'baocao ngay', 'dihoc ngay']);
+  const s: Settings = { ...DEFAULTS, ...setTask(DEFAULTS, tasksOf(DEFAULTS)[1], { name: 'Lắp đặt', mark: 'VP' }) };
+  assert.equal(settingsError(s), '');
+  assert.deepEqual([worksOf(s)[1].name, jobName(s, 'hientruong'), markOfJob(s, 'hientruong').key, s.works[1].mark, s.jobs.find(j => j.key === 'hientruong')?.name], ['Lắp đặt', 'Lắp đặt', 'VP', 'VP', 'Lắp đặt']);
+  const back: Settings = { ...s, ...setTask(s, tasksOf(s)[1], { name: 'Hiện trường' }) };
+  assert.deepEqual([worksOf(back)[1].name, jobName(back, 'hientruong')], ['Hiện trường', 'Hiện trường']);
+});
+
+test('cài đặt cũ đặt hai nơi khác nhau: phần đã sửa được giữ, nơi dùng không đổi', () => {
+  const s: Settings = { ...DEFAULTS, works: [{ key: 'khaosat', name: 'Khảo sát', color: 4 }, { key: 'hientruong', name: 'Đo đạc', color: 2 }], jobs: [{ key: 'khaosat', name: 'Đi xem', off: true }, { key: 'hientruong', name: 'Ra hiện trường' }] };
+  assert.deepEqual(tasksOf(s).slice(0, 2).map(t => [t.name, useOf(t), t.work?.color]), [['Đi xem', 'chuyen', 4], ['Đo đạc', 'ca-hai', 2]]);
+  const gone: Settings = { ...DEFAULTS, works: [{ key: 'v1', name: 'Sự kiện', color: 3 }], jobs: [{ key: 'khaosat', name: 'Đi xem' }] };
+  assert.deepEqual(tasksOf(gone).map(t => t.name).slice(0, 2), ['Sự kiện', 'Đi xem']);
+});
+
+test('đổi nơi dùng của một việc, luôn còn ít nhất một loại việc cho chuyến đi', () => {
+  const at = (s: Settings, key: string) => tasksOf(s).find(t => t.key === key)!;
+  const use = (s: Settings, key: string, u: Parameters<typeof setUse>[2]): Settings => ({ ...s, ...setUse(s, at(s, key), u) });
+  let s = use(DEFAULTS, 'khaosat', 'ngay');
+  assert.deepEqual([worksOf(s).map(w => w.key), useOf(at(s, 'khaosat'))], [['hientruong', 'sukien'], 'ngay']);
+  s = use(s, 'khaosat', 'chuyen');
+  assert.deepEqual([worksOf(s).map(w => w.key), useOf(at(s, 'khaosat')), settingsError(s)], [['hientruong', 'sukien', 'khaosat'], 'chuyen', '']);
+  s = use({ ...DEFAULTS, works: [{ key: 'khaosat', name: 'Khảo sát', color: 1 }] }, 'dihoc', '');
+  assert.deepEqual([useOf(at(s, 'dihoc')), usesOf(s, at(s, 'khaosat'))], ['', ['ca-hai', 'chuyen']]);
 });

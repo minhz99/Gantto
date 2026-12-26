@@ -2,8 +2,8 @@ import '../trips.css';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { same } from '../changes';
 import { newId, update, useAccess, useStore } from '../store';
-import { BASES, COLORS, FIELD_KINDS, jobsOf, markAt, markOfJob, markOfStep, markOfWorks, marksOf, openMarks, retype, settingsError, settingsOf, settle, stepLook, typesOf, worksOf } from '../settings';
-import type { Base, Job, Mark, OwnField, ProjectType, Settings as Values, Work } from '../types';
+import { BASES, COLORS, FIELD_KINDS, markAt, markOfStep, marksOf, openMarks, retype, settingsError, settingsOf, setTask, settle, setUse, stepLook, tasksOf, typesOf, useOf, USES, usesOf, worksOf, type Use } from '../settings';
+import type { Base, Mark, OwnField, ProjectType, Settings as Values, Work } from '../types';
 import { DeleteButton, Field } from '../ui';
 
 /** Mở lại biểu mẫu mỗi khi cài đặt đổi, để không ghi đè lên bản người khác vừa lưu. */
@@ -29,7 +29,7 @@ function Form({ now, used, typed, places }: { now: Values; used: (key: string) =
   const marks = marksOf(v), live = openMarks(v), setMark = (m: Mark, part: Partial<Mark>) => set({ marks: marks.map(x => (x === m ? { ...m, ...part } : x)) });
   const marked = useMemo(() => new Set([...places].map(p => markAt(now, p).key)), [places, now]);
   const setType = (t: ProjectType, part: Partial<ProjectType>) => set({ types: v.types.map(x => (x === t ? { ...t, ...part } : x)) });
-  const jobs = jobsOf(v), setJob = (j: Job, part: Partial<Job>) => set({ jobs: jobs.map(x => (x === j ? { ...j, ...part } : x)) });
+  const tasks = tasksOf(v);
   /** Bỏ hoặc ngừng một loại thì mốc và việc đang gán loại đó chuyển sang loại cùng nhóm. */
   const retire = (m: Mark, next: Mark[]) => {
     const spare = next.find(x => x.base === m.base && !x.off && x.key !== m.key)?.key;
@@ -102,28 +102,19 @@ function Form({ now, used, typed, places }: { now: Values; used: (key: string) =
         ))}</List>
         <div><button type="button" disabled={v.steps.length >= 30} onClick={() => set({ steps: [...v.steps, { key: newId('m'), name: '', range: false, mark: '', color: v.steps.length % COLORS.length + 1 }] })}>Thêm loại mốc</button></div>
       </section>
-      <section className="panel">
-        <h2>Loại việc của chuyến đi</h2>
-        <List className="works" heads={['Tên', 'Chấm công', 'Màu']}>{works.map((x, i) => (
-          <li key={x.key}>
-            <input required maxLength={60} aria-label="Tên loại việc" value={x.name} onChange={e => setWorks(works.map(y => (y === x ? { ...x, name: e.target.value } : y)))} />
-            <MarkSelect label={`Chấm công của ${x.name}`} list={live} value={markOfWorks({ ...v, works }, [x.key]).key} onChange={mark => setWorks(works.map(y => (y === x ? { ...x, mark } : y)))} />
-            <Color label={`Màu của ${x.name}`} value={x.color} onChange={color => setWorks(works.map(y => (y === x ? { ...x, color } : y)))} />
-            <button type="button" aria-label={`Đưa ${x.name} lên trên`} title="Đưa lên trên" disabled={!i} onClick={() => setWorks(up(works, i))}>↑</button>
-            <button type="button" className="danger" aria-label={`Xoá loại việc ${x.name}`} title="Xoá loại việc" disabled={works.length < 2} onClick={() => setWorks(works.filter(y => y !== x))}>✕</button>
+      <section className="panel wide">
+        <h2>Loại việc</h2>
+        <List className="works" heads={['Tên', 'Dùng cho', 'Chấm công', 'Màu']}>{tasks.map((x, i) => (
+          <li key={x.key} className={useOf(x) ? '' : 'off'}>
+            <input required maxLength={60} aria-label="Tên loại việc" value={x.name} onChange={e => set(setTask(v, x, { name: e.target.value }))} />
+            <select aria-label={`Nơi dùng ${x.name}`} value={useOf(x)} disabled={!x.job} onChange={e => set(setUse(v, x, e.target.value as Use))}>{usesOf(v, x).map(u => <option key={u} value={u}>{USES[u]}</option>)}</select>
+            <MarkSelect label={`Chấm công của ${x.name}`} list={live} off={x.key === 'nghi'} value={x.mark} onChange={mark => set(setTask(v, x, { mark }))} />
+            {x.work ? <Color label={`Màu của ${x.name}`} value={x.work.color} onChange={color => setWorks(works.map(y => (y.key === x.key ? { ...y, color } : y)))} /> : <span />}
+            {x.work ? <button type="button" aria-label={`Đưa ${x.name} lên trên`} title="Đưa lên trên" disabled={!i} onClick={() => setWorks(up(works, i))}>↑</button> : <span />}
+            {!x.job && <button type="button" className="danger" aria-label={`Xoá loại việc ${x.name}`} title="Xoá loại việc" disabled={works.length < 2} onClick={() => setWorks(works.filter(y => y.key !== x.key))}>✕</button>}
           </li>
         ))}</List>
         <div><button type="button" disabled={works.length >= 20} onClick={() => setWorks([...works, { key: newId('v'), name: '', color: works.length % COLORS.length + 1 }])}>Thêm loại việc</button></div>
-      </section>
-      <section className="panel">
-        <h2>Việc xếp theo ngày</h2>
-        <List className="jobs" heads={['Tên', 'Chấm công']}>{jobs.map(j => (
-          <li key={j.key} className={j.off ? 'off' : ''}>
-            <input required maxLength={60} aria-label="Tên việc" value={j.name} onChange={e => setJob(j, { name: e.target.value })} />
-            <MarkSelect label={`Chấm công của ${j.name}`} list={live} off={j.key === 'nghi'} value={markOfJob(v, j.key).key} onChange={mark => setJob(j, { mark })} />
-            <button type="button" className="toggle" onClick={() => setJob(j, { off: !j.off })}>{j.off ? 'Dùng lại' : 'Ngừng dùng'}</button>
-          </li>
-        ))}</List>
       </section>
       <section className="panel">
         <h2>Thông tin thêm của dự án</h2>

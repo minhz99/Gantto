@@ -17,7 +17,14 @@ export const DEFAULTS: Settings = {
 /** Bộ loại việc có sẵn. Hai mục đầu trùng mã với việc cùng tên trong lịch theo ngày. */
 const WORKS: Work[] = [{ key: 'khaosat', name: 'Khảo sát', color: 1 }, { key: 'hientruong', name: 'Hiện trường', color: 2 }, { key: 'sukien', name: 'Sự kiện', color: 3 }];
 export const COLORS = ['Xanh dương', 'Xanh lá', 'Tím', 'Hồng', 'Xanh ngọc', 'Cam'];
-export const worksOf = (s: Settings) => (s.works?.length ? s.works : WORKS);
+/** Khảo sát, Hiện trường có ở cả chuyến đi và lịch theo ngày nhưng là một việc. Dữ liệu cũ đặt hai nơi khác nhau thì lấy phần của chuyến đi, chỗ nào bên đó chưa sửa thì lấy phần theo ngày. */
+const joined = (s: Settings, w: Work): Work => {
+  const own = WORKS.find(x => x.key === w.key), job = own && s.jobs.find(j => j.key === w.key);
+  if (!job) return w;
+  const mark = w.mark ?? job.mark;
+  return { ...w, name: w.name === own.name ? job.name : w.name, ...(mark ? { mark } : {}) };
+};
+export const worksOf = (s: Settings) => (s.works?.length ? s.works : WORKS).map(w => joined(s, w));
 export const BASES: Record<Base, string> = { lam: 'Làm việc', di: 'Đi công tác', nghi: 'Nghỉ' };
 
 /** Mọi loại chấm công, kể cả loại đã ngừng dùng. Công ty dùng từ trước mà chưa sửa gì thì giữ đúng tên và mức công cũ. */
@@ -50,11 +57,43 @@ export function markOfWorks(s: Settings, works: string[]): Mark {
 }
 const JOB_BASE: Record<Kind, Base> = { khaosat: 'di', hientruong: 'di', dichuyen: 'di', nghi: 'nghi', trong: 'lam', baocao: 'lam', dihoc: 'lam' };
 const FIRST: Record<Base, string> = { lam: 'VP', di: 'CT', nghi: 'NP' };
-export const jobsOf = (s: Settings): Job[] => (Object.keys(KINDS) as Kind[]).map(key => s.jobs.find(j => j.key === key) ?? { key, name: KINDS[key].label });
-export const jobName = (s: Settings, kind: Kind) => s.jobs.find(j => j.key === kind)?.name ?? KINDS[kind].label;
+export function jobOf(s: Settings, key: Kind): Job {
+  const job = s.jobs.find(j => j.key === key), work = worksOf(s).find(w => w.key === key);
+  return { key, name: work?.name ?? job?.name ?? KINDS[key].label, ...(work?.mark ?? job?.mark ? { mark: work?.mark ?? job?.mark } : {}), ...(job?.off ? { off: true } : {}) };
+}
+export const jobsOf = (s: Settings): Job[] => (Object.keys(KINDS) as Kind[]).map(key => jobOf(s, key));
+export const jobName = (s: Settings, kind: Kind) => jobOf(s, kind).name;
 /** Tên ngắn trong ô lịch: việc đã đổi tên thì lấy các chữ cái đầu. */
 export const jobShort = (s: Settings, kind: Kind) => { const name = jobName(s, kind); return name === KINDS[kind].label ? KINDS[kind].short : name.split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase(); };
-export const markOfJob = (s: Settings, kind: Kind): Mark => pickMark(s, s.jobs.find(j => j.key === kind)?.mark ?? FIRST[JOB_BASE[kind]], JOB_BASE[kind]);
+export const markOfJob = (s: Settings, kind: Kind): Mark => pickMark(s, jobOf(s, kind).mark ?? FIRST[JOB_BASE[kind]], JOB_BASE[kind]);
+
+/** Một loại việc trong Cài đặt: `work` là dùng được cho chuyến đi, `job` là xếp được theo ngày, có cả hai là việc dùng chung. */
+export interface Task { key: string; name: string; mark: string; work?: Work; job?: Job }
+export type Use = 'ca-hai' | 'chuyen' | 'ngay' | '';
+export const USES: Record<Use, string> = { 'ca-hai': 'Cả hai', chuyen: 'Chuyến đi', ngay: 'Theo ngày', '': 'Ngừng dùng' };
+export function tasksOf(s: Settings): Task[] {
+  const works = worksOf(s), jobs = jobsOf(s);
+  return [
+    ...works.map((work): Task => ({ key: work.key, name: work.name, mark: markOfWorks(s, [work.key]).key, work, job: jobs.find(j => j.key === work.key) })),
+    ...jobs.filter(j => !works.some(w => w.key === j.key)).map((job): Task => ({ key: job.key, name: job.name, mark: markOfJob(s, job.key).key, job })),
+  ];
+}
+export const useOf = (t: Task): Use => (t.work ? (t.job && !t.job.off ? 'ca-hai' : 'chuyen') : t.job && !t.job.off ? 'ngay' : '');
+/** Các cách dùng được của một việc. Phải còn ít nhất một loại việc cho chuyến đi. */
+export const usesOf = (s: Settings, t: Task): Use[] => (!t.job ? ['chuyen'] : !WORKS.some(w => w.key === t.key) ? ['ngay', '']
+  : t.work && worksOf(s).length < 2 ? ['ca-hai', 'chuyen'] : ['ca-hai', 'chuyen', 'ngay', '']);
+/** Sửa tên, loại chấm công của một việc, ghi cả hai nơi để máy bản cũ cũng thấy. */
+export const setTask = (s: Settings, t: Task, part: { name?: string; mark?: string }): Partial<Settings> => ({
+  ...(t.work ? { works: worksOf(s).map(w => (w.key === t.key ? { ...w, ...part } : w)) } : {}),
+  ...(t.job ? { jobs: jobsOf(s).map(j => (j.key === t.key ? { ...j, ...part } : j)) } : {}),
+});
+export function setUse(s: Settings, t: Task, use: Use): Partial<Settings> {
+  const trip = use === 'ca-hai' || use === 'chuyen', off = use !== 'ca-hai' && use !== 'ngay', works = worksOf(s), own = WORKS.find(w => w.key === t.key);
+  return {
+    jobs: jobsOf(s).map(j => (j.key === t.key ? { ...j, off } : j)),
+    ...(trip === !!t.work || !own ? {} : { works: trip ? [...works, { ...own, name: t.name, mark: t.mark }] : works.filter(w => w.key !== t.key) }),
+  };
+}
 
 /** Màu có sẵn của các mốc quen thuộc, mốc khác chưa chọn màu thì để xám. */
 export const STEP_COLOR: Record<string, number> = { khaosat: 1, mem: 6, cung: 5, nop: 3, thamdinh: 3, nghiemthu: 3 };
@@ -144,7 +183,7 @@ export function settingsError(s: Settings): string {
   if (!Array.isArray(s.marks) || s.marks.length > 30 || !unique(s.marks) || !s.marks.every(x => x && text(x.key, 60) && x.key && text(x.name, 40) && x.name.trim() && text(x.short, 4) && x.short.trim()
     && Object.hasOwn(BASES, x.base) && amount(x.day) && amount(x.sat) && (x.off === undefined || typeof x.off === 'boolean'))) return 'Loại chấm công không hợp lệ.';
   if (s.marks.length && !(['lam', 'nghi'] as const).every(b => s.marks.some(x => x.base === b && !x.off))) return 'Cần ít nhất một loại làm việc và một loại nghỉ đang dùng.';
-  if (!Array.isArray(s.jobs) || !unique(s.jobs) || !s.jobs.every(x => x && Object.hasOwn(KINDS, x.key) && text(x.name, 60) && x.name.trim() && link(x.mark) && (x.off === undefined || typeof x.off === 'boolean'))) return 'Việc xếp theo ngày không hợp lệ.';
+  if (!Array.isArray(s.jobs) || !unique(s.jobs) || !s.jobs.every(x => x && Object.hasOwn(KINDS, x.key) && text(x.name, 60) && x.name.trim() && link(x.mark) && (x.off === undefined || typeof x.off === 'boolean'))) return 'Loại việc không hợp lệ.';
   if (!Array.isArray(s.types) || s.types.length > 50 || !unique(s.types) || new Set(s.types.map(x => nameKey(x?.name ?? ''))).size !== s.types.length
     || !s.types.every(x => x && text(x.key, 60) && x.key && text(x.name, 60) && x.name.trim() && !x.name.includes('+') && (x.off === undefined || typeof x.off === 'boolean'))) return 'Loại hình dự án không hợp lệ: mỗi tên chỉ dùng một lần và không có dấu +.';
   if (typeof s.copies !== 'boolean' || !text(s.audit, 60)) return 'Thông tin thêm không hợp lệ.';
