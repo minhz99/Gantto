@@ -80,25 +80,33 @@ end $$;
 create or replace function public.pull(since bigint default null) returns jsonb
 language plpgsql stable security invoker set search_path = '' as $$
 declare
-  v bigint := private.latest();
-  t text; list jsonb; out jsonb := '{}';
-  whole boolean := since is null or since > v or v - since > 2000 or since < private.trimmed_to() or not private.manages();
+  v bigint := private.latest(); boss boolean := private.manages();
+  t text; list jsonb; ids text[]; touched jsonb := '[]'; out jsonb := '{}';
+  whole boolean := since is null or since > v or v - since > 2000 or since < private.trimmed_to();
 begin
   if private.role() is null then
     raise exception 'Tài khoản này không đọc được dữ liệu.' using errcode = '42501';
   end if;
+  if not whole and not boss then whole := private.view_moved(since); end if;
+  if not whole then
+    if boss then select coalesce(jsonb_agg(jsonb_build_array(c.tbl, c.id)), '[]') into touched from private.changed(since) c;
+    else select coalesce(jsonb_agg(jsonb_build_array(c.tbl, c.id)), '[]') into touched from private.changed_for_me(since) c; end if;
+  end if;
   foreach t in array array['people', 'projects', 'assignments', 'duties', 'trips', 'groups', 'settings'] loop
     if whole then
       execute format('select coalesce(jsonb_agg(to_jsonb(x) order by x.id), ''[]'') from public.%I x', t) into list;
+      if t = 'trips' then list := list || private.hidden_trips(); end if;
     else
-      execute format('select coalesce(jsonb_agg(to_jsonb(x) order by x.id), ''[]'') from public.%I x where x.id in (select c.id from private.changed($1) c where c.tbl = $2)', t)
-        into list using since, t;
+      ids := array(select e ->> 1 from jsonb_array_elements(touched) e where e ->> 0 = t);
+      list := '[]';
+      if cardinality(ids) > 0 then
+        execute format('select coalesce(jsonb_agg(to_jsonb(x) order by x.id), ''[]'') from public.%I x where x.id = any ($1)', t) into list using ids;
+        if t = 'trips' then list := list || (select coalesce(jsonb_agg(h order by h ->> 'id'), '[]') from jsonb_array_elements(private.hidden_trips()) h where h ->> 'id' = any (ids)); end if;
+      end if;
     end if;
-    if t = 'trips' then list := list || private.hidden_trips(); end if;
     out := out || jsonb_build_object(t, list);
   end loop;
-  return jsonb_build_object('seq', v, 'whole', whole, 'rows', out, 'touched', case when whole then '[]' else
-    (select coalesce(jsonb_agg(jsonb_build_array(c.tbl, c.id)), '[]') from private.changed(since) c) end);
+  return jsonb_build_object('seq', v, 'whole', whole, 'rows', out, 'touched', touched);
 end $$;
 create function private.trimmed_to() returns bigint
 language sql stable security definer set search_path = '' as $$ select coalesce(max(t.seq), 0) from private.trimmed t $$;
