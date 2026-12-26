@@ -74,14 +74,17 @@ export async function prepare() {
 
 export const hasAdmin = async () => (await state()).admin;
 export const openAdmin = () => call<void>('open_admin');
-async function send(session: boolean) {
+let installing = false, last: Promise<void> = Promise.resolve();
+/** Lần lượt từng gói, kẻo gói chỉ có cài đặt ghi đè gói có phiên. */
+const send = (session: boolean) => (last = last.catch(() => {}).then(() => write(session)));
+async function write(session: boolean) {
   const auto = await (await autostart()).isEnabled().catch(() => false);
   await call('offer', { text: JSON.stringify(await pack(session, auto, new Date().toISOString())) });
 }
 /** Để sẵn cài đặt, phòng khi người dùng tự cài Gantto Admin. Gói đang chờ có kèm phiên, hoặc đã giao rồi, thì để yên. */
 export async function leaveSettings() {
   const s = await state();
-  if (!(s.admin && (s.taken || parse<Offer>(s.offer)?.session))) await send(false);
+  if (!installing && !(s.admin && (s.taken || parse<Offer>(s.offer)?.session))) await send(false);
 }
 export async function fetchAdmin(progress: (part: number) => void) {
   const { Channel, invoke } = await import('@tauri-apps/api/core'), on = new Channel<number>();
@@ -90,6 +93,9 @@ export async function fetchAdmin(progress: (part: number) => void) {
 }
 /** Thành công thì Gantto đóng ngay trong lúc gọi, bộ cài mở Gantto Admin lên. */
 export async function installAdmin(session: boolean) {
-  await send(session);
-  try { await call('install_admin'); } catch (e) { await send(false).catch(() => {}); throw e; }
+  installing = true;
+  try {
+    await send(session);
+    await call('install_admin');
+  } catch (e) { await send(false).catch(() => {}); throw e; } finally { installing = false; }
 }

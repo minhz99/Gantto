@@ -48,11 +48,11 @@ function useAdminApp(itself: boolean, ready: boolean) {
   return { have, part, error, install, open };
 }
 
-function Buttons({ app: { have, part, error, install, open }, label }: { app: ReturnType<typeof useAdminApp>; label: string }) {
+function Buttons({ app: { have, part, error, install, open }, label, main }: { app: ReturnType<typeof useAdminApp>; label: string; main?: boolean }) {
   return (
     <>
       {part !== null ? <><progress value={part} aria-label="Đang tải Gantto Admin" /><p role="status">{part < 1 ? `Đang tải Gantto Admin ${Math.round(part * 100)}%` : 'Đang cài đặt'}</p></>
-        : have !== null && <button type="button" className="primary" onClick={() => void (have ? open() : install())}>{have ? 'Mở Gantto Admin' : label}</button>}
+        : have !== null && <button type="button" className={main ? 'primary' : undefined} onClick={() => void (have ? open() : install())}>{have ? 'Mở Gantto Admin' : label}</button>}
       {error && <><p className="warn" role="alert">{error}</p><button type="button" onClick={() => void browse(RELEASES)}>Tải bộ cài</button></>}
     </>
   );
@@ -69,9 +69,10 @@ export function ToAdmin() {
   useEffect(() => { if (app.have !== null) void leaveSettings().catch(() => {}); }, [app.have]);
   return (
     <Panel title="Tài khoản quản trị dùng Gantto Admin">
-      <Buttons app={app} label="Cài Gantto Admin" />
+      <Buttons app={app} label="Cài Gantto Admin" main />
       {working && <AutoBackup />}
-      <button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button>
+      {/* Đang giao phiên mà đăng xuất thì Gantto Admin nhận phải phiên đã đóng. */}
+      {app.part === null && <button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button>}
     </Panel>
   );
 }
