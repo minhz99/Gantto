@@ -76,8 +76,8 @@ export interface Trip {
   works: string[];
 }
 export interface Crew { person: string; role: string }
-/** Loại việc của chuyến đi, công ty tự đặt. `color` là số màu từ 1 đến 5. */
-export interface Work { key: string; name: string; color: number; /** Loại chấm công của ngày đi, không có là công tác. */ mark?: string }
+/** Loại việc của chuyến đi, công ty tự đặt. `color` là số màu từ 1 đến 6, `tint` là màu chọn trong bảng màu, xem hueOf trong settings.ts. */
+export interface Work { key: string; name: string; color: number; tint?: number; /** Loại chấm công của ngày đi, không có là công tác. */ mark?: string }
 /** Việc xếp theo ngày: tên và loại chấm công do công ty đặt lại. `off` là không cho xếp thêm. */
 export interface Job { key: Kind; name: string; mark?: string; off?: boolean }
 /** Một buổi công của một người: sáng hoặc chiều. */
@@ -88,7 +88,7 @@ export interface Group { id: string; name: string; members: string[] }
 /** Một mục thông tin thêm: chữ, số, ngày, hoặc có/không ('1' là có). */
 export interface OwnField { key: string; name: string; kind: 'chu' | 'so' | 'ngay' | 'co' }
 /** Loại mốc. `mark` là loại chấm công của những ngày thuộc mốc, rỗng là mốc chỉ để theo dõi, không lên lịch. Không có thì xem markOfStep. `color` như của Work. */
-export interface StepType { key: string; name: string; range: boolean; mark?: string; color?: number }
+export interface StepType { key: string; name: string; range: boolean; mark?: string; color?: number; tint?: number }
 /** Loại hình dự án. Dự án ghi tên chứ không ghi `key`, `key` để biết khi nào đổi tên. `off` là không cho chọn thêm. */
 export interface ProjectType { key: string; name: string; off?: boolean }
 export interface Settings {

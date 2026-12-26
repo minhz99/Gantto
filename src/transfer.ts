@@ -315,6 +315,8 @@ export function transfers({ api, disk, places, memory, hub, config }: Parts) {
 
   return {
     get: () => shown,
+    /** Đang nén, gửi, nhận hay tải. Việc chờ máy kia bật lại thì không tính, vì mở lại phần mềm là tự làm tiếp. */
+    busy: () => running || serving.size > 0 || shown.jobs.some(isTemp),
     subscribe: (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; },
     /** Database vừa báo có thay đổi. */
     heard(kind: 'goi' | 'ho-so') { if (kind === 'goi') { waiting.forEach(f => f()); void look(); } else void refresh(); },

@@ -19,7 +19,7 @@ Mã kiểm tra SHA-256: Gantto `{sha256}`, Gantto Admin `{adminSha256}`
 
 ## Cập nhật
 
-Phần mềm tự cập nhật khi mở. Đang dùng mà có bản mới thì bấm **Cập nhật** ở góc trên, rồi **Cập nhật ngay**. Dữ liệu giữ nguyên.
+Phần mềm hỏi bản mới khi mở và mỗi giờ một lần, có thì tự cài. Đang dùng thì chờ tới lúc không ai chạm vào phần mềm 5 phút, không có biểu mẫu đang mở và không có file đang gửi. Muốn cài ngay thì bấm **Cập nhật** ở góc trên, rồi **Cập nhật ngay**. Dữ liệu giữ nguyên.
 
 Máy đang đăng nhập tài khoản quản trị trong Gantto thì tự cài thêm Gantto Admin và chuyển sang đó, không phải đăng nhập lại.
 
