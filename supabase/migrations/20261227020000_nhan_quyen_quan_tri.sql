@@ -1,3 +1,4 @@
+-- @can-ma-truy-cap
 -- Quyền quản trị không chuyển vào tài khoản đang dùng nữa: người mới nhận bằng một tài khoản mới, qua lời mời dùng một lần.
 -- Chỉ thêm cột và thay hàm. Quyền chỉ sang người mới lúc họ đặt xong mật khẩu, trước đó quản trị hiện tại vẫn làm việc và huỷ được.
 
