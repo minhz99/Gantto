@@ -24,9 +24,11 @@ export function mayChange(u: Pick<User, 'role' | 'person'>, c: Change, current: 
   const { before, after } = c;
   return ['id', 'company', 'tech', 'sales', 'shared', 'viewers', 'signed'].every(k => same(before[k], after[k])) && sameDue(before, after);
 }
-/** Thời hạn chung, hoặc hạn của từng sản phẩm có ở cả hai bản. Thêm sản phẩm đầu tiên thì hạn chung chuyển vào sản phẩm. */
+/** Nhân viên thêm được sản phẩm và bỏ được sản phẩm chưa có hạn. Hạn đã đặt thì luôn còn nguyên. Phải khớp với private.same_due trong supabase/migrations. */
 function sameDue(a: Item, b: Item): boolean {
-  const x = (a.products ?? []) as Product[], y = (b.products ?? []) as Product[];
-  if (!x.length && !y.length) return a.deadline === b.deadline;
-  return x.every(p => { const q = y.find(z => z.id === p.id); return !q || q.deadline === p.deadline; });
+  const x = (a.products ?? []) as Product[], y = (b.products ?? []) as Product[], dated = x.filter(p => p.deadline);
+  if (!a.deadline && !dated.length) return !b.deadline && !y.some(p => p.deadline); // chưa từng có hạn nào thì không tự đặt hạn
+  if (!x.length) return b.deadline === a.deadline || (!b.deadline && y.some(p => p.deadline === a.deadline)); // hạn chung chuyển vào một sản phẩm
+  if (!y.length) return dated.length ? dated.every(p => p.deadline === b.deadline) : b.deadline === a.deadline;
+  return b.deadline === a.deadline && x.every(p => { const q = y.find(z => z.id === p.id); return q ? q.deadline === p.deadline : !p.deadline; });
 }

@@ -39,6 +39,8 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   const setStep = (old: Milestone, v: Milestone) => set('milestones', p.milestones.map(m => (m === old ? v : m)));
   const setProduct = (id: string, v: Partial<Product>) => set('products', p.products.map(x => (x.id === id ? { ...x, ...v } : x)));
   const many = p.products.length > 0;
+  /** Hạn đã đặt chỉ người quản lý dự án bỏ được, xem sameDue trong src/access.ts. */
+  const droppable = (x: Product) => access.edit || !x.deadline || (!initial.products.some(y => y.id === x.id) && x.deadline !== initial.deadline);
   const text = (k: 'company' | 'industry' | 'address' | 'contact' | 'phone') =>
     <input value={p[k].replace(/\n+/g, ', ')} required={k === 'company'} disabled={k === 'company' && !access.edit} data-first={k === 'company' && !initial.id ? true : undefined} type={k === 'phone' ? 'tel' : 'text'} onChange={e => set(k, e.target.value)} />;
   const date = (k: 'signed' | 'deadline' | 'waitingSince') =>
@@ -121,7 +123,7 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
                     <Field label="Tên sản phẩm"><input required value={x.name} onChange={e => setProduct(x.id, { name: e.target.value })} /></Field>
                     <Field label="Thời hạn"><DateInput value={x.deadline} disabled={!access.edit} onChange={deadline => setProduct(x.id, { deadline })} /></Field>
                     <AfterSigned signed={p.signed} off={!access.edit} value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} />
-                    <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>
+                    {droppable(x) && <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>}
                   </div>
                   <details open={p.products.length <= 3 || !x.name}><summary>Các mốc</summary>{steps(x.id)}</details>
                   {can && x.deadline && <div><button type="button" onClick={() => setP(L.repeatProduct(p, x.id, newId('s')))}>Thêm bản năm sau</button></div>}

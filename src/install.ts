@@ -119,7 +119,14 @@ export async function publicLink(call: Call, ref: string): Promise<Link> {
 
 export const MIN_PASSWORD = 6;
 const PASSWORDS = { password_min_length: MIN_PASSWORD };
-const lock = (call: Call, ref: string) => call('PATCH', `/v1/projects/${ref}/config/auth`, { disable_signup: true, mailer_autoconfirm: false, ...PASSWORDS });
+async function lock(call: Call, ref: string, wait: (ms: number) => Promise<void>) {
+  // Mạng chập chờn đúng lúc này thì đăng ký tự do còn mở, nên cố thêm vài lần.
+  for (let i = 0; ; i++) {
+    try { return await call('PATCH', `/v1/projects/${ref}/config/auth`, { disable_signup: true, mailer_autoconfirm: false, ...PASSWORDS }); }
+    catch (e) { if (i >= 4 || (e instanceof InstallError && [401, 403].includes(e.status))) throw e; }
+    await wait(3000);
+  }
+}
 
 /** Quản trị quên mật khẩu: đặt mật khẩu tạm, đóng mọi phiên cũ. Trả về email của quản trị. */
 export async function recover(call: Call, ref: string, password: string): Promise<string> {
@@ -194,7 +201,14 @@ export async function setUp(plan: Plan, { call, sources, send, on, wait = ms => 
       let last = '';
       for (let i = 0; i < 8; i++) {
         const [{ known }] = await query(call, ref, `select exists (select 1 from auth.users where email = ${quote(email)}) as known`);
-        if (known) { last = ''; break; }
+        if (known) {
+          // Người này có từ lần cài hỏng trước, có thể với mật khẩu khác. Không vào được thì tạo lại, để không ra một quản trị mà chẳng ai đăng nhập được.
+          const r = await send(`${link.url}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: link.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }).catch(() => null);
+          if (r?.ok) { last = ''; break; }
+          if (r?.status !== 400) { last = r ? String(r.status) : 'mạng'; await wait(4000); continue; }
+          const gone = await query(call, ref, `delete from auth.users u where u.email = ${quote(email)} and not exists (select 1 from public.accounts a where a.id = u.id) returning u.id`);
+          if (!gone.length) throw new InstallError(422, 'Email này đã có tài khoản với mật khẩu khác. Nhập đúng mật khẩu đó, hoặc dùng email khác.');
+        }
         const r = await send(`${link.url}/auth/v1/signup`, { method: 'POST', headers: { apikey: link.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }).catch(() => null);
         if (r?.ok) { last = ''; break; }
         last = r ? String((await r.json().catch(() => null))?.error_code ?? r.status) : 'mạng';
@@ -203,10 +217,10 @@ export async function setUp(plan: Plan, { call, sources, send, on, wait = ms => 
       }
       if (last) throw new InstallError(422, `Không tạo được tài khoản quản trị (${last}). Hãy thử lại.`);
       await query(call, ref, `select private.make_admin(${quote(email)}); update public.accounts set name = ${quote(name.trim())} where username = ${quote(email)};`);
-    } finally { await lock(call, ref); }
+    } finally { await lock(call, ref, wait); }
   }
   on('lock');
-  await lock(call, ref);
+  await lock(call, ref, wait);
   await call('PATCH', `/v1/projects/${ref}/config/realtime`, { private_only: true });
   return link;
 }
@@ -216,6 +230,7 @@ export async function upgrade(call: Call, ref: string, sources: Sources): Promis
   await call('PATCH', `/v1/projects/${ref}/config/auth`, PASSWORDS);
   const n = await migrate(call, ref, sources.migrations);
   await deployAccounts(call, ref, sources.accounts);
+  await call('PATCH', `/v1/projects/${ref}/config/realtime`, { private_only: true }).catch(() => {}); // nơi cài bằng tay trước đây có thể chưa đặt
   return n;
 }
 

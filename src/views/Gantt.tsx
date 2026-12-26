@@ -15,7 +15,8 @@ import { StepForm } from './StepForm';
 import { TimeBar, useWheel, useWidth } from './TimeBar';
 
 type Group = 'none' | 'tech' | 'stage';
-interface Drag { project: string; key: string; from: number; day: number; days: number }
+/** `keys` là đang dời bằng phím mũi tên, thả phím mới lưu một lần. */
+interface Drag { project: string; key: string; from: number; day: number; days: number; keys?: boolean }
 
 // Mỗi loại mốc chính một màu cố định, phần sau khi in báo cáo chung một màu, còn lại là mốc khác.
 const HUES: Record<string, string> = { khaosat: 'khaosat', mem: 'mem', cung: 'cung', nop: 'duyet', thamdinh: 'duyet', nghiemthu: 'duyet' };
@@ -76,7 +77,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
     setDrag({ project: row.id, key: s.key, from: e.clientX, day: width / view.days, days: 0 });
   };
   const onMove = (e: PointerEvent) => {
-    if (!drag) return;
+    if (!drag || drag.keys) return;
     const days = Math.round((e.clientX - drag.from) / drag.day);
     if (days) moved.current = true;
     if (days !== drag.days) setDrag({ ...drag, days });
@@ -88,11 +89,14 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
     setDrag(null);
   };
   const onKey = (e: KeyboardEvent, row: Row, s: L.Step) => {
+    if (e.key === 'Escape' && drag) { e.preventDefault(); moved.current = !drag.keys; return setDrag(null); }
     const days = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    if (!days || !can(row, s)) return;
+    if (!days || !can(row, s) || (drag && !drag.keys)) return;
     e.preventDefault();
-    shiftStep(row, s, days);
+    const same = drag?.project === row.id && drag.key === s.key;
+    setDrag({ project: row.id, key: s.key, from: 0, day: 1, days: (same ? drag.days : 0) + days, keys: true });
   };
+  const offKey = (row: Row, s: L.Step) => { if (drag?.keys) onUp(row, s); };
   const onClick = (row: Row, s: L.Step) => {
     if (moved.current) { moved.current = false; return; }
     if (L.kindOf(s) === 'han') open?.(row.id); else setEdit({ project: row.id, step: s });
@@ -199,7 +203,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
           <button type="button" data-step={due.key} disabled={!open} className={`pg-due${over ? ' late' : ''}${can(r, due) ? ' can' : ''}${isDragged(r, due) ? ' on' : ''}${dueFlip ? ' flip' : ''}`} style={dueFlip ? { right: width - dueX } : { left: dueX - 4 }}
             title={`${due.name} ${dmy(due.plan)}`} aria-label={`${r.company}: ${due.name} ${dmy(due.plan)}`}
             onPointerDown={e => onDown(e, r, due)} onPointerMove={onMove} onPointerUp={() => onUp(r, due)} onPointerCancel={() => setDrag(null)}
-            onKeyDown={e => onKey(e, r, due)} onClick={() => onClick(r, due)}><i /><span>{dueText}</span></button>
+            onKeyDown={e => onKey(e, r, due)} onKeyUp={() => offKey(r, due)} onBlur={() => offKey(r, due)} onClick={() => onClick(r, due)}><i /><span>{dueText}</span></button>
         )}
         {marks.map(({ s, x, w, isRange, from, to, label, flip, lane }) => {
           const said = `${s.name}, ${s.done ? 'xong' : s.state === 'late' ? 'trễ, dự kiến' : 'dự kiến'} ${isRange ? `${dmy(from)} đến ` : ''}${dmy(to)}`;
@@ -207,7 +211,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
             <button type="button" key={s.key} data-step={s.key} disabled={!open} className={`pg-step c-${hue(s)} ${s.state}${isRange ? ' range' : ''}${can(r, s) ? ' can' : ''}${isDragged(r, s) ? ' on' : ''}${flip ? ' flip' : ''}`}
               style={{ top: HEAD + lane * LANE, ...(flip ? { right: width - x - w } : { left: x }) }} title={said} aria-label={`${r.company}: ${said}`}
               onPointerDown={e => onDown(e, r, s)} onPointerMove={onMove} onPointerUp={() => onUp(r, s)} onPointerCancel={() => setDrag(null)}
-              onKeyDown={e => onKey(e, r, s)} onClick={() => onClick(r, s)}>
+              onKeyDown={e => onKey(e, r, s)} onKeyUp={() => offKey(r, s)} onBlur={() => offKey(r, s)} onClick={() => onClick(r, s)}>
               <i style={{ width: w }} /><span>{label}</span>
             </button>
           );

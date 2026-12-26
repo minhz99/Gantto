@@ -67,7 +67,7 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
             if (e.event === 'Started') total = e.data.contentLength ?? 0;
             else if (e.event === 'Progress') got += e.data.chunkLength;
             if (busy.current) setPart(total ? got / total : 0);
-          }).then(() => true, () => { ahead.current = null; return false; });
+          }).then(() => true, () => { if (ahead.current?.version === u.version) ahead.current = null; return false; });
           ahead.current = { version: u.version, done };
         }
         setWaiting(r && !offer ? r.version : '');

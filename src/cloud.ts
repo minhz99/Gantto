@@ -116,15 +116,16 @@ export const cloud: Backend = {
       .on('broadcast', { event: 'db' }, () => void ask())
       .on('broadcast', { event: 'accounts' }, () => void self().then(u => { if (JSON.stringify(u) !== mine) on.account(''); }, () => on.down()));
     for (const event of ['goi', 'ho-so'] as const) channel.on('broadcast', { event }, () => on.files(event));
-    let mine = '';
+    let mine = '', over = false;
     void self().then(u => { mine = JSON.stringify(u); }, () => {});
-    void db.realtime.setAuth().then(() => channel.subscribe());
+    void db.realtime.setAuth().then(() => { if (!over) channel.subscribe(); }, () => {}); // hỏng thì còn hỏi định kỳ ở dưới
     const timer = setInterval(() => void ask(), POLL_MS);
     const wake = () => { if (!document.hidden) void ask(); };
     document.addEventListener('visibilitychange', wake);
     addEventListener('online', wake);
     addEventListener('offline', on.down);
     return () => {
+      over = true;
       clearInterval(timer);
       document.removeEventListener('visibilitychange', wake);
       removeEventListener('online', wake);
@@ -169,7 +170,11 @@ export const cloud: Backend = {
   async takeSnapshot(before) { await run(db.rpc('take_snapshot', { before })); },
   readSnapshot: wanted => run<unknown>(db.rpc('read_snapshot', { wanted })),
   backupKey: () => run<BackupKey | null>(db.rpc('backup_key')),
-  async setBackupKey(k) { await run(db.rpc('set_backup_key', k)); },
+  async setBackupKey(k, password) {
+    if (password === undefined) return void await run(db.rpc('set_backup_key', k));
+    const aside = await again(password);
+    try { await run(aside.rpc('set_backup_key', k)); } finally { await aside.auth.signOut({ scope: 'local' }); }
+  },
   backupStaff: () => run<Staff[]>(db.rpc('backup_accounts')),
   docs: () => run<Docs>(db.rpc('files')),
   offerFile: (project, name, size) => run<string>(db.rpc('offer_file', { project, name, size })),

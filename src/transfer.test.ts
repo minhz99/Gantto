@@ -2,10 +2,10 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { inflateRawSync } from 'node:zlib';
 import { afterAll, assert, test } from 'vitest';
 import { bytes, freePath, safeName, type Disk } from './disk';
 import { agree, inbox, LinkError, RefusedError, sendFile, takeFile, type Message, type Pipe } from './peer';
-import { unzip } from './zip';
 import { crc32, zipFolder } from './zipper';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ho-so-')), at = (...p: string[]) => path.join(tmp, ...p);
@@ -46,15 +46,28 @@ async function move(from: string, part: string, size: number | null, [a, b] = pa
   return { why: out.map(r => (r.status === 'rejected' ? r.reason : null)), seen };
 }
 
+/** Đọc gói .zip theo mục lục ở cuối tệp, để đối chiếu với phần nén của ứng dụng. */
+function unzip(zip: Buffer) {
+  const end = zip.lastIndexOf('PK\x05\x06', undefined, 'latin1'), files = new Map<string, () => Buffer>();
+  let p = zip.readUInt32LE(end + 16);
+  for (let i = zip.readUInt16LE(end + 10); i > 0; i--) {
+    const [size, name, at, method] = [zip.readUInt32LE(p + 20), zip.readUInt16LE(p + 28), zip.readUInt32LE(p + 42), zip.readUInt16LE(p + 10)];
+    const start = at + 30 + zip.readUInt16LE(at + 26) + zip.readUInt16LE(at + 28), raw = zip.subarray(start, start + size);
+    files.set(zip.toString('utf8', p + 46, p + 46 + name), () => (method ? inflateRawSync(raw) : raw));
+    p += 46 + name + zip.readUInt16LE(p + 30) + zip.readUInt16LE(p + 32);
+  }
+  return files;
+}
+
 test('nén thư mục có tên tiếng Việt, thư mục con, file rỗng; giải nén ra đúng như cũ', async () => {
   fs.mkdirSync(at('Hồ sơ', 'Ảnh', 'trống'), { recursive: true });
   fs.writeFileSync(at('Hồ sơ', 'Báo cáo.txt'), 'nội dung '.repeat(400_000));
   fs.writeFileSync(at('Hồ sơ', 'Ảnh', 'a.jpg'), noise(5_000_000));
   fs.writeFileSync(at('Hồ sơ', 'rỗng.txt'), '');
   assert.equal(await zipFolder(disk, at('Hồ sơ'), 'Hồ sơ', at('ra.zip')), 3);
-  const z = unzip(new Uint8Array(fs.readFileSync(at('ra.zip'))).buffer)!;
-  assert.sameMembers(z.names, ['Hồ sơ/Báo cáo.txt', 'Hồ sơ/rỗng.txt', 'Hồ sơ/Ảnh/', 'Hồ sơ/Ảnh/a.jpg', 'Hồ sơ/Ảnh/trống/']);
-  for (const n of z.names.filter(x => !x.endsWith('/'))) assert.isTrue(Buffer.from((await z.read(n))!).equals(fs.readFileSync(at(n))), n);
+  const z = unzip(fs.readFileSync(at('ra.zip')));
+  assert.sameMembers([...z.keys()], ['Hồ sơ/Báo cáo.txt', 'Hồ sơ/rỗng.txt', 'Hồ sơ/Ảnh/', 'Hồ sơ/Ảnh/a.jpg', 'Hồ sơ/Ảnh/trống/']);
+  for (const [n, read] of z) if (!n.endsWith('/')) assert.isTrue(read().equals(fs.readFileSync(at(n))), n);
   assert.isBelow(fs.statSync(at('ra.zip')).size, 5_200_000);
   fs.mkdirSync(at('không có gì'));
   assert.match(await zipFolder(disk, at('không có gì'), 'x', at('x.zip')).then(() => '', e => e.message), /không có file/);
@@ -109,7 +122,8 @@ test('bản gốc đã đổi, dữ liệu hỏng, sai dung lượng: không bao
 });
 
 test('tên file từ máy khác không trỏ ra ngoài thư mục, không ghi đè', async () => {
-  for (const [given, want] of [['..\\..\\Windows\\a.exe', 'Windows a.exe'], ['../../etc/passwd', 'etc passwd'], ['C:\\x.zip', 'C x.zip'], ['..', 'ho-so'], ['', 'ho-so'], ['nul.txt', '_nul.txt'], ['Báo cáo.zip. .', 'Báo cáo.zip'], ['a\u202egpj.exe', 'a gpj.exe']]) assert.equal(safeName(given), want);
+  for (const [given, want] of [['..\\..\\Windows\\a.exe', 'Windows a.exe'], ['../../etc/passwd', 'etc passwd'], ['C:\\x.zip', 'C x.zip'], ['..', 'ho-so'], ['', 'ho-so'], ['nul.txt', '_nul.txt'], ['com¹.txt', '_com¹.txt'], ['con .txt', '_con.txt'], ['Báo cáo.zip. .', 'Báo cáo.zip'], ['a\u202egpj.exe', 'a gpj.exe']]) assert.equal(safeName(given), want);
+  assert.notMatch(safeName('📁'.repeat(200)), /\p{Surrogate}/u);
   assert.isAtMost(safeName('x'.repeat(500) + '.zip').length, 124);
   assert.match(safeName('x'.repeat(500) + '.zip'), /\.zip$/);
   fs.writeFileSync(at('y.zip'), '');
