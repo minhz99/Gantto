@@ -364,10 +364,6 @@ Gantto is open-source software licensed under the [MIT License](LICENSE).
 
 Copyright (c) the Gantto copyright holder(s).
 
-The MIT License permits use, copying, modification, merging, publication, distribution, sublicensing, and sale of copies of the software, provided that the copyright and permission notices are included in copies or substantial portions of the software.
-
-**Commercial use is permitted under MIT.** If the intention is to prohibit commercial use or restrict the software to non-commercial purposes, MIT is not the appropriate license; the project would need a different license, and the repository's `LICENSE` file would need to be changed accordingly.
-
 ---
 
 **Gantto — Project management, workforce coordination, and attendance in one place.**
