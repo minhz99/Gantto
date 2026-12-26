@@ -1,4 +1,5 @@
 // Chạy file SQL thật trên Postgres nhúng (PGlite), với phần auth và realtime của Supabase được giả lập tối thiểu.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
@@ -767,4 +768,120 @@ test('hồ sơ: ai được nộp, tải, gắn; chỉ đúng máy lưu hồ sơ
   assert.equal(await no('nhanvien', 'offer_file', own.id, 'a.zip', 5), '22023', 'quá nhiều file chờ');
   assert.equal(await no('dieuphoi', 'offer_file', own.id, 'a.zip', 5), '', 'người khác không bị vướng');
   await pg.exec('delete from private.files; delete from private.hub');
+});
+
+test('lưu trữ dự án: chỉ xoá lịch sử khi gói khớp, sửa được khi máy lưu hồ sơ tắt, lịch sử về y nguyên', async () => {
+  const A = 'may-a-0000000000', B = 'may-b-0000000000', p = seed.projects.find(x => seed.assignments.some(a => a.project === x.id))!, other = seed.projects.find(x => x.id !== p.id)!;
+  const rpc = async (who: Who, name: string, ...args: unknown[]) => (await as(who, `select public.${name}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args))[0].r;
+  const no = (who: Who, name: string, ...args: unknown[]) => code(rpc(who, name, ...args));
+  const log = async () => (await pg.query<{ r: string }>('select to_jsonb(l)::text as r from private.log l order by seq')).rows.map(x => x.r);
+  const live = async () => { const { rows } = await pull('admin'); return rows; };
+  const state = async () => (await rpc('admin', 'archives')).list.map((a: { project: string; state: string; here: boolean }) => [a.project, a.state, a.here]);
+  const age = () => pg.exec("update private.log set at = at - interval '100 days' where at > now() - interval '50 days'");
+  await save('admin', edit(p.id, { note: 'một' }));
+  const one = { ...seed, projects: seed.projects.map(x => (x.id === p.id ? { ...x, note: 'một' } : x)) };
+  await save('admin', edit(p.id, { note: 'hai' }, one));
+  const two = { ...one, projects: one.projects.map(x => (x.id === p.id ? { ...x, note: 'hai' } : x)) };
+  await rpc('admin', 'set_hub', A, 'Máy A');
+
+  const calls: [string, ...unknown[]][] = [['archives'], ['archive_start', A, p.id], ['archive_kept', A, p.id, 'D:\\x', 1, 'x'], ['archive_trim', A, p.id, 'x'], ['archive_open', p.id, null]];
+  for (const who of ['anon', 'khoa', 'la', 'nhanvien', 'dieuphoi'] as const) for (const [f, ...a] of calls) assert.equal(await no(who, f, ...a), '42501', `${who} ${f}`);
+  for (const [f, , ...a] of calls.slice(1).filter(c => c[0] !== 'archive_open')) assert.equal(await no('admin', f, B, ...a), '42501', `máy khác ${f}`);
+  for (const t of ['archives', 'trimmed']) assert.equal(await code(as('admin', `select * from private.${t}`)), '42501');
+
+  assert.equal(await no('admin', 'archive_start', A, p.id), '22023', 'vừa sửa trong 30 ngày');
+  await age();
+  assert.equal(await no('admin', 'archive_start', A, 'khong-co'), '22023');
+  const [was, data] = [await log(), await live()];
+  const { text, sha } = await rpc('admin', 'archive_start', A, p.id);
+  assert.equal(createHash('sha256').update(text).digest('hex'), sha);
+  const body = JSON.parse(text);
+  assert.equal(body.project.note, 'hai');
+  assert.lengthOf(body.history.filter((h: { tbl: string }) => h.tbl === 'projects'), 3);
+  assert.deepEqual(body.assignments, byId(seed.assignments.filter(a => a.project === p.id)));
+
+  assert.equal((await rpc('admin', 'archive_start', A, p.id)).sha, sha, 'gọi lại vẫn ra đúng gói đó');
+
+  assert.equal(await no('admin', 'archive_trim', A, p.id, sha), '22023', 'chưa có gói thì không xoá');
+  assert.equal(await no('admin', 'archive_kept', A, p.id, 'D:\\x.gz', 9, 'a'.repeat(64)), '22023', 'mã băm sai');
+  await rpc('admin', 'archive_kept', A, p.id, 'D:\\x.gz', 9, sha);
+  assert.equal(await no('admin', 'archive_start', A, p.id), '22023', 'đã lưu trữ');
+  assert.deepEqual(await log(), was, 'tới đây chưa mất dòng nào');
+  assert.equal(await no('admin', 'archive_trim', A, p.id, 'b'.repeat(64)), '22023');
+  assert.deepEqual(await state(), [[p.id, 'giu', true]]);
+
+  // Mở lại khi chưa xoá gì.
+  await rpc('admin', 'archive_open', p.id, null);
+  assert.deepEqual([await log(), await state()], [was, []]);
+
+  // Làm lại, lần này có dòng mới hơn của dự án khác.
+  const again = await rpc('admin', 'archive_start', A, p.id);
+  assert.equal(again.sha, sha);
+  await rpc('admin', 'archive_kept', A, p.id, 'D:\\x.gz', 9, sha);
+  await save('admin', edit(other.id, { note: 'khác' }, two));
+  const full = await log(), { seq } = await pull('admin');
+  const { live: heavy } = await rpc('admin', 'archives');
+  assert.equal(await rpc('admin', 'archive_trim', A, p.id, sha), body.history.length);
+  assert.isBelow((await rpc('admin', 'archives')).live, heavy);
+  assert.equal(await rpc('admin', 'archive_trim', A, p.id, sha), 0, 'chạy lại không xoá thêm');
+  assert.lengthOf(await log(), full.length - body.history.length);
+  assert.deepEqual(await state(), [[p.id, 'xong', true]]);
+  assert.deepEqual({ ...await live(), projects: 0 }, { ...data, projects: 0 }, 'dữ liệu sống không đổi');
+  assert.equal((await live()).projects.find((x: { id: string }) => x.id === p.id).note, 'hai');
+
+  // Máy lâu không mở phải tải lại toàn bộ, máy đang chạy thì không.
+  const floor = (await pg.query<{ seq: number }>('select seq from private.trimmed')).rows[0].seq;
+  assert.isTrue((await pull('admin', floor - 1)).whole);
+  assert.isFalse((await pull('admin', floor)).whole);
+  assert.equal((await pull('admin', seq)).seq, seq);
+
+  assert.equal(await no('admin', 'archive_open', p.id, `${text} `), '22023', 'gói bị sửa');
+  // Máy lưu hồ sơ đang tắt: người phụ trách vẫn sửa được ngay, database ghi lại để trả lịch sử về sau.
+  const three = { ...two, projects: two.projects.map(x => (x.id === p.id ? { ...x, note: 'ba' } : x)) };
+  await pg.exec("update private.hub set seen = now() - interval '9 days'");
+  assert.equal(await code(save('dieuphoi', edit(p.id, { note: 'ba' }, two))), '');
+  assert.deepEqual(await state(), [[p.id, 'mo', true]]);
+  assert.isFalse((await pull('admin', seq)).whole);
+  const later = (await log()).at(-1)!;
+  assert.equal(await no('admin', 'archive_start', A, p.id), '22023', 'chờ trả lịch sử thì chưa lưu trữ lại');
+  await rpc('admin', 'archive_open', p.id, text);
+  assert.deepEqual([await log(), await state()], [[...full, later], []], 'lịch sử về y nguyên, thêm lần sửa mới');
+
+  // Sửa khi gói đang làm dở thì bỏ gói, chưa mất dòng nào. Sửa lịch của dự án cũng vậy, dự án khác thì không.
+  const a = seed.assignments.find(x => x.project === p.id)!, b = seed.assignments.find(x => x.project !== p.id)!;
+  const move = (x: typeof a, project: string): Change[] => [{ table: 'assignments', id: x.id, before: { ...x }, after: { ...x, project } }];
+  await age();
+  await rpc('admin', 'archive_start', A, p.id);
+  await save('dieuphoi', move(b, other.id));
+  assert.deepEqual(await state(), b.project === p.id ? [] : [[p.id, 'dang', true]]);
+  await save('dieuphoi', move({ ...b, project: other.id }, p.id));
+  assert.deepEqual(await state(), [], 'chuyển lịch vào dự án');
+  await age();
+  const busy = await rpc('admin', 'archive_start', A, p.id);
+  await rpc('admin', 'archive_kept', A, p.id, 'D:\\x.gz', 9, busy.sha);
+  const rowsBefore = (await log()).length;
+  await save('dieuphoi', [{ table: 'assignments', id: a.id, before: { ...a }, after: null }]);
+  assert.deepEqual(await state(), []);
+  assert.equal(await no('admin', 'archive_trim', A, p.id, busy.sha), '22023', 'gói cũ không được dùng để xoá');
+  assert.lengthOf(await log(), rowsBefore + 1);
+
+  // Người không có quyền sửa thì không đụng được tới gói.
+  await age();
+  const last = await rpc('admin', 'archive_start', A, p.id), top = (await pull('admin')).seq;
+  await rpc('admin', 'archive_kept', A, p.id, 'D:\\x.gz', 9, last.sha);
+  await as('xem', "update public.projects set note = 'x' where id = $1", [p.id]).catch(() => {});
+  assert.deepEqual(await state(), [[p.id, 'giu', true]]);
+
+  // Dòng mới nhất của cả sổ thuộc chính dự án này thì phải còn, nếu không số phiên bản sẽ tụt.
+  await rpc('admin', 'archive_trim', A, p.id, last.sha);
+  assert.equal((await pull('admin')).seq, top);
+  assert.isFalse((await pull('admin', top)).whole);
+  await rpc('admin', 'set_hub', B, 'Máy B');
+  assert.deepEqual(await state(), [[p.id, 'xong', false]], 'gói nằm ở máy cũ');
+
+  // Mất cả gói lẫn bản sao: bỏ lịch sử cũ, dự án không mất gì.
+  await rpc('admin', 'archive_open', p.id, null);
+  assert.deepEqual(await state(), []);
+  assert.equal((await live()).projects.find((x: { id: string }) => x.id === p.id).note, three.projects.find(x => x.id === p.id)!.note);
+  await pg.exec('delete from private.archives; delete from private.trimmed; delete from private.hub');
 });

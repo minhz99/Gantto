@@ -19,7 +19,7 @@ import { PersonalSettings, type Group } from './views/Personal';
 import { Projects } from './views/Projects';
 import { Schedule } from './views/Schedule';
 import { Settings } from './views/Settings';
-import { SpaceAlert, Storage } from './views/Storage';
+import { HubWork, SpaceAlert, Storage } from './views/Storage';
 import { UpdateButton } from './views/Update';
 
 /** Gantto không có phần quản trị, Gantto Admin không có phần dự án. */
@@ -114,6 +114,8 @@ export function App() {
         </p>}
         {__EDITION__ === 'staff' ? <AutoBackup /> : <AutoBackup open={backup} onOpen={() => setBackup(true)} />}
         {__EDITION__ !== 'staff' && shown[0] !== 'luu-tru' && <SpaceAlert />}
+        {__EDITION__ !== 'staff' && shown[0] !== 'luu-tru' && <SpaceAlert />}
+        {__EDITION__ !== 'staff' && access.admin && DESKTOP && <HubWork />}
         <View />
       </main>
       {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}

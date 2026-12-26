@@ -6,3 +6,12 @@
 .space progress.full { accent-color: var(--red) }
 .space .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
 .space select { width: auto }
+.space ul { margin: 0; padding-left: 20px }
+.space .row { flex-wrap: wrap; align-items: center }
+.space small { color: var(--mute); overflow-wrap: anywhere }
+.space p { overflow-wrap: anywhere }
+.space .old { max-height: 340px; overflow: auto }
+.space h3 { margin: 6px 0 0 }
+.space td .warn { margin-top: 8px }
+.space .old label, .space label.row { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0 }
+.space .old input, .space label.row input { width: auto; margin: 0; flex: none }

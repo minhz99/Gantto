@@ -1,4 +1,4 @@
-# Hub: lưu trữ dự án cũ và sao lưu đầy đủ
+# Hub: lưu trữ lịch sử của dự án cũ
 
 Hub là phần tuỳ chọn của máy lưu hồ sơ. Không có Hub thì Gantto vẫn chạy đủ, chỉ cảnh báo khi database gần đầy.
 
@@ -34,3 +34,36 @@ Số thật phụ thuộc cách từng công ty làm việc, xem ở trang **Lư
 ## Giới hạn của Supabase
 
 Gói miễn phí tính 500 MB cho database, gói Pro có sẵn đĩa 8 GB và tự nở thêm. Database chuyển sang chỉ đọc khi đĩa đầy 95%. Xoá dòng thì chỗ trống được dùng lại cho dòng mới, nhưng con số dung lượng không giảm ngay. Nguồn: https://supabase.com/docs/guides/platform/database-size
+
+## Không phụ thuộc máy lưu hồ sơ
+
+Gantto của nhân viên chỉ nối với Supabase. Hub tắt thì xem, sửa, thêm dự án, xếp lịch, chấm công, thông báo và bản sao lưu hằng ngày trong database vẫn chạy. Dự án đã lưu trữ cũng vậy. Chỉ các việc sau phải chờ máy đó bật:
+
+- Gửi và tải file hồ sơ, vì file chỉ nằm trên máy đó. File nộp lên nằm chờ trên máy người gửi và tự gửi khi cả hai máy cùng bật.
+- Lưu trữ thêm dự án cũ, và trả lịch sử cho dự án vừa được sửa lại.
+- Tự lưu file `.qlda` ra thư mục.
+
+File hồ sơ không được sao lưu, theo quyết định của chủ sản phẩm.
+
+## Lưu trữ lịch sử của một dự án
+
+Dự án đã xong và 90 ngày không ai sửa thì được đề nghị lưu trữ. Quản trị chọn dự án rồi bấm **Lưu trữ**:
+
+1. `archive_start()` trả về nội dung gói cùng mã băm SHA-256.
+2. Máy lưu hồ sơ nén gói vào `Lưu trữ dự án/<tên> <mã>.json.gz`, đọc lại từ đĩa, so mã băm.
+3. `archive_kept()` tự tính lại mã băm từ dữ liệu đang có rồi mới công nhận gói. Tới đây chưa xoá gì.
+4. Gói được chép thêm một bản mã hoá `luu-tru-<mã>.qlda` vào thư mục sao lưu. Sau đó `archive_trim()` đối chiếu lần nữa, xoá phần lịch sử đó khỏi `private.log` và ghi mốc đã xoá vào `private.trimmed`.
+
+Dự án, lịch và danh sách hồ sơ không rời Supabase và không bị khoá. Ai có quyền sửa thì sửa được ngay, trigger `wake_archived` lo phần còn lại: gói đang làm dở thì bỏ, lịch sử đã chuyển đi thì đánh dấu để Hub trả về đúng số thứ tự cũ trong lần chạy tới (30 phút một lần).
+
+Giới hạn đã biết:
+
+- Dung lượng chỉ giảm sau lần `vacuum full private.log` hằng tuần. Trong vài giây dọn dẹp, việc ghi phải chờ.
+- Đổi máy lưu hồ sơ thì gói nằm lại máy cũ. Lấy lại lịch sử bằng bản sao và khoá khôi phục.
+- Công ty dựng lại từ file `.qlda` bắt đầu với lịch sử trống, như trước giờ.
+
+## Tự lưu trữ
+
+Mặc định tắt, quản trị bật ở trang **Lưu trữ**. Khi database dùng từ 80% gói, máy lưu hồ sơ lưu trữ lần lượt các dự án cũ nhất tới khi ước tính còn dưới 65%. Chỗ trống đã xoá nhưng chưa dọn được coi là đã giải phóng.
+
+Khác với bản đề xuất ban đầu: không cần cài PostgreSQL hay máy chủ riêng trên Hub. Mỗi dự án là một file độc lập, một file hỏng không ảnh hưởng dự án khác.
