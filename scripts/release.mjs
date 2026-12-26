@@ -44,8 +44,11 @@ function take(product, as) {
 }
 const staff = take('Gantto', 'gantto'), admin = take('Gantto Admin', 'gantto-admin');
 const schema = fs.readdirSync(new URL('supabase/migrations/', root)).sort().at(-1).replace('.sql', '');
+// File cuối cùng không có chữ ký: database đã qua file đó thì tự nâng cấp được tới bản này.
+const signed = JSON.parse(read('supabase/signatures.json'));
+const self = fs.readdirSync(new URL('supabase/migrations/', root)).sort().map(f => f.replace('.sql', '')).filter(n => !signed[n]).at(-1);
 const latest = {
-  version, pub_date: new Date().toISOString(), schema,
+  version, pub_date: new Date().toISOString(), schema, self,
   // Tên 'du-phong', 'admin', 'admin-du-phong' dùng trong src/views/Update.tsx và src-tauri/src/handover.rs.
   platforms: Object.fromEntries([['windows-x86_64', staff.url, staff], ['du-phong', staff.spare, staff], ['admin', admin.url, admin], ['admin-du-phong', admin.spare, admin]].map(([k, url, { signature }]) => [k, { signature, url }])),
 };

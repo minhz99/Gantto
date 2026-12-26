@@ -67,7 +67,7 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
       const schema = signedIn && u ? await (await import('../cloud')).schemaVersion().catch(e => { if (admin) return ''; throw e; }) : '';
       if (!busy.current) {
         if (!u || ahead.current?.version !== u.version) { found.current = u; ahead.current = null; }
-        const r = u && { version: u.version, date: String(u.rawJson.pub_date ?? ''), schema: String(u.rawJson.schema ?? '') };
+        const r = u && { version: u.version, date: String(u.rawJson.pub_date ?? ''), schema: String(u.rawJson.schema ?? ''), self: String(u.rawJson.self ?? '') };
         const offer = offered(r, admin || !signedIn, schema);
         setNext(offer);
         if (u && offer && signedIn && !ahead.current && personal().download) {

@@ -7,7 +7,7 @@ export class InstallError extends Error {
   status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
-export interface Sources { migrations: { name: string; sql: string }[]; accounts: string }
+export interface Sources { migrations: { name: string; sql: string }[]; accounts: string; /** Chữ ký của từng file nâng cấp, chỉ có trong bản phát hành, xem scripts/sign-db.mjs. */ signatures?: Record<string, string> }
 export interface Admin { name: string; email: string; password: string }
 export interface Remote { ref: string; name: string; status: string }
 
@@ -234,9 +234,17 @@ export async function upgrade(call: Call, ref: string, sources: Sources): Promis
   return n;
 }
 
+export interface Step { name: string; sql: string; sig: string }
+/** Những file database còn thiếu, nếu database tự chạy được hết. null là phải dán mã truy cập. `have` là bản mới nhất đã có. */
+export function selfSteps(have: string, { migrations, signatures = {} }: Sources): Step[] | null {
+  const missing = migrations.filter(m => m.name > have);
+  return missing.length && missing.every(m => signatures[m.name]) ? missing.map(m => ({ ...m, sig: signatures[m.name] })) : null;
+}
+
 /** Nội dung cài đặt đi kèm ứng dụng, chỉ tải khi cần. */
 export async function sources(): Promise<Sources> {
   const files = import.meta.glob<string>('../supabase/migrations/*.sql', { query: '?raw', import: 'default' });
-  const migrations = await Promise.all(Object.keys(files).sort().map(async f => ({ name: f.split('/').at(-1)!.replace('.sql', ''), sql: await files[f]() })));
-  return { migrations, accounts: (await import('../supabase/functions/accounts/index.ts?raw')).default };
+  const migrations = await Promise.all(Object.keys(files).sort().map(async f => ({ name: f.split('/').at(-1)!.replace('.sql', ''), sql: (await files[f]()).replaceAll('\r\n', '\n') }))); // chữ ký tính trên bản xuống dòng kiểu này
+  const signed = import.meta.glob<Record<string, string>>('../supabase/signatures.json', { import: 'default' });
+  return { migrations, signatures: await Object.values(signed)[0]?.(), accounts: (await import('../supabase/functions/accounts/index.ts?raw')).default };
 }

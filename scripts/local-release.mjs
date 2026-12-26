@@ -56,6 +56,7 @@ await Promise.all([step('Dựng bản web', 'npm run build'), step('Kiểm thử
 await step('Xoá phần đệm của ứng dụng', 'cargo clean --release -p gantto --manifest-path src-tauri/Cargo.toml');
 fs.rmSync(nsis, { recursive: true, force: true });
 fs.rmSync(out, { recursive: true, force: true });
+await step('Ký file nâng cấp database', 'node scripts/sign-db.mjs', { TAURI_SIGNING_PRIVATE_KEY: key, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '' });
 await step('Dựng bộ cài', `${TAURI} build`, { TAURI_SIGNING_PRIVATE_KEY: key, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '' });
 await step('Dựng bộ cài Gantto Admin', `${TAURI} build --config src-tauri/tauri.admin.conf.json`, { TAURI_SIGNING_PRIVATE_KEY: key, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '' });
 for (const name of ['Gantto', 'Gantto Admin']) await step(`Kiểm chữ ký bộ cài ${name}`, `node scripts/check-signature.mjs "${nsis}/${name}_${version}_x64-setup.exe"`);

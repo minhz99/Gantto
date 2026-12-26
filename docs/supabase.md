@@ -30,6 +30,14 @@ Mỗi công ty có đúng một quản trị, database chặn việc thêm ngư�
 
 Ứng dụng mới cần thêm bảng thì quản trị thấy màn hình **Nâng cấp cơ sở dữ liệu** khi mở: dán mã truy cập rồi bấm **Nâng cấp**. Dữ liệu giữ nguyên. Ứng dụng tự sao lưu trước, chạy các file SQL trong một lượt rồi so từng dòng cũ. Hỏng giữa chừng, mất dòng hoặc đổi giá trị cũ thì cả lượt bị huỷ. File SQL mới vì vậy chỉ được thêm, không sửa dữ liệu đang có. Nơi trước đây chạy SQL bằng tay cũng nâng cấp được theo cách này.
 
+Database đã có `20261227010000_tu_nang_cap` thì từ đó Gantto Admin tự nâng cấp khi mở, không phải dán mã. Database chỉ chạy file SQL có chữ ký của nhà phát hành và đúng thứ tự (`public.upgrade()`), vẫn tự sao lưu và so dữ liệu như trên. Hỏng thì hiện lại màn hình dán mã. Quy tắc cho file SQL mới:
+
+- Đặt tên theo ngày giờ, lớn hơn mọi file đã phát hành. Chữ ký gắn với file đứng ngay trước, nên không chen file vào giữa.
+- Mọi lệnh `update`, `delete` phải có `where`, viết `where true` nếu muốn mọi dòng.
+- Sửa `supabase/functions/accounts` thì phải kèm một file SQL có dòng đầu `-- @can-ma-truy-cap`. Bản đó quản trị phải dán mã, vì database không tự cài lại hàm này được.
+
+Chữ ký tạo lúc phát hành bằng khoá ký bộ cài (`scripts/sign-db.mjs`), bản dựng thử không có. Ai giữ khoá đó vừa phát hành được bộ cài, vừa đưa được SQL vào database của mọi công ty khi máy quản trị cập nhật, nên phải giữ thật kín.
+
 ## Sao lưu
 
 - Database tự chụp một bản lúc 1 giờ sáng giờ Việt Nam nếu có thay đổi, giữ 30 bản gần nhất. Trước mỗi lần khôi phục cũng chụp một bản.

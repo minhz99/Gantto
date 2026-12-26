@@ -9,6 +9,7 @@ import { today } from './logic';
 import type { Notices } from './notices';
 import { sessionStore } from './personal';
 import type { HistoryState, Pack } from './history';
+import type { Step } from './install';
 import type { Use } from './storage';
 import type { Call, Docs } from './transfer';
 import type { Site } from './types';
@@ -74,6 +75,8 @@ async function again(password: string) {
 
 /** Bản nâng cấp mới nhất mà database đã có. */
 export const schemaVersion = () => run<string>(db.rpc('schema_version'));
+/** Database tự kiểm chữ ký, tự sao lưu rồi chạy, xem public.upgrade(). */
+export const upgradeDatabase = (steps: Step[]) => run<number>(db.rpc('upgrade', { steps }));
 /** Database có đủ cho bản ứng dụng này không. Database mới hơn ứng dụng thì vẫn dùng được. */
 async function upToDate(): Promise<boolean> {
   try { return (await schemaVersion()) >= __SCHEMA__; } catch (e) {
