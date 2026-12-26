@@ -10,7 +10,7 @@ export interface Archive {
   state: 'dang' | 'giu' | 'xong';
   path: string; size: number; sha: string; rows: number; at: string; /** Gói do máy lưu hồ sơ hiện tại giữ. */ here: boolean;
 }
-export interface Archives { list: Archive[]; /** Lịch sử còn trên Supabase của từng dự án. */ history: { project: string; bytes: number; last: string }[] }
+export interface Archives { /** Dữ liệu thật của cả sổ lịch sử, chưa kể chỗ trống chờ dọn. */ live: number; list: Archive[]; /** Lịch sử còn trên Supabase của từng dự án. */ history: { project: string; bytes: number; last: string }[] }
 export type Kept = Pick<Archive, 'id' | 'project' | 'path' | 'size' | 'sha' | 'rows' | 'at'>;
 export interface ArchiveApi {
   archives(): Promise<Archives>;

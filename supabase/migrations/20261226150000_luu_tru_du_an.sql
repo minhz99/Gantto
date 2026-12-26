@@ -60,12 +60,13 @@ language sql immutable set search_path = '' as $$ select encode(sha256(convert_t
 
 -- ---------- Hàm ứng dụng gọi, đều chỉ dành cho quản trị ----------
 
-/* Dự án nào đang lưu trữ, và lịch sử của từng dự án còn ở đây nặng bao nhiêu, sửa lần cuối khi nào. */
+/* Dự án nào đang lưu trữ, và lịch sử của từng dự án còn ở đây nặng bao nhiêu, sửa lần cuối khi nào.
+   `live` là phần thật sự có dữ liệu của cả sổ lịch sử, để biết bao nhiêu chỗ đang trống chờ dọn. */
 create function public.archives() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform private.only_admin();
-  return jsonb_build_object(
+  return jsonb_build_object('live', (select coalesce(sum(pg_catalog.pg_column_size(l.*)), 0)::bigint from private.log l),
     'list', (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'project', a.project, 'state', a.state, 'path', a.path, 'size', a.size, 'sha', a.sha, 'rows', a.rows, 'at', a.at,
       'here', exists (select from private.hub h where h.device = a.device)) order by a.at desc), '[]') from private.archives a),
     'history', (select coalesce(jsonb_agg(jsonb_build_object('project', g.p, 'bytes', g.size, 'last', g.last) order by g.last), '[]') from (

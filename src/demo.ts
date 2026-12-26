@@ -152,7 +152,7 @@ export const demo: Backend = {
   backupStaff: async () => accounts.filter(a => a.active).map(({ username, name, role, person }) => ({ username, name, role, person })),
   storageUse: async () => { admin(); return { total: 142_000_000, quota, parts: { history: 61_000_000, snapshots: 43_000_000, projects: 9_000_000, duties: 6_000_000, other: 23_000_000 } }; },
   setQuota: async bytes => { admin(); quota = bytes; },
-  archives: async () => { admin(); const last = ago(24 * 200).toISOString(); return { list: archived, history: db.projects.filter(p => !archived.some(a => a.project === p.id)).map((p, i) => ({ project: p.id, bytes: 180_000 + i * 7_000, last })) }; },
+  archives: async () => { admin(); const last = ago(24 * 200).toISOString(); return { live: 60e6, list: archived, history: db.projects.filter(p => !archived.some(a => a.project === p.id)).map((p, i) => ({ project: p.id, bytes: 180_000 + i * 7_000, last })) }; },
   async archiveStart(_, project) { admin(); archived = [{ id: project, project, state: 'xong', path: 'D:\\Hồ sơ\\Lưu trữ dự án', size: 40_000, sha: '', rows: 80, at: new Date().toISOString(), here: true }, ...archived]; return { id: project, text: '', sha: '' }; },
   archiveKept: off, archiveTrim: off, restoreArchive: off,
   async archiveOpen(project) { admin(); archived = archived.filter(a => a.project !== project); },

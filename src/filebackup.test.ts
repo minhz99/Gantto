@@ -23,7 +23,7 @@ const company = (p: string) => `Công ty ${p}`;
 /** Danh sách hồ sơ trong database, chỉ phần cần cho khôi phục. */
 function api(list: Doc[]) {
   const packs: Archive[] = [];
-  return { packs, archives: async () => ({ list: [...packs], history: [] }), async restoreArchive(_: string, a: Kept) { const i = packs.findIndex(x => x.id === a.id); if (i < 0) packs.push({ ...a, state: 'xong', here: true }); else packs[i] = { ...packs[i], path: a.path }; }, list, docs: async () => ({ hub: null, list: [...list] }), async restoreFile(_: string, d: Omit<Doc, 'ready' | 'mine'>) { const i = list.findIndex(x => x.id === d.id), next = { ...d, ready: true, mine: false }; if (i < 0) list.push(next); else list[i] = { ...list[i], path: d.path, size: d.size }; } };
+  return { packs, archives: async () => ({ live: 0, list: [...packs], history: [] }), async restoreArchive(_: string, a: Kept) { const i = packs.findIndex(x => x.id === a.id); if (i < 0) packs.push({ ...a, state: 'xong', here: true }); else packs[i] = { ...packs[i], path: a.path }; }, list, docs: async () => ({ hub: null, list: [...list] }), async restoreFile(_: string, d: Omit<Doc, 'ready' | 'mine'>) { const i = list.findIndex(x => x.id === d.id), next = { ...d, ready: true, mine: false }; if (i < 0) list.push(next); else list[i] = { ...list[i], path: d.path, size: d.size }; } };
 }
 
 test('khối: đúng ở mọi cỡ, đảo khối, bớt khối, cắt đuôi hay sửa một byte đều không mở được', async () => {
@@ -145,5 +145,5 @@ test('dự án đủ cũ: đã xong, 90 ngày không ai sửa, chưa lưu trữ'
   const row = (project: string, d: number) => ({ project, bytes: 5, last: ago(d) });
   const history = [row(closed[0].id, 91), row(closed[1].id, 400), row(closed[2].id, 89), row(closed[3].id, 400), row(open.id, 400), row('da-xoa', 400)];
   const list = [{ id: 'x', project: closed[3].id, state: 'xong', path: '', size: 1, sha: '', rows: 1, at: ago(1), here: true }] satisfies Archive[];
-  assert.deepEqual(oldProjects(seed, { list, history }, now).map(x => x.project.id), [closed[1].id, closed[0].id]);
+  assert.deepEqual(oldProjects(seed, { live: 0, list, history }, now).map(x => x.project.id), [closed[1].id, closed[0].id]);
 });

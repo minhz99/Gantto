@@ -843,7 +843,9 @@ test('lưu trữ dự án: khoá sửa, chỉ xoá lịch sử khi gói khớp, 
   await rpc('admin', 'archive_kept', A, p.id, 'D:\\x.gz', 9, sha);
   await save('admin', edit(other.id, { note: 'khác' }, two));
   const full = await log(), { seq } = await pull('admin');
+  const { live: heavy } = await rpc('admin', 'archives');
   assert.equal(await rpc('admin', 'archive_trim', A, p.id, sha), body.history.length);
+  assert.isBelow((await rpc('admin', 'archives')).live, heavy);
   assert.equal(await rpc('admin', 'archive_trim', A, p.id, sha), 0, 'chạy lại không xoá thêm');
   assert.lengthOf(await log(), full.length - body.history.length);
   assert.deepEqual(await state(), [[p.id, 'xong', true]]);
