@@ -1,4 +1,6 @@
+import './palette.css';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { COLORS, HUES, hueName, TONES } from './settings';
 import { addMonths, diffDays, monthDays, parseDate, today, weekday } from './logic';
 
 export const dm = (d: string) => (d ? `${d.slice(8)}/${d.slice(5, 7)}` : '');
@@ -102,6 +104,36 @@ function Calendar({ month, value, min, onMonth, onPick, onClose }: { month: stri
         {days.map(d => <button key={d} type="button" disabled={!!min && d < min} aria-pressed={d === value} className={d === now ? 'today' : undefined} onClick={() => onPick(d)}>{Number(d.slice(8))}</button>)}
       </div>
     </div>
+  );
+}
+
+/** Ô màu, bấm vào thì mở bảng màu. Hàng đầu là 6 màu có sẵn, dưới là bảng màu đầy đủ, phím mũi tên để đi giữa các ô. */
+export function ColorPick({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+  const [open, setOpen] = useState(false), box = useRef<HTMLSpanElement>(null), first = COLORS.length + 1;
+  const close = () => { setOpen(false); box.current?.querySelector('button')?.focus(); };
+  useEffect(() => {
+    if (!open) return;
+    box.current?.querySelector<HTMLElement>('.palette [tabindex="0"]')?.focus();
+    const f = (e: globalThis.PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', f);
+    return () => document.removeEventListener('pointerdown', f);
+  }, [open]);
+  const rows = [COLORS.map((_, i) => i + 1), ...Array.from({ length: TONES }, (_, t) => Array.from({ length: HUES }, (_, h) => first + h * TONES + t))];
+  const move = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return close(); }
+    const [dr, dc] = ({ ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as Record<string, number[]>)[e.key] ?? [0, 0];
+    if (!dr && !dc) return;
+    e.preventDefault();
+    const at = Number((e.target as HTMLElement).dataset.n), r = rows.findIndex(x => x.includes(at)), row = rows[r + dr] ?? rows[r];
+    box.current?.querySelector<HTMLElement>(`.palette [data-n="${row[Math.min(Math.max(rows[r].indexOf(at) + dc, 0), row.length - 1)]}"]`)?.focus();
+  };
+  return (
+    <span className="color-pick" ref={box}>
+      <button type="button" aria-label={`${label}: ${hueName(value)}`} aria-expanded={open} onClick={() => setOpen(!open)}><i className={`dot w-${value}`} /></button>
+      {open && <div className="palette" role="group" aria-label={label} onKeyDown={move}>{rows.map((row, r) => (
+        <div key={r}>{row.map(n => <button key={n} type="button" data-n={n} className={`w-${n}`} aria-label={hueName(n)} aria-pressed={n === value} tabIndex={n === (value || 1) ? 0 : -1} onClick={() => { onChange(n); close(); }} />)}</div>
+      ))}</div>}
+    </span>
   );
 }
 

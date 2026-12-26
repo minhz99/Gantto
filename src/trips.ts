@@ -1,6 +1,6 @@
 // Lịch công tác: mỗi chuyến đi là một dòng, có thể kéo dài nhiều ngày và gồm nhiều người.
 import * as L from './logic';
-import { jobName, markOfStep, settingsOf, stepLook, worksOf } from './settings';
+import { hueOf, jobName, markOfStep, settingsOf, stepLook, worksOf } from './settings';
 import type { Assignment, Db, Milestone, Project, Settings, Site, Trip } from './types';
 
 /** Một chuyến trên lịch. `trip` là chuyến đã nhập, `step` suy ra từ mốc được gán loại chấm công, `days` gộp từ lịch xếp theo ngày. */
@@ -49,7 +49,7 @@ export function visitsOf(db: Db, others: Site[] = []): Visit[] {
 export const stateOf = (v: Trip, now: string): State => (!v.firm ? 'plan' : v.to && v.to < now ? 'done' : 'firm');
 /** Việc của chuyến: theo loại việc đã chọn, không có thì theo mốc mà chuyến gắn vào. */
 const looks = (v: Trip, s: Settings): { name: string; color: number }[] => {
-  const list = worksOf(s).filter(w => v.works.includes(w.key));
+  const list = worksOf(s).filter(w => v.works.includes(w.key)).map(w => ({ name: w.name, color: hueOf(w) }));
   return list.length || !L.boundTo(v) ? list : [stepLook(s, { key: L.boundTo(v) })];
 };
 export const workNames = (v: Trip, s: Settings) => looks(v, s).map(w => w.name).filter(Boolean).join(' + ');

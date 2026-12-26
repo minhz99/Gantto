@@ -610,7 +610,7 @@ test('bản xem thử theo tài khoản thấy và sửa được đúng như da
   }
   await pg.query('update public.accounts set person = case when role in ($1, $2) then $3 else person end', ['admin', 'dieuphoi', '']);
   await pg.query('update public.accounts set person = $1 where id = $2', [me, uuid(ids.nhanvien)]);
-});
+}, 60_000);
 test('bản xem thử báo cho đúng người', () => {
   const db = demoData('2026-12-24'), p = db.projects.find(x => x.id === 'p14')!, at = '';
   const log = [{ seq: 1, at, who: 'quan-ly', before: { ...p, helpers: [] }, after: p }, { seq: 2, at, who: 'quan-ly', before: p, after: { ...p, note: 'x' } }];

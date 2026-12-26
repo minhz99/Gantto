@@ -14,7 +14,7 @@ import type { Db, Project, Site } from './types';
 
 const account = (id: string, name: string, role: User['role'], person: string): User => ({ id, name, role, person, username: `${id}@vi-du.vn`, mustChange: false });
 export const ACCOUNTS = [
-  { label: 'Quản trị', user: account('quan-tri', 'Quản trị hệ thống', 'admin', '') },
+  { label: 'Quản trị (Gantto Admin)', user: account('quan-tri', 'Quản trị hệ thống', 'admin', '') },
   { label: 'Quản lý dự án', user: account('quan-ly', 'Trịnh Thu Trang', 'dieuphoi', 'kd1') },
   { label: 'Nhân viên', user: account('nhan-vien', 'Lê Hữu Phúc', 'nhanvien', 'kt2') },
 ];
