@@ -6,7 +6,7 @@ import { pageZoom } from '../personal';
 import { between, scrolls, shoot, whole, type Corner, type Shot } from '../shot';
 
 /** Những khung chụp riêng được. Ngoài các khung này thì tính là cả trang. */
-const BLOCKS = '.scroll, .panel, .board, .stats, .legend';
+const BLOCKS = '.scroll, .trip-scroll, .trip-tray, .panel, .board, .stats, .legend';
 const page = () => document.querySelector('main')!;
 interface Box { left: number; top: number; width: number; height: number }
 /** Phần đang nhìn thấy của một khung, trừ thanh cuộn. */

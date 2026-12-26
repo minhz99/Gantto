@@ -18,7 +18,7 @@ export const sharpness = (w: number, h: number, screen: number) => Math.min(Math
 
 export const scrolls = (el: Element) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
 
-const tables = (el: Element) => (el.localName === 'main' ? [...el.children].filter(c => c.matches('.scroll') && scrolls(c)) : []);
+const tables = (el: Element) => (el.localName === 'main' ? [...el.children].filter(c => c.matches('.scroll, .trip-scroll') && scrolls(c)) : []);
 /** Cả khung, gồm phần phải cuộn mới thấy. */
 export function whole(el: HTMLElement): Shot {
   const box = el.getBoundingClientRect(), z = pageZoom(), edge = el.clientLeft * 2;
