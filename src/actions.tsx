@@ -3,8 +3,9 @@ import { HAS_DOCS } from './docs';
 import * as L from './logic';
 import { askFirst, openDialog, type Entry } from './menu';
 import { newId, update, type useAccess } from './store';
+import { jobName, jobsOf, settingsOf } from './settings';
 import { blankTrip, type Visit } from './trips';
-import type { Assignment, Db, Kind, Milestone, Person, Project, Status } from './types';
+import type { Assignment, Db, Milestone, Person, Project, Status } from './types';
 import { dm, dmy } from './ui';
 import { AssignForm, type Draft } from './views/AssignForm';
 import { openDocs } from './views/Docs';
@@ -14,7 +15,6 @@ import { AddStep, StepForm } from './views/StepForm';
 import { openTrip } from './views/TripForm';
 
 type Access = ReturnType<typeof useAccess>;
-const KINDS = Object.entries(L.KINDS) as [Kind, (typeof L.KINDS)[Kind]][];
 
 export const editProject = (p: Project) => openDialog(close => <ProjectForm initial={p} onClose={close} />);
 export const assign = (draft: Draft) => openDialog(close => <AssignForm draft={draft} onClose={close} />);
@@ -119,7 +119,8 @@ const dropWork = (ids: string[]) => update(d => ({ ...d, assignments: d.assignme
 export function dayMenu(db: Db, access: Access, person: Person, date: string, trips: Visit[]): Entry[] {
   const here = db.assignments.filter(a => a.person === person.id && a.date === date);
   const project = (id: string) => db.projects.find(p => p.id === id);
-  const said = (a: Assignment) => [L.KINDS[a.kind].label, project(a.project)?.company].filter(Boolean).join(': ');
+  const s = settingsOf(db);
+  const said = (a: Assignment) => [jobName(s, a.kind), project(a.project)?.company].filter(Boolean).join(': ');
   const open = db.projects.filter(L.isOpen).sort((a, b) => a.company.localeCompare(b.company, 'vi'));
   const linked = [...here, ...trips].flatMap(a => project(a.project) ?? []).filter((p, i, all) => all.indexOf(p) === i);
   const next = L.addDays(date, 1);
@@ -127,9 +128,9 @@ export function dayMenu(db: Db, access: Access, person: Person, date: string, tr
     ...trips.map((v): Entry => ({ label: `${access.edit ? 'Sửa' : 'Xem'} chuyến ${v.title}`, run: () => openTrip(v) })),
     access.edit && { label: 'Thêm chuyến', run: () => openTrip(blankTrip(date, [person.id])) },
     { label: access.edit ? 'Phân công' : 'Xem ngày này', run: () => assign({ people: [person.id], from: date, to: date }) },
-    ...(access.edit ? KINDS.map(([kind, k]): Entry => (k.project
-      ? { label: k.label, items: open.map(p => ({ label: p.company, run: () => addWork([{ person: person.id, date, kind, project: p.id }]) })) }
-      : { label: k.label, run: () => addWork([{ person: person.id, date, kind, project: '' }]) })) : []),
+    ...(access.edit ? jobsOf(s).filter(j => !j.off).map(({ key: kind, name }): Entry => (L.KINDS[kind].project
+      ? { label: name, items: open.map(p => ({ label: p.company, run: () => addWork([{ person: person.id, date, kind, project: p.id }]) })) }
+      : { label: name, run: () => addWork([{ person: person.id, date, kind, project: '' }]) })) : []),
     '-',
     access.edit && here.length > 0 && { label: `Chép sang ${dm(next)}`, run: () => addWork(here.map(({ id: _, ...a }) => ({ ...a, date: next }))) },
     ...linked.map((p): Entry => ({ label: `Mở ${p.company}`, run: () => editProject(p) })),

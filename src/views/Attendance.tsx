@@ -4,12 +4,13 @@ import * as A from '../attendance';
 import * as L from '../logic';
 import { openMenu, type Entry } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
-import { settingsOf } from '../settings';
-import type { Dept, Duty, Shift } from '../types';
+import { markAt, openMarks, settingsOf } from '../settings';
+import type { Base, Dept, Duty, Settings, Shift } from '../types';
 import { dm, Stepper, useSweep, wd } from '../ui';
 
 const num = (n: number) => String(n).replace('.', ',');
-const CODE: Record<A.Mark, string> = { VP: 'VP', CT: 'CT', NP: 'P' };
+/** Màu theo nhóm. */
+const TONE: Record<Base, string> = { lam: 'att-VP', di: 'att-CT', nghi: 'att-NP' };
 /** Thứ 2 đến Chủ nhật, theo số của `weekday`. */
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const SHIFT_NAME: Record<Shift, string> = { S: 'sáng', C: 'chiều' };
@@ -40,7 +41,9 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
   const s = settingsOf(db);
   const access = useAccess(), { edit, sees } = access, all = edit && others;
   const duty = (person: string) => access.duty(person) && (all || person === user?.person);
-  const [mark, setMark] = useState<A.Mark | ''>('VP');
+  const marks = openMarks(s);
+  const [picked, setMark] = useState<string | null>(null);
+  const mark = picked === '' || marks.some(m => m.key === picked) ? picked! : marks.find(m => m.base === 'lam')?.key ?? '';
   const [half, setHalf] = useState<keyof typeof HALVES>('ngay');
   const [dept, setDept] = useState<'' | Dept>('');
   const now = L.today();
@@ -48,13 +51,14 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
   const totals = useMemo(() => A.totals(db, month), [db, month]);
   const cells = useMemo(() => L.groupBy(db.duties.filter(d => d.date.startsWith(month)), d => d.person + d.date), [db.duties, month]);
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
+  /** Chú giải gồm các loại đang dùng và loại đã ngừng nhưng còn trong tháng này. */
+  const key = [...marks, ...[...new Map([...cells.values()].flat().map(d => markAt(s, d.place)).map(m => [m.key, m])).values()].filter(m => m.off)];
   const people = db.people.filter(p => (p.active || totals.has(p.id)) && sees(p.id) && (!dept || p.dept === dept));
   const paint = (list: A.Cell[]) => update(d => A.setMarks(d, list, [...HALVES[half][1]], mark, () => newId('d')));
-  const put = (c: A.Cell, shifts: Shift[], m: A.Mark | '') => update(d => A.setMarks(d, [c], shifts, m, () => newId('d')));
+  const put = (c: A.Cell, shifts: Shift[], m: string) => update(d => A.setMarks(d, [c], shifts, m, () => newId('d')));
   const cellMenu = (c: A.Cell, has: boolean): Entry[] => {
-    const marks = Object.entries(A.MARKS) as [A.Mark, string][];
-    const part = (label: string, shifts: Shift[]): Entry => ({ label, items: [...marks.map(([m, name]): Entry => ({ label: name, run: () => put(c, shifts, m) })), '-', { label: 'Để trống', run: () => put(c, shifts, '') }] });
-    return duty(c.person) ? [...marks.map(([m, name]): Entry => ({ label: name, run: () => put(c, A.SHIFTS, m) })), '-', part('Chỉ buổi sáng', ['S']), part('Chỉ buổi chiều', ['C']), '-',
+    const part = (label: string, shifts: Shift[]): Entry => ({ label, items: [...marks.map((m): Entry => ({ label: m.name, run: () => put(c, shifts, m.key) })), '-', { label: 'Để trống', run: () => put(c, shifts, '') }] });
+    return duty(c.person) ? [...marks.map((m): Entry => ({ label: m.name, run: () => put(c, A.SHIFTS, m.key) })), '-', part('Chỉ buổi sáng', ['S']), part('Chỉ buổi chiều', ['C']), '-',
       has && { label: 'Xoá công ngày này', danger: true, run: () => put(c, A.SHIFTS, '') }] : [];
   };
   // Quét chuột qua nhiều ô để chấm một lượt cho cả vùng.
@@ -74,8 +78,8 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
         <div className={all ? 'tools att-tools on' : 'tools att-tools'}>
           {edit && <button type="button" role="switch" aria-checked={others} className="switch" onClick={() => setOthers(!others)}><i />Chấm cho người khác</button>}
           {people.some(p => duty(p.id)) && <><div className="seg" role="group" aria-label="Loại công sẽ ghi">
-            {(Object.entries(A.MARKS) as [A.Mark, string][]).map(([k, label]) => (
-              <button type="button" key={k} aria-pressed={mark === k} onClick={() => setMark(k)}>{label}</button>
+            {marks.map(m => (
+              <button type="button" key={m.key} aria-pressed={mark === m.key} onClick={() => setMark(m.key)}>{m.name}</button>
             ))}
             <button type="button" aria-pressed={mark === ''} onClick={() => setMark('')}>Xoá</button>
           </div>
@@ -90,14 +94,14 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
           <option value="">Mọi khối</option><option value="KT">{s.tech}</option><option value="KD">{s.sales}</option>
         </select>}
         <ul className="att-key">
-          <li><i className="att-VP">VP</i>Văn phòng</li><li><i className="att-CT">CT</i>Công tác</li><li><i className="att-NP">P</i>Nghỉ phép</li>
+          {key.map(m => <li key={m.key}><i className={TONE[m.base]}>{m.short}</i>{m.name}</li>)}
         </ul>
       </div>
       <div className="scroll" tabIndex={0} role="region" aria-label="Bảng chấm công">
         <table className="att">
           <thead><tr>
             <th className="name">Họ tên</th>
-            <th className="sum">Công tháng</th><th className="sum">Ngày công tác</th><th className="sum">Ngày phép</th>
+            <th className="sum">Công tháng</th><th className="sum">Ngày công tác</th><th className="sum">Ngày nghỉ</th>
             {days.map(d => {
               const text = <>{wd(d)}<small>{Number(d.slice(8))}</small></>;
               return (
@@ -117,13 +121,13 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
                   const list = cells.get(p.id + date) ?? [];
                   const cls = (only === null && L.weekday(date) % 6 === 0 ? 'off' : '') + (bad.has(p.id + date) ? ' clash' : '')
                     + (box && row >= box.top && row <= box.bottom && col >= box.left && col <= box.right ? ' swept' : '');
-                  const label = `${p.name}, ${wd(date)} ${dm(date)}: ${describe(list)}`;
+                  const label = `${p.name}, ${wd(date)} ${dm(date)}: ${describe(list, s)}`;
                   return (
                     <td key={date} className={cls} onPointerEnter={() => over(`${row}|${col}`)} onContextMenu={e => openMenu(e, `${p.name}, ${wd(date)} ${dm(date)}`, cellMenu({ person: p.id, date }, list.length > 0))}>
                       {duty(p.id)
-                        ? <button type="button" aria-label={label} title={describe(list)} onPointerDown={e => start(e, `${row}|${col}`)}
-                          onClick={() => paint([{ person: p.id, date }])}><Marks list={list} /></button>
-                        : <span title={describe(list)}><Marks list={list} /></span>}
+                        ? <button type="button" aria-label={label} title={describe(list, s)} onPointerDown={e => start(e, `${row}|${col}`)}
+                          onClick={() => paint([{ person: p.id, date }])}><Marks list={list} s={s} /></button>
+                        : <span title={describe(list, s)}><Marks list={list} s={s} /></span>}
                     </td>
                   );
                 })}
@@ -136,13 +140,13 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
   );
 }
 
-const describe = (list: Duty[]) => A.SHIFTS.flatMap(s => list.filter(d => d.shift === s)
-  .map(d => `${SHIFT_NAME[s]} ${L.PLACES[d.place].toLowerCase()}`)).join(', ') || 'chưa chấm';
+const describe = (list: Duty[], s: Settings) => A.SHIFTS.flatMap(x => list.filter(d => d.shift === x)
+  .map(d => `${SHIFT_NAME[x]}: ${markAt(s, d.place).name}`)).join(', ') || 'chưa chấm';
 
 /** Hai buổi giống nhau thì một nhãn, khác nhau thì nửa trên là sáng, nửa dưới là chiều. */
-function Marks({ list }: { list: Duty[] }) {
-  const [s, c] = A.SHIFTS.map(x => list.find(d => d.shift === x)).map(d => d && A.markOf(d));
+function Marks({ list, s: set }: { list: Duty[]; s: Settings }) {
+  const [s, c] = A.SHIFTS.map(x => list.find(d => d.shift === x)).map(d => d && markAt(set, d.place));
   if (!s && !c) return null;
-  if (s === c && s) return <i className={`att-${s}`}>{CODE[s]}</i>;
-  return <>{[s, c].map((x, i) => <i key={i} className={x ? `half att-${x}` : 'half'}>{x ? CODE[x] : '–'}</i>)}</>;
+  if (s && s.key === c?.key) return <i className={TONE[s.base]}>{s.short}</i>;
+  return <>{[s, c].map((x, i) => <i key={i} className={x ? `half ${TONE[x.base]}` : 'half'}>{x ? x.short : '–'}</i>)}</>;
 }

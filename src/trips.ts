@@ -1,14 +1,14 @@
 // Lịch công tác: mỗi chuyến đi là một dòng, có thể kéo dài nhiều ngày và gồm nhiều người.
 import * as L from './logic';
-import { worksOf } from './settings';
-import type { Assignment, Db, Project, Settings, Site, Trip } from './types';
+import { jobName, markOfStep, settingsOf, stepLook, worksOf } from './settings';
+import type { Assignment, Db, Milestone, Project, Settings, Site, Trip } from './types';
 
-/** Một chuyến trên lịch. `trip` là chuyến đã nhập, `step` suy ra từ mốc khảo sát của dự án, `days` gộp từ lịch xếp theo ngày. */
+/** Một chuyến trên lịch. `trip` là chuyến đã nhập, `step` suy ra từ mốc được gán loại chấm công, `days` gộp từ lịch xếp theo ngày. */
 export interface Visit extends Trip { source: 'trip' | 'step' | 'days'; /** Các dòng lịch theo ngày của `days`. */ rows: string[] }
 export type State = 'done' | 'firm' | 'plan';
 
 export const blankTrip = (day: string, people: string[] = []): Visit => ({
-  id: '', project: '', survey: false, title: '', place: '', from: day, to: day, month: '', firm: false, people: people.map(person => ({ person, role: '' })), works: [], source: 'trip', rows: [],
+  id: '', project: '', survey: false, step: '', title: '', place: '', from: day, to: day, month: '', firm: false, people: people.map(person => ({ person, role: '' })), works: [], source: 'trip', rows: [],
 });
 /** Địa chỉ thường kết thúc bằng tỉnh, thành phố. */
 export const placeOf = (address: string) => address.split(',').at(-1)!.trim();
@@ -19,16 +19,17 @@ export const isVisit = (a: Assignment) => !!a.project && (a.kind === 'khaosat' |
 export function visitsOf(db: Db, others: Site[] = []): Visit[] {
   const sites: (Site | Project)[] = [...db.projects, ...others];
   const out: Visit[] = db.trips.map(t => ({ ...L.tripAt(t, sites), source: 'trip', rows: [] }));
-  const taken = new Set(db.trips.filter(t => t.survey).map(t => t.project));
+  const s = settingsOf(db), taken = new Set(db.trips.filter(L.boundTo).map(t => `${t.project} ${L.boundTo(t)}`));
   const manual = db.assignments.filter(isVisit);
   const surveyed = L.groupBy(manual.filter(a => a.kind === 'khaosat'), a => a.project);
-  for (const p of sites) {
-    const m = L.surveyStep(p);
-    if (!m || taken.has(p.id)) continue;
+  for (const p of sites) for (const { m } of L.placedSteps(p, s)) {
+    const step = L.boundKey(m), survey = step === 'khaosat';
+    if (taken.has(`${p.id} ${step}`)) continue;
     const { from, to } = L.extent(m);
-    if (surveyed.get(p.id)?.some(a => a.date >= from && a.date <= to)) continue;
+    if (survey && surveyed.get(p.id)?.some(a => a.date >= from && a.date <= to)) continue;
+    taken.add(`${p.id} ${step}`);
     const people = [...new Set([p.tech, ...p.helpers])].filter(Boolean).map(person => ({ person, role: '' }));
-    out.push({ id: `moc-${p.id}`, project: p.id, survey: true, title: p.company, place: 'address' in p ? placeOf(p.address) : '', from, to, month: '', firm: !!m.done, people, works: ['khaosat'], source: 'step', rows: [] });
+    out.push({ id: `moc-${p.id}${survey ? '' : `-${step}`}`, project: p.id, survey, step: survey ? '' : step, title: p.company, place: 'address' in p ? placeOf(p.address) : '', from, to, month: '', firm: !!m.done, people, works: survey ? ['khaosat'] : [], source: 'step', rows: [] });
   }
   const title = new Map(sites.map(p => [p.id, p]));
   for (const list of L.groupBy(manual, a => `${a.project}|${a.kind}`).values()) {
@@ -46,31 +47,40 @@ export function visitsOf(db: Db, others: Site[] = []): Visit[] {
 }
 
 export const stateOf = (v: Trip, now: string): State => (!v.firm ? 'plan' : v.to && v.to < now ? 'done' : 'firm');
-export const workNames = (v: Trip, s: Settings) => worksOf(s).filter(w => v.works.includes(w.key)).map(w => w.name).join(' + ');
-/** Lớp màu: một loại việc thì theo màu của nó, nhiều loại thì chung một màu. */
-export function toneOf(v: Trip, s: Settings): string {
+/** Việc của chuyến: theo loại việc đã chọn, không có thì theo mốc mà chuyến gắn vào. */
+const looks = (v: Trip, s: Settings): { name: string; color: number }[] => {
   const list = worksOf(s).filter(w => v.works.includes(w.key));
-  return list.length > 1 ? 'w-many' : `w-${list[0]?.color ?? 0}`;
-}
+  return list.length || !L.boundTo(v) ? list : [stepLook(s, { key: L.boundTo(v) })];
+};
+export const workNames = (v: Trip, s: Settings) => looks(v, s).map(w => w.name).filter(Boolean).join(' + ');
+/** Lớp màu: một loại việc thì theo màu của nó, nhiều loại thì chung một màu. */
+export const toneOf = (v: Trip, s: Settings) => { const list = looks(v, s); return list.length > 1 ? 'w-many' : `w-${list[0]?.color ?? 0}`; };
 
+/** Phải có mặt ở nơi khác. Mốc hay việc làm tại công ty thì làm kèm việc khác được. */
+export const isOut = (s: Settings, v: Trip) => L.markOfTrip(s, v).base === 'di';
 /** Người này bận gì trong những ngày của chuyến. Rỗng là rảnh. */
 export function busyWith(db: Db, all: Visit[], person: string, v: Trip): string {
   if (!v.from) return '';
-  const other = all.find(x => x.id !== v.id && x.from && x.from <= v.to && x.to >= v.from && !(v.project && x.project === v.project) && x.people.some(c => c.person === person));
+  const s = settingsOf(db), other = isOut(s, v) && all.find(x => isOut(s, x) && x.id !== v.id && x.from && x.from <= v.to && x.to >= v.from && !(v.project && x.project === v.project) && x.people.some(c => c.person === person));
   if (other) return other.title;
   const off = db.assignments.find(a => a.person === person && a.date >= v.from && a.date <= v.to && (a.kind === 'nghi' || a.kind === 'dihoc'));
-  return off ? L.KINDS[off.kind].label : '';
+  return off ? jobName(s, off.kind) : '';
 }
 
-/** Dự án có mốc khảo sát mà chưa chuyến nào khác nhận. */
-export const canSurvey = (db: Db, project: string, trip: string) => !!db.projects.find(p => p.id === project)?.milestones.some(m => L.kindOf(m) === 'khaosat')
-  && !db.trips.some(t => t.survey && t.project === project && t.id !== trip);
-export const surveyOpen = (db: Db, project: string) => !!db.projects.find(p => p.id === project)?.milestones.some(m => L.kindOf(m) === 'khaosat' && !m.plan && !m.done);
+/** Các mốc của dự án mà chuyến này gắn được: mốc phải lên lịch và chưa chuyến nào khác nhận. `open` là mốc chưa có ngày và chưa xong. */
+export function freeSteps(db: Db, project: string, trip: string): { key: string; name: string; open: boolean }[] {
+  const s = settingsOf(db), p = db.projects.find(x => x.id === project), used = new Set(db.trips.filter(t => t.project === project && t.id !== trip).map(L.boundTo));
+  const list = (p?.milestones ?? []).filter(m => markOfStep(s, m) && !used.has(L.boundKey(m)))
+    .map(m => ({ key: L.boundKey(m), name: [m.name, p?.products.find(x => x.id === m.product)?.name].filter(Boolean).join(', '), open: !m.plan && !m.done }));
+  return list.filter((x, i) => list.findIndex(y => y.key === x.key) === i);
+}
+export const bind = (key: string): Pick<Trip, 'survey' | 'step'> => ({ survey: key === 'khaosat', step: key === 'khaosat' ? '' : key });
 
-const setSurvey = (db: Db, project: string, from: string, to: string): Db => ({
+const hasStep = (key: string) => (m: Milestone) => !!key && L.boundKey(m) === key;
+const setDays = (db: Db, project: string, key: string, from: string, to: string): Db => ({
   ...db, projects: db.projects.map(p => (p.id !== project ? p : {
     ...p, milestones: p.milestones.map(m => {
-      if (L.kindOf(m) !== 'khaosat') return m;
+      if (!hasStep(key)(m)) return m;
       const { from: _, ...rest } = m;
       return { ...rest, ...(from && from !== to ? { from } : {}), plan: to, done: m.done && to };
     }),
@@ -85,27 +95,27 @@ export function saveTrip(db: Db, old: Visit | null, next: Trip, id: () => string
   const trip: Trip = { ...t, id: kept ? old.id : id(), title: t.title.trim(), place: t.place.trim(), people: t.people.map(c => ({ ...c, role: c.role.trim() })), ...(t.from ? { month: '' } : { from: '', to: '' }) };
   let out = kept ? { ...db, trips: db.trips.map(x => (x.id === trip.id ? trip : x)) } : old ? { ...without(db, old), trips: [...db.trips, trip] } : { ...db, trips: [...db.trips, trip] };
   // Gỡ khỏi mốc hoặc đổi sang dự án khác thì mốc của dự án cũ giữ nguyên ngày.
-  const now = db.projects.find(p => p.id === trip.project), m = now?.milestones.find(x => L.kindOf(x) === 'khaosat');
-  if (trip.survey && m) {
+  const now = db.projects.find(p => p.id === trip.project), m = now?.milestones.find(hasStep(L.boundTo(trip)));
+  if (m) {
     const at = m.done || m.plan ? L.extent(m) : { from: '', to: '' };
-    if (at.from !== trip.from || at.to !== trip.to) out = setSurvey(out, trip.project, trip.from, trip.to);
+    if (at.from !== trip.from || at.to !== trip.to) out = setDays(out, trip.project, L.boundTo(trip), trip.from, trip.to);
   }
   return out;
 }
-/** Xoá chuyến khảo sát thì mốc của dự án cũng bỏ ngày, nếu không chuyến sẽ hiện lại. Mốc đã xong thì giữ. */
+/** Xoá chuyến gắn với mốc thì mốc của dự án cũng bỏ ngày, nếu không chuyến sẽ hiện lại. Mốc đã xong thì giữ. */
 export function removeTrip(db: Db, v: Visit): Db {
   const out = without(db, v), p = db.projects.find(x => x.id === v.project);
-  return v.survey && p?.milestones.some(m => L.kindOf(m) === 'khaosat' && !m.done && m.plan) ? setSurvey(out, v.project, '', '') : out;
+  return p?.milestones.some(m => hasStep(L.boundTo(v))(m) && !m.done && m.plan) ? setDays(out, v.project, L.boundTo(v), '', '') : out;
 }
 /** Dời chuyến sang ngày khác, và đổi người `swap[0]` thành `swap[1]` nếu có. Mốc của dự án mà chỉ dời ngày thì không cần thêm chuyến. */
 export function moveTrip(db: Db, v: Visit, from: string, swap: [string, string] | null, id: () => string): Db {
   const to = L.addDays(from, v.from ? L.diffDays(v.from, v.to) : 0);
   const change = swap && swap[0] !== swap[1] && !v.people.some(c => c.person === swap[1]);
   if (!change && from === v.from) return db;
-  if (!change && v.source === 'step') return setSurvey(db, v.project, from, to);
+  if (!change && v.source === 'step') return setDays(db, v.project, L.boundTo(v), from, to);
   const people = !change ? v.people : swap[0] ? v.people.map(c => (c.person === swap[0] ? { ...c, person: swap[1] } : c)) : [...v.people, { person: swap[1], role: '' }];
   return saveTrip(db, v, { ...v, from, to, month: '', people }, id);
 }
 /** Ô của từng người trong lịch theo người. */
-export const daysOf = (all: Visit[], start: string, end: string): Assignment[] =>
-  L.tripWork(all.filter(v => v.from && v.from <= end && v.to >= start)).filter(a => a.date >= start && a.date <= end);
+export const daysOf = (all: Visit[], start: string, end: string, s: Settings): Assignment[] =>
+  L.tripWork(all.filter(v => v.from && v.from <= end && v.to >= start), s).filter(a => a.date >= start && a.date <= end);

@@ -2,7 +2,7 @@
 import { addDays, blankProject, defaultMilestones, today } from './logic';
 import { makeSeed } from './seed';
 import { EARLIER, oldExtra, oldFields } from './settings';
-import type { Project, Settings, Status } from './types';
+import type { Project, Settings, Status, Trip } from './types';
 
 interface ProjectV1 extends Omit<Project, 'milestones' | 'status'> {
   status: string; fileDate?: string; reportDate?: string; printDate?: string;
@@ -15,12 +15,13 @@ function upgrade<T extends object>(p: T) {
   const full = { shared, viewers, helpers, phone, auditYear, auditBy, firstAudit, copies, products, waiting, waitingSince, data, ...p };
   return { extra: Array.isArray(full.products) ? oldExtra(full) : {}, ...full };
 }
-const upgradeSettings = <T extends Partial<Settings>>(s: T) => ({ works: [], fields: oldFields({ copies: s.copies ?? false, audit: s.audit ?? '' }), ...s });
+const upgradeSettings = <T extends Partial<Settings>>(s: T) => ({ works: [], marks: [], jobs: [], fields: oldFields({ copies: s.copies ?? false, audit: s.audit ?? '' }), ...s });
+const upgradeTrip = <T extends Partial<Trip>>(t: T) => ({ step: '', ...t });
 
 export function migrate(input: unknown): unknown {
-  const raw = input as { version?: number; projects?: ProjectV1[]; settings?: Settings[] } | null;
+  const raw = input as { version?: number; projects?: ProjectV1[]; settings?: Settings[]; trips?: Trip[] } | null;
   if (!Array.isArray(raw?.projects)) return input;
-  const db = { ...raw, projects: raw.projects, ...(Array.isArray(raw.settings) ? { settings: raw.settings.map(upgradeSettings) } : {}) };
+  const db = { ...raw, projects: raw.projects, ...(Array.isArray(raw.settings) ? { settings: raw.settings.map(upgradeSettings) } : {}), ...(Array.isArray(raw.trips) ? { trips: raw.trips.map(upgradeTrip) } : {}) };
   if (db.version !== 1) return { groups: [], trips: [], settings: [EARLIER], ...db, projects: db.projects.map(upgrade) };
   const sample = makeSeed(today()).projects;
   return {

@@ -3,10 +3,10 @@ import { EARLIER } from './settings';
 import * as A from './attendance';
 import { conflicts, validate } from './logic';
 import { makeSeed } from './seed';
-import type { Db, Duty, Kind, Place, Shift } from './types';
+import type { Db, Duty, Kind, Shift } from './types';
 
 // 01/12/2026 là thứ 3, 05/12 là thứ 7.
-const duty = (date: string, place: Place, shift: Shift = 'S', person = 'a'): Duty => ({ id: date + place + shift + person, date, place, shift, person });
+const duty = (date: string, place: string, shift: Shift = 'S', person = 'a'): Duty => ({ id: date + place + shift + person, date, place, shift, person });
 const base = (duties: Duty[] = [], work: [string, Kind][] = []): Db => ({
   version: 2, projects: [], trips: [], groups: [], settings: [EARLIER], duties,
   people: [{ id: 'a', name: 'A', short: 'A', dept: 'KT', active: true }, { id: 'b', name: 'B', short: 'B', dept: 'KD', active: true }],

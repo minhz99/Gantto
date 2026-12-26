@@ -1,8 +1,9 @@
 import { assert, test } from 'vitest';
 import * as L from './logic';
+import { EARLIER } from './settings';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
-import type { Assignment, Db, Duty, Kind, Place, Project, Shift, Status } from './types';
+import type { Assignment, Db, Duty, Kind, Project, Shift, Status } from './types';
 
 const base = (assignments: Assignment[] = [], duties: Duty[] = []): Db => ({
   version: 2,
@@ -10,7 +11,7 @@ const base = (assignments: Assignment[] = [], duties: Duty[] = []): Db => ({
   projects: [], assignments, duties, trips: [], groups: [], settings: [],
 });
 const work = (kind: Kind, project = '', person = 'a', date = '2026-05-02'): Assignment => ({ id: 'x', person, date, kind, project });
-const duty = (place: Place, shift: Shift, person = 'a', date = '2026-05-02'): Duty => ({ id: 'y', place, shift, person, date });
+const duty = (place: string, shift: Shift, person = 'a', date = '2026-05-02'): Duty => ({ id: 'y', place, shift, person, date });
 
 const project = (over: Partial<Project> = {}): Project => ({
   ...L.blankProject(), id: 'p1', company: 'X', signed: '2026-05-01', deadline: '2026-07-01', ...over,
@@ -232,7 +233,7 @@ test('tích đã xong thì lấy ngày của mốc, không lấy ngày bấm', (
 test('mốc khảo sát thành lịch của người phụ trách và người hỗ trợ', () => {
   const site = (over: object) => ({ id: 'p', company: 'X', tech: 'a', helpers: ['b', 'a'], milestones: [{ key: 'khaosat@s1', from: '2026-12-23', plan: '2026-12-25', done: '' }], ...over });
   const said = (list: { person: string; date: string }[]) => list.map(x => `${x.person}${x.date.slice(8)}`).join(' ');
-  const run = (over = {}, have: Parameters<typeof L.surveyWork>[1] = []) => said(L.surveyWork([site(over)], have, '2026-12-24', '2026-12-31'));
+  const run = (over = {}, have: Parameters<typeof L.surveyWork>[1] = []) => said(L.surveyWork([site(over)], have, '2026-12-24', '2026-12-31', EARLIER));
   assert.equal(run(), 'a24 b24 a25 b25', 'cắt theo khung, không lặp người');
   assert.equal(run({}, [{ id: 'x', person: 'a', date: '2026-12-24', kind: 'khaosat', project: 'p' }]), 'b24 a25 b25', 'đã xếp tay thì không hiện đôi');
   assert.equal(run({}, [{ id: 'x', person: 'a', date: '2026-12-24', kind: 'hientruong', project: 'q' }]), 'a24 b24 a25 b25', 'việc khác cùng ngày thì thấy cả hai');

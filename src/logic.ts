@@ -1,6 +1,6 @@
 // Quy tắc nghiệp vụ. Không đụng tới giao diện hay nơi lưu dữ liệu, nên kiểm thử được bằng máy.
-import { DEFAULTS, newSteps, settingsError } from './settings';
-import type { Assignment, Conflict, Db, Duty, Kind, Milestone, Place, Project, Settings, Site, Stage, Status, Trip } from './types';
+import { DEFAULTS, jobName, markAt, markOfJob, markOfStep, markOfWorks, newSteps, settingsError, settingsOf, stepLook, worksOf } from './settings';
+import type { Assignment, Conflict, Db, Duty, Kind, Mark, Milestone, Project, Settings, Site, Stage, Status, Trip } from './types';
 
 export const STAGE: Record<Stage, string> = {
   sap: 'Sắp làm', lam: 'Đang làm', viet: 'Đang viết báo cáo', duyet: 'Chờ nghiệm thu', tamdung: 'Tạm dừng', xong: 'Hoàn thành',
@@ -44,7 +44,6 @@ export const blankProject = (): Project => ({
 export const newProject = (s: Settings, signed: string): Project => ({ ...blankProject(), shared: true, milestones: newSteps(s), signed });
 /** Khoảng thời gian thiếu ngày cuối, hoặc ngày cuối sớm hơn ngày đầu. */
 export const badRange = (m: Milestone) => !!m.from && m.from > m.plan;
-export const PLACES: Record<Place, string> = { CT: 'Công tác', VP1: 'Văn phòng 1', VP2: 'Văn phòng 2', VP: 'Văn phòng', NP: 'Nghỉ phép' };
 // Giữ thứ tự mã 1.1 đến 7.7 của sheet "Lịch CT".
 export const KINDS: Record<Kind, { label: string; short: string; away?: boolean; project?: boolean }> = {
   khaosat: { label: 'Khảo sát', short: 'KS', away: true, project: true },
@@ -193,22 +192,35 @@ export const extent = (s: { from?: string; plan: string; done: string }) => {
 /** Tích "đã xong" thì ngày xong là ngày của mốc, vì thường việc xong rồi mới tích. Mốc chưa tới ngày hoặc chưa có ngày thì là hôm nay. */
 export const doneDay = (m: { plan: string }, now: string) => (m.plan && m.plan < now ? m.plan : now);
 
+/** Tên của mốc khi gắn với chuyến đi. Mốc khảo sát luôn là 'khaosat', kể cả khi là mốc riêng của một sản phẩm. */
+export const boundKey = (m: { key: string }) => (kindOf(m) === 'khaosat' ? 'khaosat' : m.key);
+/** Mốc mà chuyến đi này gắn vào, rỗng là không gắn. */
+export const boundTo = (t: Pick<Trip, 'survey' | 'step'>) => t.step || (t.survey ? 'khaosat' : '');
+/** Các mốc có ngày và được gán loại chấm công trong Cài đặt, nên phải lên lịch. Dự án tạm dừng thì chỉ còn mốc đã xong. */
+export const placedSteps = (p: Site | Project, s: Settings) => p.milestones.flatMap(m => {
+  const mark = m.done || (m.plan && p.status !== 'tamdung') ? markOfStep(s, m) : undefined;
+  return mark ? [{ m, mark }] : [];
+});
+/** Loại việc theo ngày gần nhất với một ngày chấm loại này, để tính trùng lịch, giai đoạn và chọn màu. */
+const kindFor = (mark: Mark): Kind => (mark.base === 'di' ? 'hientruong' : 'baocao');
+
 const SURVEY = 'moc:';
-/** Ô khảo sát suy ra từ mốc của dự án, không phải lịch người dùng đã xếp. */
+/** Ô suy ra từ mốc của dự án, không phải lịch người dùng đã xếp. */
 export const isSurvey = (a: { id: string }) => a.id.startsWith(SURVEY);
-/** Mốc khảo sát thành lịch của người phụ trách và người hỗ trợ. Chỉ để hiện, không lưu. Ngày nào đã xếp tay khảo sát cho đúng dự án đó thì thôi. */
-export function surveyWork(sites: Site[], assigned: Assignment[], start: string, end: string): Assignment[] {
-  const planned = new Set(assigned.filter(a => /^chuyen:.s:/.test(a.id)).map(a => a.project)); // đã có chuyến thay cho mốc
-  const have = new Set(assigned.filter(a => a.kind === 'khaosat').map(a => `${a.person} ${a.project} ${a.date}`)), out: Assignment[] = [];
-  for (const p of sites) for (const m of planned.has(p.id) ? [] : p.milestones) {
-    if (kindOf(m) !== 'khaosat' || !(m.done || (m.plan && p.status !== 'tamdung'))) continue;
+/** Mốc được gán loại chấm công thành lịch của người phụ trách và người hỗ trợ. Chỉ để hiện và tính, không lưu. Ngày nào đã xếp tay khảo sát cho đúng dự án đó thì thôi. */
+export function surveyWork(sites: Site[], assigned: Assignment[], start: string, end: string, s: Settings): Assignment[] {
+  const planned = new Set(assigned.filter(a => isTrip(a) && a.step).map(a => `${a.project} ${a.step}`)); // đã có chuyến thay cho mốc
+  const have = new Set(assigned.filter(a => a.kind === 'khaosat').map(a => `${a.person} ${a.project} khaosat ${a.date}`)), out: Assignment[] = [];
+  for (const p of sites) for (const { m, mark } of placedSteps(p, s)) {
+    const step = boundKey(m), survey = step === 'khaosat';
+    if (planned.has(`${p.id} ${step}`)) continue;
     const { from, to } = extent(m), a = from > start ? from : start, b = to < end ? to : end;
     if (a > b) continue;
     for (const date of range(a, b)) for (const person of new Set([p.tech, ...p.helpers])) {
-      const key = `${person} ${p.id} ${date}`;
+      const key = `${person} ${p.id} ${step} ${date}`;
       if (!person || have.has(key)) continue;
       have.add(key);
-      out.push({ id: `${SURVEY}${p.id}:${person}:${date}`, person, date, kind: 'khaosat', project: p.id });
+      out.push({ id: `${SURVEY}${p.id}:${person}:${date}${survey ? '' : `:${step}`}`, person, date, kind: survey ? 'khaosat' : kindFor(mark), project: p.id, mark: mark.key, step, label: stepLook(s, m).name || jobName(s, 'khaosat') });
     }
   }
   return out;
@@ -219,32 +231,38 @@ const TRIP = 'chuyen:';
 export const isTrip = (a: { id: string }) => a.id.startsWith(TRIP);
 export const tripId = (a: { id: string }) => a.id.split(':')[2];
 export const isPlanned = (a: { id: string }) => a.id.startsWith(`${TRIP}p`);
-/** Mốc khảo sát của một dự án, nếu đang có ngày và dự án không tạm dừng. */
-export const surveyStep = (p: Site | Project) => p.milestones.find(m => kindOf(m) === 'khaosat' && (m.done || (m.plan && p.status !== 'tamdung')));
-/** Chuyến là khảo sát của dự án thì ngày luôn theo mốc của dự án. */
+/** Chuyến gắn với mốc của dự án thì ngày luôn theo mốc, khi mốc đang có ngày và dự án không tạm dừng. */
 export function tripAt(t: Trip, sites: (Site | Project)[]): Trip {
-  const m = t.survey && sites.find(p => p.id === t.project), step = m && surveyStep(m);
+  const key = boundTo(t), p = key ? sites.find(x => x.id === t.project) : undefined;
+  const step = p?.milestones.find(m => boundKey(m) === key && (m.done || (m.plan && p.status !== 'tamdung')));
   return step ? { ...t, ...extent(step), month: '' } : t;
 }
-/** Chuyến đi thành việc của từng người từng ngày. Không có loại khảo sát thì tính như đi hiện trường. */
-export const tripWork = (trips: Trip[]): Assignment[] => trips.filter(t => t.from && t.to).flatMap(t => {
-  const kind = t.survey || t.works.includes('khaosat') ? 'khaosat' : 'hientruong';
-  return range(t.from, t.to).flatMap(date => t.people.map((c): Assignment => ({ id: `${TRIP}${t.firm ? 'f' : 'p'}${t.survey ? 's' : ''}:${t.id}:${c.person}:${date}`, person: c.person, date, kind, project: t.project })));
+/** Loại chấm công của những ngày đi: theo mốc nếu gắn với mốc, không thì theo loại việc. */
+export const markOfTrip = (s: Settings, t: Trip): Mark => (boundTo(t) ? markOfStep(s, { key: boundTo(t) }) : undefined) ?? markOfWorks(s, t.works);
+/** Chuyến đi thành việc của từng người từng ngày. */
+export const tripWork = (trips: Trip[], s: Settings): Assignment[] => trips.filter(t => t.from && t.to).flatMap(t => {
+  const step = boundTo(t), mark = markOfTrip(s, t), kind = step === 'khaosat' || t.works.includes('khaosat') ? 'khaosat' : kindFor(mark);
+  const label = worksOf(s).filter(w => t.works.includes(w.key)).map(w => w.name).join(' + ') || (step && stepLook(s, { key: step }).name) || jobName(s, kind);
+  return range(t.from, t.to).flatMap(date => t.people.map((c): Assignment => ({ id: `${TRIP}${t.firm ? 'f' : 'p'}:${t.id}:${c.person}:${date}`, person: c.person, date, kind, project: t.project, mark: mark.key, step, label })));
 });
+/** Việc này phải chấm công loại nào. */
+export const markOfWork = (s: Settings, a: Assignment): Mark => (a.mark ? markAt(s, a.mark) : markOfJob(s, a.kind));
+/** Ngày đi công tác. Đi học không tính, dù cũng vắng mặt ở công ty. */
+export const onTrip = (s: Settings, a: Assignment) => markOfWork(s, a).base === 'di';
 const expanded = new WeakMap<Db, Db>();
 /** Lịch gồm cả các chuyến đi, để tính trùng lịch, mức bận, chấm công. Không dùng để ghi. */
 export function withTrips(db: Db): Db {
   if (!db.trips.length) return db;
   let out = expanded.get(db);
   if (!out) {
-    out = { ...db, trips: [], assignments: [...db.assignments, ...tripWork(db.trips.map(t => tripAt(t, db.projects)))] };
+    out = { ...db, trips: [], assignments: [...db.assignments, ...tripWork(db.trips.map(t => tripAt(t, db.projects)), settingsOf(db))] };
     expanded.set(db, out);
   }
   return out;
 }
 /** Những ngày đã đi thật của các chuyến chính thức. Chuyến đang đi thì chưa tính là xong. */
 const tripDays = (db: Db, project: string, now: string) => db.trips.filter(t => t.project === project && t.firm).map(t => tripAt(t, db.projects)).filter(t => t.from)
-  .flatMap(t => tripWork([{ ...t, people: [{ person: '', role: '' }] }])).filter((a, _, all) => a.date >= now || all.every(b => b.id.split(':')[2] !== a.id.split(':')[2] || b.date < now));
+  .flatMap(t => tripWork([{ ...t, people: [{ person: '', role: '' }] }], settingsOf(db))).filter((a, _, all) => a.date >= now || all.every(b => b.id.split(':')[2] !== a.id.split(':')[2] || b.date < now));
 
 /** Ngày ký và thời hạn không phải là mốc công việc. */
 export const isEdge = (s: { key: string }) => s.key === 'ky' || kindOf(s) === 'han';
@@ -255,8 +273,10 @@ export function steps(db: Db, p: Project, now: string): Step[] {
   const surveys = [...db.assignments, ...tripDays(db, p.id, now)].filter(a => a.project === p.id && a.kind === 'khaosat').map(a => a.date).sort();
   const label = (name: string, id = '') => (id ? `${name} ${p.products.find(x => x.id === id)?.name ?? ''}`.trim() : name);
   const printed = (id = '') => { const hard = p.milestones.filter(m => kindOf(m) === 'cung' && (!id || m.product === id)); return hard.length > 0 && hard.every(m => m.done); };
+  /** Chuyến chính thức gắn với mốc này đã đi xong ngày nào. */
+  const went = (m: Milestone) => (m.done || kindOf(m) === 'khaosat' ? '' : db.trips.filter(t => t.project === p.id && t.firm && t.step === m.key).map(t => tripAt(t, [p]).to).find(d => d && d < now) ?? '');
   const middle = p.milestones.map((m): Step => {
-    const s = step(m.key, label(m.name, m.product), m.plan, m.done, m.from, m.product);
+    const s = step(m.key, label(m.name, m.product), m.plan, m.done || went(m), m.from, m.product);
     // Đã giao bản cứng thì những việc phụ trước đó coi như đã qua, không báo trễ nữa.
     if (m.key !== 'khaosat') return s.state !== 'done' && standard(m)?.optional && printed(m.product) ? { ...s, state: 'done' } : s;
     return step(m.key, m.name, m.plan || surveys.find(d => d >= now) || '', m.done || surveys.findLast(d => d < now) || '', m.from);
@@ -290,26 +310,31 @@ export function stageOf(db: Db, p: Project, now: string): Stage {
   const visits = [...db.assignments, ...tripDays(db, p.id, now)].filter(a => a.project === p.id && a.kind === 'hientruong').map(a => a.date);
   const visited = visits.some(d => d < now);
   if (done('mem')) return 'viet';
+  // Công ty tự đặt hết các mốc thì xong mốc đầu tiên là đang làm.
+  if (!p.milestones.some(standard) && list.some(s => !isEdge(s) && s.state === 'done')) return 'lam';
   if (!done('khaosat') && !visited) return 'sap';
   return visited && !visits.some(d => d >= now) ? 'viet' : 'lam';
 }
 
+/** Vắng mặt cả ngày: đi công tác hoặc đi học. */
+const isAway = (s: Settings, a: Assignment) => a.kind === 'dihoc' || onTrip(s, a);
 // Hai việc cùng người, cùng ngày có vướng nhau không.
-const clash = (a: Assignment, b: Assignment) => {
+const clash = (s: Settings, a: Assignment, b: Assignment) => {
   if (a.kind === 'nghi' || b.kind === 'nghi') return true;
-  if (!KINDS[a.kind].away || !KINDS[b.kind].away) return false;
+  if (!isAway(s, a) || !isAway(s, b)) return false;
   return a.kind === 'dihoc' || b.kind === 'dihoc' || a.project !== b.project;
 };
 // Lịch chỉ ghi theo ngày, nên nửa ngày văn phòng nửa ngày công tác vẫn là khớp.
-const markClash = (marks: Duty[], a: Assignment) => {
-  if (a.kind === 'nghi') return marks.some(d => d.place !== 'NP');
-  if (!KINDS[a.kind].away) return false;
-  return a.kind === 'dihoc' ? marks.every(d => d.place === 'NP') : !marks.some(d => d.place === 'CT');
+const markClash = (s: Settings, marks: Duty[], a: Assignment) => {
+  const base = (d: Duty) => markAt(s, d.place).base;
+  if (a.kind === 'nghi') return marks.some(d => base(d) !== 'nghi');
+  if (!isAway(s, a)) return false;
+  return a.kind === 'dihoc' ? marks.every(d => base(d) === 'nghi') : !marks.some(d => base(d) === 'di');
 };
 
 export function conflicts(db: Db): Conflict[] {
   interface Slot { person: string; date: string; work: Assignment[]; duty: Duty[] }
-  const by = new Map<string, Slot>();
+  const by = new Map<string, Slot>(), set = settingsOf(db);
   const slot = (person: string, date: string) => {
     const k = person + '|' + date;
     let s = by.get(k);
@@ -320,8 +345,8 @@ export function conflicts(db: Db): Conflict[] {
   db.duties.forEach(d => slot(d.person, d.date).duty.push(d));
   const out: Conflict[] = [];
   for (const s of by.values()) {
-    const work = s.work.some((a, i) => s.work.slice(i + 1).some(b => clash(a, b)));
-    const duty = s.duty.length > 0 && s.work.some(a => markClash(s.duty, a));
+    const work = s.work.some((a, i) => s.work.slice(i + 1).some(b => clash(set, a, b)));
+    const duty = s.duty.length > 0 && s.work.some(a => markClash(set, s.duty, a));
     const shift = s.duty.some((d, i) => s.duty.slice(i + 1).some(e => e.shift === d.shift));
     if (work || duty || shift) out.push({ person: s.person, date: s.date, reason: work ? 'work' : duty ? 'duty' : 'shift' });
   }
@@ -380,8 +405,8 @@ export function validate(input: unknown): string {
   if (!db.assignments.every(a => a && str(a.id) && str(a.project) && day(a.date) && Object.hasOwn(KINDS, a.kind)
     && people.has(a.person) && (!a.project || projects.has(a.project)))) return 'Lịch phân công không hợp lệ.';
   if (!db.duties.every(d => d && str(d.id) && day(d.date) && people.has(d.person)
-    && Object.hasOwn(PLACES, d.place) && ['S', 'C'].includes(d.shift))) return 'Bảng chấm công không hợp lệ.';
-  if (!db.trips.every(t => t && str(t.id) && t.id && str(t.project) && typeof t.survey === 'boolean' && typeof t.firm === 'boolean' && str(t.title) && t.title.trim() && str(t.place)
+    && str(d.place) && d.place && d.place.length <= 60 && ['S', 'C'].includes(d.shift))) return 'Bảng chấm công không hợp lệ.';
+  if (!db.trips.every(t => t && str(t.id) && t.id && str(t.project) && typeof t.survey === 'boolean' && str(t.step) && typeof t.firm === 'boolean' && str(t.title) && t.title.trim() && str(t.place)
     && (t.from === '' && t.to === '' ? /^\d{4}-\d{2}$/.test(t.month) : day(t.from) && day(t.to) && t.from <= t.to && t.month === '')
     && Array.isArray(t.people) && t.people.every(c => c && str(c.person) && str(c.role)) && ids(t.works))) return 'Danh sách chuyến đi không hợp lệ.';
   if (db.settings.length > 1 || db.settings.some(settingsError)) return 'Cài đặt không hợp lệ.';

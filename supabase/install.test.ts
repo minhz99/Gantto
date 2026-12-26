@@ -5,6 +5,7 @@ import { assert, test } from 'vitest';
 import { codeOf, inviteIn, linkOf, savedLink } from '../src/connection';
 import { invite } from '../src/invite';
 import { makeSeed } from '../src/seed';
+import { DEFAULTS } from '../src/settings';
 import { apiCall, findCompanies, InstallError, recover, setUp, temporary, upgrade, type Call, type Sources } from '../src/install';
 import { STUBS } from './stubs';
 
@@ -137,9 +138,9 @@ test('nâng cấp công ty đang dùng 0.16.0: không đổi một dòng nào, t
   assert.isAbove((before['public.projects'] as unknown[]).length, 20);
   assert.isAbove(await upgrade(s.call, REF, sources), 0);
   const after = await s.all();
-  const { works, ...kept } = (after['public.settings'] as Record<string, unknown>[])[0];
+  const { works, marks, jobs, ...kept } = (after['public.settings'] as Record<string, unknown>[])[0];
   assert.deepEqual({ ...after, 'public.settings': [kept] }, before);
-  assert.deepEqual(works, [], 'cột mới để trống, dùng bộ có sẵn');
+  assert.deepEqual([works, marks, jobs], [[], [], []], 'cột mới để trống, dùng bộ có sẵn');
   assert.lengthOf(await s.rows('select from public.trips'), 0);
   assert.deepEqual((await s.rows('select kind from private.snapshots order by id')).map(r => r.kind), ['auto', 'before']);
   assert.equal(await upgrade(s.call, REF, sources), 0);
@@ -158,6 +159,15 @@ test('nâng cấp công ty đang dùng 0.16.0: không đổi một dòng nào, t
   const { extra: _, ...old } = { ...s.db.projects[0], id: 'tu-may-cu' };
   await as('quanly', 'select public.save($1::jsonb)', [JSON.stringify([{ table: 'projects', id: old.id, before: null, after: old }])]);
   assert.deepEqual(await s.rows("select extra from public.projects where id = 'tu-may-cu'"), [{ extra: {} }]);
+  await s.pg.close();
+}, 60_000);
+
+test('nâng cấp công ty chưa lưu cài đặt lần nào: giữ tên và mức công cũ, không nhận bộ mặc định mới', async () => {
+  const s = await company016();
+  await s.pg.exec('delete from public.settings');
+  await upgrade(s.call, REF, sources);
+  const [{ r }] = await s.rows('select to_jsonb(x) as r from public.settings x');
+  assert.deepEqual(r, { ...DEFAULTS, marks: [] });
   await s.pg.close();
 }, 60_000);
 

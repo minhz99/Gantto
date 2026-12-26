@@ -1,7 +1,7 @@
 // Dữ liệu giả để dùng thử. Người, công ty và lịch đều do máy đặt ra, ngày tính theo hôm nay.
 import * as L from './logic';
 import { DEFAULTS } from './settings';
-import type { Assignment, Db, Dept, Duty, Kind, Person, Place, Project, Shift, Stage, Trip } from './types';
+import type { Assignment, Db, Dept, Duty, Kind, Person, Project, Shift, Stage, Trip } from './types';
 
 export function makeSeed(now: string): Db {
   const D = (n: number) => L.addDays(now, n);
@@ -120,14 +120,14 @@ export function makeSeed(now: string): Db {
 
   const month = now.slice(0, 7);
   [L.addMonths(month, -1), month, L.addMonths(month, 1)].forEach(mm => L.saturdays(mm).forEach((date, w) => {
-    const add = (place: Place, k: number, shifts: Shift[]) => shifts.forEach(shift =>
+    const add = (place: string, k: number, shifts: Shift[]) => shifts.forEach(shift =>
       duties.push({ id: 'd' + (duties.length + 1), date, place, person: 'kt' + ((k % 13) + 1), shift }));
     add('CT', w * 3, ['S', 'C']); add('CT', w * 3 + 1, ['S', 'C']); add('VP1', w * 3 + 2, ['S', 'C']);
     add('VP1', w * 3 + 5, ['S']); add('VP2', w * 3 + 7, ['S', 'C']);
   }));
   // Lịch công tác: đã đi, chính thức, dự kiến, chưa có ngày, và sự kiện.
   const trip = (project: string, title: string, place: string, at: number | null, days: number, team: number[], works: string[], firm: boolean): Trip => ({
-    id: 'c' + (trips.length + 1), project, survey: false, title: title || (projects.find(p => p.id === project)?.company ?? ''), place, from: at === null ? '' : L.addDays(m, at), to: at === null ? '' : L.addDays(m, at + days - 1), month: at === null ? L.addMonths(now.slice(0, 7), 1) : '',
+    id: 'c' + (trips.length + 1), project, survey: false, step: '', title: title || (projects.find(p => p.id === project)?.company ?? ''), place, from: at === null ? '' : L.addDays(m, at), to: at === null ? '' : L.addDays(m, at + days - 1), month: at === null ? L.addMonths(now.slice(0, 7), 1) : '',
     firm, people: team.map((t, i) => ({ person: 'kt' + t, role: works.length > 1 && i < 2 ? ['Trưởng nhóm', 'Đo kiểm'][i] : '' })), works });
   const trips: Trip[] = [];
   const go = (...a: Parameters<typeof trip>) => trips.push(trip(...a));

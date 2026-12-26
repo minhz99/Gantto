@@ -5,11 +5,11 @@ import { diff } from './changes';
 import { addProduct, blankProject, newProject, validate } from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
-import { DEFAULTS, EARLIER, isOver, newSteps, settingsError, settingsOf } from './settings';
-import type { Duty, Place, Project, Settings } from './types';
+import { DEFAULTS, EARLIER, isOver, jobName, jobShort, markAt, markOfJob, markOfStep, marksOf, newSteps, openMarks, settingsError, settingsOf, settle } from './settings';
+import type { Duty, Project, Settings } from './types';
 
 const seed = makeSeed('2026-12-24');
-const duty = (date: string, place: Place): Duty => ({ id: 'd', person: 'a', date, place, shift: 'S' });
+const duty = (date: string, place: string): Duty => ({ id: 'd', person: 'a', date, place, shift: 'S' });
 
 test('dữ liệu có từ trước giữ đúng cách tính cũ, công ty mới dùng mức chung', () => {
   const { settings: _s, ...old } = seed;
@@ -37,7 +37,9 @@ test('cài đặt sai thì không nhận', () => {
   assert.equal(settingsError(DEFAULTS), '');
   assert.equal(settingsError(EARLIER), '');
   for (const over of [{ tech: ' ' }, { max: -1 }, { max: 1.5 }, { trip: 11 }, { trip: NaN }, { audit: 'x'.repeat(61) }, { fields: [{ key: 'a', name: ' ', kind: 'chu' }] }, { fields: [{ key: 'a', name: 'x', kind: 'khác' }] }, { fields: [EARLIER.fields[0], EARLIER.fields[0]] }, { steps: [{ key: 'a@b', name: 'x', range: false }] },
-    { steps: [{ key: 'a', name: ' ', range: false }] }, { steps: [DEFAULTS.steps[0], DEFAULTS.steps[0]] }]) {
+    { steps: [{ key: 'a', name: ' ', range: false }] }, { steps: [DEFAULTS.steps[0], DEFAULTS.steps[0]] },
+    { marks: [DEFAULTS.marks[0]] }, { marks: [{ ...DEFAULTS.marks[0], off: true }, DEFAULTS.marks[2]] }, { marks: DEFAULTS.marks.map(m => ({ ...m, short: '' })) }, { marks: DEFAULTS.marks.map(m => ({ ...m, day: 11 })) }, { marks: DEFAULTS.marks.map(m => ({ ...m, base: 'x' })) },
+    { jobs: [{ key: 'la', name: 'x' }] }, { jobs: [{ key: 'nghi', name: ' ' }] }, { steps: [{ ...DEFAULTS.steps[0], color: 9 }] }]) {
     assert.notEqual(settingsError({ ...DEFAULTS, ...over } as Settings), '', JSON.stringify(over));
     assert.notEqual(validate({ ...seed, settings: [{ ...DEFAULTS, ...over }] }), '');
   }
@@ -63,4 +65,37 @@ test('chỉ quản trị đổi được cài đặt', () => {
 test('dự án mới mặc định công khai, dữ liệu cũ thiếu quyền xem thì không tự mở', () => {
   assert.isTrue(newProject(DEFAULTS, '2026-12-25').shared);
   assert.isFalse(blankProject().shared);
+});
+
+test('loại chấm công: công ty cũ giữ tên cũ, công ty mới có Chấm công, Công tác, Nghỉ', () => {
+  const said = (s: Settings) => marksOf(s).map(m => `${m.key} ${m.name} ${m.day}`);
+  assert.deepEqual(said(EARLIER), ['VP Văn phòng 1', 'CT Công tác 1.1', 'NP Nghỉ phép 0']);
+  assert.deepEqual(said(DEFAULTS), ['VP Chấm công 1', 'CT Công tác 1', 'NP Nghỉ 0']);
+  assert.deepEqual([markOfStep(EARLIER, { key: 'khaosat@s1' })?.key, markOfStep(EARLIER, { key: 'mem' })], ['CT', undefined]);
+  assert.deepEqual([markAt(EARLIER, 'VP2').key, markAt(EARLIER, 'da-xoa').day], ['VP', 0]);
+});
+
+test('ngừng một loại: công đã chấm giữ mức cũ, việc đang gán chuyển sang loại cùng nhóm', () => {
+  const xa = { key: 'l1', name: 'Công tác xa', short: 'CX', base: 'di' as const, day: 1.5, sat: 1 };
+  const s: Settings = { ...DEFAULTS, marks: [...DEFAULTS.marks.map(m => (m.key === 'CT' ? { ...m, off: true } : m)), xa] };
+  assert.equal(settingsError(s), '');
+  assert.equal(credit(duty('2026-12-22', 'CT'), s), 0.5);
+  assert.deepEqual([openMarks(s).map(m => m.key), markOfStep(s, { key: 'khaosat' })?.key, markOfJob(s, 'hientruong').key, markOfJob(s, 'nghi').key], [['VP', 'NP', 'l1'], 'l1', 'l1', 'NP']);
+  const two: Settings = { ...DEFAULTS, marks: DEFAULTS.marks.filter(m => m.base !== 'di') };
+  assert.equal(markOfStep(two, { key: 'khaosat' })?.key, 'VP', 'công ty chỉ dùng Chấm công và Nghỉ');
+});
+
+test('đặt loại tên VP1, VP2 thì nhận luôn ca nhập từ Excel, mức công cũ theo kịp', () => {
+  const add = (key: string, name: string) => ({ key, name, short: 'V', base: 'lam' as const, day: 1, sat: 0.7 });
+  const s: Settings = { ...EARLIER, marks: [...marksOf(EARLIER).map(m => (m.key === 'CT' ? { ...m, day: 1.2 } : m)), add('l1', 'VP1'), add('l2', 'Văn phòng 2'), add('l3', 'Kho')], steps: [{ ...EARLIER.steps[1], mark: 'l1' }] };
+  const out = settle(s, EARLIER, new Set(['VP1', 'VP2']));
+  assert.deepEqual([out.marks.map(m => m.key), out.steps[0].mark, out.trip, out.office], [['VP', 'CT', 'NP', 'VP1', 'VP2', 'l3'], 'VP1', 1.2, 1]);
+  assert.equal(credit(duty('2026-12-26', 'VP1'), out), 0.7);
+  assert.deepEqual(settle(s, EARLIER, new Set()).marks.map(m => m.key).slice(3), ['l1', 'l2', 'l3']);
+  assert.equal(settle(EARLIER, EARLIER, new Set(['VP1'])), EARLIER, 'chưa sửa loại nào thì để nguyên');
+});
+
+test('đổi tên việc theo ngày', () => {
+  const s: Settings = { ...DEFAULTS, jobs: [{ key: 'dihoc', name: 'Đào tạo nội bộ' }] };
+  assert.deepEqual([jobName(s, 'dihoc'), jobShort(s, 'dihoc'), jobShort(s, 'baocao')], ['Đào tạo nội bộ', 'ĐTN', 'BC']);
 });

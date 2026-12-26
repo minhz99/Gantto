@@ -5,10 +5,10 @@ import { editProject, movable, projectMenu, shiftStep, stepMenu } from '../actio
 import { openMenu } from '../menu';
 import type { Span } from '../period';
 import { store, usePersonal, useStored } from '../personal';
-import { settingsOf } from '../settings';
+import { settingsOf, STEP_COLOR } from '../settings';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, lanes, num, ticks, zoom, type View } from '../timeline';
-import type { Stage } from '../types';
+import type { Settings, Stage } from '../types';
 import { dm, dmy, leftText } from '../ui';
 import type { Row } from './Projects';
 import { StepForm } from './StepForm';
@@ -19,9 +19,12 @@ interface Drag { project: string; key: string; from: number; day: number; days: 
 
 // Mỗi loại mốc chính một màu cố định, phần sau khi in báo cáo chung một màu, còn lại là mốc khác.
 const HUES: Record<string, string> = { khaosat: 'khaosat', mem: 'mem', cung: 'cung', nop: 'duyet', thamdinh: 'duyet', nghiemthu: 'duyet' };
-const hue = (s: { key: string }) => HUES[L.kindOf(s)] ?? 'khac';
+const hueOf = (set: Settings) => (s: { key: string }) => {
+  const kind = L.kindOf(s), color = set.steps.find(x => x.key === kind)?.color;
+  return color && color !== STEP_COLOR[kind] ? `n${color}` : HUES[kind] ?? 'khac';
+};
 /** Những màu mà chỉ nhìn chú giải thì chưa biết là mốc nào, nên nhãn luôn phải có tên. */
-const shared = (s: { key: string }) => ['khac', 'duyet'].includes(hue(s));
+const shared = (s: { key: string }) => !['khaosat', 'mem', 'cung'].includes(L.kindOf(s));
 const LANE = 24, HEAD = 26;
 /** Kiểu gọn hay đầy đủ, nhớ trên từng máy. */
 const DENSE = 'quan-ly-du-an/tien-do';
@@ -35,7 +38,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
   const dense = useStored(DENSE) !== 'day-du' && !!open;
   const { db } = useStore();
   const access = useAccess();
-  const now = L.today(), today = num(now);
+  const now = L.today(), today = num(now), set = settingsOf(db), hue = hueOf(set);
   // Chọn tháng, quý, năm thì khung nhảy tới đó. Sau đó vẫn kéo và co giãn tự do.
   const spanView: View | null = span && { at: num(span.start), days: num(span.end) + 1 - num(span.start) };
   const { span: days } = usePersonal();
@@ -274,7 +277,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
       <div className="pg-tools">
         <p className="legend">
           <span><i className="pg-key" />Ký đến thời hạn</span><span><i className="pg-key over" />Quá hạn</span>
-          <span><i className="c-khaosat" />Khảo sát</span><span><i className="c-mem" />Gửi BC</span><span><i className="c-cung" />In BC</span>{rows.some(r => r.milestones.some(m => hue(m) === 'duyet')) && <span><i className="c-duyet" />Nghiệm thu</span>}<span><i className="c-khac" />Mốc khác</span>
+          {set.steps.filter(x => hue(x) !== 'khac').map(x => <span key={x.key}><i className={`c-${hue(x)}`} />{x.name}</span>)}{rows.some(r => r.milestones.some(m => hue(m) === 'duyet')) && !set.steps.some(x => hue(x) === 'duyet') && <span><i className="c-duyet" />Nghiệm thu</span>}<span><i className="c-khac" />Mốc khác</span>
           <span><i className="c-khac done" />Đã xong</span><span><i className="c-khac todo" />Chưa xong</span><span><i className="late" />Trễ</span>
         </p>
       </div>

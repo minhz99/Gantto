@@ -5,6 +5,7 @@
 .w-3 { --c: light-dark(#7132a8, #c79bf2); --b: light-dark(#ecdcfa, #40235c) }
 .w-4 { --c: light-dark(#b3246b, #ff93c4); --b: light-dark(#ffdeed, #5a1b3a) }
 .w-5 { --c: light-dark(#0b6d74, #54d3dc); --b: light-dark(#cdf0f2, #0f4348) }
+.w-6 { --c: light-dark(#b34a12, #ff9f6b); --b: light-dark(#ffe1d1, #562713) }
 .w-many { --c: light-dark(#8f5e00, #f6c445); --b: light-dark(#ffebb8, #503a05) }
 .legend i[class^=w-], .dot { background: var(--c) }
 .legend i[class^=s-] { border: 1.5px solid var(--mute); background: var(--zone) }

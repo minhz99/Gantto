@@ -13,7 +13,7 @@ export function Load({ span, by, find = '', onPick }: { span: Span; by: 'week' |
   const cols = month ? monthsIn(span).map(m => ({ start: `${m}-01`, end: L.monthDays(m).at(-1)!, head: `T${Number(m.slice(5))}`, sub: m.slice(0, 4), said: `tháng ${Number(m.slice(5))}/${m.slice(0, 4)}` }))
     : weeksIn(span).map(d => ({ start: d, end: L.addDays(d, 6), head: 'Tuần', sub: dm(d), said: `tuần ${dm(d)}` }));
   const full = L.withTrips(db);
-  const work: Db = { ...full, assignments: [...full.assignments, ...L.surveyWork([...db.projects, ...others], full.assignments, span.start, L.addDays(span.end, 6))] };
+  const work: Db = { ...full, assignments: [...full.assignments, ...L.surveyWork([...db.projects, ...others], full.assignments, span.start, L.addDays(span.end, 6), s)] };
   const words = find.trim().toLowerCase();
   const rows = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id) && p.name.toLowerCase().includes(words)).map(p => {
     const load = cols.map(c => L.loadIn(work, p.id, c.start, c.end));

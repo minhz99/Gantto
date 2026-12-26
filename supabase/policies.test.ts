@@ -2,14 +2,14 @@
 import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
-import { DEFAULTS, EARLIER, oldExtra } from '../src/settings';
+import { DEFAULTS, EARLIER, oldExtra, settingsError } from '../src/settings';
 import { diff, type Change } from '../src/changes';
 import { ACCOUNTS, demoData, noticesFor, surveysOf, visible } from '../src/demo';
 import { mayChange } from '../src/access';
 import { makeSeed } from '../src/seed';
 import { revive } from '../src/revive';
 import { newKey } from '../src/vault';
-import type { Db } from '../src/types';
+import type { Db, Settings } from '../src/types';
 import { STUBS } from './stubs';
 
 const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [] };
@@ -359,6 +359,28 @@ test('trang chỉ xem nhận đủ biểu đồ và lịch, không nhận thông
   const ids = (list: { id: string }[]) => list.map(p => p.id);
   assert.deepEqual(ids((await board('nhanvien')).projects), ids((await pull('nhanvien')).rows.projects));
   assert.lengthOf((await board('xem')).projects, 0);
+});
+
+test('mốc tự đặt được gán loại chấm công thì ai cũng thấy ngày, chuyến và chấm công nhận mã mới', async () => {
+  const p = seed.projects.find(x => x.tech !== me && x.sales !== me && !x.helpers.includes(me) && x.milestones.some(m => m.key === 'mem' && m.plan && !m.done))!, now = seed.settings[0];
+  const surveys = async () => ((await as('nhanvien', 'select public.surveys() as r'))[0].r as { id: string; milestones: { key: string }[] }[]).find(x => x.id === p.id)?.milestones.map(m => m.key) ?? [];
+  assert.notInclude(await surveys(), 'mem');
+  const next = { ...now, marks: [...DEFAULTS.marks, { key: 'l1', name: 'VP1', short: 'V1', base: 'lam', day: 1, sat: 0.5 }], jobs: [{ key: 'dihoc', name: 'Đào tạo', mark: 'l1' }], steps: now.steps.map(x => (x.key === 'mem' ? { ...x, mark: 'l1', color: 2 } : { ...x, mark: '' })) };
+  assert.equal(settingsError(next as Settings), '');
+  await save('admin', [{ table: 'settings', id: 'company', before: { ...now }, after: next }]);
+  assert.deepEqual(await surveys(), ['mem'], 'khảo sát bỏ gán thì thôi');
+  const all = (await as('nhanvien', 'select public.surveys() as r'))[0].r;
+  const order = (list: { id: string }[]) => byId(list.map(x => ({ ...x, milestones: [...(x as unknown as { milestones: object[] }).milestones].map(m => JSON.stringify(Object.entries(m).sort())).sort() })));
+  assert.deepEqual(order(all), order(surveysOf((await pull('dieuphoi')).rows as Db)), 'bản xem thử giống database');
+  const bad = (over: object) => save('admin', [{ table: 'settings', id: 'company', before: next, after: { ...next, ...over } }]);
+  for (const over of [{ marks: {} }, { marks: [{ ...next.marks[0], day: 11 }] }, { marks: [{ ...next.marks[0], day: '1' }] }, { marks: [{ ...next.marks[0], base: 'x' }] }, { marks: [next.marks[0], next.marks[0]] }, { jobs: [{ key: 'la', name: 'x' }] }]) assert.equal(await code(bad(over)), '23514', JSON.stringify(over));
+  const duty = (place: string) => diff(seed, { ...seed, duties: [...seed.duties, { id: 'd-l1', person: me, date: '2026-12-26', place, shift: 'S' as const }] });
+  assert.equal(await code(save('nhanvien', duty(''))), '23514');
+  await save('nhanvien', duty('l1'));
+  // Máy chưa cập nhật gửi chuyến thiếu cột mới.
+  const { step: _, ...old } = { ...seed.trips[0], id: 'c-cu' };
+  await save('dieuphoi', [{ table: 'trips', id: 'c-cu', before: null, after: old }]);
+  assert.deepEqual((await as('dieuphoi', "select step from public.trips where id = 'c-cu'")), [{ step: '' }]);
 });
 
 test('ngày khảo sát ai cũng thấy, nhưng không lộ gì khác của dự án không được xem', async () => {

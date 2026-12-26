@@ -3,7 +3,7 @@ import { assign, editProject } from '../actions';
 import * as L from '../logic';
 import { during, labelOf, spanOf, type Period } from '../period';
 import { useAccess, useStore } from '../store';
-import { isOver, settingsOf } from '../settings';
+import { isOver, jobName, settingsOf } from '../settings';
 import type { Kind, Stage } from '../types';
 import { dm, wd } from '../ui';
 import { PeriodPicker } from './PeriodPicker';
@@ -84,7 +84,7 @@ export function Overview() {
   const weekAssignments = L.withTrips(db).assignments.filter(a => a.date >= mix.start && a.date <= mix.end);
   const kindCounts = (Object.keys(L.KINDS) as Kind[]).map(k => ({
     kind: k,
-    label: L.KINDS[k].label,
+    label: jobName(s, k),
     count: weekAssignments.filter(a => a.kind === k).length,
   })).filter(x => x.count > 0);
   const totalWeekWork = weekAssignments.length;

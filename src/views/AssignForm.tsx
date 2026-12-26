@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
+import { jobName, jobsOf, settingsOf } from '../settings';
 import { blankTrip, visitsOf } from '../trips';
 import type { Assignment, Kind } from '../types';
 import { openTrip } from './TripForm';
 import { DateInput, dm, Field, Modal, wd } from '../ui';
 
-const KINDS = Object.entries(L.KINDS) as [Kind, (typeof L.KINDS)[Kind]][];
 /** Một người và một ngày thì mở lịch của người đó, còn lại là phân công nhóm. */
 export interface Draft { people: string[]; from: string; to: string; project?: string }
 
@@ -16,14 +16,15 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const [people, setPeople] = useState(draft.people);
   const [from, setFrom] = useState(draft.from);
   const [to, setTo] = useState(draft.to);
-  const [kind, setKind] = useState<Kind>('hientruong');
+  const s = settingsOf(db), jobs = jobsOf(s).filter(j => !j.off);
+  const [kind, setKind] = useState<Kind>(() => (jobs.find(j => j.key === 'hientruong') ?? jobs[0])?.key ?? 'hientruong');
   const [project, setProject] = useState(draft.project ?? '');
   const [sunday, setSunday] = useState(false);
   const single = draft.people.length === 1 && draft.from === draft.to ? db.people.find(p => p.id === draft.people[0]) : undefined;
   const existing = single ? db.assignments.filter(a => a.person === single.id && a.date === draft.from) : [];
   const visits = single ? visitsOf(db, others).filter(v => v.source !== 'days' && v.from && v.from <= draft.from && v.to >= draft.from) : [];
   const trips = visits.filter(v => v.source === 'trip' && v.people.some(c => c.person === single?.id));
-  const surveys = single ? L.surveyWork([...db.projects, ...others], [...existing, ...L.tripWork(visits.filter(v => v.source === 'trip'))], draft.from, draft.from).filter(a => a.person === single.id) : [];
+  const surveys = single ? L.surveyWork([...db.projects, ...others], [...existing, ...L.tripWork(visits.filter(v => v.source === 'trip'), s)], draft.from, draft.from, s).filter(a => a.person === single.id) : [];
   const needs = !!L.KINDS[kind].project;
   const span = from && to ? L.diffDays(from, to) : -1;
   // Chỉ có một ngày thì tôn trọng đúng ngày đã chọn, kể cả Chủ nhật.
@@ -41,7 +42,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
     update(d => ({ ...d, assignments: [...d.assignments, ...added.map(a => ({ ...a, id: newId('a') }))] }));
     onClose();
   };
-  const label = (a: Assignment) => [L.KINDS[a.kind].label, [...db.projects, ...others].find(p => p.id === a.project)?.company].filter(Boolean).join(': ');
+  const label = (a: Assignment) => [a.label ?? jobName(s, a.kind), [...db.projects, ...others].find(p => p.id === a.project)?.company].filter(Boolean).join(': ');
   return (
     <Modal guard title={single ? `${single.name}, ${wd(draft.from)} ${dm(draft.from)}` : 'Phân công nhóm'} onClose={onClose}>
       {existing.length + surveys.length + trips.length > 0 && <ul className="list body">{existing.map(a => (
@@ -52,7 +53,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
       {!access.edit && !existing.length && !surveys.length && !trips.length && <p className="body">Chưa có việc nào trong ngày này.</p>}
       {access.edit && <form onSubmit={save}>
         <div className="body grid">
-          <Field label="Việc"><select data-first value={kind} onChange={e => setKind(e.target.value as Kind)}>{KINDS.map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
+          <Field label="Việc"><select data-first value={kind} onChange={e => setKind(e.target.value as Kind)}>{jobs.map(j => <option key={j.key} value={j.key}>{j.name}</option>)}</select></Field>
           {needs && <Field label="Dự án"><select value={project} onChange={e => setProject(e.target.value)}>
             <option value="">Chọn dự án</option>
             {db.projects.filter(p => L.isOpen(p) || p.id === project).map(p => <option key={p.id} value={p.id}>{p.company}</option>)}
