@@ -6,7 +6,7 @@ Phần mềm quản lý dự án, lịch làm việc và chấm công cho doanh 
 
 **[Tải bản {version}]({url})**
 
-Link trên báo lỗi thì [tải file .zip]({zip}), giải nén rồi chạy `{name}`.
+Link trên báo lỗi thì [tải ở nơi dự phòng]({spare}).
 
 Mã kiểm tra SHA-256: `{sha256}`
 
@@ -27,4 +27,4 @@ Có bản mới cần nâng cấp cơ sở dữ liệu. Khi đó quản trị b�
 
 ## Dữ liệu
 
-Mỗi công ty lưu dữ liệu trong tài khoản Supabase của chính mình. Trang này chỉ chứa bộ cài.
+Mỗi công ty lưu dữ liệu trong tài khoản Supabase của chính mình.

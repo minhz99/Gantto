@@ -2,7 +2,7 @@
 
 Phần mềm quản lý dự án, điều phối nhân lực và chấm công cho doanh nghiệp. Mỗi công ty dùng một dự án Supabase riêng.
 
-- **Ứng dụng Windows (.exe, Tauri):** mọi người đăng nhập và làm việc ở đây. Tải ở [kho bộ cài](https://github.com/minhz99/setup-qlda).
+- **Ứng dụng Windows (.exe, Tauri):** mọi người đăng nhập và làm việc ở đây. Tải ở [trang phát hành](https://github.com/minhz99/Gantto/releases/latest).
 - **Trang web chung:** chỉ xem, chiếu được lên TV.
 - **Bản xem thử:** chạy trong trình duyệt với dữ liệu giả, không nối tới đâu.
 
@@ -64,8 +64,8 @@ Giao diện không có câu giải thích hay gợi ý cách dùng, trừ phần
 
 ### Phát hành
 
-1. Chạy `node scripts/version.mjs <phiên bản>` để tăng phiên bản, gộp vào `main`. GitHub Actions dựng, ký rồi để kết quả ở nhánh `phat-hanh`.
-2. Chạy `scripts/publish.sh <phiên bản> <thư mục kho bộ cài>`. Script kiểm chữ ký, đưa bản mới lên kho công khai, xoá bộ cài cũ, rồi tải lại để so khớp. README của kho đó lấy từ `docs/bo-cai.md`.
+1. Chạy `node scripts/version.mjs <phiên bản>` để tăng phiên bản, gộp vào `main`. GitHub Actions kiểm thử, dựng, ký, cài thử rồi tạo Release `v<phiên bản>` ở repo này. Gộp là phát hành, không còn bước xem lại. Ghi chú của Release lấy từ `docs/bo-cai.md`.
+2. Riêng bản đầu tiên sau 0.21.0: chạy thêm `scripts/publish.sh <phiên bản> <thư mục kho setup-qlda>`, vì máy từ 0.21.0 trở về trước còn hỏi bản mới ở [kho cũ](https://github.com/minhz99/setup-qlda). Lên bản đó rồi thì ứng dụng hỏi thẳng repo này. Không xoá kho cũ.
 3. Máy nào mở ứng dụng sau đó thì tự cài bản mới (tắt được trong **Cài đặt**), máy đang mở thì thấy nút **Cập nhật** trong vòng một giờ. Bản đã tự cài hỏng một lần thì không tự cài lại. Bản cần nâng cấp database thì quản trị thấy trước và tự bấm, nhân viên nhận sau khi quản trị nâng cấp xong.
 
 #### Dựng tại máy
@@ -74,13 +74,13 @@ Không muốn chờ GitHub thì thay bước 1 bằng máy Windows có Node, Rus
 
 1. Tăng phiên bản, gộp vào `main`, rồi trên máy đó chuyển sang `main` mới nhất.
 2. Chạy `node scripts/local-release.mjs --push`. Script làm cùng các bước với GitHub: kiểm thử, dựng, ký, kiểm chữ ký, rồi đưa bộ cài và `latest.json` lên nhánh `phat-hanh`. Bỏ `--push` thì chỉ dựng thử, kết quả ở `src-tauri/target/phat-hanh`.
-3. Chạy `scripts/publish.sh` như bước 2 ở trên.
+3. Lần dựng trên GitHub thấy nhánh `phat-hanh` đã có phiên bản này thì tạo Release từ đúng bộ cài đó.
 
-Khoá ký nằm ở `~/.quan-ly-du-an/cap-nhat.key`, hoặc nơi khác do biến `QLDA_SIGNING_KEY` chỉ ra. Máy tắt thì để GitHub dựng, kết quả dùng thay nhau được. GitHub vẫn dựng lại mỗi lần tăng phiên bản và ghi đè nhánh `phat-hanh` bằng bộ cài của cùng phiên bản đó.
+Khoá ký nằm ở `~/.quan-ly-du-an/cap-nhat.key`, hoặc nơi khác do biến `QLDA_SIGNING_KEY` chỉ ra. Máy tắt thì để GitHub dựng, kết quả dùng thay nhau được. Phiên bản đã phát hành thì không bị ghi đè.
 
 Script không cài thử, vì `scripts/try-installer.ps1` gỡ ứng dụng đang có trên máy. Bước đó chỉ chạy trên GitHub. Bản nào đổi phần vỏ Windows (`src-tauri/src`, `src-tauri/nsis`) thì chờ GitHub xong rồi mới phát hành.
 
-Ứng dụng tải từ `raw.githubusercontent.com`, hỏng thì lấy ở GitHub Pages của kho bộ cài (bật ở **Settings**, **Pages**, nhánh `main`). Cả hai nơi đều phải qua kiểm chữ ký: ứng dụng từ chối bộ cài không đúng chữ ký. Khoá ký nằm trong secret `TAURI_SIGNING_PRIVATE_KEY`, khoá công khai nằm trong `src-tauri/tauri.conf.json`. Mất khoá bí mật thì mọi máy phải cài tay một bản mang khoá mới. `scripts/release.mjs` dừng lại nếu bộ cài mang theo địa chỉ hoặc khoá của một công ty.
+Ứng dụng tải từ Release, hỏng thì lấy ở nhánh `phat-hanh` qua `raw.githubusercontent.com`. Cả hai nơi đều phải qua kiểm chữ ký: ứng dụng từ chối bộ cài không đúng chữ ký. Khoá ký nằm trong secret `TAURI_SIGNING_PRIVATE_KEY`, khoá công khai nằm trong `src-tauri/tauri.conf.json`. Mất khoá bí mật thì mọi máy phải cài tay một bản mang khoá mới. `scripts/release.mjs` dừng lại nếu bộ cài mang theo địa chỉ hoặc khoá của một công ty.
 
 ## Quy tắc nghiệp vụ
 

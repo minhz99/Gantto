@@ -105,23 +105,19 @@ jobs:
         with: { name: phat-hanh, path: phat-hanh, if-no-files-found: error }
   kiem-thu:
     uses: ./.github/workflows/test.yml
-  # Để bản đã ký ở nhánh phat-hanh của repo này, xem lại rồi mới đưa sang kho công khai.
+  # Tạo Release ở repo này. Bản đã phát hành thì không ghi đè, nên sửa tauri.conf.json mà không tăng phiên bản cũng không sao.
   phat-hanh:
     needs: [exe, kiem-thu]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    concurrency: phat-hanh
     steps:
       - uses: actions/checkout@v4
-        with: { path: repo }
+        with: { fetch-depth: 0 } # tìm commit đã tăng phiên bản để gắn thẻ
       - uses: actions/download-artifact@v4
         with: { name: phat-hanh, path: moi }
-      - run: |
-          cd repo
-          git checkout -q --orphan phat-hanh
-          git rm -rqf .
-          cp ../moi/* .
-          git add -A
-          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Bộ cài $(node -p "require('./latest.json').version")"
-          git push -qf origin phat-hanh
+      - run: scripts/github-release.sh moi
+        env:
+          GH_TOKEN: ${{ github.token }}

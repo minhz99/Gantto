@@ -15,6 +15,6 @@
     "core:path:allow-resolve-directory", "core:resources:allow-close", "opener:allow-reveal-item-in-dir",
     "core:event:allow-listen", "core:event:allow-unlisten",
     { "identifier": "http:default", "allow": [{ "url": "https://api.supabase.com/v1/*" }] },
-    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://supabase.com/dashboard/*" }, { "url": "https://github.com/minhz99/setup-qlda" }] }
+    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://supabase.com/dashboard/*" }, { "url": "https://github.com/minhz99/Gantto/releases/latest" }] }
   ]
 }
