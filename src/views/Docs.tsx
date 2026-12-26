@@ -16,7 +16,7 @@ const KIND: Record<Doc['kind'], string> = { nop: 'Đã nộp', cu: 'Tài liệu 
 export const openDocs = (p: Pick<Project, 'id' | 'company'>) => openDialog(close => <ProjectDocs project={p} onClose={close} />);
 
 /** Máy này đang là máy lưu hồ sơ. */
-function useHere() {
+export function useHere() {
   const { docs: d, lost } = useDocs(), access = useAccess();
   useStored('quan-ly-du-an/may-luu-ho-so');
   const here = hubHere();

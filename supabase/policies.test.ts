@@ -1,4 +1,5 @@
 // Chạy file SQL thật trên Postgres nhúng (PGlite), với phần auth và realtime của Supabase được giả lập tối thiểu.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
@@ -616,6 +617,24 @@ test('bản xem thử báo cho đúng người', () => {
   assert.deepEqual(ACCOUNTS.map(a => noticesFor(log, db, a.user).map(n => n.added)), [[], [], [true]]);
 });
 
+test('dung lượng: chỉ quản trị xem và chọn gói, các phần cộng lại đúng bằng tổng', async () => {
+  const use = async (who: Who) => (await as(who, 'select public.storage_use() as r'))[0].r;
+  const u = await use('admin');
+  assert.isNull(u.quota);
+  assert.sameMembers(Object.keys(u.parts), ['history', 'snapshots', 'projects', 'duties', 'other']);
+  assert.equal(Object.values(u.parts as Record<string, number>).reduce((a, b) => a + b), u.total);
+  assert.isAbove(u.parts.history, 0);
+  await as('admin', 'select public.set_quota(8000000000)');
+  assert.equal((await use('admin')).quota, 8e9);
+  assert.equal(await code(as('admin', 'select public.set_quota(5)')), '23514');
+  for (const who of ['anon', 'dieuphoi', 'nhanvien', 'khoa', 'la'] as const) {
+    assert.equal(await code(use(who)), '42501', who);
+    assert.equal(await code(as(who, 'select public.set_quota(500000000)')), '42501', who);
+    assert.equal(await code(as(who, 'select * from private.quota')), '42501', who);
+  }
+  await pg.exec('delete from private.quota');
+});
+
 test('khoá khôi phục: quản trị đặt, người quản lý dự án dùng để mã hoá, nhân viên không thấy', async () => {
   const { stored } = await newKey(), get = async (who: Who) => (await as(who, 'select public.backup_key() as r'))[0].r;
   assert.isNull(await get('admin'));
@@ -772,4 +791,50 @@ test('hồ sơ: ai được nộp, tải, gắn; chỉ đúng máy lưu hồ sơ
   assert.equal(await no('nhanvien', 'offer_file', own.id, 'a.zip', 5), '22023', 'quá nhiều file chờ');
   assert.equal(await no('dieuphoi', 'offer_file', own.id, 'a.zip', 5), '', 'người khác không bị vướng');
   await pg.exec('delete from private.files; delete from private.hub');
+});
+
+test('chuyển lịch sử về máy lưu hồ sơ: chỉ phần cũ, khớp mới xoá, đồng bộ và thông báo không đổi', async () => {
+  const A = 'may-a-0000000000', B = 'may-b-0000000000', p = seed.projects.find(x => x.tech === me)!;
+  const rpc = async (who: Who, name: string, ...args: unknown[]) => (await as(who, `select public.${name}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args))[0].r;
+  const no = (who: Who, name: string, ...args: unknown[]) => code(rpc(who, name, ...args));
+  const log = async () => (await pg.query<{ seq: number }>('select seq from private.log order by seq')).rows.map(x => x.seq);
+  await rpc('admin', 'set_hub', A, 'Máy A');
+  const trim = (device: string, last: unknown, sha: unknown) => ['history_trim', device, last, sha, 9, 'D:\\x.gz'] as [string, ...unknown[]];
+  for (const who of ['anon', 'khoa', 'la', 'nhanvien', 'dieuphoi'] as const) for (const [f, ...a] of [['history_state'], ['history_next', A], trim(A, 1, 'x')] as [string, ...unknown[]][]) assert.equal(await no(who, f, ...a), '42501', `${who} ${f}`);
+  for (const [f, ...a] of [['history_next', B], trim(B, 1, 'x')] as [string, ...unknown[]][]) assert.equal(await no('admin', f, ...a), '42501', `máy khác ${f}`);
+  for (const t of ['packs', 'trimmed']) assert.equal(await code(as('admin', `select * from private.${t}`)), '42501');
+
+  assert.isNull(await rpc('admin', 'history_next', A), 'mọi thứ còn mới');
+  assert.equal(await no('admin', ...trim(A, 1, 'x')), '22023', 'chưa đủ cũ thì không xoá được');
+  await pg.exec("update private.log set at = now() - interval '36 days'");
+  const old = await log(), top = old.at(-1)!;
+  await save('dieuphoi', edit(p.id, { deadline: '2030-01-01' }));
+  await pg.exec(`update private.log set at = now() - interval '34 days' where seq > ${top}`);
+  const { rows } = await pull('admin'), bell = await rpc('nhanvien', 'notices');
+  const s0 = await rpc('admin', 'history_state');
+  assert.deepEqual([s0.waiting, s0.moved], [old.length, 0]);
+  const a = await rpc('admin', 'history_next', A);
+  assert.equal(createHash('sha256').update(a.text).digest('hex'), a.sha);
+  assert.deepEqual(JSON.parse(a.text).map((r: { seq: number }) => r.seq), old.slice(0, a.rows));
+  assert.deepEqual([a.first, a.last], [old[0], old[a.rows - 1]]);
+  assert.equal(await no('admin', ...trim(A, a.last, 'a'.repeat(64))), '22023', 'mã băm sai');
+  assert.equal(await no('admin', ...trim(A, top + 1, a.sha)), '22023', 'đoạn còn mới');
+  assert.lengthOf(await log(), old.length + 1, 'tới đây chưa mất dòng nào');
+
+  let last = 0, n = 0;
+  for (let x = a; x; x = await rpc('admin', 'history_next', A)) { assert.isAbove(x.first, last); await rpc('admin', ...trim(A, x.last, x.sha)); last = x.last; n += x.rows; }
+  await rpc('admin', ...trim(A, a.last, a.sha)); // gọi lại không xoá thêm
+  assert.deepEqual([n, await log()], [old.length, [top + 1]]);
+  const s1 = await rpc('admin', 'history_state');
+  assert.deepEqual([s1.waiting, s1.ready, s1.moved], [0, 0, old.length]);
+  assert.deepEqual((await pull('admin')).rows, rows);
+  assert.deepEqual(await rpc('nhanvien', 'notices'), bell);
+  assert.isTrue((await pull('admin', top - 1)).whole, 'máy lâu không mở thì tải lại toàn bộ');
+  assert.isFalse((await pull('admin', top)).whole);
+
+  // Dòng mới nhất luôn còn dù đã cũ, nếu không số phiên bản sẽ tụt.
+  await pg.exec("update private.log set at = now() - interval '99 days'");
+  assert.isNull(await rpc('admin', 'history_next', A));
+  assert.equal((await pull('admin')).seq, top + 1);
+  await pg.exec('delete from private.packs; delete from private.trimmed; delete from private.hub');
 });

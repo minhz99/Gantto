@@ -3,8 +3,10 @@ import type { User } from './access';
 import type { Change } from './changes';
 import type { Staff } from './backup';
 import { savedLink } from './connection';
+import type { HistoryApi } from './history';
 import type { BackupKey } from './vault';
 import type { Notices } from './notices';
+import type { Use } from './storage';
 import type { DocsApi } from './transfer';
 import type { Db, Site } from './types';
 
@@ -40,7 +42,7 @@ interface Listener {
   files(kind: 'goi' | 'ho-so'): void;
   down(): void;
 }
-export interface Backend extends DocsApi {
+export interface Backend extends DocsApi, HistoryApi {
   me(): Promise<{ user: User | null; upgrade: boolean }>;
   /** `since` và `base` là bản đang có, để chỉ phải tải phần mới. */
   load(since: number, base: Db): Promise<{ seq: number; db: Db }>;
@@ -79,6 +81,9 @@ export interface Backend extends DocsApi {
   setBackupKey(k: BackupKey, password?: string): Promise<void>;
   /** Tài khoản đang dùng, đi kèm file sao lưu. */
   backupStaff(): Promise<Staff[]>;
+  /** Dung lượng database, chỉ quản trị xem được. */
+  storageUse(): Promise<Use>;
+  setQuota(bytes: number): Promise<void>;
   /** Người lạ có tự đăng ký được không. */
   openSignup(): Promise<boolean>;
 }
