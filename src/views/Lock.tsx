@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { isIdle, touch, usePersonal } from '../personal';
+import { EVENTS } from '../quiet';
 import { backend, logout } from '../store';
 import { Field } from '../ui';
 import { useSubmit } from './Gate';
-
-const EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
 
 /** Lâu không dùng thì che màn hình và hỏi lại mật khẩu. Biểu mẫu đang nhập dở vẫn còn sau khi mở. */
 export function Lock({ name, unsaved }: { name: string; unsaved: boolean }) {

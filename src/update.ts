@@ -7,7 +7,7 @@ export interface Release { version: string; date: string; schema: string }
     Quản trị thì thấy ngay, vì phải cài trước mới nâng cấp được. */
 export const offered = (r: Release | null, admin: boolean, schema: string) => (r && (admin || schema >= r.schema) ? r : null);
 
-/** Vừa mở phần mềm thì tự cài bản này luôn không. `needs` là bản database mà ứng dụng đang chạy cần, `tried` là bản đã tự cài một lần.
+/** Được tự cài bản này không. `needs` là bản database mà ứng dụng đang chạy cần, `tried` là bản đã tự cài một lần.
     Cài hỏng thì lần mở sau không tự cài lại bản đó, nếu không sẽ chẳng bao giờ vào được phần mềm.
     Bản phải nâng cấp database thì quản trị tự bấm: máy lưu hồ sơ tự khởi động lại mà dừng ở màn hình nâng cấp là ngừng nhận file. */
 export const automatic = (r: Release, admin: boolean, schema: string, needs: string, tried: string | null) =>

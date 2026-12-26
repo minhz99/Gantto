@@ -17,7 +17,7 @@ export function demoDocs(user: User): Engine {
   const drop = async (id: string) => { await (await backend).dropFile(id); await refresh(); };
   void refresh();
   return {
-    get: () => shown, subscribe: f => { listeners.add(f); return () => { listeners.delete(f); }; }, refresh, drop, now: () => {}, clearHubError: () => {},
+    get: () => shown, subscribe: f => { listeners.add(f); return () => { listeners.delete(f); }; }, refresh, drop, now: () => {}, clearHubError: () => {}, busy: () => false,
     async submit(project, company, from, folder) {
       const name = baseName(from) + (folder ? '.zip' : ''), size = 86_400_000;
       const id = await (await backend).offerFile(project, name, size), job: Job = { id, op: 'gui', project, company, name, size, local: '', saved: '' };
