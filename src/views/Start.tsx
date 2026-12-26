@@ -2,10 +2,11 @@
 import { useState, type ReactNode } from 'react';
 import { APP, CLOUD } from '../backend';
 import type { Restored } from '../backup';
+import { useHubMeanwhile } from '../docs';
 import { inviteIn, keepInvite, linkOf, refOf, saveLink, type Link } from '../connection';
 import { caller } from '../external';
 import * as I from '../install';
-import { backend, connect, logout } from '../store';
+import { backend, connect, logout, useStore } from '../store';
 import { Field } from '../ui';
 import { OpenFile } from './Backup';
 import { Panel, useSubmit } from './Gate';
@@ -95,6 +96,7 @@ export function Join({ onBack, onForgot, children }: { onBack?: () => void; onFo
 const SignOut = () => <button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button>;
 
 export function Upgrade() {
+  useHubMeanwhile(useStore().user);
   const [token, setToken] = useState('');
   const { submit, busy, error } = useSubmit(async () => {
     await I.upgrade(await caller(token), refOf(CLOUD?.url ?? ''), await I.sources());

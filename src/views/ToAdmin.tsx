@@ -1,7 +1,7 @@
 // Chỉ trong Gantto: tài khoản quản trị và việc cài công ty mới nằm ở Gantto Admin. Máy chưa có thì cài, có rồi thì mở.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DESKTOP } from '../backend';
-import { startDocs } from '../docs';
+import { useHubMeanwhile } from '../docs';
 import { browse, RELEASES } from '../external';
 import { fetchAdmin, hasAdmin, installAdmin, leaveSettings, openAdmin } from '../handover';
 import { store, stored } from '../personal';
@@ -63,14 +63,13 @@ export function ToAdmin() {
   const { user, phase, unsaved } = useStore();
   const app = useAdminApp(DESKTOP, unsaved === 0);
   // Trong lúc chưa có Gantto Admin, máy lưu hồ sơ vẫn phải nhận file và tự sao lưu như trước.
-  const working = app.have === false && phase === 'ready' && !!user && !user.mustChange;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => (working && user ? startDocs(user) : undefined), [working, user?.id]);
+  const alone = app.have === false && !!user && !user.mustChange;
+  useHubMeanwhile(alone ? user : null);
   useEffect(() => { if (app.have !== null) void leaveSettings().catch(() => {}); }, [app.have]);
   return (
     <Panel title="Tài khoản quản trị dùng Gantto Admin">
       <Buttons app={app} label="Cài Gantto Admin" main />
-      {working && <AutoBackup />}
+      {alone && phase === 'ready' && <AutoBackup />}
       {/* Đang giao phiên mà đăng xuất thì Gantto Admin nhận phải phiên đã đóng. */}
       {app.part === null && <button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button>}
     </Panel>
