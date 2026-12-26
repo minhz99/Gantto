@@ -13,6 +13,8 @@ declare global {
   const __VERSION__: string;
   /** `fixed`: luôn dùng địa chỉ gắn sẵn. Ứng dụng .exe thì đọc địa chỉ đã lưu trên máy, xem connection.ts. */
   const __CLOUD__: { target: 'app' | 'web'; url: string; key: string; fixed: boolean } | null;
+  /** 'staff' là Gantto, 'admin' là Gantto Admin, 'all' là các bản xem thử có đủ cả hai phần. So sánh thẳng với hằng này thì phần thừa không vào bản dựng. */
+  const __EDITION__: 'staff' | 'admin' | 'all';
   /** Bản nâng cấp database mới nhất mà ứng dụng này cần. */
   const __SCHEMA__: string;
   /** Bản xem thử trên web, dữ liệu giả, không nối tới đâu. */
@@ -20,6 +22,7 @@ declare global {
   /** Bản xem thử theo tài khoản, xem demo.ts. */
   const __DEMO__: boolean;
 }
+export const APP = __EDITION__ === 'admin' ? 'Gantto Admin' : 'Gantto';
 const link = __CLOUD__ && (__CLOUD__.fixed ? __CLOUD__ : savedLink(__CLOUD__));
 export const CLOUD = __CLOUD__ && { target: __CLOUD__.target, url: link?.url ?? '', key: link?.key ?? '' };
 /** Ứng dụng .exe, không phải trang web. */

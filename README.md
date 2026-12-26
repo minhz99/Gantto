@@ -125,6 +125,13 @@ The Windows desktop application is the primary working environment. It is built 
 
 Download available builds from [GitHub Releases](https://github.com/minhz99/Gantto/releases).
 
+Two applications are built from the same source and can be installed side by side:
+
+- **Gantto** for employees and project managers. It contains no administration features.
+- **Gantto Admin** for the administrator: organization setup, accounts, organization settings, database upgrades, backups, and the storage computer.
+
+When an administrator account is signed in to Gantto, the application installs Gantto Admin and hands over that computer's connection, session, and storage settings.
+
 ### Web dashboard
 
 The web edition is intended for read-only monitoring and display use, including shared screens and TV dashboards. Its deployment requires a configured Supabase connection.
@@ -218,7 +225,7 @@ Some important application areas include business logic, state management, acces
 
 1. Download the Windows installer from [GitHub Releases](https://github.com/minhz99/Gantto/releases).
 2. Install and launch Gantto.
-3. To create a new organization, follow the in-app setup flow and connect the organization's Supabase project.
+3. To create a new organization, install Gantto Admin, follow the in-app setup flow, and connect the organization's Supabase project.
 4. To join an existing organization, use the invitation or onboarding details provided by its administrator.
 
 For organization setup and backend requirements, see [`docs/supabase.md`](docs/supabase.md).
@@ -263,7 +270,8 @@ The repository defines scripts for development, testing, and multiple build targ
 |---|---|
 | `npm run dev` | Start the Vite development server |
 | `npm run build` | Run the default production build |
-| `npm run build:app` | Build the desktop-oriented frontend |
+| `npm run build:app` | Build the Gantto desktop frontend |
+| `npm run build:admin` | Build the Gantto Admin desktop frontend |
 | `npm run build:web` | Build the web dashboard |
 | `npm run build:xemthu` | Build the demo edition |
 | `npm run build:vai` | Build the role-based demo edition |
@@ -288,6 +296,7 @@ Use the relevant npm script for the edition you want to build:
 
 ```bash
 npm run build:app
+npm run build:admin
 npm run build:web
 npm run build:xemthu
 npm run build:vai
@@ -301,6 +310,7 @@ Install the Tauri prerequisites for your development environment, then build the
 
 ```bash
 npx tauri build
+npx tauri build --config src-tauri/tauri.admin.conf.json
 ```
 
 The Tauri configuration is maintained under `src-tauri/`. Check the current configuration for the installer format and platform-specific settings.

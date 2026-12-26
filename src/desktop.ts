@@ -1,6 +1,6 @@
 // Phần chỉ có trong ứng dụng .exe: thông báo của Windows, mở cùng Windows và chạy nền ở khay hệ thống.
 // Bản xem thử không có Windows nên chỉ nhớ lựa chọn.
-import { DESKTOP } from './backend';
+import { APP, DESKTOP } from './backend';
 import { store, stored, useWindowZoom } from './personal';
 
 const BACK = 'quan-ly-du-an/chay-nen', SMALL = 'quan-ly-du-an/mo-thu-nho', DEMO_AUTO = 'quan-ly-du-an/xem-thu-mo-cung', TRAY = 'chinh';
@@ -29,7 +29,7 @@ async function arrange() {
     const [{ Menu }, { defaultWindowIcon }] = await Promise.all([import('@tauri-apps/api/menu'), import('@tauri-apps/api/app')]);
     await TrayIcon.removeById(TRAY).catch(() => {}); // trang vừa tải lại thì biểu tượng cũ còn đó
     await TrayIcon.new({
-      id: TRAY, tooltip: 'Gantto', icon: (await defaultWindowIcon()) ?? undefined, showMenuOnLeftClick: false,
+      id: TRAY, tooltip: APP, icon: (await defaultWindowIcon()) ?? undefined, showMenuOnLeftClick: false,
       menu: await Menu.new({ items: [{ id: 'mo', text: 'Mở', action: () => void show() }, { id: 'thoat', text: 'Thoát', action: () => void w.destroy() }] }),
       action: e => { if (e.type === 'Click' && e.button === 'Left' && e.buttonState === 'Up') void show(); },
     });

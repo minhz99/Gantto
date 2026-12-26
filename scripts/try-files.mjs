@@ -1,43 +1,19 @@
 // Chạy trên máy Windows của GitHub: mở ứng dụng vừa cài, thử quyền đọc ghi file và WebRTC ngay bên trong nó.
-// node scripts/try-files.mjs --config <file>   ghi cấu hình của bản để thử: như bản thật, thêm cổng điều khiển
+// node scripts/try-files.mjs --config <file> [cấu hình gốc]   ghi cấu hình của bản để thử: như bản thật, thêm cổng điều khiển và nơi cập nhật giả
 // node scripts/try-files.mjs <đường dẫn .exe>   mở bản đó và thử
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { open, PORT, TEST_FEED } from './inside.mjs';
 
-const PORT = 9333;
 if (process.argv[2] === '--config') {
-  const [w] = JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json', 'utf8')).app.windows;
-  fs.writeFileSync(process.argv[3], JSON.stringify({ app: { windows: [{ ...w, additionalBrowserArgs: `${w.additionalBrowserArgs} --remote-debugging-port=${PORT}` }] } }));
+  const [w] = JSON.parse(fs.readFileSync(process.argv[4] ?? 'src-tauri/tauri.conf.json', 'utf8')).app.windows;
+  fs.writeFileSync(process.argv[3], JSON.stringify({ app: { windows: [{ ...w, additionalBrowserArgs: `${w.additionalBrowserArgs} --remote-debugging-port=${PORT}` }] },
+    plugins: { updater: { endpoints: [TEST_FEED], dangerousInsecureTransportProtocol: true } } })); // cho scripts/try-handover.mjs
   process.exit(0);
 }
-const app = spawn(path.resolve(process.argv[2]));
 const outside = path.join(process.env.USERPROFILE, 'ngoai-quyen.txt');
 fs.writeFileSync(outside, 'bí mật');
-
-let page;
-for (let i = 0; i < 40 && !page; i++) {
-  await new Promise(r => setTimeout(r, 1000));
-  page = (await fetch(`http://127.0.0.1:${PORT}/json`).then(r => r.json(), () => [])).find(x => x.type === 'page');
-}
-if (!page) { const code = app.exitCode; app.kill(); throw new Error(`HỎNG không vào được ứng dụng (${code === null ? 'ứng dụng vẫn chạy' : `đã thoát, mã ${code}`})`); }
-const ws = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
-const waiting = new Map();
-ws.onmessage = e => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m.result ?? m.error); };
-const evaluate = (expression, ms) => new Promise(ok => {
-  const id = waiting.size + 1;
-  waiting.set(id, ok); setTimeout(() => ok(null), ms);
-  ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
-});
-// Cổng mở trước khi giao diện tải xong, nên phải đợi tới lúc gọi được phần vỏ.
-const READY = `location.hostname === 'tauri.localhost' && document.readyState === 'complete' && !!window.__TAURI_INTERNALS__?.invoke`;
-let ready = false;
-for (let i = 0; i < 30 && !ready; i++) {
-  ready = (await evaluate(READY, 2000))?.result?.value === true;
-  if (!ready) await new Promise(r => setTimeout(r, 1000));
-}
-if (!ready) { app.kill(); throw new Error('HỎNG giao diện không tải xong'); }
+const app = await open(process.argv[2]);
 
 async function inside(outside) {
   const call = window.__TAURI_INTERNALS__.invoke, out = [];
@@ -84,8 +60,8 @@ async function inside(outside) {
   ok('dùng địa chỉ mạng nội bộ thật, không qua tên .local', found.length && found.every(c => !c.includes('.local')), found.join(' | '));
   return out;
 }
-const said = await evaluate(`(${inside})(${JSON.stringify(outside)})`, 60_000);
-app.kill();
+const said = await app.evaluate(`(${inside})(${JSON.stringify(outside)})`, 60_000);
+app.close();
 if (!Array.isArray(said?.result?.value)) { console.log(JSON.stringify(said)); throw new Error('HỎNG không chạy được phép thử'); }
 let bad = 0;
 for (const [yes, what, more] of said.result.value) { console.log(yes ? 'OK  ' : 'HỎNG', what, yes ? '' : more); if (!yes) bad++; }

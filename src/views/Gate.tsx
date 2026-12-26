@@ -3,17 +3,18 @@ import '../account.css';
 import { App } from '../App';
 import { today } from '../logic';
 import { makeSeed } from '../seed';
-import { CLOUD, DESKTOP } from '../backend';
+import { APP, CLOUD, DESKTOP } from '../backend';
 import { forgetLink, inviteIn, takeInvite } from '../connection';
 import { MIN_PASSWORD } from '../install';
-import { browse, DASHBOARD } from '../external';
+import { browse, DASHBOARD, RELEASES } from '../external';
 import { touch } from '../personal';
 import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore, VIEW_ONLY } from '../store';
 import type { Db } from '../types';
 import { Field } from '../ui';
 import { Preview } from './Preview';
 import { Recover } from './Recover';
-import { Start, Upgrade } from './Start';
+import { Join, Start, Upgrade, Waiting } from './Start';
+import { NewCompanyInAdmin, ToAdmin } from './ToAdmin';
 import { Tv } from './Tv';
 import { UpdateButton } from './Update';
 
@@ -26,7 +27,7 @@ export function Gate() {
   const [started, setStarted] = useState(false);
   useEffect(() => { if (user && !user.mustChange) temporary = ''; }, [user]);
   if (!REMOTE) return __PREVIEW__ ? <Preview /> : <App />;
-  if (!CLOUD?.url) return <Start />;
+  if (!CLOUD?.url) return __EDITION__ === 'staff' ? <Join><NewCompanyInAdmin /></Join> : <Start />;
   if (phase === 'loading') return <Panel title="Đang mở..." />;
   if (phase === 'unreachable') return (
     <Panel title="Không kết nối được máy chủ">
@@ -36,17 +37,30 @@ export function Gate() {
       <button type="button" onClick={() => void browse(DASHBOARD)}>Mở trang Supabase</button>
     </Panel>
   );
-  if (phase === 'upgrade') return <Upgrade />;
+  if (__EDITION__ === 'staff' && phase !== 'login' && user?.role === 'admin') return <ToAdmin />;
+  if (__EDITION__ === 'admin' && phase !== 'login' && user && user.role !== 'admin') return <NotAdmin />;
+  if (phase === 'upgrade') return __EDITION__ !== 'staff' && user?.role === 'admin' && CLOUD.target === 'app' ? <Upgrade /> : <Waiting />;
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
   if (user.mustChange) return (
     <Panel title="Đặt mật khẩu mới"><PasswordForm known={temporary} onDone={() => { temporary = ''; void connect(); }} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
   );
   if (VIEW_ONLY) return <Tv />;
   if (!started && user.role !== 'dieuphoi' && !db.people.length && !db.projects.length) {
-    return user.role === 'admin' ? <FirstData onStart={() => setStarted(true)} />
+    return __EDITION__ !== 'staff' && user.role === 'admin' ? <FirstData onStart={() => setStarted(true)} />
       : <Panel title="Chưa có dữ liệu" />;
   }
   return <App />;
+}
+
+/** Nhân viên mở nhầm Gantto Admin. */
+function NotAdmin() {
+  return (
+    <Panel title="Tài khoản này dùng Gantto">
+      <p>Gantto Admin chỉ dành cho tài khoản quản trị.</p>
+      <button type="button" className="primary" onClick={() => void logout()}>Đăng nhập tài khoản khác</button>
+      <button type="button" onClick={() => void browse(RELEASES)}>Tải Gantto</button>
+    </Panel>
+  );
 }
 
 export function Panel({ title, children, wide }: { title: string; children?: ReactNode; wide?: boolean }) {
@@ -90,9 +104,9 @@ function Login({ unsaved }: { unsaved: number }) {
     await enter(invited.email, invited.password);
   });
   useEffect(() => { if (invited) void first.submit(); }, [invited]);
-  if (lost) return <Recover onBack={() => setLost(false)} />;
+  if (__EDITION__ !== 'staff' && lost) return <Recover onBack={() => setLost(false)} />;
   return (
-    <Panel title="Gantto">
+    <Panel title={APP}>
       {unsaved > 0 && <p className="warn">Còn {unsaved} thay đổi chưa lưu. Đăng nhập lại đúng tài khoản cũ để lưu tiếp.</p>}
       <form onSubmit={submit} onPaste={e => {
         const found = inviteIn(e.clipboardData.getData('text'));
@@ -106,7 +120,7 @@ function Login({ unsaved }: { unsaved: number }) {
         {error || first.error}
         <button className="primary" disabled={busy || first.busy}>Đăng nhập</button>
       </form>
-      {CLOUD?.target === 'app' && <button type="button" className="link" onClick={() => setLost(true)}>Quản trị quên mật khẩu</button>}
+      {__EDITION__ !== 'staff' && CLOUD?.target === 'app' && <button type="button" className="link" onClick={() => setLost(true)}>Quản trị quên mật khẩu</button>}
       {DESKTOP && <button type="button" className="link" onClick={() => { forgetLink(); location.reload(); }}>Đổi công ty</button>}
     </Panel>
   );

@@ -9,6 +9,8 @@ const CHECK_MS = 3_600_000;
 /** Bản đã tự cài một lần trên máy này. */
 const TRIED = 'quan-ly-du-an/tu-cap-nhat';
 /** Người dùng đang gõ hoặc đang mở biểu mẫu thì không chen ngang. */
+/** latest.json có riêng bộ cài cho từng ứng dụng, tên do scripts/release.mjs ghi. */
+const MAIN = __EDITION__ === 'admin' ? { target: 'admin' } : {}, SPARE = { target: __EDITION__ === 'admin' ? 'admin-du-phong' : 'du-phong' };
 const working = () => !!document.querySelector('dialog[open]') || (document.activeElement?.matches('input, textarea, select') ?? false);
 
 /** Đã vào phần mềm thì nút chỉ hiện khi có bản mới; `ask` tăng là người dùng bấm kiểm tra trong Cài đặt. `signedIn` sai ở các màn hình trước khi vào phần mềm: chưa hỏi được database nên ai cũng được mời cập nhật. */
@@ -53,7 +55,7 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
     setChecking(true);
     try {
       const { check } = await import('@tauri-apps/plugin-updater');
-      const u = await retry(() => check({ timeout: 20_000 }), quiet ? [] : undefined);
+      const u = await retry(() => check({ timeout: 20_000, ...MAIN }), quiet ? [] : undefined);
       // Không hỏi được database thì vẫn cho quản trị cập nhật.
       const schema = signedIn && u ? await (await import('../cloud')).schemaVersion().catch(e => { if (admin) return ''; throw e; }) : '';
       if (!busy.current) {
@@ -104,7 +106,7 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
       });
       // Nơi chính hỏng hẳn thì lấy cùng bản đó ở nơi dự phòng. Chữ ký vẫn được kiểm như nhau.
       await retry(() => install(update), [2000, 5000], async () => {
-        const spare = await check({ timeout: 20_000, target: 'du-phong' });
+        const spare = await check({ timeout: 20_000, ...SPARE });
         if (spare?.version !== update.version) throw new Error('Không có bản này ở nơi dự phòng.');
         await install(spare);
       });

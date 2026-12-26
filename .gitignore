@@ -8,6 +8,7 @@ node_modules
 sao-luu*.json
 dist/
 dist-app/
+dist-admin/
 dist-web/
 dist-xemthu/
 dist-vai/
