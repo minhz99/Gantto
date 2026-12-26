@@ -15,7 +15,10 @@ let bad = 0;
 const ok = (what, yes, more = '') => { console.log(yes ? 'OK  ' : 'HỎNG', what, yes ? '' : more); if (!yes) bad++; };
 const kill = name => { try { execFileSync('taskkill', ['/F', '/T', '/IM', name], { stdio: 'ignore' }); } catch { /* không chạy */ } };
 const running = name => execFileSync('tasklist', ['/FI', `IMAGENAME eq ${name}`]).toString().includes(name);
-const runKey = name => { try { return execFileSync('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', name]).toString(); } catch { return ''; } };
+// Máy của GitHub chạy bằng quyền quản trị Windows nên mục này nằm ở HKLM; máy người dùng thường thì ở HKCU.
+const runKey = name => ['HKCU', 'HKLM'].map(root => {
+  try { return execFileSync('reg', ['query', `${root}\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`, '/v', name]).toString(); } catch { return ''; }
+}).join('');
 const shared = f => path.join(local, 'vn.quanlyduan.app', f), scope = id => path.join(roaming, id, '.persisted-scope');
 
 for (const id of ['vn.quanlyduan.app', 'vn.quanlyduan.admin']) for (const d of [local, roaming]) fs.rmSync(path.join(d, id), { recursive: true, force: true, maxRetries: 40, retryDelay: 500 }); // cửa sổ của bước trước có thể chưa đóng hẳn
