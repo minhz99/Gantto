@@ -105,3 +105,19 @@ Quản trị chọn ở lần chạy đầu, hoặc vào **Sao lưu**, **Nhập 
 ## Dữ liệu thật
 
 Không đưa file Excel, số giấy tờ, điện thoại hay liên hệ khách hàng lên repo này. `.gitignore` đã chặn các tệp Excel và CSV.
+
+## Ký số Windows (SignPath Foundation)
+
+Ứng dụng phân phối mã nguồn mở phi thương mại theo giấy phép MIT. Để tránh cảnh báo SmartScreen và báo nhầm từ phần mềm diệt virus, workflow [`.github/workflows/exe.yml`](.github/workflows/exe.yml) hỗ trợ ký số Windows Authenticode qua **SignPath Foundation** (tự động ký lại chữ ký minisign của Tauri sau khi ký Authenticode để giữ tương thích tự cập nhật).
+
+Bước này mặc định tắt cho tới khi bạn hoàn tất đăng ký tại [signpath.org](https://signpath.org/), cài SignPath GitHub App và đặt các cấu hình sau trong GitHub repository:
+
+- **Variables:** `SIGNPATH_ENABLED=true`, `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIG_SLUG`
+- **Secrets:** `SIGNPATH_API_TOKEN`
+
+Khi được duyệt, hãy bổ sung dòng ghi nhận sau vào phần này: *Free code signing provided by SignPath.io, certificate by SignPath Foundation.*
+
+## Giấy phép
+
+Phát hành theo giấy phép [MIT](LICENSE).
+
