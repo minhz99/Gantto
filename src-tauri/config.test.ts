@@ -28,9 +28,10 @@ test('cập nhật phải có chữ ký, giao diện không có quyền nào kh�
     'core:event:allow-listen', 'core:event:allow-unlisten',
     { identifier: 'opener:allow-open-url', allow: [{ url: 'https://supabase.com/dashboard/*' }, { url: 'https://github.com/minhz99/Gantto/releases/latest' }] }]);
   assert.deepEqual(conf.app.security.capabilities, ['default']);
-  // Gantto Admin thêm đúng một quyền, các phần khác lấy nguyên từ cấu hình chung.
+  // Gantto Admin thêm đúng hai quyền, các phần khác lấy nguyên từ cấu hình chung.
   const [base, more, ...rest] = admin.app.security.capabilities;
-  assert.deepEqual([base, more.permissions, rest], ['default', [{ identifier: 'http:default', allow: [{ url: 'https://api.supabase.com/v1/*' }] }], []]);
+  assert.deepEqual([base, more.permissions, rest], ['default', [{ identifier: 'http:default', allow: [{ url: 'https://api.supabase.com/v1/*' }, { url: 'https://api.cloudflare.com/client/v4/*' }] },
+    { identifier: 'opener:allow-open-url', allow: [{ url: 'https://dash.cloudflare.com/*' }, { url: 'https://*.workers.dev/' }] }], []]);
   assert.deepEqual([Object.keys(admin.app.security), admin.plugins, admin.version], [['capabilities'], undefined, undefined]);
   assert.deepEqual(admin.app.windows, conf.app.windows.map((w: object) => ({ ...w, title: 'Gantto Admin' })));
   assert.equal(conf.version, read('../package.json').version);
@@ -53,4 +54,12 @@ test('Gantto Admin cài cạnh Gantto, không dùng chung chỗ nào', () => {
   const rust = fs.readFileSync(new URL('./src/handover.rs', import.meta.url), 'utf8');
   assert.include(rust, conf.identifier);
   assert.include(rust, admin.identifier);
+});
+
+test('file CSS nào cũng đóng đủ ngoặc, kẻo phần sau của giao diện chỉ còn tác dụng trên màn hình hẹp', () => {
+  const dir = new URL('../src/', import.meta.url);
+  for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.css'))) {
+    const css = fs.readFileSync(new URL(f, dir), 'utf8');
+    assert.equal(css.split('{').length, css.split('}').length, f);
+  }
 });

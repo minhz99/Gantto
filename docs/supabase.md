@@ -43,5 +43,6 @@ Mỗi công ty có đúng một quản trị, database chặn việc thêm ngư�
 
 - **Ứng dụng .exe:** xem "Phát hành bản mới" trong README. Hai bộ cài, Gantto và Gantto Admin, dùng cho mọi công ty.
 - **Bản xem thử:** `npm run build:xemthu`, dữ liệu giả, không nối tới đâu, đi thử được luồng cài cho công ty mới.
-- **Trang web chung:** điền `supabase/project.json`, `npm run build:web` rồi đưa `dist-web/` lên một nơi chứa web tĩnh có HTTPS.
-- **TV:** tạo một tài khoản **Nhân viên** không gắn với ai trong Nhân sự, đăng nhập trên trang web, bấm **Chiếu lên TV**.
+- **Bản web:** nằm sẵn trong Gantto Admin (`ban-web.json`, do `npm run build:admin` dựng kèm). Quản trị mở **Bản web**, dán khoá Cloudflare một lần, Gantto Admin đưa trang lên tài khoản Cloudflare của công ty và tự cập nhật theo phiên bản.
+- **Điện thoại:** nhân viên bấm **Điện thoại** trong Gantto, quét mã QR rồi bấm **Cho vào**. Mã dùng một lần, sống ba phút. Phiên trên điện thoại chỉ đọc được, chặn ở database (`20261226160000_dien_thoai.sql`). Đổi mật khẩu thì mọi điện thoại phải nối lại.
+- **TV:** tạo một tài khoản **Nhân viên** không gắn với ai trong Nhân sự, đăng nhập trong Gantto trên một máy tính, bấm **Điện thoại**, **Chép liên kết** và mở liên kết trên TV, rồi bấm **Chiếu lên TV**.

@@ -2,7 +2,7 @@
 import type { User } from './access';
 import type { Change } from './changes';
 import type { Staff } from './backup';
-import { savedLink } from './connection';
+import { linkOf, savedLink } from './connection';
 import type { HistoryApi } from './history';
 import type { BackupKey } from './vault';
 import type { Notices } from './notices';
@@ -23,9 +23,13 @@ declare global {
   const __PREVIEW__: boolean;
   /** Bản xem thử theo tài khoản, xem demo.ts. */
   const __DEMO__: boolean;
+  /** Bản web chỉ xem. Dùng chung phần của nhân viên nên __EDITION__ là 'staff'. */
+  const __WEB__: boolean;
 }
 export const APP = __EDITION__ === 'admin' ? 'Gantto Admin' : 'Gantto';
-const link = __CLOUD__ && (__CLOUD__.fixed ? __CLOUD__ : savedLink(__CLOUD__));
+/** Bản web đọc mã công ty mà Gantto Admin đã điền vào trang, xem site.ts. */
+const inPage = () => linkOf(document.querySelector<HTMLMetaElement>('meta[name=cong-ty]')?.content ?? '');
+const link = __CLOUD__ && (__CLOUD__.fixed ? __CLOUD__ : (__WEB__ ? inPage() : null) ?? savedLink(__CLOUD__));
 export const CLOUD = __CLOUD__ && { target: __CLOUD__.target, url: link?.url ?? '', key: link?.key ?? '' };
 /** Ứng dụng .exe, không phải trang web. */
 export const DESKTOP = CLOUD?.target === 'app' && '__TAURI_INTERNALS__' in window;
@@ -33,6 +37,10 @@ export const DESKTOP = CLOUD?.target === 'app' && '__TAURI_INTERNALS__' in windo
 export interface Account extends User { active: boolean; /** Mật khẩu tạm đã quá hạn. */ expired?: boolean }
 
 export interface Snapshot { id: number; at: string; kind: 'auto' | 'manual' | 'before'; projects: number; people: number }
+
+/** Mã QR đang hiện: điện thoại nào vừa quét, số để so hai màn hình. */
+export interface Pairing { device: string; number: string; allowed: boolean }
+export interface Phone { id: string; device: string; at: string }
 
 interface Listener {
   version(seq: number): void;
@@ -83,6 +91,18 @@ export interface Backend extends DocsApi, HistoryApi {
   backupStaff(): Promise<Staff[]>;
   /** Dung lượng database, chỉ quản trị xem được. */
   storageUse(): Promise<Use>;
+  /** Địa chỉ bản web của công ty, rỗng là chưa có. */
+  siteAddress(): Promise<string>;
+  setSiteAddress(url: string): Promise<void>;
+  /** Trên Gantto: mở mã QR, xem ai quét, trả lời. null là mã hết hạn hoặc đã dùng xong. */
+  pairStart(code: string): Promise<string>;
+  pairState(pair: string): Promise<Pairing | null>;
+  pairAnswer(pair: string, number: string, allow: boolean): Promise<void>;
+  phones(): Promise<Phone[]>;
+  dropPhone(id: string): Promise<void>;
+  /** Trên điện thoại: báo đã quét, rồi hỏi tới khi được cho vào. `phone` là khoá riêng của lần nối này. */
+  pairScan(code: string, phone: string, device: string): Promise<string>;
+  pairEnter(code: string, phone: string): Promise<'wait' | 'gone' | 'in'>;
   setQuota(bytes: number): Promise<void>;
   /** Người lạ có tự đăng ký được không. */
   openSignup(): Promise<boolean>;

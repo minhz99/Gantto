@@ -134,7 +134,11 @@ When an administrator account is signed in to Gantto, the application installs G
 
 ### Web dashboard
 
-The web edition is intended for read-only monitoring and display use, including shared screens and TV dashboards. Its deployment requires a configured Supabase connection.
+The web edition is read-only and intended for phones, shared screens, and TV dashboards. Each organization hosts its own copy on its own Cloudflare account:
+
+- The administrator pastes a Cloudflare API token once under **Bản web** in Gantto Admin, which publishes the site and keeps it on the same version as the application.
+- There is no email or password form. An employee opens **Điện thoại** in Gantto, scans the one-time QR code, and confirms the matching number.
+- Phone sessions cannot write data or change the account password; this is enforced in the database. Paired phones can be removed from Gantto at any time.
 
 ### Demo
 
@@ -183,7 +187,7 @@ Each organization uses its own Supabase project. The desktop application is dist
         +--------+--------+
         |                 |
    Windows app        Web dashboard
-     (Tauri)           (read-only)
+     (Tauri)       (Cloudflare, read-only)
         |                 |
         +--------+--------+
                  |

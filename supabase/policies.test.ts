@@ -838,3 +838,129 @@ test('chuyển lịch sử về máy lưu hồ sơ: chỉ phần cũ, khớp m�
   assert.equal((await pull('admin')).seq, top + 1);
   await pg.exec('delete from private.packs; delete from private.trimmed; delete from private.hub');
 });
+
+// ---------- Bản web trên điện thoại ----------
+
+const phoneJwt = (session: string) => ({ session_id: session, amr: [{ method: 'otp', timestamp: 1 }] });
+const pcJwt = { session_id: SESSION, amr: [{ method: 'password', timestamp: 1 }] };
+const server = async <T = any>(sql: string, args: unknown[]) => pg.transaction(async tx => { await tx.exec('set local role service_role'); return (await tx.query<T>(sql, args)).rows; });
+const scan = async (c: string, phone: string) => (await server('select public.pair_scan($1, $2, $3) as r', [c, phone, 'iPhone']))[0].r as string | null;
+const claim = async (c: string, phone: string) => (await server('select public.pair_claim($1, $2) as r', [c, phone]))[0].r as { state: string; email?: string };
+const start = async (who: Who, c: string) => (await as(who, 'select public.pair_start($1) as r', [c], pcJwt))[0].r as string;
+const answer = (who: Who, id: string, number: string, allow = true) => as(who, 'select public.pair_answer($1, $2, $3)', [id, number, allow], pcJwt);
+const long = (x: string) => x.repeat(43);
+/** Nối xong một điện thoại, trả về phiên của nó. */
+async function joined(who: 'nhanvien' | 'dieuphoi', n: number, ready = true) {
+  const session = `00000000-0000-4000-9000-0000000001${String(n).padStart(2, '0')}`, c = `${long('m').slice(2)}${10 + n}`, phone = `${long('k').slice(2)}${10 + n}`;
+  const id = await start(who, c), number = await scan(c, phone);
+  await answer(who, id, number!);
+  assert.deepEqual(await claim(c, phone), { state: 'in', email: who });
+  await pg.query('insert into auth.sessions (id, user_id) values ($1, $2)', [session, uuid(ids[who])]);
+  await pg.query("insert into auth.mfa_amr_claims values ($1, 'otp')", [session]);
+  if (ready) await as(who, 'select public.phone_ready($1)', [phone], phoneJwt(session));
+  return { session, phone, jwt: phoneJwt(session) };
+}
+const clean = () => pg.exec('delete from private.pairings; delete from private.phones; delete from auth.sessions');
+
+test('nối điện thoại: mã dùng một lần, máy quét đầu tiên giữ mã, chỉ chủ tài khoản cho vào được', async () => {
+  await clean();
+  const c = long('a'), mine = long('b'), other = long('c'), id = await start('nhanvien', c);
+  assert.notInclude(JSON.stringify((await pg.query('select * from private.pairings')).rows), c, 'mã chỉ được giữ dạng băm');
+  assert.equal((await claim(c, mine)).state, 'gone', 'chưa quét');
+  const number = await scan(c, mine);
+  assert.match(number!, /^\d{3}$/);
+  assert.equal(await scan(c, mine), number, 'mạng chập chờn quét lại vẫn là số đó');
+  assert.isNull(await scan(c, other));
+  assert.equal((await claim(c, mine)).state, 'wait');
+  assert.equal(await code(answer('nhanvien', id, '000')), '23514');
+  assert.equal(await code(answer('dieuphoi', id, number!)), '23514');
+  assert.equal((await claim(c, mine)).state, 'wait');
+  await answer('nhanvien', id, number!);
+  assert.equal((await claim(c, other)).state, 'gone');
+  assert.deepEqual(await claim(c, mine), { state: 'in', email: 'nhanvien' });
+  assert.equal((await claim(c, mine)).state, 'gone');
+  // Từ chối, và mã quá ba phút.
+  const no = await start('nhanvien', c);
+  await scan(c, mine);
+  await answer('nhanvien', no, '', false);
+  assert.equal((await claim(c, mine)).state, 'gone');
+  const late = await start('nhanvien', c), n = await scan(c, mine);
+  await pg.exec("update private.pairings set at = now() - interval '4 minutes'");
+  assert.equal(await code(answer('nhanvien', late, n!)), '23514');
+  assert.isNull((await as('nhanvien', 'select public.pair_state($1) as r', [late], pcJwt))[0].r);
+  assert.isNull(await scan(c, mine));
+});
+
+test('không ai nối điện thoại thay người khác được, quản trị không dùng điện thoại', async () => {
+  await clean();
+  for (const who of ['anon', 'admin', 'khoa', 'la'] as const) assert.equal(await code(as(who, 'select public.pair_start($1)', [long('a')], pcJwt)), '42501', who);
+  for (const who of ['anon', 'nhanvien', 'admin'] as const) {
+    assert.equal(await code(as(who, 'select public.pair_scan($1, $1, $1)', [long('a')])), '42501', who);
+    assert.equal(await code(as(who, 'select public.pair_claim($1, $1)', [long('a')])), '42501', who);
+    for (const t of ['site', 'pairings', 'phones']) assert.equal(await code(as(who, `select * from private.${t}`)), '42501', `${who} ${t}`);
+  }
+  // Bị khoá sau khi đã cho vào thì không lấy được phiên.
+  const c = long('a'), id = await start('nhanvien', c), n = await scan(c, long('b'));
+  await answer('nhanvien', id, n!);
+  await pg.query('update public.accounts set active = false where id = $1', [uuid(ids.nhanvien)]);
+  assert.equal((await claim(c, long('b'))).state, 'gone');
+  await pg.query('update public.accounts set active = true where id = $1', [uuid(ids.nhanvien)]);
+});
+
+test('điện thoại thấy đúng phần của người đó, không ghi được gì, gỡ là mất quyền ngay', async () => {
+  await clean();
+  const { jwt, session } = await joined('nhanvien', 1);
+  assert.deepEqual((await as('nhanvien', 'select public.pull(null) as r', [], jwt))[0].r.rows, (await pull('nhanvien')).rows);
+  const p = seed.projects.find(x => x.tech === me)!;
+  assert.equal(await code(as('nhanvien', 'select public.save($1::jsonb)', [JSON.stringify(edit(p.id, { note: 'từ điện thoại' }))], jwt)), '42501');
+  assert.equal(await code(as('nhanvien', 'update public.projects set note = $1', ['x'], jwt)), '42501');
+  assert.equal(await code(as('nhanvien', 'select public.pair_start($1)', [long('z')], jwt)), '42501', 'không tự nối thêm máy');
+  assert.equal(await code(as('nhanvien', 'select public.drop_phones()', [], jwt)), '42501');
+  assert.lengthOf((await as('dieuphoi', 'select public.my_phones() as r', [], pcJwt))[0].r, 0, 'không thấy điện thoại của người khác');
+  const [phone] = (await as('nhanvien', 'select public.my_phones() as r', [], pcJwt))[0].r;
+  assert.equal(phone.device, 'iPhone');
+  await as('dieuphoi', 'select public.drop_phone($1)', [phone.id], pcJwt);
+  assert.equal(await code(as('nhanvien', 'select public.pull(null)', [], jwt)), '', 'người khác không gỡ được');
+  await as('nhanvien', 'select public.drop_phone($1)', [phone.id], pcJwt);
+  assert.equal(await code(as('nhanvien', 'select public.pull(null)', [], jwt)), '42501');
+  assert.lengthOf((await pg.query('select from auth.sessions where id = $1', [session])).rows, 0);
+});
+
+test('phiên không qua mã QR thì không đọc được gì, kể cả của quản trị', async () => {
+  await clean();
+  const { jwt, phone } = await joined('nhanvien', 2, false);
+  for (const who of ['nhanvien', 'admin'] as const) assert.equal(await code(as(who, 'select public.pull(null)', [], jwt)), '42501', who);
+  assert.equal(await code(as('dieuphoi', 'select public.phone_ready($1)', [phone], jwt)), '42501');
+  assert.equal(await code(as('nhanvien', 'select public.phone_ready($1)', [long('x')], jwt)), '42501');
+  await as('nhanvien', 'select public.phone_ready($1)', [phone], jwt);
+  assert.equal(await code(as('nhanvien', 'select public.pull(null)', [], jwt)), '');
+  assert.equal(await code(as('nhanvien', 'select public.phone_ready($1)', [phone], phoneJwt(SESSION))), '42501', 'chỗ đã có phiên giữ');
+});
+
+test('còn điện thoại đang nối thì không đổi được mật khẩu, email; gỡ hết rồi mới đổi', async () => {
+  await clean();
+  const pc = '00000000-0000-4000-9000-000000000777', id = uuid(ids.nhanvien);
+  await pg.query('insert into auth.sessions (id, user_id) values ($1, $2)', [pc, id]);
+  await pg.query("insert into auth.mfa_amr_claims values ($1, 'password')", [pc]);
+  const { jwt } = await joined('nhanvien', 3, false);
+  const change = (column: string) => pg.query(`update auth.users set ${column} = 'moi' where id = $1`, [id]);
+  for (const c of ['encrypted_password', 'email', 'email_change', 'phone', 'phone_change']) assert.equal(await code(change(c)), '42501', c);
+  assert.equal(await code(pg.query("update auth.users set encrypted_password = 'x' where id = $1", [uuid(ids.dieuphoi)])), '', 'người khác không bị ảnh hưởng');
+  await as('nhanvien', 'select public.drop_phones()', [], { ...pcJwt, session_id: pc });
+  assert.equal(await code(change('encrypted_password')), '');
+  assert.equal(await code(as('nhanvien', 'select public.pull(null)', [], jwt)), '42501');
+  assert.deepEqual((await pg.query('select id from auth.sessions where user_id = $1', [id])).rows, [{ id: pc }], 'phiên trên máy tính còn nguyên');
+});
+
+test('địa chỉ bản web: chỉ quản trị đặt, chỉ nhận https', async () => {
+  await clean();
+  await pg.query('insert into auth.sessions values ($1, $2)', [SESSION, uuid(ids.admin)]);
+  const put = (who: Who, url: string) => as(who, 'select public.set_site_address($1)', [url]);
+  await put('admin', 'https://gantto.cong-ty-a.workers.dev/');
+  for (const who of ['nhanvien', 'dieuphoi', 'khoa'] as const) assert.equal(await code(put(who, 'https://ke-xau.vn/')), '42501', who);
+  for (const bad of ['http://a.vn/', 'javascript:alert(1)//', 'https://a.vn/#x', 'https://a.vn@b.vn/']) assert.equal(await code(put('admin', bad)), '23514', bad);
+  assert.equal((await as('nhanvien', 'select public.site_address() as r'))[0].r, 'https://gantto.cong-ty-a.workers.dev/');
+  assert.equal(await code(as('anon', 'select public.site_address()')), '42501');
+  await put('admin', '');
+  assert.equal((await as('nhanvien', 'select public.site_address() as r'))[0].r, '');
+});

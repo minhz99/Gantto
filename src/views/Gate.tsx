@@ -8,14 +8,13 @@ import { forgetLink, inviteIn, takeInvite } from '../connection';
 import { MIN_PASSWORD } from '../install';
 import { browse, projectPage, RELEASES } from '../external';
 import { touch } from '../personal';
-import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore, VIEW_ONLY } from '../store';
+import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore } from '../store';
 import type { Db } from '../types';
 import { Field } from '../ui';
 import { Preview } from './Preview';
 import { Recover } from './Recover';
 import { Join, Start, Upgrade, Waiting } from './Start';
 import { NewCompanyInAdmin, ToAdmin } from './ToAdmin';
-import { Tv } from './Tv';
 import { UpdateButton } from './Update';
 
 /** Vào bằng lời mời thì không phải gõ lại mật khẩu tạm lúc đặt mật khẩu mới. Chỉ nằm trong bộ nhớ. */
@@ -52,7 +51,6 @@ export function Gate() {
   if (user.mustChange) return (
     <Panel title="Đặt mật khẩu mới"><PasswordForm known={temporary} onDone={() => { temporary = ''; void connect(); }} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
   );
-  if (VIEW_ONLY) return <Tv />;
   if (!started && user.role !== 'dieuphoi' && !db.people.length && !db.projects.length) {
     return __EDITION__ !== 'staff' && user.role === 'admin' ? <FirstData onStart={() => setStarted(true)} />
       : <Panel title="Chưa có dữ liệu" />;

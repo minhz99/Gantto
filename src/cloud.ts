@@ -2,16 +2,16 @@
 import { createClient, FunctionsHttpError, isAuthRetryableFetchError } from '@supabase/supabase-js';
 import type { Role } from './access';
 import { ASLEEP, beat, isAsleep, patient } from './awake';
-import { ApiError, CLOUD, DESKTOP, type Account, type Backend, type Snapshot } from './backend';
+import { ApiError, CLOUD, DESKTOP, type Account, type Backend, type Pairing, type Phone, type Snapshot } from './backend';
 import type { Staff } from './backup';
 import { received, type Change, type Received } from './changes';
-import { blankProject, today } from './logic';
+import { today } from './logic';
 import type { Notices } from './notices';
 import { sessionStore } from './personal';
 import type { HistoryState, Pack } from './history';
 import type { Use } from './storage';
 import type { Call, Docs } from './transfer';
-import type { Db, Site } from './types';
+import type { Site } from './types';
 import type { BackupKey } from './vault';
 
 const POLL_MS = 60_000; // phòng khi kênh báo thay đổi bị đứt mà không hay
@@ -42,6 +42,14 @@ async function manage(body: object): Promise<string> {
   if (!(error instanceof FunctionsHttpError)) throw new ApiError(0, 'Không gọi được hàm accounts trên Supabase. Kiểm tra mạng, hoặc hàm chưa được cài.');
   const said = await (error.context as Response).json().catch(() => null) as { error?: string } | null;
   throw new ApiError((error.context as Response).status, said?.error ?? 'Supabase gặp lỗi.');
+}
+
+async function pair<T>(body: object): Promise<T> {
+  const { data, error } = await db.functions.invoke<T>('accounts', { body });
+  if (data) return data;
+  if (!(error instanceof FunctionsHttpError)) throw new ApiError(0, 'Mất kết nối. Kiểm tra mạng.');
+  const r = error.context as Response, said = await r.json().catch(() => null) as { error?: string } | null;
+  throw new ApiError(r.status, said?.error ?? 'Supabase gặp lỗi.');
 }
 
 interface AccountRow { id: string; username: string; name: string; role: Role; person: string; active: boolean; must_change: boolean; temp_until?: string | null }
@@ -78,18 +86,14 @@ export const cloud: Backend = {
   async me() {
     const user = await self();
     if (user && !(await upToDate())) return { user, upgrade: true };
-    if (user?.role === 'admin' && !user.mustChange && !(await run<Role | null>(db.rpc('my_role')))) {
-      // Phiên đã bị đóng từ nơi khác (vừa lấy lại tài khoản) thì token cũ vẫn trông như còn dùng được: đăng nhập lại từ đầu.
+    if (user && (__WEB__ || (user.role === 'admin' && !user.mustChange)) && !(await run<Role | null>(db.rpc('my_role')))) {
+      // Phiên đã bị đóng từ nơi khác (vừa lấy lại tài khoản, điện thoại vừa bị gỡ) thì token cũ vẫn trông như còn dùng được: đăng nhập lại từ đầu.
       await db.auth.signOut({ scope: 'local' });
       return { user: null, upgrade: false };
     }
     return { user, upgrade: false };
   },
   async load(since, base) {
-    if (CLOUD?.target === 'web') {
-      const b = await run<{ seq: number } & Pick<Db, 'people' | 'projects' | 'assignments' | 'trips' | 'settings'>>(db.rpc('board'));
-      return { seq: b.seq, db: { version: 2, people: b.people, projects: b.projects.map(p => ({ ...blankProject(), ...p })), assignments: b.assignments, duties: [], trips: b.trips, groups: [], settings: b.settings, customers: [] } };
-    }
     const r = await run<{ seq: number } & Received>(db.rpc('pull', since < 0 ? {} : { since }));
     return { seq: r.seq, db: received(base, r) };
   },
@@ -141,6 +145,7 @@ export const cloud: Backend = {
   async logout() { await db.auth.signOut({ scope: 'local' }); },
   async password(current, next) {
     await (await again(current)).auth.signOut({ scope: 'local' });
+    await run(db.rpc('drop_phones')); // còn điện thoại đang nối thì database không cho đổi
     const { error } = await db.auth.updateUser({ password: next });
     if (error) throw new ApiError(422, error.code === 'same_password' ? 'Mật khẩu mới phải khác mật khẩu cũ.' : error.code === 'weak_password' ? 'Mật khẩu mới quá yếu.' : 'Không đổi được mật khẩu.');
     await run(db.rpc('password_changed'));
@@ -172,6 +177,28 @@ export const cloud: Backend = {
   backupStaff: () => run<Staff[]>(db.rpc('backup_accounts')),
   storageUse: () => run<Use>(db.rpc('storage_use')),
   async setQuota(bytes) { await run(db.rpc('set_quota', { bytes })); },
+  siteAddress: () => run<string>(db.rpc('site_address')),
+  async setSiteAddress(url) { await run(db.rpc('set_site_address', { url })); },
+  pairStart: code => run<string>(db.rpc('pair_start', { code })),
+  pairState: pair => run<Pairing | null>(db.rpc('pair_state', { pair })),
+  async pairAnswer(pair, number, allow) { await run(db.rpc('pair_answer', { pair, number, allow })); },
+  phones: () => run<Phone[]>(db.rpc('my_phones')),
+  async dropPhone(phone) { await run(db.rpc('drop_phone', { phone })); },
+  pairScan: async (code, phone, device) => (await pair<{ number: string }>({ pair: code, phone, device })).number,
+  async pairEnter(code, phone) {
+    const { state, ticket } = await pair<{ state: 'wait' | 'gone' | 'in'; ticket?: string }>({ pair: code, phone });
+    if (state !== 'in' || !ticket) return state;
+    const { error } = await db.auth.verifyOtp({ token_hash: ticket, type: 'magiclink' });
+    if (error) throw new ApiError(422, 'Không mở được phiên cho điện thoại. Tạo mã mới rồi quét lại.');
+    // Chưa nhận chỗ thì phiên này không đọc được gì, nên không để lại phiên dở dang.
+    for (let i = 0; ; i++) {
+      try { await run(db.rpc('phone_ready', { phone })); return 'in'; } catch (e) {
+        if (i < 3 && e instanceof ApiError && (e.status === 0 || e.status >= 500)) { await new Promise(r => setTimeout(r, 1500)); continue; }
+        await db.auth.signOut({ scope: 'local' });
+        throw e;
+      }
+    }
+  },
   docs: () => run<Docs>(db.rpc('files')),
   offerFile: (project, name, size) => run<string>(db.rpc('offer_file', { project, name, size })),
   async linkFile(device, project, name, size, path) { await run(db.rpc('link_file', { device, project, name, size, path })); },

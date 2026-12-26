@@ -117,8 +117,9 @@ test('nâng cấp nơi đã chạy SQL bằng tay ở bất kỳ bản nào', as
 }, 90_000);
 
 /** Công ty đang dùng bản 0.16.0, bản đầu tiên có người dùng thật: đủ dữ liệu, đủ loại tài khoản. */
-async function company016() {
-  const at = sources.migrations.findIndex(m => m.name === '20261225100000_tu_cham_cong') + 1, s = await supabase(at), db = makeSeed('2026-12-24');
+const company016 = () => companyAt('20261225100000_tu_cham_cong');
+async function companyAt(last: string) {
+  const at = sources.migrations.findIndex(m => m.name === last) + 1, s = await supabase(at), db = makeSeed('2026-12-24');
   for (const m of sources.migrations.slice(6, at)) await s.pg.query('insert into private.migrations (name) values ($1) on conflict do nothing', [m.name]);
   const people = [['sep', 'admin', ''], ['quanly', 'dieuphoi', ''], ['kythuat', 'nhanvien', db.projects[0].tech], ['nghi', 'nhanvien', ''], ['moi', 'nhanvien', '']];
   for (const [name, role, person] of people) {
@@ -163,6 +164,21 @@ test('nâng cấp công ty đang dùng 0.16.0: không đổi một dòng nào, t
   const { extra: _, ...old } = { ...s.db.projects[0], id: 'tu-may-cu' };
   await as('quanly', 'select public.save($1::jsonb)', [JSON.stringify([{ table: 'projects', id: old.id, before: null, after: old }])]);
   assert.deepEqual(await s.rows("select extra from public.projects where id = 'tu-may-cu'"), [{ extra: {} }]);
+  await s.pg.close();
+}, 60_000);
+
+test('máy quản trị ở 0.22.0 lên thẳng bản này: một lần nâng cấp, không đổi dòng nào, phiên đang mở vẫn dùng được', async () => {
+  const s = await companyAt('20261226040000_tuy_bien'), before = await s.all();
+  assert.isAtLeast(await upgrade(s.call, REF, sources), 5);
+  const after = await s.all(), settings = after['public.settings'] as Record<string, unknown>[], was = before['public.settings'] as Record<string, unknown>[];
+  assert.deepEqual({ ...after, 'public.settings': settings.map((x, i) => Object.fromEntries(Object.keys(was[i]).map(k => [k, x[k]]))) }, before);
+  const [{ id, phien }] = await s.rows("select a.id, s.id as phien from public.accounts a join auth.sessions s on s.user_id = a.id where a.role = 'admin'");
+  const seen = await s.pg.transaction(async tx => {
+    await tx.query("select set_config('test.uid', $1, true), set_config('test.jwt', $2, true)", [id, JSON.stringify({ session_id: phien, amr: [{ method: 'password', timestamp: 1 }] })]);
+    await tx.exec('set local role authenticated');
+    return (await tx.query<{ r: string; v: string }>('select public.my_role() as r, public.site_address() as v')).rows;
+  });
+  assert.deepEqual(seen, [{ r: 'admin', v: '' }]);
   await s.pg.close();
 }, 60_000);
 

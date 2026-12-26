@@ -1,0 +1,74 @@
+// Bản web chỉ xem, chủ yếu mở trên điện thoại. Cùng dữ liệu và quyền xem với Gantto trên Windows.
+import { useEffect, useState, type ComponentType } from 'react';
+import '../web.css';
+import { CLOUD } from '../backend';
+import { takeCode } from '../pairing';
+import { logout, useStore } from '../store';
+import { AddToHome } from './AddToHome';
+import { Panel } from './Gate';
+import { Overview } from './Overview';
+import { Pair } from './Pair';
+import { Projects } from './Projects';
+import { Schedule } from './Schedule';
+import { MenuHost } from '../menu';
+import { Tv } from './Tv';
+
+const TABS: (readonly [id: string, label: string, view: ComponentType, icon: string])[] = [
+  ['tong-quan', 'Tổng quan', Overview, 'M4 13h6V4H4zm0 7h6v-5H4zm8 0h8v-9h-8zm0-16v5h8V4z'],
+  ['du-an', 'Dự án', Projects, 'M4 5h10v3H4zm5 5.5h11v3H9zM6 16h10v3H6z'],
+  ['dieu-phoi', 'Lịch', Schedule, 'M7 3v2H4v15h16V5h-3V3h-2v2H9V3zM6 10h12v8H6z'],
+];
+const at = () => location.hash.slice(1).split('/')[0];
+
+/** Quyết định hiện gì trước khi vào: nối bằng mã QR, chờ, hoặc báo lỗi. */
+export function WebGate() {
+  const { phase, user, asleep } = useStore();
+  const [code, setCode] = useState(takeCode);
+  useEffect(() => {
+    const f = () => { const c = takeCode(); if (c) setCode(c); };
+    addEventListener('hashchange', f);
+    return () => removeEventListener('hashchange', f);
+  }, []);
+  const again = <button type="button" className="primary" onClick={() => location.reload()}>Thử lại</button>;
+  if (!CLOUD?.url) return <Panel title="Trang này chưa thuộc công ty nào" />;
+  if (code) return <Pair key={code} code={code} onDone={() => setCode(null)} />;
+  if (phase === 'loading') return <Panel title="Đang mở..." />;
+  if (phase === 'unreachable') return asleep ? <Panel title="Supabase đang tạm dừng"><p>Dữ liệu vẫn còn. Báo người quản trị mở Gantto Admin để bật lại.</p>{again}</Panel>
+    : <Panel title="Không kết nối được máy chủ"><p>Kiểm tra mạng rồi thử lại.</p>{again}</Panel>;
+  if (phase === 'upgrade') return <Panel title="Đang chờ nâng cấp"><p>Báo người quản trị mở Gantto Admin để nâng cấp.</p>{again}</Panel>;
+  return phase === 'login' || !user ? <Pair code={null} onDone={() => {}} /> : <Web />;
+}
+
+function Web() {
+  const { user, online, asleep } = useStore();
+  const [hash, setHash] = useState(at);
+  useEffect(() => {
+    const f = () => { setHash(at()); scrollTo(0, 0); };
+    addEventListener('hashchange', f);
+    return () => removeEventListener('hashchange', f);
+  }, []);
+  if (hash === 'tv') return <Tv />;
+  const [id, , View] = TABS.find(t => t[0] === hash) ?? TABS[0];
+  const project = () => { location.hash = 'tv'; void document.documentElement.requestFullscreen?.().catch(() => {}); };
+  return (
+    <div className="web">
+      <div className="top"><div className="bar">
+        <h1>{document.title}</h1>
+        <nav aria-label="Các phần">{TABS.map(([key, label, , icon]) => (
+          <a key={key} href={`#${key}`} aria-current={key === id ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>{label}</a>
+        ))}</nav>
+        <div className="actions">
+          <span className="whoami">{user?.name}</span>
+          <AddToHome />
+          <button type="button" className="to-tv" onClick={project}>Chiếu lên TV</button>
+          <button type="button" onClick={() => void logout()}>Đăng xuất</button>
+        </div>
+      </div></div>
+      <main>
+        {!online && <p className="notice bad" role="status"><span aria-hidden="true" className="notice-dot" />{asleep ? 'Supabase đang tạm dừng, dữ liệu vẫn còn. Báo người quản trị bật lại.' : 'Mất kết nối, đang hiện bản cũ.'}</p>}
+        <View />
+      </main>
+      <MenuHost />
+    </div>
+  );
+}

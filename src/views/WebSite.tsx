@@ -1,0 +1,116 @@
+// Trang Bản web của Gantto Admin: đưa bản web lên tài khoản Cloudflare của công ty.
+import { useEffect, useState } from 'react';
+import '../setup.css';
+import '../site.css';
+import { accountsOf, claimSubdomain, domainPage, KEY_PAGE, SIGN_UP, SUBDOMAIN, subdomainOf } from '../cloudflare';
+import { browse } from '../external';
+import { close, connect, keepFresh, lookDomain, open, plainUrl, refresh, siteUrl, useSite, useSiteError, type Site } from '../site';
+import { useStore } from '../store';
+import { Copy, DeleteButton, Field } from '../ui';
+import { useSubmit } from './Gate';
+
+export function WebSite() {
+  const site = useSite();
+  const [rekey, setRekey] = useState(false);
+  return site && !rekey ? <Live site={site} onKey={() => setRekey(true)} /> : <SetUp old={site} onDone={() => setRekey(false)} />;
+}
+
+function SetUp({ old, onDone }: { old: Site | null; onDone: () => void }) {
+  const [key, setKey] = useState('');
+  const [name, setName] = useState(old?.name ?? 'Gantto');
+  const [accounts, setAccounts] = useState<{ id: string; name: string }[]>([]);
+  const [account, setAccount] = useState('');
+  /** Tên tài khoản đang có trên workers.dev. null là chưa hỏi, rỗng là chưa có. */
+  const [taken, setTaken] = useState<string | null>(null);
+  const [wanted, setWanted] = useState('');
+  const pick = async (id: string) => {
+    setAccount(id);
+    setTaken(null);
+    setTaken(await subdomainOf(await connect(key), id));
+  };
+  const look = useSubmit(async () => {
+    const list = await accountsOf(await connect(key));
+    setAccounts(list);
+    await pick(list.find(a => a.id === old?.account)?.id ?? list[0].id);
+  });
+  const change = useSubmit(async () => {});
+  const send = useSubmit(async () => {
+    let subdomain = taken;
+    if (!subdomain) { subdomain = await claimSubdomain(await connect(key), account, wanted) || wanted; setTaken(subdomain); }
+    await open(key, account, subdomain, name.trim());
+    onDone();
+  });
+  if (!accounts.length) return (
+    <section className="panel site">
+      <h2>{old ? 'Đổi khoá Cloudflare' : 'Đưa bản web lên Cloudflare'}</h2>
+      <ol className="how">
+        {!old && <li><div>Tạo tài khoản Cloudflare miễn phí. Đã có thì bỏ qua.<button type="button" onClick={() => void browse(SIGN_UP)}>Tạo tài khoản ↗</button></div></li>}
+        <li><div>Mở trang lấy khoá, bấm <b>Continue to summary</b>, <b>Create Token</b> rồi <b>Copy</b>.<button type="button" onClick={() => void browse(KEY_PAGE)}>Lấy khoá ↗</button></div></li>
+        <li><form onSubmit={look.submit}>
+          <Field label="Dán khoá vào đây (Ctrl+V)"><input required type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} /></Field>
+          {look.error}
+          <div className="row"><button className="primary" disabled={look.busy}>{look.busy ? 'Đang kiểm tra' : 'Tiếp tục'}</button>{old && <button type="button" onClick={onDone}>Huỷ</button>}</div>
+        </form></li>
+      </ol>
+    </section>
+  );
+  return (
+    <section className="panel site">
+      <h2>Bản web của công ty</h2>
+      <form onSubmit={send.submit}>
+        {accounts.length > 1 && <Field label="Tài khoản Cloudflare"><select value={account} disabled={send.busy} onChange={e => { change.setError(''); pick(e.target.value).catch((x: Error) => change.setError(x.message)); }}>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>}
+        <Field label="Tên hiện trên điện thoại"><input required maxLength={30} value={name} onChange={e => setName(e.target.value)} /></Field>
+        {taken === '' && <Field label="Địa chỉ web"><span className="address">gantto.<input required aria-label="Tên công ty trong địa chỉ web" pattern={SUBDOMAIN} title="Chữ thường không dấu, số và dấu gạch ngang" autoCapitalize="none" spellCheck={false} placeholder="ten-cong-ty" value={wanted} onChange={e => setWanted(e.target.value.toLowerCase())} />.workers.dev</span></Field>}
+        {change.error}{send.error}
+        <div className="row"><button className="primary" disabled={send.busy || taken === null || !name.trim()}>{send.busy ? 'Đang đưa lên' : 'Đưa web lên'}</button>
+          <button type="button" disabled={send.busy} onClick={() => setAccounts([])}>Quay lại</button></div>
+      </form>
+    </section>
+  );
+}
+
+function Live({ site, onKey }: { site: Site; onKey: () => void }) {
+  const failed = useSiteError(), url = siteUrl(site), fresh = site.version === __VERSION__;
+  const again = useSubmit(refresh), drop = useSubmit(close);
+  // Vừa gắn tên miền trên Cloudflare rồi quay lại đây thì địa chỉ đổi theo.
+  useEffect(() => {
+    const ask = () => { if (!document.hidden) void lookDomain().catch(() => {}); };
+    ask();
+    addEventListener('focus', ask);
+    return () => removeEventListener('focus', ask);
+  }, []);
+  return (
+    <section className="panel site">
+      <div className="panel-head"><h2>Bản web của công ty</h2><span className={fresh ? 'tag on' : 'tag near'}>{again.busy ? 'Đang đưa lên' : fresh ? `Đang chạy, bản ${site.version}` : `Chờ lên bản ${__VERSION__}`}</span></div>
+      <div className="site-facts">
+          <p className="site-url">{url.replace(/^https:\/\/|\/$/g, '')}</p>
+          <div className="row"><Copy label="Chép địa chỉ" text={url} /><button type="button" onClick={() => void browse(plainUrl(site))}>Mở trang ↗</button></div>
+          <div className="row">
+            <button type="button" onClick={() => void browse(domainPage(site))}>{site.domain ? 'Đổi tên miền ↗' : 'Gắn tên miền riêng ↗'}</button>
+            <button type="button" disabled={again.busy} onClick={() => void again.submit()}>Đưa lên lại</button>
+            <button type="button" onClick={onKey}>Đổi khoá Cloudflare</button>
+          </div>
+          <DeleteButton label="Gỡ bản web" sure="Gỡ hẳn, địa chỉ này sẽ không mở được nữa" onDelete={() => void drop.submit()} />
+        </div>
+      {again.error || drop.error || (failed && !fresh && <p className="warn" role="alert">{failed}</p>)}
+    </section>
+  );
+}
+
+const TEND = 30 * 60_000;
+/** Chạy ngầm ở mọi trang của Gantto Admin: phần mềm vừa lên bản mới thì bản web lên theo. */
+export function SiteWork({ at }: { at: string }) {
+  const { online } = useStore(), site = useSite(), failed = useSiteError();
+  useEffect(() => {
+    if (!online) return;
+    const first = setTimeout(() => void keepFresh(), 15_000), t = setInterval(() => void keepFresh(), TEND);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, [online]);
+  if (!site || !failed || site.version === __VERSION__ || at === 'ban-web') return null;
+  return (
+    <div className="warn no-manager" role="alert">
+      <span>Chưa đưa được bản web mới lên Cloudflare: {failed}</span>
+      <button type="button" className="primary" onClick={() => { location.hash = 'ban-web'; }}>Mở phần bản web</button>
+    </div>
+  );
+}

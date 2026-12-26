@@ -81,6 +81,18 @@ const got = await app.run(saved, Object.keys(items));
 for (const k in items) ok(`còn ${k.replace(OWN, '')}`, got[k] === items[k], got[k]);
 ok('vào được kho hồ sơ mà không phải chọn lại', (await app.run(list, store)).includes?.('báo cáo.txt'), await app.run(list, store));
 ok('không vào được chỗ khác', /forbidden|not allowed/i.test(await app.run(list, home)));
+const kept = await app.run(async () => {
+  const { invoke } = window.__TAURI_INTERNALS__, sealed = await invoke('seal_secret', { text: 'khoa-mau' });
+  return { plain: sealed.includes('khoa-mau'), back: await invoke('open_secret', { text: sealed }), wrong: await invoke('open_secret', { text: '00ff' }).then(() => 'mở được', () => '') };
+});
+ok('khoá Cloudflare được Windows mã hoá và mở lại được', !kept.plain && kept.back === 'khoa-mau' && kept.wrong === '', JSON.stringify(kept));
+ok('mang theo bản web', (await app.run(async () => (await (await fetch('./ban-web.json')).json()).map(f => f.path))).includes('/index.html'));
+const reach = url => app.run(async u => {
+  const config = { method: 'GET', url: u, headers: [], danger: null };
+  return window.__TAURI_INTERNALS__.invoke('plugin:http|fetch', new Uint8Array(), { headers: { 'client-config': encodeURIComponent(JSON.stringify(config)) } }).then(() => '', String);
+}, url);
+ok('gọi được Cloudflare', await reach('https://api.cloudflare.com/client/v4/accounts') === '', await reach('https://api.cloudflare.com/client/v4/accounts'));
+ok('không gọi được nơi khác', await reach('https://example.com/') !== '');
 app.close();
 await pause(3000);
 

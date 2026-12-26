@@ -1,4 +1,4 @@
-/* Trang chỉ xem và kiểu chiếu lên TV. */
+/* Kiểu chiếu lên TV của bản web. */
 .clock { margin-left: auto; font-size: 15px }
 .viewer td button:disabled { opacity: 1 }
 .tv { height: 100dvh; display: flex; flex-direction: column; overflow: hidden }

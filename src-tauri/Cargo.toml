@@ -1,6 +1,6 @@
 [package]
 name = "gantto"
-version = "0.25.0"
+version = "1.0.0"
 edition = "2021"
 
 [build-dependencies]
@@ -9,7 +9,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-updater = "2"
-tauri-plugin-http = { version = "2", optional = true } # chỉ Gantto Admin: gọi API quản lý của Supabase lúc cài đặt, trình duyệt nhúng bị CORS chặn
+tauri-plugin-http = { version = "2", optional = true } # chỉ Gantto Admin: gọi API quản lý của Supabase và Cloudflare, trình duyệt nhúng bị CORS chặn
 tauri-plugin-opener = "2"
 serde_json = "1" # tauri::generate_context! cần để nhúng cấu hình của plugin
 tauri-plugin-notification = "2"
@@ -24,9 +24,10 @@ rustls = { version = "0.23", default-features = false, features = ["ring"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"], optional = true } # chỉ Gantto Admin: mã hoá khoá Cloudflare, xem src/secret.rs
 
 [features]
-admin = ["dep:tauri-plugin-http"] # Gantto Admin, xem tauri.admin.conf.json
+admin = ["dep:tauri-plugin-http", "dep:windows-sys"] # Gantto Admin, xem tauri.admin.conf.json
 
 [profile.release]
 strip = true
