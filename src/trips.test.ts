@@ -11,7 +11,7 @@ const now = '2026-12-25';
 const project = (id: string, over: Partial<Project> = {}): Project => ({ ...L.blankProject(), id, company: `Công ty ${id}`, tech: 'a', helpers: ['b'], address: 'KCN 1, Bắc Ninh', signed: '2026-12-01', ...over });
 const survey = (from: string, plan: string, done = '') => ({ milestones: L.defaultMilestones().map(m => (m.key === 'khaosat' ? { ...m, from, plan, done } : m)) });
 const base = (projects: Project[], assignments: Assignment[] = []): Db => ({
-  version: 2, people: ['a', 'b', 'c'].map(id => ({ id, name: id, short: id, dept: 'KT', active: true })), projects, assignments, duties: [], trips: [], groups: [], settings: [],
+  version: 2, people: ['a', 'b', 'c'].map(id => ({ id, name: id, short: id, dept: 'KT', active: true })), projects, assignments, duties: [], trips: [], groups: [], settings: [], customers: [],
 });
 let n = 0;
 const id = () => `t${++n}`;

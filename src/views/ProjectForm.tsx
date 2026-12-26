@@ -2,11 +2,14 @@ import { useState, type FormEvent } from 'react';
 import { CLOUD } from '../backend';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
-import { isOver, settingsOf } from '../settings';
+import { findClient, retitle } from '../customers';
+import { isOver, joinTypes, settingsOf, typesOf } from '../settings';
 import type { Milestone, OwnField, Product, Project, Status } from '../types';
 import { dmy, DateInput, Field, Modal } from '../ui';
 import { GroupsForm } from './GroupsForm';
-import { PeoplePicker } from './PeoplePicker';
+import { ClientDialog, CustomerForm } from './Customers';
+import { CustomerPicker } from './CustomerPicker';
+import { PeoplePicker, Picker } from './PeoplePicker';
 import { DataList } from './DataList';
 import { AfterSigned, cleanStep, missingSteps, openStep, StepDates } from './StepForm';
 
@@ -32,7 +35,12 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   const can = access.edit || (!!initial.id && access.own(initial));
   const [p, setP] = useState(() => ({ ...initial, milestones: initial.id ? initial.milestones.map(m => openStep(m, s)) : initial.milestones }));
   const [first] = useState(p);
+  /** Tên khách hàng đang thêm, null là không mở biểu mẫu. */
+  const [adding, setAdding] = useState<string | null>(null);
+  const [past, setPast] = useState(false);
   const [groups, setGroups] = useState(false);
+  /** Đã bấm Lưu mà chưa chọn khách hàng. */
+  const [asked, setAsked] = useState(false);
   const [typedName, setTypedName] = useState('');
   const work = L.withTrips(db).assignments.filter(a => a.project === initial.id).length;
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setP(old => ({ ...old, [k]: v }));
@@ -41,8 +49,15 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   const many = p.products.length > 0;
   /** Hạn đã đặt chỉ người quản lý dự án bỏ được, xem sameDue trong src/access.ts. */
   const droppable = (x: Product) => access.edit || !x.deadline || (!initial.products.some(y => y.id === x.id) && x.deadline !== initial.deadline);
-  const text = (k: 'company' | 'industry' | 'address' | 'contact' | 'phone') =>
-    <input value={p[k].replace(/\n+/g, ', ')} required={k === 'company'} disabled={k === 'company' && !access.edit} data-first={k === 'company' && !initial.id ? true : undefined} type={k === 'phone' ? 'tel' : 'text'} onChange={e => set(k, e.target.value)} />;
+  const kinds = typesOf(s, p.type), client = findClient(db, p.company);
+  /** Dự án mới của khách cũ thì lấy sẵn thông tin liên hệ của dự án gần nhất. */
+  const choose = (company: string) => {
+    const last = findClient(db, company)?.projects.find(x => x.id !== p.id);
+    setP({ ...p, company, ...(last && !p.id ? { industry: last.industry, address: last.address, contact: last.contact, phone: last.phone } : {}) });
+    setAsked(false);
+  };
+  const text = (k: 'industry' | 'address' | 'contact' | 'phone') =>
+    <input value={p[k].replace(/\n+/g, ', ')} type={k === 'phone' ? 'tel' : 'text'} onChange={e => set(k, e.target.value)} />;
   const date = (k: 'signed' | 'deadline' | 'waitingSince') =>
     <DateInput value={p[k]} disabled={k !== 'waitingSince' && !access.edit} onChange={d => set(k, d)} />;
   const who = (k: 'tech' | 'sales', dept: 'KT' | 'KD') => (
@@ -60,12 +75,13 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
   const save = (e: FormEvent) => {
     e.preventDefault();
     const next = { ...p, company: access.edit ? p.company.trim() : p.company, milestones: p.milestones.map(cleanStep), helpers: p.helpers.filter(x => x !== p.tech && x !== p.sales) };
-    if (!next.company || next.products.some(x => !x.name.trim()) || lateSign || p.milestones.some(L.badRange)) return;
+    if (!next.company) return setAsked(true);
+    if (next.products.some(x => !x.name.trim()) || lateSign || p.milestones.some(L.badRange)) return;
     update(d => ({
       ...d,
       projects: next.id ? d.projects.map(x => (x.id === next.id ? next : x)) : [...d.projects, { ...next, id: newId('p') }],
       // Chuyến đi mang tên khách hàng thì đổi tên theo.
-      trips: !next.id || next.company === initial.company ? d.trips : d.trips.map(t => (t.project === next.id && t.title.startsWith(initial.company) ? { ...t, title: next.company + t.title.slice(initial.company.length) } : t)),
+      trips: next.id ? retitle(d.trips, new Set([next.id]), () => initial.company, next.company) : d.trips,
     }));
     onClose();
   };
@@ -103,8 +119,14 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
       <Modal guard={can} dirty={p !== first} title={!can ? 'Thông tin dự án' : p.id ? 'Sửa dự án' : 'Thêm dự án'} onClose={onClose}>
         <form onSubmit={save}>
           <fieldset className="locked" disabled={!can}><div className="body grid">
-            <Field label="Công ty" wide>{text('company')}</Field>
-            <Field label="Loại dự án"><input value={p.type} onChange={e => set('type', e.target.value)} /></Field>
+            <div className="wide client-row">
+              <CustomerPicker value={p.company} disabled={!access.edit} first={!initial.id} onChange={choose} onAdd={setAdding} />
+              {client && client.projects.some(x => x.id !== p.id) && <button type="button" onClick={() => setPast(true)}>Dự án đã làm ({client.projects.filter(x => x.id !== p.id).length})</button>}
+            </div>
+            {client?.short && <p className="wide hint">{client.name}</p>}
+            {asked && <p className="warn wide" role="alert">Chưa chọn khách hàng.</p>}
+            <Picker label="Loại hình" disabled={!can} none="Chưa chọn" value={kinds} onChange={v => set('type', joinTypes(s, v))}
+              options={[...s.types.filter(t => !t.off || kinds.includes(t.name)).map(t => t.name), ...kinds.filter(k => !s.types.some(t => t.name === k))].map(name => ({ id: name, name }))} />
             <Field label="Giai đoạn"><select value={p.status} onChange={e => set('status', e.target.value as Status)}>{STATUSES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
             <Field label={`${s.tech} phụ trách`}>{who('tech', 'KT')}</Field>
             <Field label={`${s.sales} phụ trách`}>{who('sales', 'KD')}</Field>
@@ -175,6 +197,8 @@ export function ProjectForm({ initial, onClose }: { initial: Project; onClose: (
           </footer>}
         </form>
       </Modal>
+      {adding !== null && <CustomerForm initial={{ id: '', name: adding, short: '', projects: [] }} onSaved={choose} onClose={() => setAdding(null)} />}
+      {past && client && <ClientDialog client={client} onClose={() => setPast(false)} />}
       {groups && <GroupsForm picked={p.viewers} onClose={() => setGroups(false)} />}
     </>
   );

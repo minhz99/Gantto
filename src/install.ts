@@ -74,7 +74,7 @@ export async function applied(call: Call, ref: string, names: string[]): Promise
 const REMEMBER = `create temp table qlda_truoc (tbl text, id text, row jsonb) on commit drop;
 do $qlda$ declare t text; begin
   if to_regprocedure('private.snapshot(text)') is not null then perform private.snapshot('before'); end if;
-  foreach t in array array['people', 'projects', 'assignments', 'duties', 'trips', 'groups', 'settings', 'accounts'] loop
+  foreach t in array array['people', 'projects', 'assignments', 'duties', 'trips', 'groups', 'settings', 'customers', 'accounts'] loop
     if to_regclass('public.' || t) is not null then execute format('insert into qlda_truoc select %L, x.id::text, to_jsonb(x) from public.%I x', t, t); end if;
   end loop;
 end $qlda$;`;

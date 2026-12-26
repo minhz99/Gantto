@@ -2,6 +2,7 @@ import { useState } from 'react';
 import '../docs.css';
 import { bytes } from '../disk';
 import { docs, hubHere, pick, reveal, useDocs, useThisMachine } from '../docs';
+import { clientOf, kindYear, plain } from '../customers';
 import { today } from '../logic';
 import { openDialog } from '../menu';
 import { useStored } from '../personal';
@@ -27,13 +28,13 @@ export function Docs() {
   const { db } = useStore();
   const { docs: d, error, jobs, live } = useDocs();
   const [q, setQ] = useState('');
-  const words = q.trim().toLowerCase();
+  const words = plain(q.trim());
   const of = (id: string) => d?.list.filter(x => x.project === id) ?? [];
   const known = new Set(db.projects.map(p => p.id));
   const latest = (id: string) => of(id)[0]?.at ?? '';
-  const rows = db.projects.filter(p => !words || p.company.toLowerCase().includes(words) || of(p.id).some(x => x.name.toLowerCase().includes(words)))
+  const rows = db.projects.filter(p => !words || plain(`${p.company} ${clientOf(db, p.id)?.name ?? ''} ${kindYear(p)}`).includes(words) || of(p.id).some(x => plain(x.name).includes(words)))
     .sort((a, b) => latest(b.id).localeCompare(latest(a.id)) || a.company.localeCompare(b.company, 'vi'));
-  const orphans = d?.list.filter(x => !known.has(x.project) && (!words || x.name.toLowerCase().includes(words))) ?? [];
+  const orphans = d?.list.filter(x => !known.has(x.project) && (!words || plain(x.name).includes(words))) ?? [];
   return (
     <>
       <Machine />
@@ -46,7 +47,7 @@ export function Docs() {
           <tbody>
             {rows.map(p => (
               <tr key={p.id} data-project={p.id}>
-                <td className="name"><button type="button" className="link" onClick={() => openDocs(p)}>{p.company}</button>{p.type && <small>{p.type}</small>}</td>
+                <td className="name"><button type="button" className="link" onClick={() => openDocs(p)}>{p.company}</button>{kindYear(p) && <small>{kindYear(p)}</small>}</td>
                 <td><DocList list={of(p.id)} company={p.company} /></td>
                 <td><Add project={p} /></td>
               </tr>
@@ -117,7 +118,7 @@ function ProjectDocs({ project, onClose }: { project: Pick<Project, 'id' | 'comp
 }
 
 /** Nút nộp, hoặc nút gắn file khi đang ngồi ở máy lưu hồ sơ. */
-function Add({ project: p }: { project: Project }) {
+export function Add({ project: p }: { project: Project }) {
   const access = useAccess(), here = useHere(), { docs: d } = useDocs();
   const run = useSubmit(async () => {});
   const go = async (folder: boolean) => {
@@ -131,7 +132,7 @@ function Add({ project: p }: { project: Project }) {
   return <div className="row docs-add"><button type="button" onClick={() => void go(true)}>{verb} thư mục</button><button type="button" onClick={() => void go(false)}>{verb} file</button>{run.error}</div>;
 }
 
-function DocList({ list, company }: { list: Doc[]; company: string }) {
+export function DocList({ list, company }: { list: Doc[]; company: string }) {
   const access = useAccess(), here = useHere(), { jobs } = useDocs();
   const drop = useSubmit(async () => {});
   const remove = (id: string) => void docs()?.drop(id).catch(e => drop.setError((e as Error).message));

@@ -1,4 +1,5 @@
 // Các việc làm được từ menu chuột phải. Chỉ đưa vào menu những việc người đang dùng có quyền làm.
+import { clientOf, labelOf } from './customers';
 import { HAS_DOCS } from './docs';
 import * as L from './logic';
 import { askFirst, openDialog, type Entry } from './menu';
@@ -8,6 +9,7 @@ import { blankTrip, type Visit } from './trips';
 import type { Assignment, Db, Milestone, Person, Project, Status } from './types';
 import { dm, dmy } from './ui';
 import { AssignForm, type Draft } from './views/AssignForm';
+import { openClient } from './views/Customers';
 import { openDocs } from './views/Docs';
 import { PersonForm } from './views/People';
 import { ProjectForm } from './views/ProjectForm';
@@ -56,8 +58,10 @@ export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { d
     ...db.people.filter(x => x.dept === dept && (x.active || x.id === p[k])).map((x): Entry => ({ label: x.name, checked: p[k] === x.id, run: () => setProject(p.id, y => ({ ...y, [k]: x.id, helpers: y.helpers.filter(h => h !== x.id) })) })),
     { label: 'Chưa phân công', checked: !p[k], run: () => setProject(p.id, y => ({ ...y, [k]: '' })) },
   ];
+  const client = clientOf(db, p.id);
   return [
     { label: own ? 'Sửa dự án' : 'Xem dự án', run: () => editProject(p) },
+    client && { label: 'Khách hàng này', run: () => openClient(client) },
     HAS_DOCS && { label: 'Hồ sơ', run: () => openDocs(p) },
     go && { label: 'Đưa timeline tới dự án', run: go },
     '-',
@@ -129,11 +133,11 @@ export function dayMenu(db: Db, access: Access, person: Person, date: string, tr
     access.edit && { label: 'Thêm chuyến', run: () => openTrip(blankTrip(date, [person.id])) },
     { label: access.edit ? 'Phân công' : 'Xem ngày này', run: () => assign({ people: [person.id], from: date, to: date }) },
     ...(access.edit ? jobsOf(s).filter(j => !j.off).map(({ key: kind, name }): Entry => (L.KINDS[kind].project
-      ? { label: name, items: open.map(p => ({ label: p.company, run: () => addWork([{ person: person.id, date, kind, project: p.id }]) })) }
+      ? { label: name, items: open.map(p => ({ label: labelOf(db, p), run: () => addWork([{ person: person.id, date, kind, project: p.id }]) })) }
       : { label: name, run: () => addWork([{ person: person.id, date, kind, project: '' }]) })) : []),
     '-',
     access.edit && here.length > 0 && { label: `Chép sang ${dm(next)}`, run: () => addWork(here.map(({ id: _, ...a }) => ({ ...a, date: next }))) },
-    ...linked.map((p): Entry => ({ label: `Mở ${p.company}`, run: () => editProject(p) })),
+    ...linked.map((p): Entry => ({ label: `Mở ${labelOf(db, p)}`, run: () => editProject(p) })),
     '-',
     ...(access.edit ? here.map((a): Entry => askFirst(`Xoá ${said(a)}`, `Xoá việc của ${person.short} ngày ${dm(date)}?`, () => dropWork([a.id]))) : []),
   ];
@@ -157,7 +161,7 @@ export function personMenu(db: Db, access: Access, p: Person): Entry[] {
   return [
     access.admin && { label: 'Sửa thông tin', run: () => editPerson(p) },
     access.edit && p.dept === 'KT' && p.active && { label: 'Phân công', run: () => assign({ people: [p.id], from: now, to: now }) },
-    access.projects && { label: 'Dự án đang phụ trách', items: leads.map(x => ({ label: x.company, run: () => editProject(x) })) },
+    access.projects && { label: 'Dự án đang phụ trách', items: leads.map(x => ({ label: labelOf(db, x), run: () => editProject(x) })) },
     { label: 'Sao chép tên', run: () => copy(p.name) },
     '-',
     access.admin && { label: p.active ? 'Chuyển sang đã nghỉ việc' : 'Chuyển sang đang làm', run: () => update(d => ({ ...d, people: d.people.map(x => (x.id === p.id ? { ...x, active: !x.active } : x)) })) },

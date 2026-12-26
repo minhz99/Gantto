@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import '../track.css';
 import { CLOUD } from '../backend';
+import { calledOf, clientOf, clientsOf, plain } from '../customers';
 import * as L from '../logic';
 import { openDialog } from '../menu';
 import { during, spanOf, type Period } from '../period';
@@ -11,13 +12,14 @@ import type { Db, Project, Stage } from '../types';
 import { progress, urgency } from '../track';
 import { dmy, leftText } from '../ui';
 import { Board } from './Board';
+import { CustomerForm, Customers, matches, openClient } from './Customers';
 import { Gantt } from './Gantt';
 import { OpenUp } from './OpenUp';
 import { PeriodPicker } from './PeriodPicker';
 import { ProjectForm } from './ProjectForm';
 
-type View = 'gantt' | 'board' | 'table';
-const VIEWS: [View, string][] = [['gantt', 'Tiến độ dự án'], ['board', 'Việc từng người'], ['table', 'Bảng']];
+type View = 'gantt' | 'board' | 'table' | 'customers';
+const VIEWS: [View, string][] = [['gantt', 'Tiến độ dự án'], ['board', 'Việc từng người'], ['table', 'Bảng'], ['customers', 'Khách hàng']];
 /** Dự án kèm những gì suy ra từ mốc và lịch, để các góc nhìn không phải tính lại. */
 export interface Row extends Project { stage: Stage; steps: L.Step[]; next?: L.Step }
 
@@ -54,7 +56,7 @@ export function Projects() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const order = useMemo(() => new Map(rowsOf(db, now).map((r, i) => [r.id, i])), [fresh, view]);
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
-  const words = q.trim().toLowerCase(), span = period && spanOf(period);
+  const words = plain(q.trim()), found = words ? clientsOf(db).filter(c => matches(c, words)) : [], span = period && spanOf(period);
   const fits = (p: Row, f: Filter) => {
     switch (f) {
       case '': return true;
@@ -71,12 +73,12 @@ export function Projects() {
     .sort((a, b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1))
     .filter(p => (!span || during(db, p, span, now))
       && (!person || p.tech === person || p.sales === person || p.helpers.includes(person) || L.withTrips(db).assignments.some(a => a.project === p.id && a.person === person))
-      && (!words || `${p.company} ${p.industry}`.toLowerCase().includes(words)));
+      && (!words || plain(`${p.company} ${clientOf(db, p.id)?.name ?? ''} ${p.industry} ${p.type}`).includes(words)));
   const rows = matched.filter(p => fits(p, stage));
   // Bảng: bấm tên cột để xếp, bấm lần nữa để đảo chiều. Ô trống luôn nằm cuối.
   const cols: [string, (r: Row) => string][] = [['Công ty', r => r.company], ['Giai đoạn', r => String(Object.keys(L.STAGE).indexOf(r.stage))],
     ['Việc kế tiếp', r => (r.stage === 'xong' || r.stage === 'tamdung' ? '' : r.next?.plan ?? '')], ['Tiến độ', r => { const { done, total } = progress(r.steps); return total ? (done / total).toFixed(3) : ''; }],
-    [settingsOf(db).tech, r => name(r.tech)], [settingsOf(db).sales, r => name(r.sales)], ['Ngày ký hợp đồng', r => r.signed], ['Thời hạn', r => L.dueOf(r)], ['Loại', r => r.type]];
+    [settingsOf(db).tech, r => name(r.tech)], [settingsOf(db).sales, r => name(r.sales)], ['Ngày ký hợp đồng', r => r.signed], ['Thời hạn', r => L.dueOf(r)], ['Loại hình', r => r.type]];
   const sorted = !sort ? rows : [...rows].sort((a, b) => {
     const x = cols[sort.by][1](a), y = cols[sort.by][1](b);
     return !x || !y ? Number(!x) - Number(!y) : x.localeCompare(y, 'vi') * (sort.down ? -1 : 1);
@@ -89,19 +91,24 @@ export function Projects() {
         <div className="seg" role="group" aria-label="Góc nhìn">
           {VIEWS.map(([k, label]) => <button type="button" key={k} aria-pressed={k === view} onClick={() => { setView(k); store(VIEW, k); }}>{label}</button>)}
         </div>
-        <input type="search" aria-label="Tìm dự án" placeholder="Tìm công ty, ngành nghề" value={q} onChange={e => setQ(e.target.value)} />
-        <select aria-label="Giai đoạn" value={stage} onChange={e => setStage(e.target.value as typeof stage)}>
+        <input type="search" aria-label="Tìm dự án" placeholder="Tìm khách hàng, loại hình" value={q} onChange={e => setQ(e.target.value)} />
+        {view !== 'customers' && <><select aria-label="Giai đoạn" value={stage} onChange={e => setStage(e.target.value as typeof stage)}>
           {FILTERS.map(([k, label]) => <option key={k} value={k}>{label} ({matched.filter(p => fits(p, k)).length})</option>)}
         </select>
         <select aria-label="Người tham gia" value={person} onChange={e => setPerson(e.target.value)}>
           <option value="">Mọi người</option>
           {db.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <button type="button" onClick={() => setFresh(fresh + 1)}>Làm mới</button>
+        <button type="button" onClick={() => setFresh(fresh + 1)}>Làm mới</button></>}
+        {view === 'customers' && access.edit && <button type="button" onClick={() => openDialog(close => <CustomerForm initial={{ id: '', name: '', short: '', projects: [] }} onClose={close} />)}>Thêm khách hàng</button>}
         {CLOUD && access.edit && db.projects.some(p => !p.shared) && <button type="button" onClick={() => openDialog(close => <OpenUp onClose={close} />)}>Quyền xem</button>}
         {access.edit && <button type="button" className="primary" onClick={() => setEdit(L.newProject(settingsOf(db), now))}>Thêm dự án</button>}
-        {view !== 'gantt' && periods}
+        {view !== 'gantt' && view !== 'customers' && periods}
       </div>
+      {view !== 'customers' && found.length > 0 && found.length <= 8 && <div className="found" role="group" aria-label="Khách hàng tìm thấy">
+        {found.map(c => <button type="button" key={c.id || c.name} title={c.name} onClick={() => openClient(c)}>{calledOf(c)} <small>{c.projects.length} dự án</small></button>)}
+      </div>}
+      {view === 'customers' && <Customers words={words} />}
       {view === 'gantt' && <Gantt rows={rows} open={open} fresh={fresh} span={span} tools={periods} />}
       {view === 'board' && <Board rows={rows} person={person} filtered={!!words || !!span || stage !== 'open'} open={open} />}
       {view === 'table' && (
@@ -115,7 +122,7 @@ export function Projects() {
               const s = L.deadlineState(p, now), due = L.dueOf(p), { done, total } = progress(p.steps), next = p.stage !== 'xong' && p.stage !== 'tamdung' && p.next;
               return (
                 <tr key={p.id} data-project={p.id}>
-                  <td className="name"><button type="button" className="link" onClick={() => open(p.id)}>{p.company}</button></td>
+                  <td className="name"><button type="button" className="link" onClick={() => open(p.id)}>{p.company}</button>{clientOf(db, p.id)?.short && <small>{clientOf(db, p.id)!.name}</small>}</td>
                   <td><span className={'tag s-' + p.stage}>{L.STAGE[p.stage]}</span></td>
                   <td>{next && <span className="next-cell">{next.name}{next.plan && <span className={`tag ${urgency(next.plan, now)}`}>{leftText(next.plan, now)}</span>}</span>}</td>
                   <td>{total > 0 && <span className="meter" role="img" aria-label={`${done} trên ${total} mốc đã xong`}><i><b style={{ width: `${(done / total) * 100}%` }} /></i>{done}/{total}</span>}</td>
@@ -129,7 +136,7 @@ export function Projects() {
           </table>
         </div>
       )}
-      {!rows.length && <p>Không có dự án nào khớp bộ lọc.</p>}
+      {!rows.length && view !== 'customers' && <p>Không có dự án nào khớp bộ lọc.</p>}
       {edit && <ProjectForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}
     </>
   );

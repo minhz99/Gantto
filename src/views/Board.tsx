@@ -1,4 +1,5 @@
 import * as L from '../logic';
+import { extraOf } from '../customers';
 import { useStore } from '../store';
 import { isOver, settingsOf } from '../settings';
 import type { ReactNode } from 'react';
@@ -25,7 +26,7 @@ export function Board({ rows, person, filtered, open }: {
   const orphans = person ? [] : active.filter(r => !r.tech);
   const card = (r: Row & { lead: boolean; helps?: boolean }) => (
     <button type="button" key={r.id} data-project={r.id} className={'card' + (r.next?.state === 'late' ? ' late' : '') + (r.lead ? '' : ' join')} onClick={() => open(r.id)}>
-      <b>{r.company}</b>
+      <b>{r.company}</b>{extraOf(db, r) && <small>{extraOf(db, r)}</small>}
       {r.next && <span>{r.next.name}{r.next.plan && <em className={urgency(r.next.plan, now)}>{leftText(r.next.plan, now)}</em>}</span>}
       {!r.lead && <small>{r.helps ? 'Hỗ trợ' : 'Tham gia'}</small>}
     </button>

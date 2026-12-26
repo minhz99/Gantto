@@ -5,7 +5,7 @@ import { diff } from './changes';
 import { addProduct, blankProject, newProject, validate } from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
-import { DEFAULTS, EARLIER, isOver, jobName, jobShort, markAt, markOfJob, markOfStep, marksOf, newSteps, openMarks, settingsError, settingsOf, settle } from './settings';
+import { DEFAULTS, EARLIER, isOver, jobName, jobShort, markAt, markOfJob, markOfStep, marksOf, newSteps, openMarks, settingsError, settingsOf, settle, typesFrom } from './settings';
 import type { Duty, Project, Settings } from './types';
 
 const seed = makeSeed('2026-12-24');
@@ -13,7 +13,7 @@ const duty = (date: string, place: string): Duty => ({ id: 'd', person: 'a', dat
 
 test('dữ liệu có từ trước giữ đúng cách tính cũ, công ty mới dùng mức chung', () => {
   const { settings: _s, ...old } = seed;
-  assert.deepEqual(settingsOf(migrate(old) as typeof seed), EARLIER);
+  assert.deepEqual(settingsOf(migrate(old) as typeof seed), { ...EARLIER, types: typesFrom(seed.projects) });
   assert.deepEqual(settingsOf({ settings: [] }), DEFAULTS);
   const sum = (s: typeof EARLIER) => [credit(duty('2026-12-22', 'CT'), s), credit(duty('2026-12-22', 'VP'), s), credit(duty('2026-12-26', 'CT'), s), credit(duty('2026-12-26', 'VP1'), s), credit(duty('2026-12-22', 'NP'), s)];
   assert.deepEqual(sum(EARLIER), [0.55, 0.5, 1, 0.5, 0]);

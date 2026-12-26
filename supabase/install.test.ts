@@ -5,7 +5,7 @@ import { assert, test } from 'vitest';
 import { codeOf, inviteIn, linkOf, savedLink } from '../src/connection';
 import { invite } from '../src/invite';
 import { makeSeed } from '../src/seed';
-import { DEFAULTS } from '../src/settings';
+import { DEFAULTS, typesFrom } from '../src/settings';
 import { apiCall, findCompanies, InstallError, recover, setUp, temporary, upgrade, type Call, type Sources } from '../src/install';
 import { STUBS } from './stubs';
 
@@ -126,6 +126,8 @@ async function company016() {
     await s.pg.query('insert into public.accounts (id, username, name, role, person, active, must_change) values ($1, $2, $3, $4, $5, $6, $7)', [id, `${name}@vi-du.vn`, name, role, person, name !== 'nghi', name === 'moi']);
     if (name !== 'moi') await s.pg.query('insert into auth.sessions (user_id) values ($1)', [id]);
   }
+  // Loại dự án gõ tay mỗi người một kiểu.
+  ['KTNL', 'ktnl', 'KTNL+KKKNK', ' KTNL  +  KKKNK ', '', 'x'.repeat(70)].forEach((type, i) => { db.projects[i].type = type; });
   for (const t of ['people', 'projects', 'assignments', 'duties', 'groups', 'settings'] as const) for (const row of db[t]) await s.pg.query(`insert into public.${t} select * from jsonb_populate_record(null::public.${t}, $1)`, [JSON.stringify(row)]);
   await s.pg.exec("select private.snapshot('auto')");
   const all = async () => Object.fromEntries(await Promise.all(['public.people', 'public.projects', 'public.assignments', 'public.duties', 'public.groups', 'public.settings', 'public.accounts', 'private.log', 'private.seen', 'private.temporary', 'auth.users', 'auth.sessions']
@@ -138,10 +140,12 @@ test('nâng cấp công ty đang dùng 0.16.0: không đổi một dòng nào, t
   assert.isAbove((before['public.projects'] as unknown[]).length, 20);
   assert.isAbove(await upgrade(s.call, REF, sources), 0);
   const after = await s.all();
-  const { works, marks, jobs, ...kept } = (after['public.settings'] as Record<string, unknown>[])[0];
+  const { works, marks, jobs, types, ...kept } = (after['public.settings'] as Record<string, unknown>[])[0];
   assert.deepEqual({ ...after, 'public.settings': [kept] }, before);
   assert.deepEqual([works, marks, jobs], [[], [], []], 'cột mới để trống, dùng bộ có sẵn');
+  assert.deepEqual(types, typesFrom(s.db.projects), 'danh sách loại hình lấy từ loại dự án đang có, giống cách ứng dụng làm');
   assert.lengthOf(await s.rows('select from public.trips'), 0);
+  assert.lengthOf(await s.rows('select from public.customers'), 0);
   assert.deepEqual((await s.rows('select kind from private.snapshots order by id')).map(r => r.kind), ['auto', 'before']);
   assert.equal(await upgrade(s.call, REF, sources), 0);
   assert.lengthOf(await s.rows('select from private.snapshots'), 2, 'không còn gì để nâng cấp thì không sao lưu thêm');
@@ -167,7 +171,7 @@ test('nâng cấp công ty chưa lưu cài đặt lần nào: giữ tên và m�
   await s.pg.exec('delete from public.settings');
   await upgrade(s.call, REF, sources);
   const [{ r }] = await s.rows('select to_jsonb(x) as r from public.settings x');
-  assert.deepEqual(r, { ...DEFAULTS, marks: [] });
+  assert.deepEqual(r, { ...DEFAULTS, marks: [], types: typesFrom(s.db.projects) });
   await s.pg.close();
 }, 60_000);
 

@@ -5,7 +5,7 @@ import { DEFAULTS, isTime, message, readPrefs } from './reminders';
 import type { Db, Project } from './types';
 
 const p = (id: string, deadline: string, over: Partial<Project> = {}): Project => ({ ...blankProject(), id, company: id, deadline, tech: 'a', milestones: defaultMilestones(), ...over });
-const db = (...projects: Project[]): Db => ({ version: 2, people: [], projects, assignments: [], duties: [], trips: [], groups: [], settings: [] });
+const db = (...projects: Project[]): Db => ({ version: 2, people: [], projects, assignments: [], duties: [], trips: [], groups: [], settings: [], customers: [] });
 
 test('cài đặt hỏng hoặc thiếu thì dùng mặc định', () => {
   expect(readPrefs(null)).toEqual(DEFAULTS);

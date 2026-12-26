@@ -21,9 +21,16 @@ export interface Milestone { key: string; name: string; product?: string; from?:
 /** Một sản phẩm bàn giao có hạn và số quyển riêng. */
 export interface Product { id: string; name: string; deadline: string; copies: number }
 
+/** Khách hàng. `short` là tên gọi, rỗng thì dùng luôn tên công ty. Dự án thuộc khách hàng có tên gọi trùng với `company` của dự án, xem customers.ts. */
+export interface Customer { id: string; name: string; short: string }
+
 /** Ngày là chuỗi YYYY-MM-DD, chuỗi rỗng nghĩa là chưa có. */
 export interface Project {
-  id: string; code: string; company: string; type: string; status: Status;
+  id: string; code: string;
+  /** Tên gọi của khách hàng. */
+  company: string;
+  /** Tên các loại hình trong Settings.types, nối bằng " + ". Dự án cũ có thể là chữ gõ tay. */
+  type: string; status: Status;
   tech: string; sales: string; signed: string; deadline: string;
   milestones: Milestone[];
   /** Rỗng nghĩa là dự án chỉ có một sản phẩm, dùng `type`, `deadline` và `copies` của dự án. */
@@ -82,6 +89,8 @@ export interface Group { id: string; name: string; members: string[] }
 export interface OwnField { key: string; name: string; kind: 'chu' | 'so' | 'ngay' | 'co' }
 /** Loại mốc. `mark` là loại chấm công của những ngày thuộc mốc, rỗng là mốc chỉ để theo dõi, không lên lịch. Không có thì xem markOfStep. `color` như của Work. */
 export interface StepType { key: string; name: string; range: boolean; mark?: string; color?: number }
+/** Loại hình dự án. Dự án ghi tên chứ không ghi `key`, `key` để biết khi nào đổi tên. `off` là không cho chọn thêm. */
+export interface ProjectType { key: string; name: string; off?: boolean }
 export interface Settings {
   id: string; tech: string; sales: string; max: number;
   steps: StepType[];
@@ -94,11 +103,12 @@ export interface Settings {
   marks: Mark[];
   /** Rỗng là dùng bộ có sẵn, xem jobsOf. */
   jobs: Job[];
+  types: ProjectType[];
   /** `copies` và `audit` đã thay bằng `fields`, giữ lại cho dữ liệu cũ. */
   copies: boolean;
   audit: string;
 }
 export interface Db {
-  version: 2; people: Person[]; projects: Project[]; assignments: Assignment[]; duties: Duty[]; trips: Trip[]; groups: Group[]; settings: Settings[];
+  version: 2; people: Person[]; projects: Project[]; assignments: Assignment[]; duties: Duty[]; trips: Trip[]; groups: Group[]; settings: Settings[]; customers: Customer[];
 }
 export interface Conflict { person: string; date: string; reason: 'work' | 'duty' | 'shift' }
