@@ -22,9 +22,12 @@ pub fn never_started() -> bool {
     #[cfg(windows)]
     {
         const NOT_FOUND: i32 = 0x80070002_u32 as i32;
-        return ["Run", r"Explorer\StartupApproved\Run"].iter().all(|k| {
-            let found = windows_registry::CURRENT_USER.open(format!(r"Software\Microsoft\Windows\CurrentVersion\{k}")).and_then(|key| key.get_value(crate::RUN_NAME));
-            matches!(found, Err(e) if e.code().0 == NOT_FOUND)
+        // Phần mềm chạy bằng quyền quản trị Windows thì mục này nằm ở phần chung của máy.
+        return [windows_registry::CURRENT_USER, windows_registry::LOCAL_MACHINE].iter().all(|root| {
+            ["Run", r"Explorer\StartupApproved\Run"].iter().all(|k| {
+                let found = root.open(format!(r"Software\Microsoft\Windows\CurrentVersion\{k}")).and_then(|key| key.get_value(crate::RUN_NAME));
+                matches!(found, Err(e) if e.code().0 == NOT_FOUND)
+            })
         });
     }
     #[cfg(not(windows))]
