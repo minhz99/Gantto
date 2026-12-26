@@ -3,7 +3,7 @@ import { createClient, FunctionsHttpError, isAuthRetryableFetchError } from '@su
 import type { Role } from './access';
 import { ApiError, CLOUD, type Account, type Backend, type Snapshot } from './backend';
 import type { Staff } from './backup';
-import { TABLES, type Change, type Item, type Table } from './changes';
+import { received, type Change, type Received } from './changes';
 import { blankProject } from './logic';
 import type { Notices } from './notices';
 import { sessionStore } from './personal';
@@ -87,22 +87,8 @@ export const cloud: Backend = {
       const b = await run<{ seq: number } & Pick<Db, 'people' | 'projects' | 'assignments' | 'trips' | 'settings'>>(db.rpc('board'));
       return { seq: b.seq, db: { version: 2, people: b.people, projects: b.projects.map(p => ({ ...blankProject(), ...p })), assignments: b.assignments, duties: [], trips: b.trips, groups: [], settings: b.settings } };
     }
-    const r = await run<{ seq: number; whole: boolean; rows: Record<Table, Item[]>; touched: [Table, string][] }>(db.rpc('pull', since < 0 ? {} : { since }));
-    if (r.whole) return { seq: r.seq, db: { version: 2, ...r.rows } as unknown as Db };
-    const out = { ...base } as unknown as Record<Table, Item[]>;
-    for (const t of TABLES) {
-      const touched = new Set(r.touched.filter(x => x[0] === t).map(x => x[1]));
-      if (!touched.size) continue;
-      const fresh = new Map(r.rows[t].map(x => [x.id, x]));
-      const kept = out[t].flatMap(x => { // giữ nguyên thứ tự đang hiện
-        if (!touched.has(x.id)) return [x];
-        const now = fresh.get(x.id);
-        fresh.delete(x.id);
-        return now ? [now] : [];
-      });
-      out[t] = [...kept, ...fresh.values()];
-    }
-    return { seq: r.seq, db: out as unknown as Db };
+    const r = await run<{ seq: number } & Received>(db.rpc('pull', since < 0 ? {} : { since }));
+    return { seq: r.seq, db: received(base, r) };
   },
   surveys: () => run<Site[]>(db.rpc('surveys')),
   save: changes => run<{ from: number; seq: number; saved: Change[] }>(db.rpc('save', { changes })),

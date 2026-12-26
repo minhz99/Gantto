@@ -73,3 +73,23 @@ export function apply(db: Db, changes: Change[]): Db {
 
 export const invert = (changes: Change[]): Change[] =>
   changes.map(c => ({ ...c, before: c.after, after: c.before })).reverse();
+
+export interface Received { whole: boolean; rows: Record<Table, Item[]>; touched: [Table, string][] }
+/** Ghép phần vừa tải vào bản đang có. Dòng được nhắc tới mà không có trong `rows` là đã xoá, hoặc không còn được xem. */
+export function received(base: Db, r: Received): Db {
+  if (r.whole) return { version: 2, ...r.rows } as unknown as Db;
+  const out = { ...base } as unknown as Record<Table, Item[]>;
+  for (const t of TABLES) {
+    const touched = new Set(r.touched.filter(x => x[0] === t).map(x => x[1]));
+    if (!touched.size) continue;
+    const fresh = new Map(r.rows[t].map(x => [x.id, x]));
+    const kept = out[t].flatMap(x => { // giữ nguyên thứ tự đang hiện
+      if (!touched.has(x.id)) return [x];
+      const now = fresh.get(x.id);
+      fresh.delete(x.id);
+      return now ? [now] : [];
+    });
+    out[t] = [...kept, ...fresh.values()];
+  }
+  return out as unknown as Db;
+}
