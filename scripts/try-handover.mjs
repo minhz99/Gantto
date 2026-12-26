@@ -18,7 +18,7 @@ const running = name => execFileSync('tasklist', ['/FI', `IMAGENAME eq ${name}`]
 const runKey = name => { try { return execFileSync('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', name]).toString(); } catch { return ''; } };
 const shared = f => path.join(local, 'vn.quanlyduan.app', f), scope = id => path.join(roaming, id, '.persisted-scope');
 
-for (const id of ['vn.quanlyduan.app', 'vn.quanlyduan.admin']) for (const d of [local, roaming]) fs.rmSync(path.join(d, id), { recursive: true, force: true });
+for (const id of ['vn.quanlyduan.app', 'vn.quanlyduan.admin']) for (const d of [local, roaming]) fs.rmSync(path.join(d, id), { recursive: true, force: true, maxRetries: 40, retryDelay: 500 }); // cửa sổ của bước trước có thể chưa đóng hẳn
 const store = path.join(home, 'Kho hồ sơ');
 fs.mkdirSync(store, { recursive: true });
 fs.writeFileSync(path.join(store, 'báo cáo.txt'), 'nội dung');
