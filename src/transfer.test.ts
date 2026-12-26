@@ -11,7 +11,7 @@ import { crc32, zipFolder } from './zipper';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ho-so-')), at = (...p: string[]) => path.join(tmp, ...p);
 afterAll(() => fs.rmSync(tmp, { recursive: true }));
 const disk: Disk = {
-  sep: '/',
+  sep: path.sep,
   async open(p) {
     const f = await fs.promises.open(p);
     return { size: (await f.stat()).size, read: async (from, n) => { const b = Buffer.alloc(n), r = await f.read(b, 0, n, from); return new Uint8Array(b.buffer, 0, r.bytesRead); }, close: () => f.close() };

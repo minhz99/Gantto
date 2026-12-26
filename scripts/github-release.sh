@@ -37,7 +37,6 @@ if [ "$old" != "$version" ]; then
   git push -qf origin "$commit:refs/heads/phat-hanh"
 fi
 
-cp "$tmp/$name" "$tmp/qlda.exe" # link trong lời mời trỏ tới tên này, xem src/external.ts
 target=$(git log -1 --format=%H -G'"version":' -- src-tauri/tauri.conf.json)
-gh release create "v$version" "$tmp/$name" "$tmp/$name.sha256" "$tmp/qlda.exe" "$tmp/latest.json" \
+gh release create "v$version" "$tmp/$name" "$tmp/$name.sha256" "$tmp/latest.json" \
   --target "$target" --title "Gantto $version" --notes-file "$tmp/README.md" --latest

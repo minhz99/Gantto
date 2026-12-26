@@ -4,8 +4,6 @@ import { apiCall, type Call } from './install';
 export const TOKENS = 'https://supabase.com/dashboard/account/tokens', SIGN_UP = 'https://supabase.com/dashboard/sign-up', DASHBOARD = 'https://supabase.com/dashboard';
 /** Nơi tải bộ cài, để gửi kèm lời mời nhân viên. */
 export const RELEASES = 'https://github.com/minhz99/Gantto/releases/latest';
-/** Bấm là tải ngay. Tên file không có số phiên bản nên lời mời cũ vẫn tải được bản mới nhất, xem scripts/github-release.sh. */
-export const DOWNLOAD = 'https://github.com/minhz99/Gantto/releases/latest/download/qlda.exe';
 
 export const browse = async (url: string) => { if (DESKTOP) await (await import('@tauri-apps/plugin-opener')).openUrl(url); else window.open(url, '_blank', 'noopener'); };
 /** Trong ứng dụng .exe phải gọi qua Rust, vì API quản lý không cho trang web gọi thẳng. */
