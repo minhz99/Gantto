@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { useDocs } from '../docs';
 import { ROLES, type Role } from '../access';
 import { CLOUD, type Account } from '../backend';
-import { backend, connect, useStore } from '../store';
+import { backend, useStore } from '../store';
 import { codeOf } from '../connection';
-import { invite } from '../invite';
+import { invite, inviteAdmin } from '../invite';
 import { Copy, Field, Modal } from '../ui';
 import { useSubmit } from './Gate';
 
@@ -21,6 +21,7 @@ export function Accounts() {
   const [signup, setSignup] = useState(false);
   const [code, setCode] = useState(false);
   const [giving, setGiving] = useState(false);
+  const heir = users?.find(u => u.heir);
   const bosses = users?.filter(u => u.role === 'admin' && u.active).length ?? 0;
   useEffect(() => { void backend.then(b => b.openSignup()).then(setSignup, () => {}); }, []);
   const load = useCallback(async () => {
@@ -30,7 +31,7 @@ export function Accounts() {
   return (
     <>
       <div className="tools"><button type="button" className="primary" onClick={() => setEdit(NEW)}>Thêm tài khoản</button>{CLOUD && <button type="button" onClick={() => setCode(true)}>Mã công ty</button>}{users && <button type="button" onClick={() => setGiving(true)}>Chuyển quyền quản trị</button>}</div>
-      {giving && users && <HandOver users={users} onClose={() => setGiving(false)} />}
+      {giving && users && <HandOver heir={heir} onClose={() => { setGiving(false); void load(); }} />}
       {bosses > 1 && <p className="warn" role="alert">Công ty đang có {bosses} tài khoản quản trị. Hãy đổi quyền để chỉ còn một.</p>}
       {code && CLOUD && <Modal title="Mã công ty" onClose={() => setCode(false)}><div className="body"><p className="issued code">{codeOf(CLOUD)}</p><div><Copy text={codeOf(CLOUD)} /></div></div></Modal>}
       {error && <p className="warn" role="alert">{error}</p>}
@@ -45,10 +46,10 @@ export function Accounts() {
             <thead><tr><th>Họ tên</th><th>Email</th><th>Quyền</th><th>Là ai trong Nhân sự</th><th>Tình trạng</th></tr></thead>
             <tbody>{users.map(u => (
               <tr key={u.id}>
-                <td className="name"><button type="button" className="link" onClick={() => setEdit(u)}>{u.name}</button>{u.id === user?.id && <small>Bạn</small>}</td>
-                <td>{u.username}</td><td>{ROLES[u.role].name}</td>
+                <td className="name"><button type="button" className="link" onClick={() => (u.heir ? setGiving(true) : setEdit(u))}>{u.name}</button>{u.id === user?.id && <small>Bạn</small>}</td>
+                <td>{u.username}</td><td>{ROLES[u.heir ? 'admin' : u.role].name}</td>
                 <td>{db.people.find(p => p.id === u.person)?.name ?? ''}</td>
-                <td>{!u.active ? 'Đã khoá' : u.expired ? 'Mật khẩu tạm đã hết hạn' : u.mustChange ? 'Chưa đổi mật khẩu tạm' : 'Đang dùng'}</td>
+                <td>{!u.active ? 'Đã khoá' : u.heir ? (u.expired ? 'Lời mời đã hết hạn' : 'Chờ nhận quyền') : u.expired ? 'Mật khẩu tạm đã hết hạn' : u.mustChange ? 'Chưa đổi mật khẩu tạm' : 'Đang dùng'}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -59,32 +60,45 @@ export function Accounts() {
   );
 }
 
-function HandOver({ users, onClose }: { users: Account[]; onClose: () => void }) {
-  const { user } = useStore();
+/** Quản trị mới luôn là một tài khoản mới. Người đang làm dự án giữ nguyên tài khoản của mình. */
+function HandOver({ heir, onClose }: { heir?: Account; onClose: () => void }) {
   const { docs } = useDocs();
-  const heirs = users.filter(u => u.id !== user?.id && u.active && !u.mustChange && u.role !== 'admin');
-  const [to, setTo] = useState('');
+  const [to, setTo] = useState({ name: '', username: '' });
   const [password, setPassword] = useState('');
-  const { submit, busy, error } = useSubmit(async () => {
-    await (await backend).handOver(to, password);
-    onClose();
-    await connect();
-  });
+  const [issued, setIssued] = useState('');
+  const { submit, busy, error } = useSubmit(async () => { setIssued(await (await backend).handOver(to, password)); });
+  const cancel = useSubmit(async () => { await (await backend).cancelHandOver(); onClose(); });
+  if (issued) return (
+    <Modal title="Lời mời nhận quyền quản trị" onClose={onClose}>
+      <div className="body">
+        <p>Gửi cho {to.name}: email <b>{to.username.trim().toLowerCase()}</b>, mật khẩu tạm</p>
+        <p className="issued">{issued}</p>
+        {CLOUD && <div><Copy label="Chép lời mời" text={inviteAdmin(to, issued, codeOf(CLOUD))} /></div>}
+      </div>
+    </Modal>
+  );
+  if (heir) return (
+    <Modal title="Chuyển quyền quản trị" onClose={onClose}>
+      <form onSubmit={cancel.submit}>
+        <div className="body">
+          <p>{heir.expired ? 'Lời mời đã hết hạn' : 'Đang chờ nhận quyền'}: <b>{heir.name}</b> ({heir.username})</p>
+          {cancel.error}
+        </div>
+        <footer><button className="solid danger" disabled={cancel.busy}>Huỷ lời mời</button></footer>
+      </form>
+    </Modal>
+  );
   return (
     <Modal title="Chuyển quyền quản trị" onClose={onClose}>
       <form onSubmit={submit}>
         <div className="body">
-          {heirs.length ? <>
-            <Field label="Quản trị mới"><select required value={to} onChange={e => setTo(e.target.value)}>
-              <option value="">Chọn tài khoản</option>
-              {heirs.map(u => <option key={u.id} value={u.id}>{u.name} ({u.username})</option>)}
-            </select></Field>
-            {CLOUD && <Field label="Mật khẩu của bạn"><input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>}
-            <p className="warn">Bạn sẽ mất quyền quản trị ngay và trở thành quản lý dự án.{docs?.hub && ' Máy lưu hồ sơ ngừng nhận file cho tới khi quản trị mới chọn lại máy.'}</p>
-          </> : <p>Chưa có tài khoản nào nhận được. Người nhận phải đăng nhập và đổi mật khẩu tạm trước.</p>}
+          <Field label="Họ tên quản trị mới"><input required maxLength={200} value={to.name} onChange={e => setTo({ ...to, name: e.target.value })} /></Field>
+          <Field label="Email chưa dùng trong Gantto"><input required type="email" autoCapitalize="none" value={to.username} onChange={e => setTo({ ...to, username: e.target.value })} /></Field>
+          {CLOUD && <Field label="Mật khẩu của bạn"><input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>}
+          <p className="warn">Khi người mới đặt xong mật khẩu, tài khoản quản trị của bạn bị khoá.{docs?.hub && ' Máy lưu hồ sơ ngừng nhận file cho tới khi quản trị mới đăng nhập trên máy đó hoặc chọn máy khác.'}</p>
           {error}
         </div>
-        <footer><button className="solid danger" disabled={busy || !to}>Chuyển quyền</button></footer>
+        <footer><button className="solid danger" disabled={busy}>Tạo lời mời</button></footer>
       </form>
     </Modal>
   );
