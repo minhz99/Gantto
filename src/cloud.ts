@@ -1,13 +1,13 @@
 // Nối với Supabase. Mọi quyền do Postgres quyết định, xem supabase/migrations.
 import { createClient, FunctionsHttpError, isAuthRetryableFetchError } from '@supabase/supabase-js';
 import type { Role } from './access';
-import type { Archives } from './archive';
 import { ApiError, CLOUD, type Account, type Backend, type Snapshot } from './backend';
 import type { Staff } from './backup';
 import { received, type Change, type Received } from './changes';
 import { blankProject } from './logic';
 import type { Notices } from './notices';
 import { sessionStore } from './personal';
+import type { HistoryState, Pack } from './history';
 import type { Use } from './storage';
 import type { Call, Docs } from './transfer';
 import type { Db, Site } from './types';
@@ -176,11 +176,9 @@ export const cloud: Backend = {
   hubCalls: device => run<Call[] | null>(db.rpc('hub_calls', { device })),
   async answerCall(device, call, answer) { await run(db.rpc('answer_call', { device, call, answer })); },
   async fileDone(device, file, path) { await run(db.rpc('file_done', { device, file, path })); },
-  archives: () => run<Archives>(db.rpc('archives')),
-  archiveStart: (device, project) => run<{ id: string; text: string; sha: string }>(db.rpc('archive_start', { device, project })),
-  async archiveKept(device, project, path, size, sha) { await run(db.rpc('archive_kept', { device, project, path, size, sha })); },
-  archiveTrim: (device, project, sha) => run<number>(db.rpc('archive_trim', { device, project, sha })),
-  async archiveOpen(project, body) { await run(db.rpc('archive_open', { project, body })); },
+  historyState: () => run<HistoryState>(db.rpc('history_state')),
+  historyNext: device => run<Pack | null>(db.rpc('history_next', { device })),
+  async historyTrim(device, last, sha, size, path) { await run(db.rpc('history_trim', { device, last, sha, size, path })); },
   async openSignup() {
     const r = await fetch(`${CLOUD?.url}/auth/v1/settings`, { headers: { apikey: CLOUD?.key ?? '' } });
     return r.ok && (await r.json() as { disable_signup?: boolean }).disable_signup === false;

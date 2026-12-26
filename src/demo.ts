@@ -3,7 +3,6 @@
 import type { BackupKey } from './vault';
 import { leads, mayChange, type User } from './access';
 import { ApiError, type Account, type Backend, type Snapshot } from './backend';
-import type { Archive } from './archive';
 import { apply, ConflictError, merge, same, type Change, type Item } from './changes';
 import { addDays, boundKey, placedSteps, today } from './logic';
 import { settingsOf } from './settings';
@@ -85,7 +84,7 @@ export const signIn = (id: string) => { me = accounts.find(a => a.id === id && a
 const who = () => { if (!me) throw new ApiError(401, 'Chưa đăng nhập.'); return me; };
 const admin = () => { if (who().role !== 'admin') throw new ApiError(403, 'Chỉ quản trị mới làm được việc này.'); };
 const TEMPORARY = 'mat-khau-mau';
-let archived: Archive[] = [];
+let moved = false;
 let key: BackupKey | null = null, quota: number | null = null;
 let files: (Doc & { by: string })[] = [
   { id: 'hs1', project: 'p8', kind: 'cu', name: 'Báo cáo năm trước.zip', size: 148_000_000, ready: true, who: 'Quản trị hệ thống', by: 'quan-tri', mine: false, at: ago(70).toISOString(), path: 'D:\\Hồ sơ' },
@@ -150,12 +149,11 @@ export const demo: Backend = {
   backupKey: async () => key,
   setBackupKey: async k => { admin(); key = k; },
   backupStaff: async () => accounts.filter(a => a.active).map(({ username, name, role, person }) => ({ username, name, role, person })),
-  storageUse: async () => { admin(); return { total: 142_000_000, quota, parts: { history: 61_000_000, snapshots: 43_000_000, projects: 9_000_000, duties: 6_000_000, other: 23_000_000 } }; },
+  storageUse: async () => { admin(); return { total: moved ? 88_000_000 : 142_000_000, quota, parts: { history: moved ? 7_000_000 : 61_000_000, snapshots: 43_000_000, projects: 9_000_000, duties: 6_000_000, other: 23_000_000 } }; },
   setQuota: async bytes => { admin(); quota = bytes; },
-  archives: async () => { admin(); const last = ago(24 * 200).toISOString(); return { live: 60e6, list: archived, history: db.projects.filter(p => !archived.some(a => a.project === p.id)).map((p, i) => ({ project: p.id, bytes: 180_000 + i * 7_000, last })) }; },
-  async archiveStart(_, project) { admin(); archived = [{ id: project, project, state: 'xong', path: 'D:\\Hồ sơ\\Lưu trữ dự án', size: 40_000, sha: '', rows: 80, at: new Date().toISOString(), here: true }, ...archived]; return { id: project, text: '', sha: '' }; },
-  archiveKept: off, archiveTrim: off,
-  async archiveOpen(project) { admin(); archived = archived.filter(a => a.project !== project); },
+  historyState: async () => { admin(); const was = { since: ago(24 * 700).toISOString(), until: ago(24 * 35).toISOString(), at: new Date().toISOString() }; return moved ? { live: 4e6, ready: 0, waiting: 0, moved: 21_400, size: 6_200_000, ...was } : { live: 58e6, ready: 54e6, waiting: 21_400, moved: 0, size: 0, since: null, until: null, at: null }; },
+  historyNext: async () => null,
+  async historyTrim() { admin(); moved = true; },
   openSignup: async () => false,
   async docs() {
     const u = who(), mine = new Set(visible(db, u).projects.map(p => p.id));
