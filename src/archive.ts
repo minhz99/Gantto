@@ -2,6 +2,7 @@
 // Database quyết định gói có đúng không bằng mã băm. Ở đây chỉ ghi xuống, đọc lại, và không bao giờ sửa chữ trong gói.
 import { safeName, type Disk } from './disk';
 import { isOpen } from './logic';
+import { quotaOf, type Use } from './storage';
 import type { Db, Project } from './types';
 
 export interface Archive {
@@ -57,4 +58,19 @@ export function oldProjects(db: Db, { list, history }: Archives, now = Date.now(
     const h = by.get(project.id);
     return h && !have.has(project.id) && !isOpen(project) && now - Date.parse(h.last) >= QUIET * 864e5 ? [{ project, bytes: h.bytes, last: h.last }] : [];
   }).sort((a, b) => a.last.localeCompare(b.last));
+}
+
+/** Tự lưu trữ bắt đầu khi dùng quá mức đầu, và chỉ làm tới khi xuống dưới mức sau. */
+export const AUTO = { from: 0.8, to: 0.65 };
+/** Những dự án cần tự lưu trữ lúc này. Chỗ trống đang chờ dọn được tính là đã giải phóng, nếu không thì tuần nào cũng lưu trữ thừa. */
+export function toArchive(db: Db, all: Archives, use: Use, now = Date.now()): Project[] {
+  const quota = quotaOf(use), out: Project[] = [];
+  let used = use.total - Math.max(0, use.parts.history - all.live);
+  if (used < quota * AUTO.from) return out;
+  for (const x of oldProjects(db, all, now)) {
+    if (used <= quota * AUTO.to) break;
+    out.push(x.project);
+    used -= x.bytes;
+  }
+  return out;
 }

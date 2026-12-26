@@ -13,5 +13,5 @@
 .space .old { max-height: 340px; overflow: auto }
 .space h3 { margin: 6px 0 0 }
 .space td .warn { margin-top: 8px }
-.space .old label { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0 }
-.space .old input { width: auto; margin: 0; flex: none }
+.space .old label, .space label.row { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0 }
+.space .old input, .space label.row input { width: auto; margin: 0; flex: none }

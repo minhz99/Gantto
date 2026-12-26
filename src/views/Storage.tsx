@@ -1,11 +1,11 @@
 // Trang Lưu trữ của quản trị. Tách riêng khỏi các trang nghiệp vụ, để sau này chuyển sang ứng dụng quản trị được.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import '../storage.css';
-import { oldProjects, type Archive, type Archives } from '../archive';
+import { AUTO, oldProjects, type Archive, type Archives } from '../archive';
 import { sameDrive } from '../disk';
 import { HAS_DOCS, pick as pickPlace, useDocs } from '../docs';
 import type { Returned } from '../filebackup';
-import { archive, backUp, backupDue, bringBack, chooseTarget, forgetTarget, reopen, target, TARGET_KEY, useProgress } from '../hub';
+import { archive, backUp, backupDue, bringBack, chooseTarget, forgetTarget, reopen, setAuto, target, tend, TARGET_KEY, useProgress } from '../hub';
 import { today } from '../logic';
 import { useStored } from '../personal';
 import { levelOf, megabytes, partsOf, percent, PLANS, quotaOf, share, type Use } from '../storage';
@@ -85,13 +85,14 @@ function OldProjects() {
   const { db } = useStore(), here = useHere(), busy = useProgress();
   useStored(TARGET_KEY);
   const [all, setAll] = useState<Archives | null>(null), [off, setOff] = useState<Set<string>>(new Set()), [failed, setFailed] = useState<{ name: string; error: string }[]>([]);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<'' | 'now' | 'auto'>('');
   const load = useCallback(async () => setAll(await (await backend).archives()), []);
   const first = useSubmit(load);
   // Sao lưu xong thì trạng thái của các gói đổi theo.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (!busy) void first.submit(); }, [!busy]);
-  const go = useSubmit(async () => { setAsking(false); setFailed(await archive(picked.map(x => x.project), db)); await load(); });
+  const go = useSubmit(async () => { setAsking(''); setFailed(await archive(picked.map(x => x.project), db)); await load(); });
+  const t = target();
   if (!all || !here) return first.error || null;
   const old = oldProjects(db, all), picked = old.filter(x => !off.has(x.project.id)), size = picked.reduce((n, x) => n + x.bytes, 0);
   const names = new Map(db.projects.map(p => [p.id, p.company]));
@@ -99,6 +100,7 @@ function OldProjects() {
   return (
     <section className="panel space">
       <h2>Dự án cũ</h2>
+      {t && <label className="row"><input type="checkbox" checked={t.auto} disabled={!!busy} onChange={e => (e.target.checked ? setAsking('auto') : setAuto(false))} /> Tự lưu trữ khi database dùng quá {percent(AUTO.from)}</label>}
       {!old.length && !all.list.length && <p>Chưa có dự án nào đủ cũ để lưu trữ.</p>}
       {old.length > 0 && <>
         <div className="old"><table>
@@ -107,20 +109,21 @@ function OldProjects() {
             <td>Sửa lần cuối {dmy(today(new Date(x.last)))}</td><td className="num">{megabytes(x.bytes)}</td>
           </tr>)}</tbody>
         </table></div>
-        <div className="row"><button type="button" className="primary" disabled={!picked.length || !!busy || go.busy || (!target() && !__DEMO__)} onClick={() => setAsking(true)}>Lưu trữ {picked.length} dự án, {megabytes(size)}</button>
-          {!target() && <span>Chọn thư mục sao lưu trước</span>}</div>
+        <div className="row"><button type="button" className="primary" disabled={!picked.length || !!busy || go.busy || (!t && !__DEMO__)} onClick={() => setAsking('now')}>Lưu trữ {picked.length} dự án, {megabytes(size)}</button>
+          {!t && <span>Chọn thư mục sao lưu trước</span>}</div>
       </>}
       {go.error}
       {failed.length > 0 && <div className="warn" role="alert">{failed.map((f, i) => <div key={i}>{f.name}: {f.error}</div>)}</div>}
       {all.list.length > 0 && <><h3>Đã lưu trữ</h3><div className="old"><table>
         <tbody>{all.list.map(a => <Shelved key={a.id} a={a} name={names.get(a.project) ?? 'Dự án đã xoá'} busy={!!busy || go.busy} onDone={load} />)}</tbody>
       </table></div></>}
-      {asking && <Modal title={`Lưu trữ ${picked.length} dự án?`} onClose={() => setAsking(false)}>
+      {asking && <Modal title={asking === 'auto' ? 'Tự lưu trữ dự án cũ?' : `Lưu trữ ${picked.length} dự án?`} onClose={() => setAsking('')}>
         <div className="body space">
+          {asking === 'auto' && <p>Khi database dùng quá {percent(AUTO.from)}, các dự án đã xong và lâu không sửa nhất sẽ được lưu trữ, tới khi còn dưới {percent(AUTO.to)}.</p>}
           <p>Lịch sử thay đổi của các dự án này sẽ chuyển sang máy lưu hồ sơ và bị xoá khỏi Supabase sau khi đã có bản sao lưu.</p>
           <p>Dự án, lịch và hồ sơ vẫn xem được như cũ, muốn sửa thì phải mở lại.</p>
         </div>
-        <footer><button type="button" onClick={() => setAsking(false)}>Huỷ</button><button type="button" className="primary" onClick={() => void go.submit()}>Lưu trữ</button></footer>
+        <footer><button type="button" onClick={() => setAsking('')}>Huỷ</button><button type="button" className="primary" onClick={() => { if (asking === 'now') return void go.submit(); setAuto(true); setAsking(''); }}>{asking === 'auto' ? 'Bật' : 'Lưu trữ'}</button></footer>
       </Modal>}
     </section>
   );
@@ -144,7 +147,7 @@ export function HubBackup({ quiet }: { quiet: boolean }) {
   const { db, online, unsaved } = useStore();
   useStored(TARGET_KEY);
   const tick = useRef(() => {});
-  tick.current = () => { if (online && !unsaved && backupDue()) void backUp(db); };
+  tick.current = () => { if (online && !unsaved && backupDue()) void tend(db); };
   useEffect(() => {
     const first = setTimeout(() => tick.current(), 60_000), t = setInterval(() => tick.current(), 15 * 60_000);
     return () => { clearTimeout(first); clearInterval(t); };

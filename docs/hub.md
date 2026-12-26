@@ -60,3 +60,7 @@ Giới hạn đã biết:
 - Mất cả gói lẫn bản sao thì vẫn mở lại được dự án, chỉ mất lịch sử cũ.
 
 Khác với bản đề xuất ban đầu: không cần cài PostgreSQL hay máy chủ riêng trên Hub. Mỗi dự án là một file độc lập, một file hỏng không ảnh hưởng dự án khác, chép sang máy mới là dùng được.
+
+## Tự lưu trữ
+
+Mặc định tắt, quản trị bật ở trang **Lưu trữ**. Sau mỗi lần sao lưu định kỳ, nếu database dùng từ 80% gói thì máy lưu hồ sơ lưu trữ lần lượt các dự án cũ nhất tới khi ước tính còn dưới 65%. Chỗ trống đã xoá nhưng chưa dọn được coi là đã giải phóng. Không theo dõi ai mở dự án nào: "cũ" nghĩa là đã xong và 90 ngày không có thay đổi.

@@ -1,7 +1,7 @@
 // Phần Hub chạy trên máy lưu hồ sơ: sao lưu đầy đủ (dữ liệu và file hồ sơ) vào một thư mục, và đưa hồ sơ trở lại từ đó.
 // Không dính tới giao diện và các trang nghiệp vụ, để sau này chuyển sang ứng dụng quản trị được.
 import { useSyncExternalStore } from 'react';
-import { packProject, readPack, type Archive, type Archives } from './archive';
+import { packProject, readPack, toArchive, type Archive, type Archives } from './archive';
 import { CLOUD, DESKTOP } from './backend';
 import { inside, tauriDisk } from './disk';
 import { docs, hubHere, pick } from './docs';
@@ -16,11 +16,12 @@ export interface Target {
   dir: string; /** Địa chỉ Supabase của công ty, như Folder trong folder.ts. */ company: string;
   /** Lần xong gần nhất, dạng ISO. */ at: string; error: string;
   /** Số file có bản sao, và tên những file không còn ở chỗ cũ. */ safe: number; missing: string[];
+  /** Tự lưu trữ dự án cũ khi database gần đầy. Chỉ bật khi quản trị đồng ý. */ auto: boolean;
 }
 export function target(): Target | null {
   try {
     const v = JSON.parse(stored(KEY) ?? 'null') as Target | null;
-    return v && typeof v.dir === 'string' && v.dir && v.company === (CLOUD?.url ?? '') ? { dir: v.dir, company: v.company, at: String(v.at ?? ''), error: String(v.error ?? ''), safe: Number(v.safe) || 0, missing: Array.isArray(v.missing) ? v.missing.map(String) : [] } : null;
+    return v && typeof v.dir === 'string' && v.dir && v.company === (CLOUD?.url ?? '') ? { dir: v.dir, company: v.company, at: String(v.at ?? ''), error: String(v.error ?? ''), safe: Number(v.safe) || 0, missing: Array.isArray(v.missing) ? v.missing.map(String) : [], auto: v.auto === true } : null;
   } catch { return null; }
 }
 export const TARGET_KEY = KEY;
@@ -43,9 +44,10 @@ export async function chooseTarget(): Promise<boolean> {
   if (!dir) return false;
   const h = hubHere();
   if (h && (inside(dir, h.dir) || inside(h.dir, dir))) throw new Error('Chọn thư mục nằm ngoài kho hồ sơ.');
-  remember({ dir, company: CLOUD?.url ?? '', at: '', error: '', safe: 0, missing: [] });
+  remember({ dir, company: CLOUD?.url ?? '', at: '', error: '', safe: 0, missing: [], auto: target()?.auto ?? false });
   return true;
 }
+export function setAuto(auto: boolean) { const t = target(); if (t) remember({ ...t, auto }); }
 export const forgetTarget = () => { halt = true; remember(null); };
 
 /** Lưu dữ liệu trước vì nhỏ và quan trọng nhất, rồi tới những file chưa có bản sao. Không bao giờ ném lỗi, lỗi nằm trong Target. */
@@ -77,6 +79,18 @@ export async function backUp(db: Db): Promise<void> {
   } finally { show(null); }
 }
 export const backupDue = () => (DESKTOP && !!active() && isDue(target()));
+
+/** Việc định kỳ của Hub: sao lưu, rồi lưu trữ dự án cũ nếu đã bật và database gần đầy. */
+export async function tend(db: Db): Promise<void> {
+  await backUp(db);
+  const t = target();
+  if (__DEMO__ || !t?.auto || t.error || !active()) return;
+  try {
+    const api = await backend, [use, all] = await Promise.all([api.storageUse(), api.archives()]), list = toArchive(db, all, use);
+    const [bad] = list.length ? await archive(list, db) : [], after = target();
+    if (bad && after) remember({ ...after, error: `${bad.name}: ${bad.error}` });
+  } catch (e) { const after = target(); if (after) remember({ ...after, error: e instanceof Error ? e.message : String(e) }); }
+}
 
 /** Đưa hồ sơ từ thư mục sao lưu về kho của máy này. */
 export async function bringBack(dir: string, secret: string): Promise<Returned> {

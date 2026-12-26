@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, assert, test } from 'vitest';
-import { oldProjects, packProject, readPack, SHELF, type Archive, type ArchiveApi, type Kept } from './archive';
+import { oldProjects, packProject, readPack, SHELF, toArchive, type Archive, type ArchiveApi, type Kept } from './archive';
 import type { Disk } from './disk';
 import { returnFiles, saveFiles, type Item } from './filebackup';
 import { isOpen } from './logic';
@@ -146,4 +146,16 @@ test('dự án đủ cũ: đã xong, 90 ngày không ai sửa, chưa lưu trữ'
   const history = [row(closed[0].id, 91), row(closed[1].id, 400), row(closed[2].id, 89), row(closed[3].id, 400), row(open.id, 400), row('da-xoa', 400)];
   const list = [{ id: 'x', project: closed[3].id, state: 'xong', path: '', size: 1, sha: '', rows: 1, at: ago(1), here: true }] satisfies Archive[];
   assert.deepEqual(oldProjects(seed, { live: 0, list, history }, now).map(x => x.project.id), [closed[1].id, closed[0].id]);
+});
+
+test('tự lưu trữ: chỉ khi quá 80%, lâu nhất trước, dừng dưới 65%, không tính chỗ trống chờ dọn', () => {
+  const base = makeSeed('2026-12-24'), one = base.projects.find(p => !isOpen(p))!, MB = 1e6;
+  const seed = { ...base, projects: Array.from({ length: 5 }, (_, i) => ({ ...one, id: `c${i}` })) };
+  const all = { live: 300 * MB, list: [], history: [3, 1, 0, 2, 4].map(i => ({ project: `c${i}`, bytes: 40 * MB, last: `2025-0${i + 1}-01T00:00:00Z` })) };
+  const go = (total: number, history = 300 * MB, quota: number | null = null) => toArchive(seed, all, { total, quota, parts: { history, snapshots: 0, projects: 0, duties: 0, other: 0 } }, Date.parse('2026-12-24')).map(p => p.id);
+  assert.deepEqual(go(399 * MB), []);
+  assert.deepEqual(go(400 * MB), ['c0', 'c1']);
+  assert.deepEqual(go(480 * MB, 400 * MB), [], 'đã xoá dòng, chờ dọn');
+  assert.deepEqual(go(499 * MB), ['c0', 'c1', 'c2', 'c3', 'c4'], 'hết dự án cũ thì thôi');
+  assert.deepEqual(go(499 * MB, 300 * MB, 8e9), []);
 });
