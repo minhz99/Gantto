@@ -29,6 +29,8 @@ export interface State {
   user: User | null; online: boolean; unsaved: number; notice: string;
   /** Thay đổi chưa gửi đã nằm trên máy, đóng phần mềm không mất. */
   safe: boolean;
+  /** Mất kết nối vì dự án Supabase đang tạm dừng. */
+  asleep: boolean;
 }
 
 /** Dữ liệu cũ nằm trong trình duyệt này, nếu có. Không bao giờ bị xoá ở chế độ máy chủ. */
@@ -43,7 +45,7 @@ function writeLocal(db: Db): boolean {
 }
 
 function start(): State {
-  const common = { history: [], others: [], user: null, online: true, unsaved: 0, notice: '', safe: true };
+  const common = { history: [], others: [], user: null, online: true, unsaved: 0, notice: '', safe: true, asleep: false };
   if (REMOTE) return { ...common, db: EMPTY, persistent: true, phase: 'loading' };
   const saved = readLocal();
   const db = saved ?? makeSeed(today());
@@ -52,7 +54,7 @@ function start(): State {
 
 let state = start();
 const listeners = new Set<() => void>();
-const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach(f => f()); };
+const set = (next: Partial<State>) => { state = { ...state, ...next, ...(next.online ? { asleep: false } : {}) }; listeners.forEach(f => f()); };
 export const dismiss = () => set({ notice: '' });
 const CONFLICT = 'Người khác vừa sửa mục này. Đã tải bản mới nhất, hãy xem rồi sửa lại.';
 
@@ -108,6 +110,15 @@ function retrier(job: () => Promise<void>) {
 }
 const flushing = retrier(() => flush()), connecting = retrier(() => connect());
 
+let looked = 0;
+/** Mất kết nối thì xem có phải Supabase tạm dừng không, tối đa mỗi phút hỏi một lần. */
+function offline(next: Partial<State> = { online: false }) {
+  set(next);
+  if (Date.now() - looked < 60_000) return;
+  looked = Date.now();
+  void backend.then(b => b.asleep()).then(asleep => { if (!state.online || state.phase === 'unreachable') set({ asleep }); }, () => {});
+}
+
 const signedOut = () => { stop?.(); stop = null; set({ phase: 'login', user: null }); };
 
 async function flush() {
@@ -129,7 +140,7 @@ async function flush() {
       if (status === 401) { signedOut(); break; }
       if (status === 0 || status >= 500) {
         // Giữ nguyên hàng chờ. Gửi lại nhóm đã ghi rồi cũng không sao, máy chủ thấy giống nhau thì bỏ qua.
-        set({ online: false });
+        offline();
         flushing.later();
         break;
       }
@@ -147,7 +158,7 @@ export const filesHeard = new Set<(kind: 'goi' | 'ho-so') => void>();
 async function listen() {
   stop?.();
   stop = null;
-  const refresh = () => void pull().catch(e => { if (e instanceof ApiError && e.status === 401) signedOut(); else set({ online: false }); });
+  const refresh = () => void pull().catch(e => { if (e instanceof ApiError && e.status === 401) signedOut(); else offline(); });
   stop = (await backend).listen({
     version: n => {
       if (!state.online) { set({ online: true }); void flush(); }
@@ -156,7 +167,7 @@ async function listen() {
     },
     account: id => { if (!id || id === state.user?.id) void connect(); },
     files: kind => filesHeard.forEach(f => f(kind)),
-    down: () => set({ online: false }),
+    down: () => offline(),
   });
 }
 
@@ -178,7 +189,7 @@ export async function connect() {
     await listen();
     void flush();
   } catch {
-    if (state.phase === 'loading' || state.phase === 'unreachable') set({ phase: 'unreachable' }); else set({ online: false });
+    if (state.phase === 'loading' || state.phase === 'unreachable') offline({ phase: 'unreachable' }); else offline();
     connecting.later();
   }
 }

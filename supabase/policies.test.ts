@@ -325,6 +325,13 @@ test('thông báo chỉ tới người phụ trách và người hỗ trợ, ch�
   await as('nhanvien', 'select public.seen(9223372036854775807)');
   assert.isBelow((await notices('nhanvien')).seen, 1e9, 'không đánh dấu trước cho tương lai');
   assert.equal((await notices('dieuphoi')).seen, 0, 'mỗi người đánh dấu riêng');
+  // Nhịp hằng ngày (src/awake.ts): có ghi thật, nhưng không đổi chỗ đã xem, không thêm dòng, không vào lịch sử.
+  const trace = async () => (await pg.query<{ rows: number; log: number; ver: string }>("select (select count(*) from private.seen)::int as rows, (select count(*) from private.log)::int as log, (select max(xmin::text::bigint) from private.seen)::text as ver")).rows[0];
+  const was = await trace();
+  await as('nhanvien', 'select public.seen(0)');
+  const now = await trace();
+  assert.deepEqual([now.rows, now.log, (await notices('nhanvien')).seen], [was.rows, was.log, last.seq]);
+  assert.notEqual(now.ver, was.ver, 'dòng đã được ghi lại');
 
   await step('dieuphoi', { helpers: [me], note: 'ghi chú kín', deadline: '2030-02-02' }, { note: 'ghi chú kín', deadline: '2030-02-02' });
   assert.deepEqual(await fresh(), [], 'rút tên là hết thấy cả thông báo cũ');

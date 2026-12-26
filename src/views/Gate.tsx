@@ -6,7 +6,7 @@ import { makeSeed } from '../seed';
 import { APP, CLOUD, DESKTOP } from '../backend';
 import { forgetLink, inviteIn, takeInvite } from '../connection';
 import { MIN_PASSWORD } from '../install';
-import { browse, DASHBOARD, RELEASES } from '../external';
+import { browse, projectPage, RELEASES } from '../external';
 import { touch } from '../personal';
 import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore, VIEW_ONLY } from '../store';
 import type { Db } from '../types';
@@ -23,18 +23,26 @@ let temporary = '';
 
 /** Quyết định hiện gì trước khi vào phần mềm: chọn công ty, đăng nhập, đổi mật khẩu, chọn dữ liệu ban đầu. */
 export function Gate() {
-  const { phase, user, db, unsaved } = useStore();
+  const { phase, user, db, unsaved, asleep } = useStore();
   const [started, setStarted] = useState(false);
   useEffect(() => { if (user && !user.mustChange) temporary = ''; }, [user]);
   if (!REMOTE) return __PREVIEW__ ? <Preview /> : <App />;
   if (!CLOUD?.url) return __EDITION__ === 'staff' ? <Join><NewCompanyInAdmin /></Join> : <Start />;
   if (phase === 'loading') return <Panel title="Đang mở..." />;
+  if (phase === 'unreachable' && asleep) return (
+    <Panel title="Supabase đang tạm dừng">
+      {__EDITION__ === 'staff' ? <p>Dữ liệu vẫn còn. Báo người quản trị mở Gantto Admin để bật lại.</p>
+        : <p>Dữ liệu vẫn còn. Mở trang Supabase, bấm <b>Resume project</b> rồi đợi vài phút.</p>}
+      {__EDITION__ !== 'staff' && <button type="button" className="primary" onClick={() => void browse(projectPage())}>Mở trang Supabase</button>}
+      <button type="button" onClick={() => location.reload()}>Thử lại</button>
+    </Panel>
+  );
   if (phase === 'unreachable') return (
     <Panel title="Không kết nối được máy chủ">
       <p>Kiểm tra mạng rồi thử lại.</p>
       <p>Mạng vẫn tốt thì có thể Supabase đã tạm dừng vì lâu không ai dùng. Người quản trị mở trang Supabase, chọn dự án rồi bấm <b>Resume project</b>. Dữ liệu vẫn còn.</p>
       <button type="button" className="primary" onClick={() => location.reload()}>Thử lại</button>
-      <button type="button" onClick={() => void browse(DASHBOARD)}>Mở trang Supabase</button>
+      <button type="button" onClick={() => void browse(projectPage())}>Mở trang Supabase</button>
     </Panel>
   );
   if (__EDITION__ === 'staff' && phase !== 'login' && user?.role === 'admin') return <ToAdmin />;

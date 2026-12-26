@@ -42,7 +42,7 @@ export async function settleStaff(given: Taken | null, s: Store = local): Promis
   if (!given.used || s.getItem(DONE) === given.at) return false;
   s.setItem(DONE, given.at);
   const hub = s.getItem(HUB) !== null;
-  if (hub) { s.removeItem(HUB); s.removeItem(BACK); }
+  if (hub) { s.setItem(`${OWN}da-chon-mo-cung`, '1'); s.removeItem(HUB); s.removeItem(BACK); }
   return hub;
 }
 

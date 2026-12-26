@@ -112,6 +112,7 @@ export const demo: Backend = {
     // Xoá dự án thì lịch của dự án cũng do giao diện gửi kèm, nên không phải dọn gì thêm.
     return { from, seq, saved };
   },
+  asleep: async () => false,
   listen: () => () => {},
   login: () => Promise.reject(new ApiError(400, 'Chọn tài khoản ở thanh trên cùng.')),
   logout: async () => { me = null; },

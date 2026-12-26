@@ -1183,6 +1183,8 @@ dependencies = [
 name = "gantto"
 version = "0.24.0"
 dependencies = [
+ "reqwest 0.13.5",
+ "rustls",
  "serde_json",
  "tauri",
  "tauri-build",
@@ -1195,6 +1197,7 @@ dependencies = [
  "tauri-plugin-persisted-scope",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "windows-registry 0.6.1",
 ]
 
 [[package]]
