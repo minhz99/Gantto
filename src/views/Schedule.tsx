@@ -39,7 +39,7 @@ export function Schedule() {
         <div className="seg" role="group" aria-label="Góc nhìn">
           {VIEWS.map(([k, label]) => <button type="button" key={k} aria-pressed={k === view} onClick={() => setView(k)}>{label}</button>)}
         </div>
-        {view !== 'list' && <PeriodPicker value={period} units={UNITS[view]} onChange={p => p && setPeriod(view, p)} />}
+        {view !== 'list' && <PeriodPicker compact={UNITS[view].length > 3} value={period} units={UNITS[view]} onChange={p => p && setPeriod(view, p)} />}
         <input type="search" aria-label={FIND[view]} placeholder={FIND[view]} value={q} onChange={e => setQ(e.target.value)} />
         {access.edit && <div className="plan-add">{view !== 'trips' && view !== 'list' && <button type="button" onClick={() => setDraft({ people: [], from: now, to: now })}>Phân công nhóm</button>}
           <button type="button" className="primary" onClick={() => openTrip(blankTrip(now))}>Thêm chuyến</button></div>}

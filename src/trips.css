@@ -1,7 +1,7 @@
 /* Màu theo loại việc, kiểu viền theo tình trạng: đã đi thì nhạt, chính thức viền liền, dự kiến viền đứt. */
 .w-0 { --c: light-dark(#5b647c, #a5adc6); --b: light-dark(#e4e8f1, #2b3350) }
-.w-1 { --c: light-dark(#0a6fc2, #5db4ff); --b: light-dark(#d3eaff, #123c61) }
-.w-2 { --c: light-dark(#147a4b, #4ade97); --b: light-dark(#d2f2e0, #114430) }
+.w-1 { --c: light-dark(#0864b0, #5db4ff); --b: light-dark(#d3eaff, #123c61) }
+.w-2 { --c: light-dark(#11703f, #4ade97); --b: light-dark(#d2f2e0, #114430) }
 .w-3 { --c: light-dark(#7132a8, #c79bf2); --b: light-dark(#ecdcfa, #40235c) }
 .w-4 { --c: light-dark(#b3246b, #ff93c4); --b: light-dark(#ffdeed, #5a1b3a) }
 .w-5 { --c: light-dark(#0b6d74, #54d3dc); --b: light-dark(#cdf0f2, #0f4348) }
@@ -25,7 +25,7 @@
 
 .trip-tray { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font-size: 14px }
 .trip-tray .trip { max-width: 300px }
-.trip-scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm) }
+.trip-scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius) }
 .trip-cal { min-width: 660px } .dragging, .dragging * { cursor: grabbing !important }
 .trip-days, .trip-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) }
 .trip-days span { padding: 8px; font-size: 13px; font-weight: 600; color: var(--mute) }

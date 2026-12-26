@@ -4,22 +4,22 @@
   --c-mem: light-dark(#f47230, #e76624);
   --c-cung: light-dark(#00b894, #00a888);
   --c-duyet: light-dark(#6a4ce2, #9887ef);
-  --c-khac: light-dark(#8089a5, #8f98b2);
+  --c-khac: light-dark(#76828e, #929eaa);
 }
 .c-khaosat { --c: var(--c-khaosat) } .c-mem { --c: var(--c-mem) } .c-cung { --c: var(--c-cung) } .c-duyet { --c: var(--c-duyet) } .c-khac { --c: var(--c-khac) }
 /* Màu công ty tự chọn cho mốc, cùng thứ tự với COLORS trong settings.ts. */
 .c-n1 { --c: var(--c-khaosat) } .c-n2 { --c: light-dark(#2f9e5f, #2f9a5e) } .c-n3 { --c: var(--c-duyet) } .c-n4 { --c: light-dark(#d13c86, #e0579b) } .c-n5 { --c: var(--c-cung) } .c-n6 { --c: var(--c-mem) }
 
 /* Thanh ngang chọn khoảng thời gian */
-.tl { display: grid; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px 12px; box-shadow: var(--shadow-sm) }
+.tl { display: grid; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px 10px }
 .tl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
 .tl-head strong { margin-right: auto; font-variant-numeric: tabular-nums }
-.tl-head button { min-height: 34px; padding: 4px 12px; font-size: 14px }
-.tl-bar { position: relative; height: 30px; border-radius: 7px; background: var(--zone); overflow: hidden; cursor: grab; touch-action: none; user-select: none }
+.tl-head button { min-height: 32px; padding: 3px 11px; font-size: 14px }
+.tl-bar { position: relative; height: 26px; border-radius: 5px; background: var(--zone); overflow: hidden; cursor: grab; touch-action: none; user-select: none }
 .tl-bar.on, .tl-bar.on .tl-view { cursor: grabbing }
-.tl-bar > span { position: absolute; top: 0; bottom: 0; padding: 6px 0 0 6px; border-left: 1px solid var(--line); font-size: 12px; color: var(--mute); white-space: nowrap; pointer-events: none }
-.tl-now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); pointer-events: none }
-.tl-view { position: absolute; top: 0; bottom: 0; min-width: 28px; border: 2px solid var(--link); border-radius: 7px; background: color-mix(in srgb, var(--link) 16%, transparent); cursor: grab; transition: background-color .15s ease }
+.tl-bar > span { position: absolute; top: 0; bottom: 0; padding: 4px 0 0 6px; border-left: 1px solid var(--line); font-size: 12px; color: var(--mute); white-space: nowrap; pointer-events: none }
+.tl-now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--link); pointer-events: none }
+.tl-view { position: absolute; top: 0; bottom: 0; min-width: 28px; border: 2px solid var(--link); border-radius: 5px; background: color-mix(in srgb, var(--link) 16%, transparent); cursor: grab; transition: background-color .15s ease }
 .tl-view:hover, .tl-bar.on .tl-view { background: color-mix(in srgb, var(--link) 30%, transparent) }
 .tl-view:focus-visible { outline-offset: -4px }
 .tl-view i { position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize }
@@ -31,13 +31,13 @@
 .pg-tools .legend i { background: var(--c) }
 .pg-tools .legend .todo { background: color-mix(in srgb, var(--c) 22%, var(--card)); border: 2px solid var(--c) }
 .pg-tools .legend .late { background: var(--redbg); border: 2px solid var(--red) }
-.pg-tools .legend .pg-key { background: light-dark(#d9e0f0, #333d61) }
+.pg-tools .legend .pg-key { background: light-dark(#d5dce2, #3a444f) }
 .pg-tools .legend .pg-key.over { background: repeating-linear-gradient(135deg, var(--red) 0 3px, var(--redbg) 3px 6px) }
 
-.tl-head select { width: auto; min-height: 34px; padding-block: 3px; font-size: 14px }
+.tl-head select { width: auto; min-height: 32px; padding-block: 3px; font-size: 14px }
 .tl-head .seg { padding: 2px; box-shadow: none }
-.tl-head .seg button { min-height: 28px; padding: 2px 10px }
-.tl-head .period-at { box-shadow: none } .tl-head .period-at button { border-radius: 0 }
+.tl-head .seg button { min-height: 26px; padding: 2px 10px }
+.tl-head .period-at button { border-radius: 0 }
 
 /* Kiểu gọn: mỗi dự án hai dòng chữ, các mốc chung một hàng ngay dưới thanh. */
 .gantt.dense { --gname: 330px }
@@ -57,13 +57,14 @@
 .gantt.pan { position: relative }
 /* Một lớp vạch chung cho cả biểu đồ: nằm trên nền dòng, dưới thanh và mốc. */
 .pg-grid { position: absolute; top: 0; bottom: 0; left: var(--gname); right: 0; pointer-events: none }
-.pg-grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: light-dark(#c3cce2, #465078) }
+.pg-grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: light-dark(#c2cad1, #4b5662) }
 .pg-grid .week { background: color-mix(in srgb, var(--line) 70%, transparent) }
 .pg-bar, .pg-over { position: absolute; top: 6px; height: 16px; border-radius: 4px }
-.pg-bar { background: light-dark(#d9e0f0, #333d61) }
-.pg-bar.paused { background: repeating-linear-gradient(135deg, light-dark(#c6cee2, #414c73) 0 6px, transparent 6px 12px) }
+.pg-bar { background: light-dark(#d5dce2, #3a444f) }
+.pg-bar.paused { background: repeating-linear-gradient(135deg, light-dark(#c4ccd3, #46515d) 0 6px, transparent 6px 12px) }
 .pg-over { background: repeating-linear-gradient(135deg, var(--red) 0 4px, var(--redbg) 4px 8px); border-radius: 0 4px 4px 0 }
-.pg .nowline { background: var(--red); opacity: .55; width: 1.5px }
+.pg .nowline { background: var(--link); opacity: .8; width: 2px; margin-left: -1px }
+.pg-today { position: absolute; z-index: 2; bottom: 0; transform: translateX(-50%); padding: 1px 7px; border-radius: 4px 4px 0 0; background: var(--link); color: var(--card); font-size: 11.5px; font-weight: 600; pointer-events: none }
 .pg-sign { position: absolute; top: 6px; height: 16px; padding-left: 6px; border-left: 3px solid var(--ink); font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none }
 .pg-out { position: absolute; top: 28px; left: 8px; min-height: 0; font-size: 13px; color: var(--mute) }
 .pg-out.after { left: auto; right: 8px }

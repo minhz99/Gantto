@@ -1,0 +1,29 @@
+/* 5 tuần tới trên Tổng quan: mỗi cột một ngày, mốc xếp chồng lên từ dưới, nên ngày dồn việc thì cột cao. */
+.ahead { padding-bottom: 8px; gap: 8px }
+.ahead-scroll { overflow-x: auto; margin-inline: -4px; padding: 0 4px 4px }
+.ahead-scroll:focus-visible { outline-offset: -2px }
+.ahead-days { display: grid; grid-template-columns: repeat(35, minmax(34px, 1fr)) }
+.ahead-days > button { display: grid; grid-template-rows: 82px 22px auto; padding: 0; border: 0; border-radius: 0; border-left: 1px solid transparent; background: none; min-height: 0; text-align: center; font-variant-numeric: tabular-nums }
+.ahead-days > .mon { border-left-color: light-dark(#b8c1c9, #4d5864) }
+.ahead-days > .off { background: var(--zone-soft) }
+.ahead-days > button:hover:not(:disabled) { background: var(--zone) }
+.ahead-days > button:disabled { opacity: 1 }
+.ahead-days > button:focus-visible { outline-offset: -3px }
+.ahead-days > [aria-pressed=true], .ahead-days > [aria-pressed=true]:hover:not(:disabled) { background: var(--brand-soft); box-shadow: inset 0 0 0 2px var(--link) }
+.ahead-marks { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; padding-bottom: 5px; border-bottom: 1px solid var(--line) }
+.ahead-marks small { font-size: 12px; line-height: 14px; font-weight: 600; color: var(--ink) }
+.ahead-step { flex: none; width: 12px; height: 12px; border: 2px solid light-dark(#76828e, #929eaa); border-radius: 50%; background: color-mix(in srgb, light-dark(#76828e, #929eaa) 22%, var(--card)) }
+.ahead-due { flex: none; width: 22px; height: 6px; margin-block: 3px; border-radius: 2px; background: var(--ink) }
+.ahead-step.late { border-color: var(--red); background: var(--redbg) }
+.ahead-due.late { background: var(--red) }
+.ahead-out { font-size: 12.5px; line-height: 22px; font-weight: 600; color: var(--green) }
+.ahead-date { padding: 1px 0 4px; line-height: 1.25 }
+.ahead-date small { font-size: 11.5px }
+.ahead-date b { font-size: 13.5px; font-weight: 600 }
+.ahead-days .past .ahead-date b { color: var(--mute); font-weight: 500 }
+.ahead-days .now .ahead-date, .ahead-days .now .ahead-date small { background: var(--brand); color: #fff }
+.legend .ahead-step { width: 12px; height: 12px; border-radius: 50% }
+.legend .ahead-due { width: 18px; height: 6px; margin: 0; border-radius: 2px }
+.legend .ahead-away { width: auto; height: auto; font-style: normal; font-weight: 600; color: var(--green); background: none }
+.legend .ahead-away::before { content: '5' }
+@media (max-width: 520px) { .ahead-days { grid-template-columns: repeat(35, 40px) } .ahead .panel-head { display: grid; justify-items: start; gap: 6px } }

@@ -8,7 +8,7 @@
 .work-head b { margin-left: auto; font-variant-numeric: tabular-nums }
 .work-group.late .work-head { background: var(--redbg); color: var(--red) }
 .work-group.today .work-head { background: var(--amberbg) }
-.work li { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.5fr) 44px 98px; gap: 10px; align-items: center; min-height: 40px; padding: 4px 8px; border-top: 1px solid var(--line); font-size: 14.5px }
+.work li { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.5fr) 44px 98px; gap: 10px; align-items: center; min-height: 36px; padding: 3px 8px; border-top: 1px solid var(--line); font-size: 14.5px }
 .work li:first-child, .work li.again { border-top-color: transparent }
 .work li:hover { background: var(--zone-soft) }
 .work .link { min-height: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 1.35 }
@@ -39,8 +39,8 @@
 .team-job > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .team-free { color: var(--mute) }
 
-.charts-head { margin-top: 10px }
-.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 18px; align-items: start }
+.charts-head { margin-top: 6px }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 12px; align-items: start }
 
 @media (max-width: 960px) { .cols.follow { grid-template-columns: minmax(0, 1fr) } }
 @media (max-width: 520px) {
@@ -54,9 +54,15 @@
 
 /* Bảng dự án */
 .projects { font-size: 14.5px }
-.projects td { padding-block: 9px }
+.projects th, .projects td { padding-inline: 9px }
+.projects td.name { min-width: 200px }
 .projects .link { min-height: 0 }
 .next-cell { display: flex; align-items: center; justify-content: space-between; gap: 10px }
 .meter { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums }
-.meter i { width: 64px; height: 7px; border-radius: 4px; background: light-dark(#d9e0f0, #333d61); overflow: hidden }
+.meter i { width: 64px; height: 7px; border-radius: 4px; background: light-dark(#d5dce2, #3a444f); overflow: hidden }
 .meter b { display: block; height: 100%; background: var(--green) }
+
+.work p.work-head { cursor: default }
+.work li.work-trip { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto }
+.stages li { grid-template-columns: 140px 1fr 64px }
+.stages .load-val small { font-size: 12.5px }
