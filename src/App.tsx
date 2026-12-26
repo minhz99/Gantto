@@ -95,7 +95,7 @@ export function App() {
     <>
       <div className="top">
         <div className="bar">
-          <h1><svg viewBox="0 0 22 18" aria-hidden="true"><rect width="14" height="4" rx="2" fill="#fff" /><rect x="6" y="7" width="16" height="4" rx="2" fill="#9db4ff" /><rect x="3" y="14" width="14" height="4" rx="2" fill="#fff" /></svg>{APP}</h1>
+          <h1><svg viewBox="0 0 22 18" aria-hidden="true"><rect width="14" height="4" rx="2" fill="#fff" /><rect x="6" y="7" width="16" height="4" rx="2" fill="#9db4ff" /><rect x="3" y="14" width="14" height="4" rx="2" fill="#fff" /></svg>{__EDITION__ === 'all' && access.admin ? 'Gantto Admin' : APP}</h1>
           <nav aria-label="Các phần">
             {tabs.map(([id, label]) => (
               <a key={id} href={'#' + id} aria-current={id === shown[0] ? 'page' : undefined}>{label}</a>

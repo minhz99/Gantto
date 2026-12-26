@@ -70,7 +70,7 @@ export const markOfJob = (s: Settings, kind: Kind): Mark => pickMark(s, jobOf(s,
 /** Một loại việc trong Cài đặt: `work` là dùng được cho chuyến đi, `job` là xếp được theo ngày, có cả hai là việc dùng chung. */
 export interface Task { key: string; name: string; mark: string; work?: Work; job?: Job }
 export type Use = 'ca-hai' | 'chuyen' | 'ngay' | '';
-export const USES: Record<Use, string> = { 'ca-hai': 'Cả hai', chuyen: 'Chuyến đi', ngay: 'Theo ngày', '': 'Ngừng dùng' };
+export const USES: Record<Use, string> = { 'ca-hai': 'Cả hai', chuyen: 'Chuyến đi', ngay: 'Theo ngày', '': 'Đã xoá' };
 export function tasksOf(s: Settings): Task[] {
   const works = worksOf(s), jobs = jobsOf(s);
   return [
@@ -80,8 +80,10 @@ export function tasksOf(s: Settings): Task[] {
 }
 export const useOf = (t: Task): Use => (t.work ? (t.job && !t.job.off ? 'ca-hai' : 'chuyen') : t.job && !t.job.off ? 'ngay' : '');
 /** Các cách dùng được của một việc. Phải còn ít nhất một loại việc cho chuyến đi. */
-export const usesOf = (s: Settings, t: Task): Use[] => (!t.job ? ['chuyen'] : !WORKS.some(w => w.key === t.key) ? ['ngay', '']
-  : t.work && worksOf(s).length < 2 ? ['ca-hai', 'chuyen'] : ['ca-hai', 'chuyen', 'ngay', '']);
+export const usesOf = (s: Settings, t: Task): Use[] => (!t.job ? ['chuyen'] : !WORKS.some(w => w.key === t.key) ? ['ngay'] : canDrop(s, t) ? ['ca-hai', 'chuyen', 'ngay'] : ['ca-hai', 'chuyen']);
+export const canDrop = (s: Settings, t: Task) => !t.work || worksOf(s).length > 1;
+/** Xoá khỏi danh sách. Việc có sẵn thì chỉ ẩn đi, để lịch cũ còn đúng tên và thêm lại được. */
+export const dropTask = (s: Settings, t: Task): Partial<Settings> => (t.job ? setUse(s, t, '') : { works: worksOf(s).filter(w => w.key !== t.key) });
 /** Sửa tên, loại chấm công của một việc, ghi cả hai nơi để máy bản cũ cũng thấy. */
 export const setTask = (s: Settings, t: Task, part: { name?: string; mark?: string }): Partial<Settings> => ({
   ...(t.work ? { works: worksOf(s).map(w => (w.key === t.key ? { ...w, ...part } : w)) } : {}),

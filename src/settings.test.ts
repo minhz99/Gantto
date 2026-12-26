@@ -5,7 +5,7 @@ import { diff } from './changes';
 import { addProduct, blankProject, newProject, validate } from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
-import { DEFAULTS, EARLIER, isOver, jobName, jobShort, markAt, markOfJob, markOfStep, marksOf, newSteps, openMarks, settingsError, settingsOf, settle, setTask, setUse, tasksOf, typesFrom, useOf, usesOf, worksOf } from './settings';
+import { DEFAULTS, EARLIER, isOver, jobName, jobShort, markAt, markOfJob, markOfStep, marksOf, newSteps, openMarks, settingsError, settingsOf, settle, setTask, setUse, tasksOf, typesFrom, useOf, usesOf, dropTask, canDrop, worksOf } from './settings';
 import type { Duty, Project, Settings } from './types';
 
 const seed = makeSeed('2026-12-24');
@@ -125,5 +125,16 @@ test('đổi nơi dùng của một việc, luôn còn ít nhất một loại v
   s = use(s, 'khaosat', 'chuyen');
   assert.deepEqual([worksOf(s).map(w => w.key), useOf(at(s, 'khaosat')), settingsError(s)], [['hientruong', 'sukien', 'khaosat'], 'chuyen', '']);
   s = use({ ...DEFAULTS, works: [{ key: 'khaosat', name: 'Khảo sát', color: 1 }] }, 'dihoc', '');
-  assert.deepEqual([useOf(at(s, 'dihoc')), usesOf(s, at(s, 'khaosat'))], ['', ['ca-hai', 'chuyen']]);
+  assert.deepEqual([useOf(at(s, 'dihoc')), usesOf(s, at(s, 'khaosat')), canDrop(s, at(s, 'khaosat'))], ['', ['ca-hai', 'chuyen'], false]);
+});
+
+test('xoá loại việc: việc có sẵn chỉ ẩn, lịch cũ còn tên và loại chấm công, thêm lại được', () => {
+  const at = (s: Settings, key: string) => tasksOf(s).find(t => t.key === key)!;
+  let s: Settings = { ...DEFAULTS, jobs: [{ key: 'dihoc', name: 'Đào tạo', mark: 'CT' }] };
+  for (const key of ['dihoc', 'hientruong', 'sukien']) s = { ...s, ...dropTask(s, at(s, key)) };
+  assert.equal(settingsError(s), '');
+  assert.deepEqual([useOf(at(s, 'dihoc')), useOf(at(s, 'hientruong')), at(s, 'sukien'), worksOf(s).map(w => w.key)], ['', '', undefined, ['khaosat']]);
+  assert.deepEqual([jobName(s, 'dihoc'), markOfJob(s, 'dihoc').key], ['Đào tạo', 'CT']);
+  s = { ...s, ...setUse(s, at(s, 'dihoc'), 'ngay') };
+  assert.deepEqual([useOf(at(s, 'dihoc')), at(s, 'dihoc').name], ['ngay', 'Đào tạo']);
 });

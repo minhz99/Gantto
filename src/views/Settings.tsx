@@ -2,7 +2,7 @@ import '../trips.css';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { same } from '../changes';
 import { newId, update, useAccess, useStore } from '../store';
-import { BASES, COLORS, FIELD_KINDS, markAt, markOfStep, marksOf, openMarks, retype, settingsError, settingsOf, setTask, settle, setUse, stepLook, tasksOf, typesOf, useOf, USES, usesOf, worksOf, type Use } from '../settings';
+import { BASES, canDrop, COLORS, dropTask, FIELD_KINDS, markAt, markOfStep, marksOf, openMarks, retype, settingsError, settingsOf, setTask, settle, setUse, stepLook, tasksOf, typesOf, useOf, USES, usesOf, worksOf, type Use } from '../settings';
 import type { Base, Mark, OwnField, ProjectType, Settings as Values, Work } from '../types';
 import { DeleteButton, Field } from '../ui';
 
@@ -29,7 +29,7 @@ function Form({ now, used, typed, places }: { now: Values; used: (key: string) =
   const marks = marksOf(v), live = openMarks(v), setMark = (m: Mark, part: Partial<Mark>) => set({ marks: marks.map(x => (x === m ? { ...m, ...part } : x)) });
   const marked = useMemo(() => new Set([...places].map(p => markAt(now, p).key)), [places, now]);
   const setType = (t: ProjectType, part: Partial<ProjectType>) => set({ types: v.types.map(x => (x === t ? { ...t, ...part } : x)) });
-  const tasks = tasksOf(v);
+  const all = tasksOf(v), tasks = all.filter(useOf), dropped = all.filter(t => !useOf(t));
   /** Bỏ hoặc ngừng một loại thì mốc và việc đang gán loại đó chuyển sang loại cùng nhóm. */
   const retire = (m: Mark, next: Mark[]) => {
     const spare = next.find(x => x.base === m.base && !x.off && x.key !== m.key)?.key;
@@ -105,16 +105,19 @@ function Form({ now, used, typed, places }: { now: Values; used: (key: string) =
       <section className="panel wide">
         <h2>Loại việc</h2>
         <List className="works" heads={['Tên', 'Dùng cho', 'Chấm công', 'Màu']}>{tasks.map((x, i) => (
-          <li key={x.key} className={useOf(x) ? '' : 'off'}>
+          <li key={x.key}>
             <input required maxLength={60} aria-label="Tên loại việc" value={x.name} onChange={e => set(setTask(v, x, { name: e.target.value }))} />
-            <select aria-label={`Nơi dùng ${x.name}`} value={useOf(x)} disabled={!x.job} onChange={e => set(setUse(v, x, e.target.value as Use))}>{usesOf(v, x).map(u => <option key={u} value={u}>{USES[u]}</option>)}</select>
+            <select aria-label={`Nơi dùng ${x.name}`} value={useOf(x)} disabled={usesOf(v, x).length < 2} onChange={e => set(setUse(v, x, e.target.value as Use))}>{usesOf(v, x).map(u => <option key={u} value={u}>{USES[u]}</option>)}</select>
             <MarkSelect label={`Chấm công của ${x.name}`} list={live} off={x.key === 'nghi'} value={x.mark} onChange={mark => set(setTask(v, x, { mark }))} />
             {x.work ? <Color label={`Màu của ${x.name}`} value={x.work.color} onChange={color => setWorks(works.map(y => (y.key === x.key ? { ...y, color } : y)))} /> : <span />}
             {x.work ? <button type="button" aria-label={`Đưa ${x.name} lên trên`} title="Đưa lên trên" disabled={!i} onClick={() => setWorks(up(works, i))}>↑</button> : <span />}
-            {!x.job && <button type="button" className="danger" aria-label={`Xoá loại việc ${x.name}`} title="Xoá loại việc" disabled={works.length < 2} onClick={() => setWorks(works.filter(y => y.key !== x.key))}>✕</button>}
+            <button type="button" className="danger" aria-label={`Xoá loại việc ${x.name}`} title="Xoá loại việc" disabled={!canDrop(v, x)} onClick={() => set(dropTask(v, x))}>✕</button>
           </li>
         ))}</List>
-        <div><button type="button" disabled={works.length >= 20} onClick={() => setWorks([...works, { key: newId('v'), name: '', color: works.length % COLORS.length + 1 }])}>Thêm loại việc</button></div>
+        <div className="add-row"><button type="button" disabled={works.length >= 20} onClick={() => setWorks([...works, { key: newId('v'), name: '', color: works.length % COLORS.length + 1 }])}>Thêm loại việc</button>
+          {dropped.length > 0 && <select aria-label="Thêm lại việc đã xoá" value="" onChange={e => { const t = dropped.find(x => x.key === e.target.value); if (t) set(setUse(v, t, 'ngay')); }}>
+            <option value="">Thêm lại</option>{dropped.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}
+          </select>}</div>
       </section>
       <section className="panel">
         <h2>Thông tin thêm của dự án</h2>
