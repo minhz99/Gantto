@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Gantto Admin",
+  "mainBinaryName": "gantto-admin",
+  "identifier": "vn.quanlyduan.admin",
+  "build": {
+    "beforeBuildCommand": "npm run build:admin",
+    "frontendDist": "../dist-admin",
+    "features": ["admin"]
+  },
+  "app": {
+    "windows": [{ "title": "Gantto Admin", "width": 1360, "height": 860, "minWidth": 420, "minHeight": 500,
+      "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,WebRtcHideLocalIpsWithMdns" }],
+    "security": {
+      "capabilities": ["default", {
+        "identifier": "quan-tri",
+        "description": "Chỉ Gantto Admin: gọi API quản lý của Supabase để cài đặt và nâng cấp database.",
+        "windows": ["main"],
+        "permissions": [{ "identifier": "http:default", "allow": [{ "url": "https://api.supabase.com/v1/*" }] }]
+      }]
+    }
+  },
+  "bundle": {
+    "icon": ["icons/admin.ico", "icons/admin.png"],
+    "windows": { "nsis": { "installerHooks": "nsis/admin.nsh" } }
+  }
+}

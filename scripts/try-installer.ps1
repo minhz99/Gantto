@@ -1,6 +1,6 @@
 # Chạy trên máy Windows của GitHub: cài bản 0.16.0 (tên đầu tiên), 0.17.0 (tên Projanto, nhà phát hành cũ) 0.19.0 (tên Projanto) và 0.20.0 (tên Gantto), cập nhật lên bộ cài vừa dựng, rồi gỡ. Máy đang dùng không được mất gì.
-# scripts/try-installer.ps1 <bộ cài vừa dựng>
-param([Parameter(Mandatory)][string]$New)
+# scripts/try-installer.ps1 <bộ cài Gantto vừa dựng> <bộ cài Gantto Admin vừa dựng>
+param([Parameter(Mandatory)][string]$New, [Parameter(Mandatory)][string]$Admin)
 $ErrorActionPreference = 'Stop'
 $old = Join-Path $env:RUNNER_TEMP 'cu.exe'
 Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/16871835153260ff786ccaa061526595f1e80b91/quan-ly-du-an_0.16.0_x64-setup.exe' -OutFile $old
@@ -106,3 +106,20 @@ Start-Process (Join-Path $home1 'uninstall.exe') '/S' -Wait; Start-Sleep 6
 '--- Máy mới'
 Install $New '/S'
 Ok 'máy mới cài vào thư mục Gantto' ((Test-Path (Join-Path $home2 'quan-ly-du-an.exe')) -and (Test-Path "$desk\Gantto.lnk"))
+
+'--- Gantto Admin cài cạnh Gantto'
+$exeG = Join-Path $home2 'quan-ly-du-an.exe'
+$was = (Get-FileHash $exeG).Hash
+Install $Admin '/S'
+$homeA = Join-Path $env:LOCALAPPDATA 'Gantto Admin'
+$exeA = Join-Path $homeA 'gantto-admin.exe'
+Ok 'hai ứng dụng ở hai chỗ' ((Test-Path $exeA) -and (Get-FileHash $exeG).Hash -eq $was -and (Test-Path "$uninstall\Gantto") -and (Test-Path "$uninstall\Gantto Admin"))
+foreach ($d in $menu, $desk) { Ok "đủ hai lối tắt ở $d" ((Target "$d\Gantto.lnk") -eq $exeG -and (Target "$d\Gantto Admin.lnk") -eq $exeA) }
+Ok 'tên cửa sổ là Gantto Admin' ((Open $exeA)[-1] -eq 'Gantto Admin')
+Install $New '/P /UPDATE'
+Ok 'cập nhật Gantto không đụng Gantto Admin' (Test-Path $exeA)
+Remove-Item "$desk\Gantto Admin.lnk"
+Install $Admin '/P /UPDATE'
+Ok 'cập nhật không tạo lại lối tắt đã xoá' (-not (Test-Path "$desk\Gantto Admin.lnk"))
+Start-Process (Join-Path $homeA 'uninstall.exe') '/S' -Wait; Start-Sleep 6
+Ok 'gỡ Gantto Admin thì Gantto còn nguyên' (-not (Test-Path $exeA) -and (Test-Path $exeG) -and (Test-Path "$desk\Gantto.lnk"))

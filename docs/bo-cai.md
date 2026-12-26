@@ -4,26 +4,28 @@ Phần mềm quản lý dự án, lịch làm việc và chấm công cho doanh 
 
 ## Tải về
 
-**[Tải bản {version}]({url})**
+| Dành cho | Tải bản {version} | Link kia lỗi |
+|---|---|---|
+| Nhân viên, quản lý dự án | **[Gantto]({url})** | [Nơi dự phòng]({spare}) |
+| Quản trị, và người cài cho công ty mới | **[Gantto Admin]({adminUrl})** | [Nơi dự phòng]({adminSpare}) |
 
-Link trên báo lỗi thì [tải ở nơi dự phòng]({spare}).
-
-Mã kiểm tra SHA-256: `{sha256}`
+Mã kiểm tra SHA-256: Gantto `{sha256}`, Gantto Admin `{adminSha256}`
 
 ## Cài đặt
 
 1. Chạy file vừa tải. Nếu Windows hiện bảng xanh "Windows protected your PC", bấm **More info** rồi **Run anyway**. Bảng này hiện vì bộ cài chưa mua chứng chỉ của Microsoft.
-2. Mở phần mềm rồi chọn:
-   - **Vào công ty đã có:** dán nguyên lời mời quản trị gửi, rồi đặt mật khẩu mới.
-   - **Cài đặt cho công ty mới:** làm theo hướng dẫn từng bước trên màn hình.
+2. Nhân viên mở **Gantto**, dán nguyên lời mời quản trị gửi, rồi đặt mật khẩu mới.
+3. Công ty mới thì mở **Gantto Admin**, chọn **Cài đặt cho công ty mới** và làm theo hướng dẫn từng bước trên màn hình.
 
 ## Cập nhật
 
 Phần mềm tự cập nhật khi mở. Đang dùng mà có bản mới thì bấm **Cập nhật** ở góc trên, rồi **Cập nhật ngay**. Dữ liệu giữ nguyên.
 
+Máy đang đăng nhập tài khoản quản trị trong Gantto thì tự cài thêm Gantto Admin và chuyển sang đó, không phải đăng nhập lại.
+
 Không cập nhật được thì tải bản mới ở trên và cài đè lên bản cũ, không cần gỡ.
 
-Có bản mới cần nâng cấp cơ sở dữ liệu. Khi đó quản trị bấm **Cập nhật** trước và làm theo màn hình **Nâng cấp cơ sở dữ liệu**, sau đó các máy khác mới thấy bản mới.
+Có bản mới cần nâng cấp cơ sở dữ liệu. Khi đó quản trị bấm **Cập nhật** trong Gantto Admin trước và làm theo màn hình **Nâng cấp cơ sở dữ liệu**, sau đó các máy khác mới thấy bản mới.
 
 ## Dữ liệu
 

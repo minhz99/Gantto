@@ -12,6 +12,7 @@
     "windows": [{ "title": "Gantto", "width": 1360, "height": 860, "minWidth": 420, "minHeight": 500,
       "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,WebRtcHideLocalIpsWithMdns" }],
     "security": {
+      "capabilities": ["default"],
       "csp": {
         "default-src": "'self'",
         "script-src": "'self'",

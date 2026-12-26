@@ -4,7 +4,7 @@ import { CLOUD } from '../backend';
 import { folder, isDue, saveToFolder } from '../folder';
 import { backend, useAccess, useStore } from '../store';
 
-export function AutoBackup({ open, onOpen }: { open: boolean; onOpen: () => void }) {
+export function AutoBackup({ open = false, onOpen }: { open?: boolean; onOpen?: () => void }) {
   const { db, online, unsaved } = useStore();
   const access = useAccess();
   const [missing, setMissing] = useState(false);
@@ -12,11 +12,11 @@ export function AutoBackup({ open, onOpen }: { open: boolean; onOpen: () => void
   const may = !!CLOUD && (access.admin || access.edit);
   // Đóng màn hình sao lưu thì xem lại, vì có thể vừa tạo khoá.
   useEffect(() => {
-    if (!CLOUD || !access.admin || open) return;
+    if (!CLOUD || !access.admin || open || !onOpen) return;
     let live = true;
     void backend.then(b => b.backupKey()).then(k => { if (live) setMissing(!k); }, () => {});
     return () => { live = false; };
-  }, [access.admin, open]);
+  }, [access.admin, open, !onOpen]);
 
   const busy = useRef(false), tick = useRef(async () => {});
   tick.current = async () => {
@@ -34,7 +34,7 @@ export function AutoBackup({ open, onOpen }: { open: boolean; onOpen: () => void
   return (
     <div className="warn no-manager" role="alert">
       <span>{missing ? 'Chưa có khoá khôi phục nên chưa lưu được dữ liệu ra ngoài Supabase.' : `Không tự lưu được bản sao vào thư mục trên máy: ${error}`}</span>
-      {access.admin && <button type="button" className="primary" onClick={onOpen}>{missing ? 'Tạo khoá khôi phục' : 'Mở phần sao lưu'}</button>}
+      {access.admin && onOpen && <button type="button" className="primary" onClick={onOpen}>{missing ? 'Tạo khoá khôi phục' : 'Mở phần sao lưu'}</button>}
     </div>
   );
 }

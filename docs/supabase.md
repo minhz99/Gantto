@@ -1,6 +1,6 @@
 # Cài đặt cho một công ty
 
-Mỗi công ty dùng một dự án Supabase riêng. Mọi bước làm trong ứng dụng .exe, không phải chạy SQL.
+Mỗi công ty dùng một dự án Supabase riêng. Mọi bước làm trong **Gantto Admin**, không phải chạy SQL. Gantto của nhân viên không có phần quản trị.
 
 ## Công ty mới
 
@@ -14,7 +14,13 @@ Hình minh hoạ trong ứng dụng (`src/views/Shots.tsx`) vẽ theo mã nguồ
 
 ## Máy của nhân viên
 
-Quản trị không có phần dự án, nên việc đầu tiên là bấm **Tạo tài khoản quản lý dự án** ở trang **Tài khoản**, bằng email khác email quản trị. Với nhân viên cũng ở trang đó, thêm tài khoản rồi bấm **Chép lời mời** và gửi. Lời mời có đường dẫn tải, mã công ty, email và mật khẩu tạm. Nhân viên mở ứng dụng, chọn **Vào công ty đã có**, dán nguyên lời mời rồi đặt mật khẩu mới. Mã chỉ chứa địa chỉ và khoá công khai. Không còn máy nào đăng nhập thì ở màn hình nhập mã, bấm **Quên mã công ty** và dán mã truy cập Supabase.
+Quản trị không có phần dự án, nên việc đầu tiên là bấm **Tạo tài khoản quản lý dự án** ở trang **Tài khoản**, bằng email khác email quản trị. Với nhân viên cũng ở trang đó, thêm tài khoản rồi bấm **Chép lời mời** và gửi. Lời mời có đường dẫn tải, mã công ty, email và mật khẩu tạm. Nhân viên mở Gantto, dán nguyên lời mời rồi đặt mật khẩu mới. Mã chỉ chứa địa chỉ và khoá công khai. Không còn máy nào đăng nhập thì ở màn hình nhập mã, bấm **Quên mã công ty** và dán mã truy cập Supabase.
+
+## Hai ứng dụng
+
+Gantto và Gantto Admin dựng từ cùng mã nguồn, cài cạnh nhau được. Hằng `__EDITION__` quyết định bản nào có phần gì; quyền thì vẫn do database quyết định theo vai. Gantto chạy bình thường khi Gantto Admin tắt, chỉ việc gửi và tải hồ sơ phải chờ máy lưu hồ sơ bật.
+
+Tài khoản quản trị vào Gantto thì Gantto tải, cài Gantto Admin rồi giao lại kết nối, phiên đăng nhập, máy lưu hồ sơ, thư mục sao lưu và quyền vào các thư mục đó. Chưa cài được thì Gantto vẫn làm máy lưu hồ sơ như trước. Mã ở `src/handover.ts` và `src-tauri/src/handover.rs`.
 
 ## Tài khoản quản trị
 
@@ -35,7 +41,7 @@ Mỗi công ty có đúng một quản trị, database chặn việc thêm ngư�
 
 ## Dựng và phát hành
 
-- **Ứng dụng .exe:** xem "Phát hành bản mới" trong README. Một bộ cài dùng cho mọi công ty.
+- **Ứng dụng .exe:** xem "Phát hành bản mới" trong README. Hai bộ cài, Gantto và Gantto Admin, dùng cho mọi công ty.
 - **Bản xem thử:** `npm run build:xemthu`, dữ liệu giả, không nối tới đâu, đi thử được luồng cài cho công ty mới.
 - **Trang web chung:** điền `supabase/project.json`, `npm run build:web` rồi đưa `dist-web/` lên một nơi chứa web tĩnh có HTTPS.
 - **TV:** tạo một tài khoản **Nhân viên** không gắn với ai trong Nhân sự, đăng nhập trên trang web, bấm **Chiếu lên TV**.
