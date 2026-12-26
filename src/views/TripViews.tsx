@@ -3,7 +3,7 @@ import '../trips.css';
 import { useDrag } from '../drag';
 import * as L from '../logic';
 import type { Span } from '../period';
-import { jobsOf, markOfStep, settingsOf, stepLook, worksOf } from '../settings';
+import { hueOf, jobsOf, markOfStep, settingsOf, stepLook, worksOf } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
 import { lanes } from '../timeline';
 import { blankTrip, busyWith, moveTrip, saveTrip, stateOf, toneOf, visitsOf, workNames, type State, type Visit } from '../trips';
@@ -35,7 +35,7 @@ export function Legend({ others }: { others?: boolean }) {
   const { db } = useStore(), s = settingsOf(db);
   const steps = s.steps.filter(x => x.key !== 'khaosat' && markOfStep(s, x)).map(x => ({ key: `moc-${x.key}`, ...stepLook(s, x) }));
   return <p className="legend">
-    {[...worksOf(s), ...steps].map(w => <span key={w.key}><i className={`w-${w.color}`} />{w.name}</span>)}<span><i className="w-many" />Nhiều việc</span>
+    {[...worksOf(s).map(w => ({ ...w, color: hueOf(w) })), ...steps].map(w => <span key={w.key}><i className={`w-${w.color}`} />{w.name}</span>)}<span><i className="w-many" />Nhiều việc</span>
     <span><i className="s-done" />Đã đi</span><span><i className="s-firm" />Chính thức</span><span><i className="s-plan" />Dự kiến</span>
     {others && jobsOf(s).filter(j => !j.off && j.key !== 'khaosat' && j.key !== 'hientruong').map(j => <span key={j.key}><i className={'k-' + j.key} />{j.name}</span>)}</p>;
 }

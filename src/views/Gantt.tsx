@@ -6,7 +6,7 @@ import { editProject, movable, projectMenu, shiftStep, stepMenu } from '../actio
 import { openMenu } from '../menu';
 import type { Span } from '../period';
 import { store, usePersonal, useStored } from '../personal';
-import { settingsOf, STEP_COLOR } from '../settings';
+import { hueOf as pickedHue, settingsOf, STEP_COLOR } from '../settings';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, lanes, num, ticks, zoom, type View } from '../timeline';
 import type { Settings, Stage } from '../types';
@@ -20,10 +20,10 @@ type Group = 'none' | 'tech' | 'stage';
 interface Drag { project: string; key: string; from: number; day: number; days: number; keys?: boolean }
 
 // Mỗi loại mốc chính một màu cố định, phần sau khi in báo cáo chung một màu, còn lại là mốc khác.
-const HUES: Record<string, string> = { khaosat: 'khaosat', mem: 'mem', cung: 'cung', nop: 'duyet', thamdinh: 'duyet', nghiemthu: 'duyet' };
+const FIXED: Record<string, string> = { khaosat: 'khaosat', mem: 'mem', cung: 'cung', nop: 'duyet', thamdinh: 'duyet', nghiemthu: 'duyet' };
 const hueOf = (set: Settings) => (s: { key: string }) => {
-  const kind = L.kindOf(s), color = set.steps.find(x => x.key === kind)?.color;
-  return color && color !== STEP_COLOR[kind] ? `n${color}` : HUES[kind] ?? 'khac';
+  const kind = L.kindOf(s), own = set.steps.find(x => x.key === kind), color = own && pickedHue(own);
+  return color && color !== STEP_COLOR[kind] ? `n${color}` : FIXED[kind] ?? 'khac';
 };
 /** Những màu mà chỉ nhìn chú giải thì chưa biết là mốc nào, nên nhãn luôn phải có tên. */
 const shared = (s: { key: string }) => !['khaosat', 'mem', 'cung'].includes(L.kindOf(s));
