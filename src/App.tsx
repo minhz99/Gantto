@@ -22,6 +22,7 @@ import { PhoneButton } from './views/Phones';
 import { Projects } from './views/Projects';
 import { Schedule } from './views/Schedule';
 import { Settings } from './views/Settings';
+import { ShotButton } from './views/Shot';
 import { HubWork, SpaceAlert, Storage } from './views/Storage';
 import { UpdateButton } from './views/Update';
 import { SiteWork, WebSite } from './views/WebSite';
@@ -106,6 +107,7 @@ export function App() {
             {DESKTOP && user && <UpdateButton admin={access.admin} unsaved={unsaved > 0} ask={ask} />}
             {__EDITION__ !== 'admin' && REMOTE && <PhoneButton />}
             {user?.person && access.projects && <Bell user={user} onSettings={() => setSettings('thong-bao')} />}
+            {__EDITION__ !== 'admin' && <ShotButton label={shown[1]} />}
             <button type="button" onClick={undo} disabled={!history.length}>Hoàn tác</button>
             {__EDITION__ !== 'staff' && access.admin && <button type="button" onClick={() => setBackup(true)}>Sao lưu</button>}
             <button type="button" onClick={() => setSettings('man-hinh')}>Cài đặt</button>
