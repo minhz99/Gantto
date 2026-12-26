@@ -5,6 +5,7 @@ import type { Staff } from './backup';
 import { savedLink } from './connection';
 import type { BackupKey } from './vault';
 import type { Notices } from './notices';
+import type { Use } from './storage';
 import type { DocsApi } from './transfer';
 import type { Db, Site } from './types';
 
@@ -74,6 +75,9 @@ export interface Backend extends DocsApi {
   setBackupKey(k: BackupKey, password?: string): Promise<void>;
   /** Tài khoản đang dùng, đi kèm file sao lưu. */
   backupStaff(): Promise<Staff[]>;
+  /** Dung lượng database, chỉ quản trị xem được. */
+  storageUse(): Promise<Use>;
+  setQuota(bytes: number): Promise<void>;
   /** Người lạ có tự đăng ký được không. */
   openSignup(): Promise<boolean>;
 }

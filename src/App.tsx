@@ -19,6 +19,7 @@ import { PersonalSettings, type Group } from './views/Personal';
 import { Projects } from './views/Projects';
 import { Schedule } from './views/Schedule';
 import { Settings } from './views/Settings';
+import { SpaceAlert, Storage } from './views/Storage';
 import { UpdateButton } from './views/Update';
 
 const TABS = [
@@ -29,6 +30,7 @@ const TABS = [
   ['tai-khoan', 'Tài khoản', Accounts],
   ['ho-so', 'Hồ sơ', Docs],
   ['nhan-su', 'Nhân sự', People],
+  ['luu-tru', 'Lưu trữ', Storage],
   ['cai-dat', 'Cài đặt công ty', Settings],
 ] as const;
 const current = () => TABS.find(t => t[0] === (location.hash.slice(1).split('/')[0] || personal().start)) ?? TABS[0];
@@ -60,7 +62,7 @@ export function App() {
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
   }, []);
-  const allowed: Partial<Record<(typeof TABS)[number][0], boolean>> = { 'ho-so': HAS_DOCS, 'tai-khoan': REMOTE && access.admin, 'nhan-su': true, 'cai-dat': access.admin };
+  const allowed: Partial<Record<(typeof TABS)[number][0], boolean>> = { 'ho-so': HAS_DOCS, 'tai-khoan': REMOTE && access.admin, 'nhan-su': true, 'luu-tru': REMOTE && access.admin, 'cai-dat': access.admin };
   const tabs = TABS.filter(t => allowed[t[0]] ?? access.projects);
   const shown = tabs.find(t => t === tab) ?? tabs[0];
   const View = shown[2];
@@ -109,6 +111,7 @@ export function App() {
             : `Mất kết nối máy chủ, đang thử lại.${unsaved ? safe ? ` ${unsaved} thay đổi đã giữ trên máy, có mạng sẽ tự gửi.` : ` Còn ${unsaved} thay đổi chưa lưu, đừng đóng phần mềm.` : ''}`}
         </p>}
         <AutoBackup open={backup} onOpen={() => setBackup(true)} />
+        {shown[0] !== 'luu-tru' && <SpaceAlert />}
         <View />
       </main>
       {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}
