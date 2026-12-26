@@ -7,6 +7,8 @@
 .runs td button { position: relative; align-content: center; min-height: 42px }
 .runs .chip { pointer-events: none; padding: 3px 7px; border-radius: 6px; line-height: 1.3; -webkit-line-clamp: 2 }
 .runs .long { position: relative; z-index: 1; display: block; white-space: nowrap; text-overflow: ellipsis; padding-block: 7px }
+/* Cuộn ngang thì thanh việc chui dưới cột tên, vẫn dưới dòng ngày. */
+.runs tbody .name { z-index: 2 }
 .runs td button:hover { background: var(--zone) }
 .runs tbody tr:hover > td { background: none }
 .runs tbody tr:hover > td.sun { background: var(--zone-soft) }
