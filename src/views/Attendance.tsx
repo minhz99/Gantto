@@ -35,7 +35,7 @@ export function Attendance() {
 function Month({ month, only, others, setOthers, children }: { month: string; only: number | null; others: boolean; setOthers: (on: boolean) => void; children: ReactNode }) {
   const { db, user } = useStore();
   const s = settingsOf(db);
-  const access = useAccess(), { edit, sees } = access, all = edit && others;
+  const access = useAccess(), { edit, seesDuty, me } = access, all = edit && others;
   const duty = (person: string) => access.duty(person) && (all || person === user?.person);
   const marks = openMarks(s);
   const [picked, setMark] = useState<string | null>(null);
@@ -48,7 +48,7 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
   const totals = useMemo(() => A.totals(db, month), [db, month]);
   const cells = useMemo(() => L.groupBy(db.duties.filter(d => d.date.startsWith(month)), d => d.person + d.date), [db.duties, month]);
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
-  const people = db.people.filter(p => (p.active || totals.has(p.id)) && sees(p.id) && inUnit(s, p, dept));
+  const people = db.people.filter(p => (p.active || totals.has(p.id)) && seesDuty(p.id) && inUnit(s, p, dept)).sort((a, b) => Number(b.id === me) - Number(a.id === me));
   /** Nút chọn loại công đã là chú giải. Dưới đó chỉ còn loại đã ngừng nhưng còn trong tháng này, hoặc mọi loại nếu không có nút. */
   const paints = people.some(p => duty(p.id));
   const key = [...(paints ? [] : marks), ...[...new Map([...cells.values()].flat().map(d => markAt(s, d.place)).map(m => [m.key, m])).values()].filter(m => m.off)];

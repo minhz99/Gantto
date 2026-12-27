@@ -5,7 +5,7 @@ import { leads, mayChange, type User } from './access';
 import { ApiError, type Account, type Backend, type Phone, type Snapshot } from './backend';
 import { apply, ConflictError, merge, same, type Change, type Item } from './changes';
 import { addDays, boundKey, placedSteps, today } from './logic';
-import { settingsOf } from './settings';
+import { openDuties, settingsOf } from './settings';
 import type { Dates, Notice } from './notices';
 import { stored } from './personal';
 import { makeSeed } from './seed';
@@ -37,7 +37,7 @@ export function visible(db: Db, u: User): Db {
     projects: db.projects.filter(p => mine.has(p.id)),
     customers: db.customers.filter(c => db.projects.some(p => mine.has(p.id) && [c.name, c.short].includes(p.company))),
     assignments: db.assignments.filter(a => a.person === u.person || mine.has(a.project)),
-    duties: db.duties.filter(d => d.person === u.person),
+    duties: openDuties(settingsOf(db)) ? db.duties : db.duties.filter(d => d.person === u.person),
     // Chuyến của dự án không được xem thì chỉ có tên dự án, người đi, ngày, như hàm hidden_trips().
     trips: db.trips.flatMap(t => {
       if (!t.project || mine.has(t.project)) return [t];

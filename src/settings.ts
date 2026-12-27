@@ -142,6 +142,8 @@ export const isOff = (s: Settings, d: string) => !weekOf(s).includes(weekday(d))
 /** Bỏ qua ngày này khi phân công cả đoạn. Công ty chưa đặt tuần làm việc thì vẫn xếp cả thứ 7 như trước. */
 export const skipped = (s: Settings, d: string) => (s.rules.week ? isOff(s, d) : weekday(d) === 0 || !!holidayOn(s, d));
 
+export const openDuties = (s: Settings) => s.rules.openDuties === true;
+
 export const NEAR = 14;
 export const nearOf = (s: Settings) => s.rules.near ?? NEAR;
 export const stageName = (s: Settings, k: Stage) => s.rules.stages?.[k]?.name ?? STAGE[k];
@@ -263,6 +265,7 @@ function rulesError(s: Settings): string {
   if (!list(r.holidays, 200) || r.holidays?.some(h => !day(h.from) || !day(h.to) || h.from > h.to || typeof h.yearly !== 'boolean')) return 'Ngày lễ cần có tên, ngày cuối phải từ ngày đầu trở đi.';
   if (r.stages !== undefined && (typeof r.stages !== 'object' || !r.stages || !Object.entries(r.stages).every(([k, v]) => Object.hasOwn(STAGE, k) && v && (v.name === undefined || text(v.name, 40))))) return 'Tên giai đoạn không hợp lệ.';
   if (!list(r.waits, 20)) return 'Lý do chờ không hợp lệ.';
+  if (r.openDuties !== undefined && typeof r.openDuties !== 'boolean') return 'Cài đặt không hợp lệ.';
   if (r.near !== undefined && (!Number.isInteger(r.near) || r.near < 1 || r.near > 90)) return 'Số ngày báo trước phải từ 1 đến 90.';
   if (!list(r.teams, 50) || r.teams?.some(t => t.base !== 'KT' && t.base !== 'KD')) return 'Bộ phận không hợp lệ.';
   if (r.hide !== undefined && (!Array.isArray(r.hide) || !r.hide.every(k => Object.hasOwn(PARTS, k)))) return 'Cài đặt không hợp lệ.';
