@@ -10,7 +10,7 @@ import { store, useStored } from '../personal';
 import { useAccess, useStore } from '../store';
 import { hasPart, settingsOf, stageName, stagesOf } from '../settings';
 import type { Db, Project, Stage } from '../types';
-import { progress, urgency } from '../track';
+import { progress, takesPart, urgency } from '../track';
 import { dmy, leftText } from '../ui';
 import { Board } from './Board';
 import { CustomerForm, Customers, matches, openClient } from './Customers';
@@ -20,7 +20,9 @@ import { PeriodPicker } from './PeriodPicker';
 import { ProjectForm } from './ProjectForm';
 
 type View = 'gantt' | 'board' | 'table' | 'customers';
-export const VIEWS: [View, string][] = [['gantt', 'Tiến độ dự án'], ['board', 'Việc từng người'], ['table', 'Bảng'], ['customers', 'Khách hàng']];
+const VIEWS: [View, string][] = [['gantt', 'Tiến độ dự án'], ['board', 'Việc từng người'], ['table', 'Bảng'], ['customers', 'Khách hàng']];
+/** Việc từng người là để người quản lý chia việc, nhân viên không cần. */
+export const viewsOf = (me: string) => VIEWS.filter(v => !me || v[0] !== 'board');
 /** Dự án kèm những gì suy ra từ mốc và lịch, để các góc nhìn không phải tính lại. */
 export interface Row extends Project { stage: Stage; steps: L.Step[]; next?: L.Step }
 
@@ -41,7 +43,8 @@ export const VIEW = 'quan-ly-du-an/goc-nhin';
 export function Projects() {
   const { db } = useStore(), set = settingsOf(db);
   const access = useAccess();
-  const seen = useStored(VIEW), view = VIEWS.find(v => v[0] === seen)?.[0] ?? 'gantt';
+  const { me } = access, views = viewsOf(me);
+  const seen = useStored(VIEW), view = views.find(v => v[0] === seen)?.[0] ?? 'gantt';
   const filters: [Filter, string][] = [...QUICK, ...(Object.keys(L.STAGE) as Stage[]).map((k): [Stage, string] => [k, stageName(set, k)])];
   // Trang Tổng quan mở trang này kèm bộ lọc: #du-an/<giai đoạn>/<người>.
   const [, asked = '', askedPerson = ''] = location.hash.split('/');
@@ -49,7 +52,9 @@ export function Projects() {
   const spot = ['du-an', asked, askedPerson].join('/');
   const [q, setQ] = useKept(`${spot}/tim`, '');
   const [stage, setStage] = useKept<Filter>(`${spot}/giai-doan`, () => filters.find(f => f[0] && f[0] === asked)?.[0] ?? 'open');
-  const [person, setPerson] = useKept(`${spot}/nguoi`, askedPerson);
+  /** Nhân viên bấm thẻ Dự án là thấy dự án của mình trước. Mở từ một con số thì theo đúng địa chỉ. */
+  const home = asked ? askedPerson : me;
+  const [person, setPerson] = useKept(`${spot}/nguoi`, home);
   const [period, setPeriod] = useKept<Period | null>(`${spot}/thoi-gian`, null);
   const [sort, setSort] = useKept<{ by: number; down: boolean } | null>('du-an/xep', null);
   /** Trên điện thoại các ô lọc nằm gọn sau nút Lọc. */
@@ -77,7 +82,8 @@ export function Projects() {
   const matched = rowsOf(db, now)
     .sort((a, b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1))
     .filter(p => (!span || during(db, p, span, now))
-      && (!person || p.tech === person || p.sales === person || p.helpers.includes(person) || L.withTrips(db).assignments.some(a => a.project === p.id && a.person === person))
+      // "Của tôi" là dự án mình phụ trách hoặc hỗ trợ, khớp với Việc của tôi. Lọc một người khác thì kể cả nơi họ chỉ có lịch đi.
+      && (!person || takesPart(p, person) || (person !== me && L.withTrips(db).assignments.some(a => a.project === p.id && a.person === person)))
       && (!words || plain(`${p.company} ${clientOf(db, p.id)?.name ?? ''} ${p.industry} ${p.type}`).includes(words)));
   const rows = matched.filter(p => fits(p, stage));
   const sales = hasPart(set, 'banhang') || db.projects.some(p => p.sales);
@@ -90,14 +96,14 @@ export function Projects() {
     return !x || !y ? Number(!x) - Number(!y) : x.localeCompare(y, 'vi') * (sort.down ? -1 : 1);
   });
   const periods = <PeriodPicker compact none="Mọi thời gian" units={['thang', 'quy', 'nam']} value={period} onChange={setPeriod} />;
-  const used = [stage !== 'open', person, period].filter(Boolean).length;
-  const clear = () => { setQ(''); setStage('open'); setPerson(''); setPeriod(null); };
+  const used = [stage !== 'open', person !== (asked ? '' : me), period].filter(Boolean).length;
+  const clear = () => { setQ(''); setStage('open'); setPerson(asked ? '' : me); setPeriod(null); };
   const open = (id: string) => setEdit(db.projects.find(p => p.id === id) ?? null);
   return (
     <>
       <div className="tools">
         <div className="seg" role="group" aria-label="Góc nhìn">
-          {VIEWS.map(([k, label]) => <button type="button" key={k} aria-pressed={k === view} onClick={() => store(VIEW, k)}>{label}</button>)}
+          {views.map(([k, label]) => <button type="button" key={k} aria-pressed={k === view} onClick={() => store(VIEW, k)}>{label}</button>)}
         </div>
         <input type="search" aria-label="Tìm dự án" placeholder="Tìm khách hàng, loại hình" value={q} onChange={e => setQ(e.target.value)} />
         {view !== 'customers' && <>
@@ -107,7 +113,8 @@ export function Projects() {
         </select>
         <select aria-label="Người tham gia" value={person} onChange={e => setPerson(e.target.value)}>
           <option value="">Mọi người</option>
-          {db.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {me && <option value={me}>Của tôi</option>}
+          {db.people.filter(p => p.id !== me).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         {view !== 'gantt' && periods}</div>
         {(used > 0 || q) && <button type="button" className="icon" title="Xoá lọc" aria-label="Xoá lọc" onClick={clear}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 3.5h11L9.5 9v5l-3-1.5V9zM12 11.5l4 4M16 11.5l-4 4" /></svg></button>}
@@ -147,7 +154,7 @@ export function Projects() {
           </table>
         </div>
       )}
-      {!rows.length && view !== 'customers' && <p>Không có dự án nào khớp bộ lọc.</p>}
+      {!rows.length && view !== 'customers' && <p>Không có dự án nào khớp bộ lọc.{me && person === me && <> <button type="button" className="link" onClick={() => setPerson('')}>Tìm trong dự án của mọi người</button></>}</p>}
       {edit && <ProjectForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}
     </>
   );

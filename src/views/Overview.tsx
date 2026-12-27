@@ -7,6 +7,7 @@ import { useAccess, useStore } from '../store';
 import { hueOf, isOver, jobName, nearOf, ownWork, settingsOf, stageName, waitName, worksOf } from '../settings';
 import type { Kind, Stage } from '../types';
 import { dm, wd } from '../ui';
+import { takesPart } from '../track';
 import { Ahead } from './Ahead';
 import { PeriodPicker } from './PeriodPicker';
 import { Team } from './Team';
@@ -29,12 +30,12 @@ const STAGE_COLOR: Record<Stage, string> = {
 };
 
 export function Overview() {
-  const { db, user } = useStore();
-  const { sees } = useAccess();
+  const { db } = useStore();
+  const { sees, me } = useAccess();
   /** Ngày đang chọn trên dải 5 tuần, rỗng là xem mọi việc. */
   const [day, setDay] = useState('');
   // Nhân viên mở lên là thấy việc của mình trước, người quản lý thì thấy của mọi người.
-  const [who, setWho] = useKept('tong-quan/ai', user?.role === 'nhanvien' ? user.person : '');
+  const [who, setWho] = useKept('tong-quan/ai', me);
   /** null là số liệu của hiện tại. */
   const [period, setPeriod] = useKept<Period | null>('tong-quan/thoi-gian', null);
   const now = L.today(), span = period && spanOf(period);
@@ -45,13 +46,13 @@ export function Overview() {
   const show = (id: string) => { const p = db.projects.find(x => x.id === id); if (p) editProject(p); };
   const plan = (person: string, date: string) => assign({ people: [person], from: date, to: date });
 
-  const set = settingsOf(db), open = db.projects.filter(L.isOpen);
+  const set = settingsOf(db), open = db.projects.filter(p => L.isOpen(p) && (!me || takesPart(p, me)));
   const due = open.filter(p => L.deadlineState(p, now, set));
   const behind = open.filter(p => L.dueSteps(db, p, now, -1).length).length;
   const late = due.filter(p => L.dueOf(p, set) < now).length;
   const dueSoon = due.length - late;
   const waiting = open.flatMap(p => { const days = L.waited(p, now); return days === null || !p.waiting ? [] : [{ ...p, who: waitName(set, p.waiting), days }]; }).sort((a, b) => b.days - a.days);
-  const clashes = L.conflicts(db).filter(c => c.date >= weekStart);
+  const clashes = L.conflicts(db).filter(c => c.date >= weekStart && (!me || c.person === me));
 
   const inPeriod = span ? db.projects.filter(p => during(db, p, span, now)) : db.projects;
   const load = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id))
@@ -86,22 +87,27 @@ export function Overview() {
 
   const overCount = load.filter(p => isOver(s, p.n)).length;
 
+  // Nhân viên thấy việc phải làm trước, dải 5 tuần nằm dưới. Bấm một ngày ở dải thì kéo lại danh sách việc cho thấy kết quả.
+  const pick = (d: string) => { setDay(d); if (me) requestAnimationFrame(() => document.querySelector('.work')?.scrollIntoView({ block: 'nearest' })); };
+  const ahead = <Ahead who={who} day={day} onDay={pick} />;
+  const side = !me || waiting.length > 0 || clashes.length > 0;
+
   return (
     <>
       <div className="stats">
-        {([[open.length, 'dự án chưa kết thúc', '#du-an', ''], [behind, 'dự án có mốc trễ', '#du-an/behind', 'bad'],
+        {([[open.length, 'dự án chưa kết thúc', me ? '#du-an/open' : '#du-an', ''], [behind, 'dự án có mốc trễ', '#du-an/behind', 'bad'],
           [late, 'quá hạn hợp đồng', '#du-an/late', 'bad'], [dueSoon, `đến hạn trong ${nearOf(set)} ngày`, '#du-an/near', ''],
           [waiting.length, 'dự án đang chờ', '#du-an/waiting', ''], [clashes.length, 'lượt trùng lịch', '#dieu-phoi', 'bad']] as const).map(([n, label, to, tone]) => (
-          <a key={label} href={to} className={n ? tone || undefined : 'zero'}><b>{n}</b><span>{label}</span></a>
+          <a key={label} href={me && to.startsWith('#du-an') ? `${to}/${me}` : to} className={n ? tone || undefined : 'zero'}><b>{n}</b><span>{label}</span></a>
         ))}
       </div>
 
-      <Ahead who={who} day={day} onDay={setDay} />
+      {!me && ahead}
 
-      <div className="cols follow">
+      <div className={side ? 'cols follow' : 'cols solo'}>
         <Work who={who} onWho={setWho} day={day} onDay={setDay} />
-        <div className="stack-col">
-          <Team />
+        {side && <div className="stack-col">
+          {!me && <Team />}
 
           {waiting.length > 0 && <section className="panel">
             <div className="panel-head">
@@ -129,10 +135,11 @@ export function Overview() {
             ))}</ul>
             {clashes.length > 8 && <p className="hint">Còn {clashes.length - 8} lượt khác</p>}
           </section>}
-        </div>
+        </div>}
       </div>
+      {me && ahead}
 
-      <div className="view-row charts-head">
+      {!me && <><div className="view-row charts-head">
         <h2>Biểu đồ</h2>
         <PeriodPicker none="Hiện tại" units={['thang', 'quy', 'nam']} value={period} onChange={setPeriod} />
       </div>
@@ -224,6 +231,7 @@ export function Overview() {
           )}
         </section>
       </div>
+      </>}
     </>
   );
 }

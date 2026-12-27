@@ -28,15 +28,17 @@ const crew = (v: Visit, names: Names, bad?: Set<string>) => v.people.flatMap(c =
   return p ? [<span key={c.person} className={bad?.has(c.person) ? 'red' : ''}>{p.short}{c.role && ` (${c.role})`}</span>] : [];
 }).flatMap((x, i): ReactNode[] => (i ? [', ', x] : [x]));
 
+const isMine = (v: Visit, me: string) => !!me && v.people.some(c => c.person === me);
+
 const press = (run: () => void) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(); } };
 
 /** `others` là kèm các việc không phải chuyến đi, cho lịch theo người. */
 export function Legend({ others }: { others?: boolean }) {
-  const { db } = useStore(), s = settingsOf(db);
+  const { db } = useStore(), { me } = useAccess(), s = settingsOf(db);
   const steps = s.steps.filter(x => x.key !== 'khaosat' && markOfStep(s, x)).map(x => ({ key: `moc-${x.key}`, ...stepLook(s, x) }));
   return <p className="legend">
     {[...worksOf(s).map(w => ({ ...w, color: hueOf(w) })), ...steps].map(w => <span key={w.key}><i className={`w-${w.color}`} />{w.name}</span>)}<span><i className="w-many" />Nhiều việc</span>
-    <span><i className="s-done" />Đã đi</span><span><i className="s-firm" />Chính thức</span><span><i className="s-plan" />Dự kiến</span>
+    <span><i className="s-done" />Đã đi</span><span><i className="s-firm" />Chính thức</span><span><i className="s-plan" />Dự kiến</span>{me && <span><i className="s-mine" />Có tôi</span>}
     {others && jobsOf(s).filter(j => !j.off && j.key !== 'khaosat' && j.key !== 'hientruong').map(j => <span key={j.key}><i className={'k-' + j.key} />{j.name}</span>)}</p>;
 }
 
@@ -51,7 +53,7 @@ export function TripCalendar({ span: { start, end }, find }: { span: Span; find:
   const chip = (v: Visit, cls = '', style?: CSSProperties) => {
     const clash = bad.get(v.id);
     return (
-      <div key={v.id} role="button" tabIndex={0} data-trip={v.id} style={style} className={`trip ${toneOf(v, s)} s-${stateOf(v, now)}${clash?.size ? ' bad' : ''}${live?.item.id === v.id ? ' held' : ''}${cls}`}
+      <div key={v.id} role="button" tabIndex={0} data-trip={v.id} style={style} className={`trip ${toneOf(v, s)} s-${stateOf(v, now)}${clash?.size ? ' bad' : ''}${live?.item.id === v.id ? ' held' : ''}${isMine(v, access.me) ? ' mine' : ''}${cls}`}
         title={[`${v.title}${v.place && `, ${v.place}`}`, whenOf(v), workNames(v, s), v.gear.length ? `Thiết bị: ${gearText(v.gear)}` : ''].filter(Boolean).join('\n')}
         onPointerDown={(e: PointerEvent) => { if (access.edit) grab(e, v); }} onClick={() => { if (!dragged()) openTrip(v); }} onKeyDown={press(() => openTrip(v))}>
         <b>{briefName(v.title)}{v.place && <em> {v.place}</em>}</b><span>{!v.from && `Tháng ${Number(v.month.slice(5))}: `}{crew(v, names, clash)}</span>
@@ -104,7 +106,7 @@ export function TripList({ find }: { find: string }) {
       <div className="panel-head"><h2 className={`t-${g.k}`}>{g.name}</h2><span className="count-pill">{g.list.length}</span>{g.more > 0 && <button type="button" onClick={() => setBack(back + 180)}>Xem cũ hơn</button>}</div>
       <table className="trips"><thead><tr><th>Ngày</th><th>Khách hàng</th><th>Nơi đến</th><th>Người đi</th><th>Loại việc</th><th aria-label="Thao tác" /></tr></thead>
         <tbody>{g.list.map(v => (
-          <tr key={v.id} data-trip={v.id}>
+          <tr key={v.id} data-trip={v.id} className={isMine(v, access.me) ? 'mine' : undefined}>
             <td>{whenOf(v)}</td><td><button type="button" className="link" onClick={() => openTrip(v)}>{v.title}</button></td><td>{v.place}</td><td>{crew(v, names, bad.get(v.id))}</td>
             <td>{v.works.length > 0 && <span className={`trip-tag ${toneOf(v, s)}`}>{workNames(v, s)}</span>}</td>
             <td>{g.k === 'plan' && v.from && access.edit && <button type="button" onClick={() => settle(v)}>Chốt</button>}</td>

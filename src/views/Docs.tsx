@@ -26,15 +26,17 @@ export function useHere() {
 }
 
 export function Docs() {
-  const { db } = useStore(), { admin } = useAccess();
+  const { db } = useStore(), { admin, me, own } = useAccess();
   const { docs: d, error, jobs, live } = useDocs();
   const [q, setQ] = useKept('ho-so/tim', '');
   const words = plain(q.trim());
   const of = (id: string) => d?.list.filter(x => x.project === id) ?? [];
   const known = new Set(db.projects.map(p => p.id));
   const latest = (id: string) => of(id)[0]?.at ?? '';
+  /** Nhân viên thấy trước dự án mình còn phải nộp, rồi tới dự án mình đã nộp. */
+  const rank = (p: Project) => (!me || !own(p) ? 2 : of(p.id).some(x => x.kind === 'nop') ? 1 : 0);
   const rows = db.projects.filter(p => !words || plain(`${p.company} ${clientOf(db, p.id)?.name ?? ''} ${kindYear(p)}`).includes(words) || of(p.id).some(x => plain(x.name).includes(words)))
-    .sort((a, b) => latest(b.id).localeCompare(latest(a.id)) || a.company.localeCompare(b.company, 'vi'));
+    .sort((a, b) => rank(a) - rank(b) || latest(b.id).localeCompare(latest(a.id)) || a.company.localeCompare(b.company, 'vi'));
   const orphans = d?.list.filter(x => !known.has(x.project) && (!words || plain(x.name).includes(words))) ?? [];
   return (
     <>

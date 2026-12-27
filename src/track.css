@@ -1,5 +1,6 @@
 /* Trang Tổng quan: việc cần theo dõi và hôm nay ai làm gì. */
 .cols.follow { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) }
+.cols.solo { grid-template-columns: minmax(0, 1fr) }
 .work, .team { gap: 10px }
 .work .panel-head select { width: auto; max-width: 60%; min-height: 36px; padding-block: 4px; font-size: var(--fs-md) }
 .work-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 4px 8px; border: 0; background: var(--zone); font-size: var(--fs-md); font-weight: 600; text-align: left }

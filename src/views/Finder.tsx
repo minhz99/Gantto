@@ -9,8 +9,8 @@ import { store } from '../personal';
 import { useAccess, useStore } from '../store';
 import { blankTrip } from '../trips';
 import { openClient } from './Customers';
-import { VIEW as PROJECT_VIEW, VIEWS as PROJECT_VIEWS } from './Projects';
-import { VIEW as PLAN_VIEW, VIEWS as PLAN_VIEWS } from './Schedule';
+import { VIEW as PROJECT_VIEW, viewsOf as projectViews } from './Projects';
+import { VIEW as PLAN_VIEW, viewsOf as planViews } from './Schedule';
 import { openTrip } from './TripForm';
 
 interface Row { key: string; group: string; label: string; more?: string; run: () => void }
@@ -54,7 +54,7 @@ function Finding({ tabs, onClose }: { tabs: { id: string; label: string }[]; onC
     const t = tabs.find(x => x.id === tab);
     return t ? views.map(([v, label]) => ({ key: `${tab}/${v}`, group: 'Trang', label: `${t.label}: ${label}`, run: go(tab, key, v) })) : [];
   };
-  const pages: Row[] = tabs.flatMap(t => (t.id === 'du-an' ? inside(t.id, PROJECT_VIEW, PROJECT_VIEWS) : t.id === 'dieu-phoi' ? inside(t.id, PLAN_VIEW, PLAN_VIEWS)
+  const pages: Row[] = tabs.flatMap(t => (t.id === 'du-an' ? inside(t.id, PROJECT_VIEW, projectViews(access.me)) : t.id === 'dieu-phoi' ? inside(t.id, PLAN_VIEW, planViews(access.me))
     : [{ key: t.id, group: 'Trang', label: t.label, run: go(t.id) }]));
   const words = wordsOf(q);
   const rows: Row[] = !words.length ? [...acts, ...pages] : [

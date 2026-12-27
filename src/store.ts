@@ -298,6 +298,8 @@ export function useAccess() {
   return {
     edit,
     admin,
+    /** Nhân viên đang xem, để các trang mở phần của người đó trước. Rỗng với người quản lý và tài khoản không gắn với ai, như máy chiếu TV. */
+    me: user?.role === 'nhanvien' ? user.person : '',
     /** Quản trị chỉ lo tài khoản và database, không có phần dự án. */
     projects: edit || !admin,
     /** Sửa được dự án này. Không có `edit` thì trừ tên, người phụ trách và quyền xem. */
