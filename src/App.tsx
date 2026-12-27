@@ -6,8 +6,9 @@ import { browse, projectPage } from './external';
 import { personMenu, projectMenu } from './actions';
 import { dropMenu, MenuHost, openDialog, openMenu } from './menu';
 import { personal } from './personal';
-import { dismiss, logout, REMOTE, undo, useAccess, useStore } from './store';
+import { dismiss, hush, logout, REMOTE, undo, useAccess, useStore } from './store';
 import { remember } from './support';
+import { tabName } from './tabs';
 import { Accounts } from './views/Accounts';
 import { Attendance } from './views/Attendance';
 import { Bell } from './views/Bell';
@@ -45,7 +46,7 @@ const TABS: (readonly [id: string, label: string, view: ComponentType])[] = [
 const current = () => TABS.find(t => t[0] === (location.hash.slice(1).split('/')[0] || personal().start)) ?? TABS[0];
 
 export function App() {
-  const { db, history, persistent, user, online, unsaved, safe, notice, asleep } = useStore();
+  const { db, history, persistent, user, online, unsaved, safe, notice, said, asleep } = useStore();
   const access = useAccess();
   useEffect(() => { if (user && user.role !== 'admin') void openByDefault().catch(() => {}); }, [user?.id]);
   // Bản chung cho cả hai (bản xem thử) thì màu theo tài khoản.
@@ -62,6 +63,11 @@ export function App() {
   const [settings, setSettings] = useState<Group | null>(null);
   const [ask, setAsk] = useState(0);
   useEffect(() => remember(notice), [notice]);
+  useEffect(() => {
+    if (!said) return;
+    const t = setTimeout(hush, 8000);
+    return () => clearTimeout(t);
+  }, [said]);
   // Chạy ở mọi trang, để file vẫn đi khi đang làm việc khác.
   const who = user && `${user.id} ${user.role}`;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -81,13 +87,15 @@ export function App() {
     return () => removeEventListener('keydown', f);
   }, []);
   const allowed: Partial<Record<string, boolean>> = { 'ho-so': HAS_DOCS, 'tai-khoan': REMOTE && access.admin, 'nhan-su': true, 'luu-tru': REMOTE && access.admin, 'ban-web': REMOTE && access.admin, 'cai-dat': access.admin };
-  const tabs = TABS.filter(t => allowed[t[0]] ?? access.projects);
-  const shown = tabs.find(t => t === tab) ?? tabs[0];
+  const tabs = TABS.filter(t => allowed[t[0]] ?? access.projects).map(([id, label, view]) => [id, tabName(id, label, access.me), view] as const);
+  // Nhân viên chỉ xem được danh sách nhân sự nên trang đó nằm dưới tên người dùng.
+  const bar = tabs.filter(t => !access.me || t[0] !== 'nhan-su');
+  const shown = tabs.find(t => t[0] === tab[0]) ?? tabs[0];
   const View = shown[2];
   // Alt và số thứ tự để sang trang khác.
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      const t = e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^Digit[1-9]$/.test(e.code) && tabs[Number(e.code.slice(5)) - 1];
+      const t = e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^Digit[1-9]$/.test(e.code) && bar[Number(e.code.slice(5)) - 1];
       if (!t || document.querySelector('dialog[open]')) return;
       e.preventDefault();
       location.hash = t[0];
@@ -119,7 +127,7 @@ export function App() {
         <div className="bar">
           <h1><svg viewBox="0 0 22 18" aria-hidden="true"><rect width="14" height="4" rx="2" fill="#fff" /><rect x="6" y="7" width="16" height="4" rx="2" fill="#9db4ff" /><rect x="3" y="14" width="14" height="4" rx="2" fill="#fff" /></svg>{__EDITION__ === 'all' && access.admin ? 'Gantto Admin' : APP}</h1>
           <nav aria-label="Các phần">
-            {tabs.map(([id, label], i) => (
+            {bar.map(([id, label], i) => (
               <a key={id} title={`Alt+${i + 1}`} href={'#' + id} aria-current={id === shown[0] ? 'page' : undefined}>{label}</a>
             ))}
           </nav>
@@ -135,6 +143,7 @@ export function App() {
               : <button type="button" className="me" title={user.name} aria-haspopup="menu" onClick={e => dropMenu(e, user.name, [
                 REMOTE && site && { label: 'Điện thoại', run: () => openDialog(close => <Phones site={site} onClose={close} />) },
                 REMOTE && site && { label: 'Claude', run: () => openDialog(close => <ClaudeHelp onClose={close} />) },
+                bar.length < tabs.length && { label: 'Nhân sự', checked: shown[0] === 'nhan-su', run: () => { location.hash = 'nhan-su'; } },
                 { label: 'Cài đặt', run: () => setSettings('man-hinh') },
                 '-',
                 REMOTE && { label: 'Đăng xuất', off: unsaved > 0, run: () => void logout() },
@@ -157,6 +166,7 @@ export function App() {
         <View key={shown[0] === 'du-an' ? hash : shown[0]} />
       </main>
       {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}
+      {!notice && said && said.batch === history.at(-1) && <div className="toast" role="status"><span>{said.text}</span><button type="button" onClick={() => { hush(); undo(); }}>Hoàn tác</button></div>}
       {settings && <PersonalSettings user={user} at={settings} tabs={tabs.map(([id, label]) => ({ id, label }))} onClose={() => setSettings(null)} onUpdate={() => { setSettings(null); setAsk(ask + 1); }} />}
       {user && REMOTE && <Lock name={user.name} unsaved={unsaved > 0} />}
       <MenuHost />

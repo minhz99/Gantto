@@ -7,9 +7,10 @@ import { newId, update, useAccess, useStore } from '../store';
 import { holidayOn, isOff, lookOf, settingsOf, unitName, workName, workShort } from '../settings';
 import { lanes } from '../timeline';
 import { useDrag } from '../drag';
-import { daysOf, isVisit, moveTrip, stateOf, toneOf, visitsOf, type Visit } from '../trips';
+import { daysOf, isVisit, moveTrip, stateOf, toneOf, visitsOf, workNames, type Visit } from '../trips';
 import type { Assignment } from '../types';
-import { openTrip } from './TripForm';
+import { usePeek } from './Peek';
+import { openTrip, whenOf } from './TripForm';
 import { briefName, dm, useSweep, wd } from '../ui';
 import type { ViewProps } from './Schedule';
 
@@ -62,6 +63,17 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
     const lane = lanes(list.map(b => ({ left: b.from, right: b.to + 1 })));
     return list.map((b, i) => ({ ...b, lane: lane[i] }));
   };
+  const peek = usePeek(), short = (id: string) => db.people.find(p => p.id === id)?.short;
+  const about = (items: Assignment[], isBad: boolean) => items.length > 0 && <>
+    {items.map(a => {
+      const v = tripOf(a);
+      return <div key={a.id}><b>{nameOf(a) || workName(s, a)}</b>{v ? <>
+        <p>{[workNames(v, s), whenOf(v)].filter(Boolean).join(', ')}</p>{v.place && <p>{v.place}</p>}
+        <p>{v.people.map(c => short(c.person)).filter(Boolean).join(', ')}</p>{!v.firm && <p>Dự kiến</p>}
+      </> : nameOf(a) && <p>{workName(s, a)}</p>}</div>;
+    })}
+    {isBad && <div><p className="red">Trùng lịch</p></div>}
+  </>;
   const active = people.filter(p => p.active && access.sees(p.id));
   const free = (d: string) => active.filter(p => !at(p.id, d).length).length;
   const side = (d: string) => (isOff(s, d) ? 'sun ' : '') + (L.weekday(d) === 1 ? 'mon ' : '') + (d === now ? 'today ' : '');
@@ -95,8 +107,9 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
                 return (
                   <td key={d} data-day={d} data-row={p.id} onContextMenu={e => open && openMenu(e, `${p.name}, ${wd(d)} ${dm(d)}`, dayMenu(db, access, p, d, items.flatMap(a => tripOf(a) ?? [])))}
                     className={side(d) + (isBad ? 'clash' : '') + (swept(p.id, d) ? ' swept' : '') + (landing(p.id, d) ? ' over' : '')}
-                    onPointerEnter={() => over(`${p.id}|${d}`)}>
-                    <button type="button" disabled={!open} onPointerDown={e => { if (access.edit) grab(e, `${p.id}|${d}`); }} title={`${wd(d)} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`} aria-label={`${p.name} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`}
+                    onPointerEnter={() => over(`${p.id}|${d}`)} onPointerLeave={peek.hide}
+                    onPointerOver={e => { const bar = (e.target as Element).closest('[data-trip]'); peek.point(e, bar ?? e.currentTarget, () => about(bar ? items.filter(a => tripOf(a)?.id === bar.getAttribute('data-trip')) : items, isBad)); }}>
+                    <button type="button" disabled={!open} onPointerDown={e => { if (access.edit) grab(e, `${p.id}|${d}`); }} aria-label={`${p.name} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`}
                       onClick={() => open?.({ people: [p.id], from: d, to: d })}>
                       {row.filter(b => b.from === i).map(b => chip(b.a, b.to - b.from + 1, b.lane))}
                     </button>
@@ -109,6 +122,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
           {!people.length && <tr><td colSpan={days.length + 1}>Không có ai khớp</td></tr>}
         </tbody>
       </table>
+      {peek.card}
     </div>
   );
 }

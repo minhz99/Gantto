@@ -6,10 +6,10 @@ import { editProject, movable, projectMenu, shiftStep, stepMenu } from '../actio
 import { dropMenu, openMenu } from '../menu';
 import type { Span } from '../period';
 import { store, useStored } from '../personal';
-import { hueOf as pickedHue, nearOf, settingsOf, stageName, stagesOf, STEP_COLOR, waitName } from '../settings';
+import { nearOf, settingsOf, stageName, stagesOf, waitName } from '../settings';
+import { stepHue } from '../stepcolor';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, lanes, num, zoom, type View } from '../timeline';
-import type { Settings } from '../types';
 import { dm, dmy, leftText } from '../ui';
 import type { Row } from './Projects';
 import { StepForm } from './StepForm';
@@ -19,12 +19,6 @@ type Group = 'none' | 'tech' | 'stage';
 /** `keys` là đang dời bằng phím mũi tên, thả phím mới lưu một lần. */
 interface Drag { project: string; key: string; from: number; day: number; days: number; keys?: boolean }
 
-// Mỗi loại mốc chính một màu cố định, phần sau khi in báo cáo chung một màu, còn lại là mốc khác.
-const FIXED: Record<string, string> = { khaosat: 'khaosat', mem: 'mem', cung: 'cung', nop: 'duyet', thamdinh: 'duyet', nghiemthu: 'duyet' };
-const hueOf = (set: Settings) => (s: { key: string }) => {
-  const kind = L.kindOf(s), own = set.steps.find(x => x.key === kind), color = own && pickedHue(own);
-  return color && color !== STEP_COLOR[kind] ? `n${color}` : FIXED[kind] ?? 'khac';
-};
 /** Những màu mà chỉ nhìn chú giải thì chưa biết là mốc nào, nên nhãn luôn phải có tên. */
 const shared = (s: { key: string }) => !['khaosat', 'mem', 'cung'].includes(L.kindOf(s));
 const LANE = 24, HEAD = 26;
@@ -33,7 +27,7 @@ const DENSE = 'quan-ly-du-an/tien-do';
 const GROUP = 'quan-ly-du-an/nhom', KEY = 'quan-ly-du-an/chu-giai';
 const GROUPS: [Group, string][] = [['none', 'Không nhóm, gấp nhất ở trên'], ['tech', 'Nhóm theo người phụ trách'], ['stage', 'Nhóm theo giai đoạn']];
 /** Bề rộng chữ ước lượng, đủ để tránh các nhãn đè nhau. */
-const textWidth = (s: string) => s.length * 6.7 + 8;
+const textWidth = (s: string) => s.length * 7 + 8;
 
 /** Ngày của mốc để vẽ: khoảng thì có đầu và cuối, mốc xong thì lấy ngày xong. */
 
@@ -42,7 +36,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
   const dense = useStored(DENSE) !== 'day-du' && !!open;
   const { db } = useStore();
   const access = useAccess();
-  const now = L.today(), today = num(now), set = settingsOf(db), hue = hueOf(set);
+  const now = L.today(), today = num(now), set = settingsOf(db), hue = stepHue(set);
   const { home, view, setChosen } = useSpanView(open ? 'du-an/khung' : 'tv/khung', span, today);
   const grouped = useStored(GROUP), group: Group = (open && GROUPS.find(g => g[0] === grouped)?.[0]) || 'none', key = useStored(KEY) !== 'an' || !open;
   const [edit, setEdit] = useState<{ project: string; step: L.Step } | null>(null);

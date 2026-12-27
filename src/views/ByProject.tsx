@@ -5,6 +5,7 @@ import * as L from '../logic';
 import { during, type Span } from '../period';
 import { openMenu } from '../menu';
 import { lookOf, settingsOf, workName } from '../settings';
+import { stepHue } from '../stepcolor';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, num } from '../timeline';
 import type { Assignment, Project } from '../types';
@@ -19,7 +20,7 @@ export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'fin
   const access = useAccess();
   const [shown, setShown] = useState<string[]>([]);
   const [edit, setEdit] = useState<Project | null>(null);
-  const now = L.today(), today = num(now), s = settingsOf(db), words = find.trim().toLowerCase();
+  const now = L.today(), today = num(now), s = settingsOf(db), hue = stepHue(s), words = find.trim().toLowerCase();
   const { home, view, setChosen, spanKey } = useSpanView('dieu-phoi/khung', span, today);
   const head = useRef<HTMLDivElement>(null), width = useWidth(head, 900);
   useWheel(head, view, setChosen);
@@ -95,7 +96,7 @@ export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'fin
                   {p.signed && p.due && from < to && <i className={'gbar' + (state === 'qua' ? ' late' : '')} style={{ left: from, width: to - from }} />}
                   {nowLine}
                   {blocks(p, all, date => open({ people: [], from: date, to: date, project: p.id }))}
-                  {marks.map(s => <i key={s.key} className={'mark ' + s.state} style={{ left: px(num(s.at) + 0.5) }}
+                  {marks.map(s => <i key={s.key} className={`mark c-${hue(s)} ${s.state}`} style={{ left: px(num(s.at) + 0.5) }}
                     role="img" aria-label={`${s.name} ${dmy(s.at)}`} title={`${s.name}: ${s.done ? 'xong' : 'dự kiến'} ${dmy(s.at)}`} />)}
                   {p.due && <i className={'due' + (state === 'qua' ? ' late' : '')} title={`Thời hạn ${dmy(p.due)}`} style={{ left: px(num(p.due) + 1) }} />}
                   {out && <button type="button" className={'pg-out link' + (out.startsWith('‹') ? '' : ' after')} onClick={() => goTo(at)}>{out}</button>}

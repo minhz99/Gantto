@@ -3,7 +3,7 @@ import { clientOf, labelOf } from './customers';
 import { HAS_DOCS } from './docs';
 import * as L from './logic';
 import { askFirst, openDialog, type Entry } from './menu';
-import { newId, update, type useAccess } from './store';
+import { newId, update, updateSaying, type useAccess } from './store';
 import { dayJobs, hasPart, settingsOf, stagesOf, waitsOf, workName } from './settings';
 import { blankTrip, type Visit } from './trips';
 import type { Assignment, Db, Milestone, Person, Project, Status } from './types';
@@ -23,8 +23,8 @@ export const assign = (draft: Draft) => openDialog(close => <AssignForm draft={d
 const editPerson = (p: Person) => openDialog(close => <PersonForm initial={p} onClose={close} />);
 const copy = (text: string) => void navigator.clipboard.writeText(text).catch(() => {});
 
-const setProject = (id: string, change: (p: Project) => Project) =>
-  update(d => ({ ...d, projects: d.projects.map(p => (p.id === id ? change(p) : p)) }));
+const swap = (id: string, change: (p: Project) => Project) => (d: Db): Db => ({ ...d, projects: d.projects.map(p => (p.id === id ? change(p) : p)) });
+const setProject = (id: string, change: (p: Project) => Project) => update(swap(id, change));
 const setStep = (id: string, key: string, change: (m: Milestone) => Milestone) =>
   setProject(id, p => ({ ...p, milestones: p.milestones.map(m => (m.key === key ? change(m) : m)) }));
 
@@ -49,7 +49,14 @@ const stepName = (p: Project, m: Milestone) => [m.name, p.products.find(x => x.i
 
 /** Mốc đánh dấu xong được ngay từ danh sách: thời hạn và ngày ký thì không. */
 export const finishable = (access: Access, p: Project, s: L.Step) => access.own(p) && p.milestones.some(m => m.key === s.key && !m.done);
-export const finish = (p: Project, s: L.Step) => setStep(p.id, s.key, m => ({ ...m, done: L.doneDay(m, L.today()) }));
+/** Đánh dấu xong thì danh sách dồn lên, nên cú bấm thứ hai của bấm đúp sẽ trúng mốc kế tiếp. */
+const TWICE = 600;
+let finishedAt = 0;
+export function finish(p: Project, s: L.Step) {
+  if (Date.now() - finishedAt < TWICE) return;
+  finishedAt = Date.now();
+  updateSaying(`Đã xong ${s.name}, ${p.company}`, swap(p.id, x => ({ ...x, milestones: x.milestones.map(m => (m.key === s.key ? { ...m, done: L.doneDay(m, L.today()) } : m)) })));
+}
 
 /** `day` là ngày đang trỏ trên dòng thời gian, `go` đưa dòng thời gian tới dự án. */
 export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { day?: string; go?: () => void } = {}): Entry[] {

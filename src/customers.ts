@@ -72,3 +72,5 @@ export const mergeClient = (db: Db, client: Client, into: Client): Db => ({ ...c
 /** Khách hàng khác đang dùng tên gọi hoặc tên công ty này. */
 export const twinOf = (db: Db, client: Client, name: string, short: string) => clientsOf(db).find(c => !isSame(c, client)
   && [name, short].some(x => x.trim() && [c.name, c.short].some(y => y && nameKey(y) === nameKey(x))));
+/** Số đầu tiên trong ô số điện thoại, dạng gọi được. Rỗng là ô không có số nào đủ dài. */
+export const dialOf = (phone: string) => (phone.match(/\+?\d[\d .-]*/g) ?? []).map(x => x.replace(/[^\d+]/g, '')).find(x => x.length >= 8) ?? '';

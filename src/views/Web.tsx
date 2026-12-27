@@ -3,7 +3,8 @@ import { useEffect, useState, type ComponentType } from 'react';
 import '../web.css';
 import { CLOUD } from '../backend';
 import { takeCode } from '../pairing';
-import { dismiss, logout, useStore } from '../store';
+import { dismiss, logout, useAccess, useStore } from '../store';
+import { tabName } from '../tabs';
 import { AddToHome } from './AddToHome';
 import { ClaudeLogin, takeRequest } from './ClaudeLogin';
 import { Panel } from './Gate';
@@ -13,7 +14,7 @@ import { Pair } from './Pair';
 import { Projects } from './Projects';
 import { Punch } from './Punch';
 import { Schedule } from './Schedule';
-import { MenuHost } from '../menu';
+import { dropMenu, MenuHost } from '../menu';
 import { Tv } from './Tv';
 
 const TABS: (readonly [id: string, label: string, view: ComponentType, icon: string])[] = [
@@ -45,7 +46,7 @@ export function WebGate() {
 }
 
 function Web() {
-  const { user, online, asleep, notice } = useStore();
+  const { user, online, asleep, notice } = useStore(), { me } = useAccess();
   const [hash, setHash] = useState(at), [full, setFull] = useState(location.hash);
   useEffect(() => {
     const f = () => { setHash(at()); setFull(location.hash); scrollTo(0, 0); };
@@ -60,14 +61,15 @@ function Web() {
       <div className="top"><div className="bar">
         <h1>{document.title}</h1>
         <nav aria-label="Các phần">{TABS.map(([key, label, , icon]) => (
-          <a key={key} href={`#${key}`} aria-current={key === id ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>{label}</a>
+          <a key={key} href={`#${key}`} aria-current={key === id ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>{tabName(key, label, me)}</a>
         ))}</nav>
         <div className="actions">
-          <span className="whoami">{user?.name}</span>
           <AddToHome />
           <Notify />
           <button type="button" className="to-tv" onClick={project}>Chiếu lên TV</button>
-          <button type="button" onClick={() => void logout()}>Đăng xuất</button>
+          <button type="button" className="me" aria-label={`Tài khoản ${user?.name}`} aria-haspopup="menu" onClick={e => dropMenu(e, user?.name ?? '', [
+            { label: 'Đăng xuất', danger: true, title: 'Vào lại phải quét mã QR', items: [{ label: 'Đăng xuất', danger: true, run: () => void logout() }, { label: 'Ở lại', run: () => {} }] },
+          ])}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.4 0-8 2.3-8 5.2V21h16v-1.8c0-2.9-3.6-5.2-8-5.2z" /></svg><span>{user?.name}</span></button>
         </div>
       </div></div>
       <main>

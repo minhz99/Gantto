@@ -36,6 +36,8 @@ interface State {
   /** Chế độ dùng chung. */
   phase: 'loading' | 'upgrade' | 'login' | 'ready' | 'unreachable';
   user: User | null; online: boolean; unsaved: number; notice: string;
+  /** Việc vừa làm xong, hiện kèm nút Hoàn tác khi `batch` còn là thay đổi mới nhất. */
+  said: { text: string; batch: Change[] } | null;
   /** Thay đổi chưa gửi đã nằm trên máy, đóng phần mềm không mất. */
   safe: boolean;
   /** Mất kết nối vì dự án Supabase đang tạm dừng. */
@@ -54,7 +56,7 @@ function writeLocal(db: Db): boolean {
 }
 
 function start(): State {
-  const common = { history: [], others: [], user: null, online: true, unsaved: 0, notice: '', safe: true, asleep: false };
+  const common = { history: [], others: [], user: null, online: true, unsaved: 0, notice: '', said: null, safe: true, asleep: false };
   if (REMOTE) return { ...common, db: EMPTY, persistent: true, phase: 'loading' };
   const saved = readLocal();
   const db = saved ?? makeSeed(today());
@@ -263,6 +265,14 @@ export function update(change: (db: Db) => Db) {
   if (changes.length) commit(changes, [...state.history.slice(-29), changes]);
 }
 export const replaceAll = (db: Db) => update(() => db);
+/** Như `update`, thêm dòng báo việc vừa làm kèm nút Hoàn tác. */
+export function updateSaying(text: string, change: (db: Db) => Db) {
+  const before = state.history.at(-1);
+  update(change);
+  const batch = state.history.at(-1);
+  if (batch && batch !== before) set({ said: { text, batch } });
+}
+export const hush = () => set({ said: null });
 /** Chỉ đảo lại đúng thay đổi của mình, không đụng tới những gì người khác sửa sau đó. */
 export function undo() {
   const last = state.history.at(-1);
@@ -288,6 +298,8 @@ export function useAccess() {
   return {
     edit,
     admin,
+    /** Nhân viên đang xem, để các trang mở phần của người đó trước. Rỗng với người quản lý và tài khoản không gắn với ai, như máy chiếu TV. */
+    me: user?.role === 'nhanvien' ? user.person : '',
     /** Quản trị chỉ lo tài khoản và database, không có phần dự án. */
     projects: edit || !admin,
     /** Sửa được dự án này. Không có `edit` thì trừ tên, người phụ trách và quyền xem. */

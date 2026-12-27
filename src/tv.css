@@ -1,9 +1,9 @@
 /* Kiểu chiếu lên TV của bản web. */
-.clock { margin-left: auto; font-size: 15px }
+.clock { margin-left: auto; font-size: var(--fs-base) }
 .viewer td button:disabled { opacity: 1 }
 .tv { height: 100dvh; display: flex; flex-direction: column; overflow: hidden }
 .tv .bar, .tv main { max-width: none; width: 100% }
-.tv .clock { font-size: 22px }
+.tv .clock { font-size: var(--fs-xl) }
 .tv .actions { opacity: .35 }
 .tv .actions:focus-within, .tv .actions:hover { opacity: 1 }
 .tv main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding-block: 14px; zoom: 1.15 }

@@ -11,15 +11,15 @@
 .ahead-days > button:focus-visible { outline-offset: -3px }
 .ahead-days > [aria-pressed=true], .ahead-days > [aria-pressed=true]:hover:not(:disabled) { background: var(--brand-soft); box-shadow: inset 0 0 0 2px var(--link) }
 .ahead-marks { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; padding-bottom: 5px; border-bottom: 1px solid var(--line) }
-.ahead-marks small { font-size: 12px; line-height: 14px; font-weight: 600; color: var(--ink) }
+.ahead-marks small { font-size: var(--fs-xs); line-height: 14px; font-weight: 600; color: var(--ink) }
 .ahead-step { flex: none; width: 12px; height: 12px; border: 2px solid light-dark(#76828e, #929eaa); border-radius: 50%; background: color-mix(in srgb, light-dark(#76828e, #929eaa) 22%, var(--card)) }
 .ahead-due { flex: none; width: 22px; height: 6px; margin-block: 3px; border-radius: 2px; background: var(--ink) }
 .ahead-step.late { border-color: var(--red); background: var(--redbg) }
 .ahead-due.late { background: var(--red) }
-.ahead-out { font-size: 12.5px; line-height: 22px; font-weight: 600; color: var(--green) }
+.ahead-out { font-size: var(--fs-sm); line-height: 22px; font-weight: 600; color: var(--green) }
 .ahead-date { padding: 1px 0 4px; line-height: 1.25 }
-.ahead-date small { font-size: 11.5px }
-.ahead-date b { font-size: 13.5px; font-weight: 600 }
+.ahead-date small { font-size: var(--fs-xs) }
+.ahead-date b { font-size: var(--fs-md); font-weight: 600 }
 .ahead-days .past .ahead-date b { color: var(--mute); font-weight: 500 }
 .ahead-days .now .ahead-date, .ahead-days .now .ahead-date small { background: var(--brand); color: #fff }
 .legend .ahead-step { width: 12px; height: 12px; border-radius: 50% }

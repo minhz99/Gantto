@@ -11,26 +11,29 @@
 .legend i[class^=s-] { border: 1.5px solid var(--mute); background: var(--zone) }
 .legend i.s-plan { border-style: dashed; background: none }
 .legend i.s-done { border-color: transparent; background: var(--line) }
+.legend i.s-mine { border-color: transparent; border-left: 5px solid var(--ink); background: var(--zone) }
 .dot { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px }
 
-.trip { background: var(--b); border: 1.5px solid var(--s, var(--c)); border-radius: 6px; padding: 4px 8px; font-size: 13px; line-height: 1.35; cursor: pointer; overflow: hidden; user-select: none }
+.trip { background: var(--b); border: 1.5px solid var(--s, var(--c)); border-radius: 6px; padding: 4px 8px; font-size: var(--fs-sm); line-height: 1.35; cursor: pointer; overflow: hidden; user-select: none }
 .trip b, .trip > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .trip > span { min-height: 1.35em }
 .trip b { font-weight: 600 } .trip em { font-style: normal; font-weight: 400; color: var(--mute) }
 .trip.s-plan { border-style: dashed; background: var(--card) } .trip.s-plan b { color: var(--c) }
 .trip.s-done { border-color: transparent; background: color-mix(in srgb, var(--b) 60%, var(--card)); color: var(--mute) }
 .trip.bad { border-color: var(--red); box-shadow: 0 0 0 1px var(--red) }
+.trip.mine { border-left: 5px solid var(--ink) }
+.trips tr.mine td:first-child { box-shadow: inset 4px 0 0 var(--ink) }
 .trip.held { opacity: .5 }
 .trip.cut-l { border-left: 0; border-radius: 0 6px 6px 0 } .trip.cut-r { border-right: 0; border-radius: 6px 0 0 6px } .trip.cut-l.cut-r { border-radius: 0 }
 
-.trip-tray { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font-size: 14px }
+.trip-tray { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font-size: var(--fs-md) }
 .trip-tray .trip { max-width: 300px }
 .trip-scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius) }
 .trip-cal { min-width: 660px } .dragging, .dragging * { cursor: grabbing !important }
 .trip-days, .trip-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) }
-.trip-days span { padding: 8px; font-size: 13px; font-weight: 600; color: var(--mute) }
+.trip-days span { padding: 8px; font-size: var(--fs-sm); font-weight: 600; color: var(--mute) }
 .trip-week { border-top: 1px solid var(--line); row-gap: 4px } .trip-week .trip { margin-inline: 3px; z-index: 1 }
-.trip-day { grid-row: 1 / -1; display: flex; align-items: flex-start; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; padding: 4px 7px; font-size: 13px; font-variant-numeric: tabular-nums; min-height: 0 }
+.trip-day { grid-row: 1 / -1; display: flex; align-items: flex-start; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; padding: 4px 7px; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; min-height: 0 }
 .trip-day:first-child { border-left: 0 } .trip-day:disabled { opacity: 1 }
 .trip-day.off { background: var(--zone-soft) } .trip-day.off, .trip-day.past { color: var(--mute) }
 .trip-day:hover:not(:disabled) { background: var(--zone) }
@@ -39,18 +42,18 @@
 
 .trip-list table { table-layout: fixed }
 .trip-list th:nth-child(1) { width: 17% } .trip-list th:nth-child(2) { width: 25% } .trip-list th:nth-child(3) { width: 14% } .trip-list th:nth-child(5) { width: 17% } .trip-list th:nth-child(6) { width: 84px }
-.trip-list td { overflow-wrap: anywhere } .trip-list td:last-child button { min-height: 34px; padding: 3px 10px; font-size: 14px }
+.trip-list td { overflow-wrap: anywhere } .trip-list td:last-child button { min-height: 34px; padding: 3px 10px; font-size: var(--fs-md) }
 .trip-list .panel-head button { margin-left: auto } .trip-list .panel-head { justify-content: flex-start }
 .t-done { color: light-dark(#0a6fc2, #5db4ff) } .t-firm { color: light-dark(#147a4b, #4ade97) } .t-plan { color: light-dark(#7132a8, #c79bf2) }
-.trip-tag { display: inline-block; background: var(--b); color: var(--c); font-weight: 600; font-size: 13px; border-radius: 5px; padding: 2px 9px }
+.trip-tag { display: inline-block; background: var(--b); color: var(--c); font-weight: 600; font-size: var(--fs-sm); border-radius: 5px; padding: 2px 9px }
 
 .trip-checks { display: flex; flex-wrap: wrap; gap: 4px 20px }
 fieldset.trip-box { display: block }
 .trip-crew { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px }
-.trip-crew > div { display: flex; align-items: center; gap: 8px } .trip-crew .check { flex: 1 } .trip-crew input:not([type=checkbox]) { width: 96px; min-height: 34px; padding: 3px 8px; font-size: 14px }
+.trip-crew > div { display: flex; align-items: center; gap: 8px } .trip-crew .check { flex: 1 } .trip-crew input:not([type=checkbox]) { width: 96px; min-height: 34px; padding: 3px 8px; font-size: var(--fs-md) }
 .trip-crew .busy small { color: var(--red) }
 .trip-gear { display: grid; gap: 6px } .trip-gear > div { display: flex; align-items: center; gap: 8px } .trip-gear p { margin: 0 }
-.trip-gear input:not([type=number]) { flex: 1; min-width: 0 } .trip-gear input[type=number] { width: 80px } .trip-gear button { min-height: 34px; padding: 3px 12px; font-size: 14px }
+.trip-gear input:not([type=number]) { flex: 1; min-width: 0 } .trip-gear input[type=number] { width: 80px } .trip-gear button { min-height: 34px; padding: 3px 12px; font-size: var(--fs-md) }
 .trip-facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; margin: 0 } .trip-facts dt { color: var(--mute) } .trip-facts dd { margin: 0 }
 
 /* Thanh chuyến đi trong lịch theo người. */
