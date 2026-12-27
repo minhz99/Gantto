@@ -9,6 +9,7 @@
   --zone-soft: light-dark(#f5f7f8, #1b2127);
   --line: light-dark(#d7dde2, #333c46);
   --brand: #1240e0;
+  --top: light-dark(#1240e0, #13204f);
   --brand-soft: light-dark(#e4eaff, #1d2b5e);
   --link: light-dark(#1240e0, #9db4ff);
   --green: light-dark(#147a4b, #4ade97);
@@ -23,6 +24,8 @@
   /* Chiều cao nút và ô nhập. Màn cảm ứng thì cao hơn để dễ chạm. */
   --ctl: 36px;
 }
+/* Gantto Admin ngả xanh ngọc, để nhìn là biết đang ở phần mềm nào. */
+:root.admin { --bg: light-dark(#e6f0f0, #0a1819); --top: light-dark(#0b5a63, #0c3b41) }
 @media (pointer: coarse) {
   :root { --ctl: 42px }
   /* iPhone tự phóng to trang khi chạm vào ô có chữ dưới 16px. */
@@ -53,7 +56,7 @@ button:disabled { opacity: .5; cursor: default }
 .link { border: 0; background: none; padding: 0; color: var(--link); text-align: left; font-weight: 600 }
 .link:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px }
 
-.top { background: light-dark(#1240e0, #13204f); color: #fff }
+.top { background: var(--top); color: #fff }
 .top h1 { display: flex; align-items: center; gap: 9px; font-size: 19px }
 .top h1 svg { width: 22px; height: 18px }
 .bar, main { max-width: 1680px; margin: auto; padding-inline: 20px }
@@ -236,9 +239,7 @@ td.name { min-width: 230px }
 .ghead .gname { background: var(--zone); padding-left: 12px }
 .ghead .gtrack { min-height: 40px }
 .ghead span { position: absolute; top: 10px; padding-left: 4px; white-space: nowrap; font-size: 12.5px; color: var(--mute) }
-.ghead .today-badge { position: absolute; top: 2px; transform: translateX(-50%); background: var(--brand); color: #fff; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; z-index: 3; white-space: nowrap }
 .gtrack { position: relative; min-height: 54px }
-.gline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line) }
 .gbar { position: absolute; top: 10px; bottom: 10px; background: light-dark(#e2e7eb, #2a323b); border: 1px solid light-dark(#ccd4da, #3d4853); border-radius: 5px }
 .gbar.late { background: var(--redbg); border-color: light-dark(#f2b5bc, #7a2631) }
 .due { position: absolute; top: 4px; bottom: 4px; width: 4px; margin-left: -2px; background: var(--ink); border-radius: 2px; z-index: 2 }

@@ -8,12 +8,12 @@ import type { Span } from '../period';
 import { store, usePersonal, useStored } from '../personal';
 import { hueOf as pickedHue, nearOf, settingsOf, stageName, stagesOf, STEP_COLOR, waitName } from '../settings';
 import { useAccess, useStore } from '../store';
-import { dayOf, fit, lanes, num, ticks, zoom, type View } from '../timeline';
+import { dayOf, fit, lanes, num, zoom, type View } from '../timeline';
 import type { Settings } from '../types';
 import { dm, dmy, leftText } from '../ui';
 import type { Row } from './Projects';
 import { StepForm } from './StepForm';
-import { TimeBar, useWheel, useWidth } from './TimeBar';
+import { TimeBar, TimeGrid, TimeHead, usePan, useWheel, useWidth } from './TimeBar';
 
 type Group = 'none' | 'tech' | 'stage';
 /** `keys` là đang dời bằng phím mũi tên, thả phím mới lưu một lần. */
@@ -66,7 +66,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
   useWheel(head, view, setChosen);
 
   const px = (n: number) => ((n - view.at) / view.days) * width;
-  const { major, minor } = ticks(view, width), todayIn = today >= view.at && today <= view.at + view.days;
+  const todayIn = today >= view.at && today <= view.at + view.days;
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? 'Chưa phân công';
 
   const can = (row: Row, s: L.Step) => movable(access, row, s);
@@ -103,24 +103,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
     if (L.kindOf(s) === 'han') open?.(row.id); else setEdit({ project: row.id, step: s });
   };
 
-  // Nắm chỗ trống của biểu đồ để kéo cả dòng thời gian, như kéo lịch. Trên màn cảm ứng thì kéo ở hàng ngày tháng, phần còn lại để cuộn trang.
-  const pan = useRef<{ x: number; at: number; on: boolean } | null>(null);
-  const panDown = (e: PointerEvent<HTMLElement>) => {
-    const el = e.target as HTMLElement;
-    if (e.button !== 0 || !el.closest('.gtrack') || el.closest('button') || (e.pointerType !== 'mouse' && !el.closest('.ghead'))) return;
-    pan.current = { x: e.clientX, at: view.at, on: false };
-  };
-  const panMove = (e: PointerEvent<HTMLElement>) => {
-    const d = pan.current;
-    if (!d) return;
-    if (!d.on) {
-      if (Math.abs(e.clientX - d.x) < 4) return;
-      d.on = true;
-      e.currentTarget.setPointerCapture(e.pointerId);
-    }
-    setChosen(fit({ days: view.days, at: d.at - ((e.clientX - d.x) / width) * view.days }));
-  };
-  const panEnd = () => { pan.current = null; };
+  const pan = usePan(view, width, setChosen);
 
   /** Đưa khung tới giữa thời gian của dự án, đủ rộng để thấy cả ngày ký lẫn hạn. */
   const goTo = (r: Row) => {
@@ -287,19 +270,12 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
         </p>
       </div>
       <div className="scroll" tabIndex={0} role="region" aria-label="Tiến độ dự án" hidden={!rows.length}>
-        <div className={dense ? 'gantt pan dense' : 'gantt pan'} style={{ minWidth: 860 }} onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd} onContextMenu={onMenu}>
+        <div className={dense ? 'gantt pan dense' : 'gantt pan'} style={{ minWidth: 860 }} {...pan} onContextMenu={onMenu}>
           <div className="grow ghead">
             <div className="gname">Dự án</div>
-            <div className="gtrack" ref={head}>
-              {major.map(t => <span key={t.n} className="pg-month" style={{ left: `${t.x}%` }}>{t.label}</span>)}
-              {minor.filter(t => !todayIn || Math.abs((t.x / 100) * width + 10 - px(today + 0.5)) > 34).map(t => <span key={t.n} className="pg-week" style={{ left: `${t.x}%` }}>{t.label}</span>)}
-              {todayIn && <b className="pg-today" style={{ left: px(today + 0.5) }}>{dm(now)}</b>}
-            </div>
+            <TimeHead at={head} view={view} width={width} />
           </div>
-          <div className="pg-grid" aria-hidden="true">
-            {minor.map(t => <i key={t.n} className="week" style={{ left: `${t.x}%` }} />)}
-            {major.map(t => t.x > 0 && <i key={t.n} style={{ left: `${t.x}%` }} />)}
-          </div>
+          <TimeGrid view={view} width={width} />
           {groups.filter(g => g[2].length).map(([k, label, list]) => (
             <Fragment key={k}>
               {label && <div className="pg-group"><span>{label}<b>{list.length}</b></span></div>}
