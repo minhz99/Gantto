@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { today } from '../logic';
 import type { Span } from '../period';
+import { useKept } from '../kept';
 import { usePersonal } from '../personal';
 import { around, dayOf, fit, follow, MIN_DAYS, num, ticks, zoom, type View } from '../timeline';
 import { dm, dmy } from '../ui';
@@ -18,11 +19,11 @@ export function useWidth(ref: RefObject<HTMLElement | null>, fallback: number) {
   return width;
 }
 
-/** Khung đang xem. Chọn tháng, quý, năm thì khung nhảy tới đó, sau đó vẫn kéo và co giãn tự do. */
-export function useSpanView(span: Span | null, today: number) {
+/** Khung đang xem, `name` để nhớ riêng cho từng biểu đồ. Chọn tháng, quý, năm thì khung nhảy tới đó, sau đó vẫn kéo và co giãn tự do. */
+export function useSpanView(name: string, span: Span | null, today: number) {
   const { span: days } = usePersonal();
   const home: View = span ? { at: num(span.start), days: num(span.end) + 1 - num(span.start) } : { at: today - days / 4, days };
-  const [chosen, setChosen] = useState<View | null>(null);
+  const [chosen, setChosen] = useKept<View | null>(name, null);
   const spanKey = span ? span.start + span.end : '', [shownSpan, setShownSpan] = useState(spanKey);
   if (shownSpan !== spanKey) { setShownSpan(spanKey); setChosen(null); }
   return { home, view: fit(chosen ?? home), setChosen, spanKey };
@@ -198,12 +199,7 @@ export function TimeBar({ all, view, home, onChange, children }: { all: View; vi
   const label = `${dmy(dayOf(view.at))} đến ${dmy(dayOf(view.at + view.days - 0.01))}`;
   return (
     <div className="tl">
-      <div className="tl-head">
-        <strong>{label}</strong>
-        {children}
-        <button type="button" onClick={() => jump(home)}>Hiện tại</button>
-        <button type="button" onClick={() => jump(fit(all))}>Toàn bộ</button>
-      </div>
+      <strong>{label}</strong>
       <div className={on ? 'tl-bar on' : 'tl-bar'} ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setOn(false); }}>
         {ticks(strip, width).major.map(t => <span key={t.n} style={{ left: `${t.x}%` }}>{t.label}</span>)}
         {today0 >= strip.at && today0 <= strip.at + strip.days && <i className="tl-now" style={{ left: pct(today0 + 0.5 - strip.at) }} />}
@@ -212,6 +208,11 @@ export function TimeBar({ all, view, home, onChange, children }: { all: View; vi
           style={{ left: pct(view.at - strip.at), width: pct(view.days) }}>
           <i data-part="left" /><i data-part="right" />
         </div>
+      </div>
+      <div className="tl-side">
+        {children}
+        <button type="button" onClick={() => jump(home)}>Hiện tại</button>
+        <button type="button" onClick={() => jump(fit(all))}>Toàn bộ</button>
       </div>
     </div>
   );

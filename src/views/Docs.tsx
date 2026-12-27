@@ -3,6 +3,7 @@ import '../docs.css';
 import { bytes } from '../disk';
 import { docs, hubHere, pick, reveal, useDocs, useThisMachine } from '../docs';
 import { clientOf, kindYear, plain } from '../customers';
+import { useKept } from '../kept';
 import { today } from '../logic';
 import { openDialog } from '../menu';
 import { useStored } from '../personal';
@@ -25,9 +26,9 @@ export function useHere() {
 }
 
 export function Docs() {
-  const { db } = useStore();
+  const { db } = useStore(), { admin } = useAccess();
   const { docs: d, error, jobs, live } = useDocs();
-  const [q, setQ] = useState('');
+  const [q, setQ] = useKept('ho-so/tim', '');
   const words = plain(q.trim());
   const of = (id: string) => d?.list.filter(x => x.project === id) ?? [];
   const known = new Set(db.projects.map(p => p.id));
@@ -37,10 +38,10 @@ export function Docs() {
   const orphans = d?.list.filter(x => !known.has(x.project) && (!words || plain(x.name).includes(words))) ?? [];
   return (
     <>
-      <Machine />
+      {admin && <Machine />}
       {error && !d && <p className="warn" role="alert">{error}</p>}
       {jobs.length > 0 && <section className="panel"><h2>Đang chuyển</h2><ul className="docs">{jobs.map(j => <JobRow key={j.id} job={j} live={live[j.id]} withProject />)}</ul></section>}
-      <div className="tools"><input type="search" aria-label="Tìm dự án hoặc file" placeholder="Tìm dự án hoặc file" value={q} onChange={e => setQ(e.target.value)} /></div>
+      <div className="tools"><input type="search" aria-label="Tìm dự án hoặc file" placeholder="Tìm dự án hoặc file" value={q} onChange={e => setQ(e.target.value)} />{!admin && <Machine />}</div>
       <div className="scroll" tabIndex={0} role="region" aria-label="Hồ sơ theo dự án">
         <table className="docs-table">
           <thead><tr><th>Dự án</th><th>Hồ sơ</th><th aria-label="Thao tác" /></tr></thead>
@@ -76,11 +77,13 @@ function Machine() {
       {choose.error}
     </div>
   );
+  const state = <span className={hub.on ? 'tag on' : 'tag bad'}>{hub.on ? 'Đang bật' : 'Đang tắt'}</span>;
+  if (!access.admin) return <p className="machine-line" title={hub.name}>Máy lưu hồ sơ {state}</p>;
   return (
     <section className="panel machine">
       <div className="panel-head">
         <h2>Máy lưu hồ sơ</h2>
-        <span className={hub.on ? 'tag on' : 'tag bad'}>{hub.on ? 'Đang bật' : 'Đang tắt'}</span>
+        {state}
       </div>
       <p>{here ? <>Máy này, thư mục <b>{here.dir}</b></> : hub.name}</p>
       {hubError && access.admin && <div className="warn no-manager" role="alert"><span>{hubError}</span><button type="button" onClick={() => docs()?.clearHubError()}>Đóng</button></div>}

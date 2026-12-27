@@ -10,6 +10,7 @@
 .docs-add { flex-wrap: wrap }
 .docs-add button { white-space: nowrap }
 .machine { gap: 10px }
+.machine-line { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 14px; color: var(--mute) }
 .machine p { overflow-wrap: anywhere }
 .machine .row { align-items: center }
 .tag.on { background: var(--greenbg); color: var(--green) }

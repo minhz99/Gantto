@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react';
 import '../track.css';
 import { CLOUD } from '../backend';
 import { calledOf, clientOf, clientsOf, plain } from '../customers';
+import { useKept } from '../kept';
 import * as L from '../logic';
-import { openDialog } from '../menu';
+import { dropMenu, openDialog } from '../menu';
 import { during, spanOf, type Period } from '../period';
-import { store, stored } from '../personal';
+import { store, useStored } from '../personal';
 import { useAccess, useStore } from '../store';
 import { hasPart, settingsOf, stageName, stagesOf } from '../settings';
 import type { Db, Project, Stage } from '../types';
@@ -19,7 +20,7 @@ import { PeriodPicker } from './PeriodPicker';
 import { ProjectForm } from './ProjectForm';
 
 type View = 'gantt' | 'board' | 'table' | 'customers';
-const VIEWS: [View, string][] = [['gantt', 'Tiến độ dự án'], ['board', 'Việc từng người'], ['table', 'Bảng'], ['customers', 'Khách hàng']];
+export const VIEWS: [View, string][] = [['gantt', 'Tiến độ dự án'], ['board', 'Việc từng người'], ['table', 'Bảng'], ['customers', 'Khách hàng']];
 /** Dự án kèm những gì suy ra từ mốc và lịch, để các góc nhìn không phải tính lại. */
 export interface Row extends Project { stage: Stage; steps: L.Step[]; next?: L.Step }
 
@@ -35,20 +36,24 @@ export function rowsOf(db: Db, now: string): Row[] {
 type Filter = '' | 'open' | 'behind' | 'late' | 'near' | 'waiting' | Stage;
 const QUICK: [Filter, string][] = [['open', 'Chưa kết thúc'], ['behind', 'Có mốc trễ'], ['late', 'Quá hạn hợp đồng'], ['near', 'Sắp đến hạn hợp đồng'], ['waiting', 'Đang chờ'], ['', 'Tất cả']];
 /** Góc nhìn dùng lần trước, nhớ trên từng máy. */
-const VIEW = 'quan-ly-du-an/goc-nhin';
+export const VIEW = 'quan-ly-du-an/goc-nhin';
 
 export function Projects() {
   const { db } = useStore(), set = settingsOf(db);
   const access = useAccess();
-  const [view, setView] = useState<View>(() => VIEWS.find(v => v[0] === stored(VIEW))?.[0] ?? 'gantt');
-  const [q, setQ] = useState('');
+  const seen = useStored(VIEW), view = VIEWS.find(v => v[0] === seen)?.[0] ?? 'gantt';
   const filters: [Filter, string][] = [...QUICK, ...(Object.keys(L.STAGE) as Stage[]).map((k): [Stage, string] => [k, stageName(set, k)])];
   // Trang Tổng quan mở trang này kèm bộ lọc: #du-an/<giai đoạn>/<người>.
   const [, asked = '', askedPerson = ''] = location.hash.split('/');
-  const [stage, setStage] = useState<Filter>(() => filters.find(f => f[0] && f[0] === asked)?.[0] ?? 'open');
-  const [person, setPerson] = useState(askedPerson);
-  const [period, setPeriod] = useState<Period | null>(null);
-  const [sort, setSort] = useState<{ by: number; down: boolean } | null>(null);
+  // Bộ lọc từ địa chỉ thì nhớ riêng, để bấm lại thẻ Dự án là về đúng bộ lọc mình đang dùng.
+  const spot = ['du-an', asked, askedPerson].join('/');
+  const [q, setQ] = useKept(`${spot}/tim`, '');
+  const [stage, setStage] = useKept<Filter>(`${spot}/giai-doan`, () => filters.find(f => f[0] && f[0] === asked)?.[0] ?? 'open');
+  const [person, setPerson] = useKept(`${spot}/nguoi`, askedPerson);
+  const [period, setPeriod] = useKept<Period | null>(`${spot}/thoi-gian`, null);
+  const [sort, setSort] = useKept<{ by: number; down: boolean } | null>('du-an/xep', null);
+  /** Trên điện thoại các ô lọc nằm gọn sau nút Lọc. */
+  const [unfold, setUnfold] = useState(false);
   const [edit, setEdit] = useState<Project | null>(null);
   const now = L.today();
   // Thứ tự chỉ tính lại khi bấm "Làm mới" hoặc đổi góc nhìn, để dự án không nhảy chỗ lúc đang xem hay sửa. Dự án vừa thêm nằm trên cùng.
@@ -84,26 +89,31 @@ export function Projects() {
     const x = cols[sort.by][1](a), y = cols[sort.by][1](b);
     return !x || !y ? Number(!x) - Number(!y) : x.localeCompare(y, 'vi') * (sort.down ? -1 : 1);
   });
-  const periods = <PeriodPicker compact={view !== 'gantt'} none="Mọi thời gian" units={['thang', 'quy', 'nam']} value={period} onChange={setPeriod} />;
+  const periods = <PeriodPicker compact none="Mọi thời gian" units={['thang', 'quy', 'nam']} value={period} onChange={setPeriod} />;
+  const used = [stage !== 'open', person, period].filter(Boolean).length;
+  const clear = () => { setQ(''); setStage('open'); setPerson(''); setPeriod(null); };
   const open = (id: string) => setEdit(db.projects.find(p => p.id === id) ?? null);
   return (
     <>
       <div className="tools">
         <div className="seg" role="group" aria-label="Góc nhìn">
-          {VIEWS.map(([k, label]) => <button type="button" key={k} aria-pressed={k === view} onClick={() => { setView(k); store(VIEW, k); }}>{label}</button>)}
+          {VIEWS.map(([k, label]) => <button type="button" key={k} aria-pressed={k === view} onClick={() => store(VIEW, k)}>{label}</button>)}
         </div>
         <input type="search" aria-label="Tìm dự án" placeholder="Tìm khách hàng, loại hình" value={q} onChange={e => setQ(e.target.value)} />
-        {view !== 'customers' && <><select aria-label="Giai đoạn" value={stage} onChange={e => setStage(e.target.value as typeof stage)}>
+        {view !== 'customers' && <>
+        <button type="button" className="fold" aria-expanded={unfold} onClick={() => setUnfold(!unfold)}>Lọc{used > 0 && <b>{used}</b>}</button>
+        <div className={unfold ? 'filters on' : 'filters'}><select aria-label="Giai đoạn" value={stage} onChange={e => setStage(e.target.value as typeof stage)}>
           {filters.filter(([k]) => k === stage || !Object.hasOwn(L.STAGE, k) || stagesOf(set).some(x => x[0] === k) || matched.some(p => p.stage === k)).map(([k, label]) => <option key={k} value={k}>{label} ({matched.filter(p => fits(p, k)).length})</option>)}
         </select>
         <select aria-label="Người tham gia" value={person} onChange={e => setPerson(e.target.value)}>
           <option value="">Mọi người</option>
           {db.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        {view !== 'gantt' && periods}
-        <button type="button" onClick={() => setFresh(fresh + 1)}>Làm mới</button></>}
+        {view !== 'gantt' && periods}</div>
+        {(used > 0 || q) && <button type="button" className="icon" title="Xoá lọc" aria-label="Xoá lọc" onClick={clear}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 3.5h11L9.5 9v5l-3-1.5V9zM12 11.5l4 4M16 11.5l-4 4" /></svg></button>}
+        <button type="button" className="icon" title="Làm mới" aria-label="Làm mới" onClick={() => setFresh(fresh + 1)}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M14.5 7A6 6 0 1 0 15 10M15 3v4h-4" /></svg></button></>}
         {view === 'customers' && access.edit && <button type="button" onClick={() => openDialog(close => <CustomerForm initial={{ id: '', name: '', short: '', projects: [] }} onClose={close} />)}>Thêm khách hàng</button>}
-        {CLOUD && access.edit && db.projects.some(p => !p.shared) && <button type="button" onClick={() => openDialog(close => <OpenUp onClose={close} />)}>Quyền xem</button>}
+        {CLOUD && access.edit && db.projects.some(p => !p.shared) && <button type="button" className="icon" title="Thêm lựa chọn" aria-label="Thêm lựa chọn" aria-haspopup="menu" onClick={e => dropMenu(e, '', [{ label: 'Quyền xem', run: () => openDialog(close => <OpenUp onClose={close} />) }])}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 9h.01M9 9h.01M14 9h.01" strokeWidth="2.6" /></svg></button>}
         {access.edit && <button type="button" className="primary" onClick={() => setEdit(L.newProject(set, now))}>Thêm dự án</button>}
       </div>
       {view !== 'customers' && found.length > 0 && found.length <= 8 && <div className="found" role="group" aria-label="Khách hàng tìm thấy">
