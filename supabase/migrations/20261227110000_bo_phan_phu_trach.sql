@@ -33,7 +33,7 @@ $$;
 revoke all on function private.leads(text, text, jsonb, text) from public, anon;
 grant execute on function private.leads(text, text, jsonb, text) to authenticated, service_role;
 
-/* Như trước, thêm cột units, phase, rights cho máy chưa cập nhật gửi dự án mới lên. */
+/* Máy chưa cập nhật gửi lên thiếu cột thì điền giá trị rỗng. */
 create or replace function private.fill_new_columns() returns trigger
 language plpgsql set search_path = '' as $$
 begin
@@ -199,7 +199,7 @@ end $$;
 
 -- ---------- Lịch và thông báo ----------
 
-/* Các vai trò phụ trách trên trang Lịch của dự án không được xem: bỏ kinh doanh, vì trước nay không cho thấy. */
+/* Các vai trò phụ trách trên trang Lịch của dự án không được xem: không kể kinh doanh, vì người xem không được biết ai lo phần đó. */
 create function private.site_units(units jsonb) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(x order by i), '[]') from jsonb_array_elements(units) with ordinality u (x, i)

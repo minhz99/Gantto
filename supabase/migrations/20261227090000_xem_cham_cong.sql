@@ -13,7 +13,7 @@ grant execute on function private.sees_duties() to authenticated;
 -- Chỉ thêm quyền đọc. Sửa công của người khác vẫn bị các chính sách ghi chặn như cũ.
 create policy "đọc của nhau" on public.duties for select to authenticated using ((select private.sees_duties()));
 
-/* Như trước, thêm trường hợp cài đặt trên vừa đổi: máy nhân viên tải lại toàn bộ, tắt đi thì mất ngay công của người khác. */
+/* Cài đặt trên vừa đổi thì máy nhân viên tải lại toàn bộ, để tắt đi là mất ngay công của người khác. */
 create or replace function private.view_moved(since bigint) returns boolean
 language plpgsql stable security definer set search_path = '' as $$
 declare me text := private.person();
@@ -33,7 +33,7 @@ begin
       else false end);
 end $$;
 
-/* Như trước, chỉ thêm: đang cho xem chấm công của nhau thì nhắc tới mọi buổi vừa đổi. */
+/* Đang cho xem chấm công của nhau thì nhắc tới mọi buổi vừa đổi. */
 create or replace function private.changed_for_me(since bigint) returns table (tbl text, id text)
 language plpgsql stable security definer set search_path = '' as $$
 declare me text := private.person(); mine text[]; named text[]; renamed text[]; every_duty boolean := private.sees_duties();
