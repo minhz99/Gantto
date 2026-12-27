@@ -17,5 +17,6 @@ jobs:
       - run: npm run build:app
       - run: npm run build:admin
       - run: npm run build:vai
+      - run: npm run mcp
       - run: npx --yes deno@2 check supabase/functions/accounts/index.ts
       - run: npm test

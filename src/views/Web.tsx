@@ -5,6 +5,7 @@ import { CLOUD } from '../backend';
 import { takeCode } from '../pairing';
 import { logout, useStore } from '../store';
 import { AddToHome } from './AddToHome';
+import { ClaudeLogin, takeRequest } from './ClaudeLogin';
 import { Panel } from './Gate';
 import { Overview } from './Overview';
 import { Pair } from './Pair';
@@ -23,14 +24,15 @@ const at = () => location.hash.slice(1).split('/')[0];
 /** Quyết định hiện gì trước khi vào: nối bằng mã QR, chờ, hoặc báo lỗi. */
 export function WebGate() {
   const { phase, user, asleep } = useStore();
-  const [code, setCode] = useState(takeCode);
+  const [code, setCode] = useState(takeCode), [claude, setClaude] = useState(takeRequest);
   useEffect(() => {
-    const f = () => { const c = takeCode(); if (c) setCode(c); };
+    const f = () => { const c = takeCode(), r = takeRequest(); if (c) setCode(c); if (r) setClaude(r); };
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);
   const again = <button type="button" className="primary" onClick={() => location.reload()}>Thử lại</button>;
   if (!CLOUD?.url) return <Panel title="Trang này chưa thuộc công ty nào" />;
+  if (claude) return <ClaudeLogin key={claude} request={claude} />;
   if (code) return <Pair key={code} code={code} onDone={() => setCode(null)} />;
   if (phase === 'loading') return <Panel title="Đang mở..." />;
   if (phase === 'unreachable') return asleep ? <Panel title="Supabase đang tạm dừng"><p>Dữ liệu vẫn còn. Báo người quản trị mở Gantto Admin để bật lại.</p>{again}</Panel>

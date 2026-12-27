@@ -1,0 +1,209 @@
+// Kết nối Claude: chạy công cụ qua đúng đường Claude gọi (hàm mcp), còn database là file SQL thật trên PGlite.
+// Mỗi vai dùng token của chính mình, nên thấy và sửa được gì là do RLS quyết định, không phải do hàm mcp.
+import fs from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+import { afterAll, assert, beforeAll, beforeEach, describe, test } from 'vitest';
+import { diff, type Change } from '../src/changes';
+import { ApiError, type Api } from '../src/mcp/api';
+import { b64url, keyFrom, seal } from '../src/mcp/seal';
+import { handler } from '../src/mcp/server';
+import { makeSeed } from '../src/seed';
+import type { Db } from '../src/types';
+import { STUBS } from './stubs';
+
+const NOW = '2026-12-24';
+const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [], customers: [] };
+const seed = makeSeed(NOW);
+const ids = { admin: 1, dieuphoi: 2, nhanvien: 3, khoa: 4, nhanvien2: 5 } as const;
+type Who = keyof typeof ids;
+const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const SESSION = '00000000-0000-4000-9000-000000000001';
+const me = seed.projects.find(p => p.tech)!.tech; // nhân viên phụ trách vài dự án
+const other = seed.people.find(p => p.dept === 'KT' && p.id !== me && seed.projects.some(x => x.tech === p.id))!.id;
+
+let pg: PGlite;
+async function as<T = any>(who: Who, sql: string, args: unknown[] = []): Promise<T[]> {
+  return pg.transaction(async tx => {
+    await tx.query("select set_config('test.uid', $1, true), set_config('test.topic', 'qlda', true), set_config('test.jwt', $2, true)",
+      [uuid(ids[who]), JSON.stringify({ session_id: SESSION, amr: [{ method: 'password' }] })]); // phiên mở bằng mật khẩu, như đăng nhập ở trang kết nối
+    await tx.exec('set local role authenticated');
+    return (await tx.query<T>(sql, args)).rows;
+  });
+}
+/** Giống rest() trong src/mcp/api.ts nhưng gọi thẳng SQL. */
+const sqlApi = (who: Who): Api => ({
+  async me() {
+    const [{ role }] = await as<{ role: string | null }>(who, 'select public.my_role() as role');
+    if (!role) return null;
+    const [row] = await as<{ name: string; person: string }>(who, 'select name, person from public.accounts where id = auth.uid()');
+    return { ...row, role };
+  },
+  pull: async () => (await as(who, 'select public.pull() as r'))[0].r,
+  async save(changes: Change[]) {
+    try { return (await as(who, 'select public.save($1::jsonb) as r', [JSON.stringify(changes)]))[0].r; } catch (e) { throw new ApiError((e as Error).message, (e as { code?: string }).code); }
+  },
+});
+
+const SECRET = 'khoa-bi-mat-de-thu';
+const fakeJwt = (who: Who) => `x.${b64url(new TextEncoder().encode(JSON.stringify({ sub: uuid(ids[who]), exp: Math.floor(Date.now() / 1000) + 3600, who })))}.y`;
+const serve = handler({
+  url: 'https://thu.supabase.co', key: 'sb_publishable_thu', secret: SECRET, web: 'https://gantto.thu.workers.dev/', version: 'thu', today: () => NOW,
+  api: jwt => sqlApi(JSON.parse(atob(jwt.split('.')[1].replaceAll('-', '+').replaceAll('_', '/'))).who),
+});
+let n = 0;
+/** Gọi một công cụ như Claude gọi. Trả về kết quả và có lỗi hay không. */
+async function tool(who: Who, name: string, args: object = {}): Promise<{ error: boolean; text: string; data: any }> {
+  const token = await seal(await keyFrom(SECRET), 'vao', { a: fakeJwt(who) }, 3600);
+  const r = await serve(new Request('https://thu.supabase.co/functions/v1/mcp', {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }),
+  }));
+  assert.equal(r.status, 200);
+  const { result } = await r.json();
+  return { error: !!result.isError, text: result.content[0].text, data: result.structuredContent };
+}
+const projects = async (who: Who) => ((await as(who, 'select public.pull() as r'))[0].r.rows.projects as Db['projects']);
+const row = async (id: string) => (await pg.query<Db['projects'][number]>('select * from public.projects where id = $1', [id])).rows[0];
+
+beforeAll(async () => {
+  pg = new PGlite();
+  await pg.exec(STUBS);
+  const dir = new URL('./migrations/', import.meta.url);
+  const files = fs.readdirSync(dir).sort().map(f => fs.readFileSync(new URL(f, dir), 'utf8'));
+  for (const f of files.slice(0, 2)) await pg.exec(f);
+  for (const [k, i] of Object.entries(ids)) await pg.query('insert into auth.users values ($1, $2)', [uuid(i), `${k}@vi-du.test`]);
+  await pg.query("select private.make_admin('admin@vi-du.test')");
+  for (const [k, role, person, active] of [['dieuphoi', 'dieuphoi', '', true], ['nhanvien', 'nhanvien', me, true], ['khoa', 'nhanvien', other, false], ['nhanvien2', 'nhanvien', other, true]] as const) {
+    await pg.query('insert into public.accounts (id, username, name, role, person, active) values ($1, $2, $2, $3, $4, $5)', [uuid(ids[k]), k, role, person, active]);
+  }
+  for (const f of files.slice(2)) await pg.exec(f);
+  await pg.exec('update public.accounts set must_change = false, temp_until = null; delete from private.temporary');
+}, 60_000);
+afterAll(() => pg.close());
+beforeEach(async () => {
+  await pg.query('insert into auth.sessions values ($1, $2) on conflict do nothing', [SESSION, uuid(ids.admin)]);
+  await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.trips, public.groups, public.settings, public.customers, private.log restart identity cascade');
+  // Như dự án thật: chia sẻ có chọn lọc, để nhân viên không thấy hết.
+  const data = { ...seed, projects: seed.projects.map((p, i) => ({ ...p, shared: i % 2 === 0 })) };
+  await as('admin', 'select public.save($1::jsonb)', [JSON.stringify(diff(EMPTY, data))]);
+});
+
+describe('Quản lý dự án', () => {
+  test('xem được mọi dự án', async () => {
+    const all = await projects('dieuphoi'), r = await tool('dieuphoi', 'danh_sach_du_an', { ca_da_xong: true, gioi_han: 200 });
+    assert.isFalse(r.error, r.text);
+    assert.equal(r.data.tong, all.length);
+    assert.equal(all.length, seed.projects.length);
+  });
+  test('tạo dự án theo mẫu mốc của công ty', async () => {
+    const r = await tool('dieuphoi', 'tao_du_an', { khach_hang: 'Nhà máy Thử Nghiệm', loai_hinh: ['Tư vấn'], phu_trach: seed.people.find(p => p.id === me)!.name, han: '2027-03-01' });
+    assert.isFalse(r.error, r.text);
+    const saved = await row(r.data.id);
+    assert.equal(saved.company, 'Nhà máy Thử Nghiệm');
+    assert.equal(saved.tech, me);
+    assert.equal(saved.signed, NOW);
+    assert.deepEqual(saved.milestones.map(m => m.key), seed.settings[0].steps.map(s => s.key));
+    const [log] = (await pg.query<{ who: string }>("select who from private.log where tbl = 'projects' and id = $1", [r.data.id])).rows;
+    assert.equal(log.who, uuid(ids.dieuphoi), 'lịch sử ghi đúng người');
+  });
+  test('đánh dấu xong một mốc và xếp chuyến công tác', async () => {
+    const p = seed.projects.find(x => x.milestones.some(m => m.key === 'mem' && !m.done))!;
+    let r = await tool('dieuphoi', 'cap_nhat_moc', { du_an: p.id, moc: 'mem', da_xong: true, ngay_xong: NOW });
+    assert.isFalse(r.error, r.text);
+    assert.equal((await row(p.id)).milestones.find(m => m.key === 'mem')!.done, NOW);
+    r = await tool('dieuphoi', 'luu_chuyen_cong_tac', { du_an: p.id, tu: '2027-01-05', den: '2027-01-06', chinh_thuc: true, nguoi: [{ nguoi: me, vai_tro: 'Trưởng đoàn' }], viec: ['Hiện trường'] });
+    assert.isFalse(r.error, r.text);
+    const trip = (await pg.query<any>('select * from public.trips where project = $1 and "from" = $2', [p.id, '2027-01-05'])).rows[0];
+    assert.deepEqual(trip.people, [{ person: me, role: 'Trưởng đoàn' }]);
+    assert.deepEqual(trip.works, ['hientruong']);
+    r = await tool('dieuphoi', 'luu_chuyen_cong_tac', { chuyen: trip.id, den: '2027-01-08' });
+    assert.isFalse(r.error, r.text);
+    assert.equal((await pg.query<any>('select "to" from public.trips where id = $1', [trip.id])).rows[0].to, '2027-01-08');
+  });
+  test('đổi hạn và ghi chú', async () => {
+    const p = seed.projects[1];
+    const r = await tool('dieuphoi', 'cap_nhat_du_an', { du_an: p.id, han: '2027-02-28', them_ghi_chu: 'Khách xin lùi hạn.', dang_cho: 'khach' });
+    assert.isFalse(r.error, r.text);
+    const saved = await row(p.id);
+    assert.equal(saved.deadline, '2027-02-28');
+    assert.isTrue(saved.note.endsWith('Khách xin lùi hạn.'));
+    assert.equal(saved.waiting, 'khach');
+    assert.equal(saved.waitingSince, NOW);
+  });
+});
+
+describe('Nhân viên', () => {
+  test('chỉ thấy dự án được chia sẻ hoặc của mình, giống trong Gantto', async () => {
+    const mine = await projects('nhanvien'), r = await tool('nhanvien', 'danh_sach_du_an', { ca_da_xong: true, gioi_han: 200 });
+    assert.isFalse(r.error, r.text);
+    assert.isBelow(mine.length, seed.projects.length);
+    assert.sameMembers(r.data.du_an.map((x: { id: string }) => x.id), mine.map(p => p.id));
+    const hidden = seed.projects.find(p => !mine.some(x => x.id === p.id))!;
+    const d = await tool('nhanvien', 'chi_tiet_du_an', { du_an: hidden.id });
+    assert.isTrue(d.error);
+    assert.match(d.text, /Không thấy dự án/);
+  });
+  test('cập nhật mốc của dự án mình phụ trách', async () => {
+    const p = (await projects('nhanvien')).find(x => x.tech === me && x.milestones.some(m => m.key === 'cung'))!;
+    const r = await tool('nhanvien', 'cap_nhat_moc', { du_an: p.id, moc: 'In BC', ngay_du_kien: '2027-01-20' });
+    assert.isFalse(r.error, r.text);
+    assert.equal((await row(p.id)).milestones.find(m => m.key === 'cung')!.plan, '2027-01-20');
+  });
+  test('không đổi được hạn, người phụ trách, không tạo dự án, không xếp chuyến', async () => {
+    const p = (await projects('nhanvien')).find(x => x.tech === me && x.deadline)!;
+    for (const [name, args] of [
+      ['cap_nhat_du_an', { du_an: p.id, han: '2030-01-01' }],
+      ['cap_nhat_du_an', { du_an: p.id, phu_trach: other }],
+      ['tao_du_an', { khach_hang: 'Dự án lén' }],
+      ['luu_chuyen_cong_tac', { du_an: p.id, tu: '2027-01-05', nguoi: [{ nguoi: me }] }],
+    ] as const) {
+      const r = await tool('nhanvien', name, args);
+      assert.isTrue(r.error, `${name} ${JSON.stringify(args)}`);
+    }
+    const saved = await row(p.id);
+    assert.equal(saved.deadline, p.deadline);
+    assert.equal(saved.tech, me);
+    assert.isEmpty((await pg.query('select from public.trips where "from" = $1', ['2027-01-05'])).rows);
+    assert.isEmpty((await pg.query("select from public.projects where company = 'Dự án lén'")).rows);
+  });
+  test('không sửa được dự án được xem nhưng không phụ trách', async () => {
+    const p = (await projects('nhanvien')).find(x => x.tech !== me && x.sales !== me && x.milestones.length)!;
+    const r = await tool('nhanvien', 'cap_nhat_moc', { du_an: p.id, moc: p.milestones[0].key, ngay_du_kien: '2027-01-20' });
+    assert.isTrue(r.error);
+    assert.deepEqual((await row(p.id)).milestones, p.milestones);
+  });
+  test('database vẫn chặn khi bỏ qua bước kiểm của hàm mcp', async () => {
+    const p = (await projects('nhanvien')).find(x => x.tech !== me && x.sales !== me)!;
+    const change = diff({ ...EMPTY, projects: [p] }, { ...EMPTY, projects: [{ ...p, note: 'sửa lén' }] });
+    let error = '';
+    try { await sqlApi('nhanvien').save(change); } catch (e) { error = (e as ApiError).code; }
+    assert.equal(error, '42501');
+    assert.notEqual((await row(p.id)).note, 'sửa lén');
+  });
+  test('việc của tôi chỉ có việc của chính người đó', async () => {
+    const r = await tool('nhanvien', 'viec_cua_toi', { so_ngay: 30 });
+    assert.isFalse(r.error, r.text);
+    assert.isNotEmpty(r.data.du_an);
+    const all = await projects('nhanvien');
+    for (const x of r.data.du_an) { const p = all.find(y => y.id === x.id)!; assert.isTrue(p.tech === me || p.sales === me || p.helpers.includes(me)); }
+  });
+});
+
+describe('Tài khoản không dùng được', () => {
+  test('quản trị và tài khoản bị khoá bị từ chối, không đọc được gì', async () => {
+    for (const who of ['admin', 'khoa'] as const) {
+      const r = await tool(who, 'tong_quan');
+      assert.isTrue(r.error, who);
+      assert.match(r.text, /không còn dùng được/);
+    }
+  });
+});
+
+test('chỉ hàm mcp (khoá bí mật) đọc được địa chỉ bản web qua claude_web', async () => {
+  await pg.exec("insert into private.site (url) values ('https://gantto.thu.workers.dev/') on conflict (one) do update set url = excluded.url");
+  let code = '';
+  try { await as('dieuphoi', 'select public.claude_web()'); } catch (e) { code = (e as { code?: string }).code ?? ''; }
+  assert.equal(code, '42501');
+  const r = await pg.transaction(async tx => { await tx.exec('set local role service_role'); return (await tx.query<{ url: string }>('select public.claude_web() as url')).rows; });
+  assert.deepEqual(r, [{ url: 'https://gantto.thu.workers.dev/' }]);
+});

@@ -140,6 +140,10 @@ The web edition is read-only and intended for phones, shared screens, and TV das
 - There is no email or password form. An employee opens **Điện thoại** in Gantto, scans the one-time QR code, and confirms the matching number.
 - Phone sessions cannot write data or change the account password; this is enforced in the database. Paired phones can be removed from Gantto at any time.
 
+### Claude connector
+
+Claude can read and edit Gantto data through a remote MCP connector that runs as a Supabase Edge Function (`mcp`), which Gantto Admin installs alongside the `accounts` function. Each person signs in with their own Gantto account on the organization's web dashboard, so Claude sees and changes only what that account can in Gantto, and every write goes through the same database policies and history. Setup and usage: [`docs/claude.md`](docs/claude.md).
+
 ### Demo
 
 The demo edition uses sample data and does not require a live Supabase backend. Demo data is temporary and intended for evaluation rather than production use.
@@ -279,6 +283,7 @@ The repository defines scripts for development, testing, and multiple build targ
 | `npm run build:web` | Build the web dashboard |
 | `npm run build:xemthu` | Build the demo edition |
 | `npm run build:vai` | Build the role-based demo edition |
+| `npm run mcp` | Build the Claude connector function; with `--ref`, deploy it (Gantto Admin normally does this, see `docs/claude.md`) |
 | `npm run preview` | Preview a production build |
 | `npm test` | Run the test suite |
 

@@ -12,6 +12,7 @@ dist-admin/
 dist-web/
 dist-xemthu/
 dist-vai/
+dist-mcp/
 # Dữ liệu của bản máy chủ tại chỗ cũ, có thể còn trên máy
 data/
 .start/

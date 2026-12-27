@@ -10,7 +10,7 @@ Mỗi công ty dùng một dự án Supabase riêng. Mọi bước làm trong **
 
 Hình minh hoạ trong ứng dụng (`src/views/Shots.tsx`) vẽ theo mã nguồn mở của trang Supabase tháng 12/2026. Supabase đổi giao diện thì sửa ở đó.
 
-Ứng dụng tự tạo bảng và phân quyền, hàm `accounts`, tài khoản quản trị, tắt đăng ký tự do và kênh Realtime công khai. Mã truy cập chỉ nằm trong bộ nhớ lúc cài, không lưu lại. Ứng dụng không đọc và không dùng khoá bí mật `sb_secret_`.
+Ứng dụng tự tạo bảng và phân quyền, hàm `accounts`, hàm `mcp` cho Claude (xem [claude.md](claude.md)), tài khoản quản trị, tắt đăng ký tự do và kênh Realtime công khai. Mã truy cập chỉ nằm trong bộ nhớ lúc cài, không lưu lại. Ứng dụng không đọc và không dùng khoá bí mật `sb_secret_`.
 
 ## Máy của nhân viên
 
@@ -34,7 +34,7 @@ Database đã có `20261227010000_tu_nang_cap` thì từ đó Gantto Admin tự 
 
 - Đặt tên theo ngày giờ, lớn hơn mọi file đã phát hành. Chữ ký gắn với file đứng ngay trước, nên không chen file vào giữa.
 - Mọi lệnh `update`, `delete` phải có `where`, viết `where true` nếu muốn mọi dòng.
-- Sửa `supabase/functions/accounts` thì phải kèm một file SQL có dòng đầu `-- @can-ma-truy-cap`. Bản đó quản trị phải dán mã, vì database không tự cài lại hàm này được.
+- Sửa `supabase/functions/accounts` thì phải kèm một file SQL có dòng đầu `-- @can-ma-truy-cap`. Bản đó quản trị phải dán mã, vì database không tự cài lại hàm này được. Hàm `mcp` thì không cần: phần **Kết nối Claude** trong mục **Bản web** báo khi hàm còn bản cũ và cài lại bằng một lần dán mã.
 
 Chữ ký tạo lúc phát hành bằng khoá ký bộ cài (`scripts/sign-db.mjs`), bản dựng thử không có. Ai giữ khoá đó vừa phát hành được bộ cài, vừa đưa được SQL vào database của mọi công ty khi máy quản trị cập nhật, nên phải giữ thật kín.
 

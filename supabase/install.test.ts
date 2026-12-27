@@ -10,7 +10,7 @@ import { apiCall, findCompanies, InstallError, recover, setUp, temporary, upgrad
 import { STUBS } from './stubs';
 
 const dir = new URL('./migrations/', import.meta.url);
-const sources: Sources = { migrations: fs.readdirSync(dir).sort().map(f => ({ name: f.replace('.sql', ''), sql: fs.readFileSync(new URL(f, dir), 'utf8') })), accounts: 'code' };
+const sources: Sources = { migrations: fs.readdirSync(dir).sort().map(f => ({ name: f.replace('.sql', ''), sql: fs.readFileSync(new URL(f, dir), 'utf8') })), accounts: 'code', mcp: 'mcp-code' };
 const REF = 'abcdefghijklmnopqrst', KEY = 'sb_publishable_abcdefghijk_123';
 const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 
@@ -19,10 +19,10 @@ async function supabase(before = 0) {
   await pg.exec(STUBS);
   await pg.exec('alter table auth.users alter column id set default gen_random_uuid()');
   for (const m of sources.migrations.slice(0, before)) await pg.exec(m.sql);
-  const auth: Record<string, unknown> = { disable_signup: false }, calls: string[] = [];
+  const auth: Record<string, unknown> = { disable_signup: false }, calls: string[] = [], deployed: string[] = [];
   let sick = 2;
   const send = (async (url: string, init: RequestInit) => {
-    const { host, pathname } = new URL(url), body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;
+    const { host, pathname, searchParams } = new URL(url), body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;
     calls.push(`${init.method} ${pathname}`);
     if (host === `${REF}.supabase.co`) {
       if (auth.disable_signup) return json(422, { error_code: 'signup_disabled' });
@@ -35,14 +35,19 @@ async function supabase(before = 0) {
     const what = pathname.replace(`/v1/projects/${REF}`, '');
     if (what === '/health') return json(200, ['db', 'auth'].map(name => ({ name, status: sick-- > 0 ? 'COMING_UP' : 'ACTIVE_HEALTHY' })));
     if (what === '/database/query') try { return json(201, (await pg.transaction(tx => tx.exec(body.query))).at(-1)?.rows ?? []); } catch (e) { return json(400, { message: (e as Error).message }); }
-    if (what === '/functions/deploy') { assert.equal(JSON.parse(body.get('metadata')).entrypoint_path, 'index.ts'); assert.equal(await body.get('file').text(), 'code'); return json(201, {}); }
+    if (what === '/functions/deploy') {
+      const slug = searchParams.get('slug')!, meta = JSON.parse(body.get('metadata'));
+      assert.deepEqual([meta.name, meta.entrypoint_path, meta.verify_jwt, await body.get('file').text()], slug === 'mcp' ? ['mcp', 'index.js', false, 'mcp-code'] : ['accounts', 'index.ts', false, 'code']);
+      deployed.push(slug);
+      return json(201, {});
+    }
     if (what === '/api-keys') return json(200, [{ type: 'legacy', api_key: 'x' }, { type: 'secret', api_key: 'sb_secret_···' }, { type: 'publishable', api_key: KEY }]);
     if (what === '/config/auth') { Object.assign(auth, body); return json(200, {}); }
     if (what === '/config/realtime') { assert.deepEqual(body, { private_only: true }); return json(204, null); }
     return json(404, { message: what });
   }) as typeof fetch;
   const rows = async (sql: string) => (await pg.query<Record<string, unknown>>(sql)).rows;
-  return { pg, send, auth, calls, rows, call: apiCall('sbp_dung', send) };
+  return { pg, send, auth, calls, deployed, rows, call: apiCall('sbp_dung', send) };
 }
 const admin = { name: "Người 'Quản' Trị", email: 'Sep@Vi-Du.vn', password: 'mat-khau-dai' };
 const fast = async () => {};
@@ -58,6 +63,7 @@ test('cài mới từ đầu đến cuối, chạy lại không làm gì thêm',
   assert.deepEqual((await s.rows('select name from private.migrations order by name')).map(r => r.name), sources.migrations.map(m => m.name));
   assert.deepEqual(s.auth, { disable_signup: true, mailer_autoconfirm: false, password_min_length: 6 });
   assert.isFalse(s.calls.some(c => /reveal/.test(c)));
+  assert.deepEqual(s.deployed, ['accounts', 'mcp'], 'cài luôn hàm kết nối Claude');
   await setUp({ target: { ref: REF }, admin: { ...admin, email: 'khac@vi-du.vn' } }, tools, () => {});
   assert.lengthOf(await s.rows('select 1 from public.accounts'), 1, 'đã có quản trị thì không tạo thêm');
   await s.pg.close();
@@ -112,6 +118,7 @@ test('nâng cấp nơi đã chạy SQL bằng tay ở bất kỳ bản nào', as
     const s = await supabase(n);
     assert.equal(await upgrade(s.call, REF, sources), sources.migrations.length - n, `đã chạy ${n} file`);
     assert.equal(await upgrade(s.call, REF, sources), 0);
+    assert.deepEqual(s.deployed, ['accounts', 'mcp', 'accounts', 'mcp'], 'mỗi lần dán mã đều cài lại hai hàm');
     await s.pg.close();
   }
 }, 90_000);

@@ -7,7 +7,7 @@ export class InstallError extends Error {
   status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
-export interface Sources { migrations: { name: string; sql: string }[]; accounts: string; /** Chữ ký của từng file nâng cấp, chỉ có trong bản phát hành, xem scripts/sign-db.mjs. */ signatures?: Record<string, string> }
+export interface Sources { migrations: { name: string; sql: string }[]; accounts: string; /** Hàm mcp cho Claude đã gói thành một file, xem scripts/mcp-build.mjs. Không có thì bỏ qua. */ mcp?: string; /** Chữ ký của từng file nâng cấp, chỉ có trong bản phát hành, xem scripts/sign-db.mjs. */ signatures?: Record<string, string> }
 export interface Admin { name: string; email: string; password: string }
 export interface Remote { ref: string; name: string; status: string }
 
@@ -110,6 +110,14 @@ export async function deployAccounts(call: Call, ref: string, source: string) {
   await call('POST', `/v1/projects/${ref}/functions/deploy?slug=accounts`, form);
 }
 
+/** Kết nối Claude, xem docs/claude.md. Hàm tự kiểm token của mình nên tắt bước kiểm JWT của Supabase. */
+export async function deployMcp(call: Call, ref: string, source: string) {
+  const form = new FormData();
+  form.append('metadata', JSON.stringify({ name: 'mcp', entrypoint_path: 'index.js', verify_jwt: false }));
+  form.append('file', new Blob([source], { type: 'application/javascript' }), 'index.js');
+  await call('POST', `/v1/projects/${ref}/functions/deploy?slug=mcp`, form);
+}
+
 export async function publicLink(call: Call, ref: string): Promise<Link> {
   const find = (list: any[]) => list.find(k => k.type === 'publishable')?.api_key as string | undefined;
   const key = find(await call('GET', `/v1/projects/${ref}/api-keys`)) ?? (await call('POST', `/v1/projects/${ref}/api-keys`, { type: 'publishable', name: 'default' }))?.api_key;
@@ -190,6 +198,7 @@ export async function setUp(plan: Plan, { call, sources, send, on, wait = ms => 
   await migrate(call, ref, sources.migrations);
   on('accounts');
   await deployAccounts(call, ref, sources.accounts);
+  if (sources.mcp) await deployMcp(call, ref, sources.mcp);
   const link = await publicLink(call, ref);
 
   if (!(await hasAdmin(call, ref))) {
@@ -230,6 +239,7 @@ export async function upgrade(call: Call, ref: string, sources: Sources): Promis
   await call('PATCH', `/v1/projects/${ref}/config/auth`, PASSWORDS);
   const n = await migrate(call, ref, sources.migrations);
   await deployAccounts(call, ref, sources.accounts);
+  if (sources.mcp) await deployMcp(call, ref, sources.mcp);
   await call('PATCH', `/v1/projects/${ref}/config/realtime`, { private_only: true }).catch(() => {}); // nơi cài bằng tay trước đây có thể chưa đặt
   return n;
 }
@@ -246,5 +256,5 @@ export async function sources(): Promise<Sources> {
   const files = import.meta.glob<string>('../supabase/migrations/*.sql', { query: '?raw', import: 'default' });
   const migrations = await Promise.all(Object.keys(files).sort().map(async f => ({ name: f.split('/').at(-1)!.replace('.sql', ''), sql: (await files[f]()).replaceAll('\r\n', '\n') }))); // chữ ký tính trên bản xuống dòng kiểu này
   const signed = import.meta.glob<Record<string, string>>('../supabase/signatures.json', { import: 'default' });
-  return { migrations, signatures: await Object.values(signed)[0]?.(), accounts: (await import('../supabase/functions/accounts/index.ts?raw')).default };
+  return { migrations, signatures: await Object.values(signed)[0]?.(), accounts: (await import('../supabase/functions/accounts/index.ts?raw')).default, mcp: (await import('virtual:gantto-mcp')).default };
 }

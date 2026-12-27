@@ -7,12 +7,16 @@ import { browse } from '../external';
 import { close, connect, keepFresh, lookDomain, open, plainUrl, refresh, siteUrl, useSite, useSiteError, type Site } from '../site';
 import { useStore } from '../store';
 import { Copy, DeleteButton, Field } from '../ui';
+import { ClaudeSetup } from './ClaudeSetup';
 import { useSubmit } from './Gate';
 
 export function WebSite() {
   const site = useSite();
   const [rekey, setRekey] = useState(false);
-  return site && !rekey ? <Live site={site} onKey={() => setRekey(true)} /> : <SetUp old={site} onDone={() => setRekey(false)} />;
+  return <>
+    {site && !rekey ? <Live site={site} onKey={() => setRekey(true)} /> : <SetUp old={site} onDone={() => setRekey(false)} />}
+    <ClaudeSetup site={!!site} />
+  </>;
 }
 
 function SetUp({ old, onDone }: { old: Site | null; onDone: () => void }) {
