@@ -180,7 +180,7 @@ function Form({ now, used, typed, places, worked, waiting, staffed, part, setPar
         <div><button type="button" disabled={waits.length >= 20} onClick={() => rule({ waits: [...waits, { key: newId('w'), name: '' }] })}>Thêm lý do</button></div>
       </section>
       <section className="panel wide">
-        <h2>Tính là dự án của mình</h2>
+        <h2>Vai trò chịu trách nhiệm dự án</h2>
         <div className="checks">{roles.map(({ id, name }) => {
           const on = mine.includes(id);
           return <label key={id} className="check"><input type="checkbox" checked={on} disabled={on && mine.length === 1} onChange={() => rule({ mine: on ? mine.filter(x => x !== id) : [...mine, id] })} />{name}</label>;

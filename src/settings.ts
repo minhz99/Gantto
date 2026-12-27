@@ -283,7 +283,7 @@ function rulesError(s: Settings): string {
   if (r.near !== undefined && (!Number.isInteger(r.near) || r.near < 1 || r.near > 90)) return 'Số ngày báo trước phải từ 1 đến 90.';
   if (!list(r.teams, 50) || r.teams?.some(t => t.base !== 'KT' && t.base !== 'KD')) return 'Bộ phận không hợp lệ.';
   if (r.hide !== undefined && (!Array.isArray(r.hide) || !r.hide.every(k => Object.hasOwn(PARTS, k)))) return 'Cài đặt không hợp lệ.';
-  if (r.mine !== undefined && !rolesOk(r.mine)) return 'Cần ít nhất một vai được tính là dự án của mình.';
+  if (r.mine !== undefined && !rolesOk(r.mine)) return 'Cần ít nhất một vai trò chịu trách nhiệm dự án.';
   return '';
 }
 
