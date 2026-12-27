@@ -1,5 +1,6 @@
 // Trang đăng nhập khi thêm Gantto vào Claude. Hàm mcp trên Supabase không được trả về trang HTML, nên trang nằm ở bản web của công ty.
-// Mật khẩu chỉ gửi tới Supabase của chính công ty (địa chỉ gắn sẵn trong trang), không gửi tới Claude. Xem src/mcp/server.ts.
+// Trang tự đăng nhập thẳng với Supabase của chính công ty (địa chỉ gắn sẵn trong trang), rồi đưa phiên vừa mở cho hàm mcp. Mật khẩu không gửi tới Claude
+// hay hàm mcp, và giới hạn nhập sai tính theo từng máy như khi đăng nhập Gantto. Xem src/mcp/server.ts.
 import { useEffect, useState } from 'react';
 import '../account.css';
 import { CLOUD } from '../backend';
@@ -23,12 +24,23 @@ const approve = async (body: object) => {
   return data;
 };
 
+/** Mở một phiên mới, riêng cho Claude, không đụng tới phiên đang có trên trang này. */
+async function signIn(email: string, password: string): Promise<string> {
+  const r = await fetch(`${CLOUD!.url}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: CLOUD!.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim().toLowerCase(), password }) }).catch(() => null);
+  if (!r) throw new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
+  const data = await r.json().catch(() => null) as { refresh_token?: string } | null;
+  if (r.status === 429) throw new Error('Thử sai nhiều lần quá. Chờ vài phút rồi thử lại.');
+  if (r.status === 400 || r.status === 401) throw new Error('Sai email hoặc mật khẩu.');
+  if (!r.ok || !data?.refresh_token) throw new Error('Chưa đăng nhập được. Hãy thử lại.');
+  return data.refresh_token;
+}
+
 export function ClaudeLogin({ request }: { request: string }) {
   const [ask, setAsk] = useState<{ host: string; local: boolean } | null>(null), [gone, setGone] = useState('');
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [leaving, setLeaving] = useState(false);
   useEffect(() => { approve({ request }).then(d => setAsk({ host: d.host ?? '', local: !!d.local }), (e: Error) => setGone(e.message)); }, [request]);
   const { submit, busy, error } = useSubmit(async () => {
-    const { to } = await approve({ request, email, password });
+    const { to } = await approve({ request, session: await signIn(email, password) });
     setLeaving(true);
     location.replace(to!);
   });

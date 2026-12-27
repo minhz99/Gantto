@@ -6,10 +6,10 @@ import { refOf } from '../connection';
 import { caller } from '../external';
 import * as I from '../install';
 import { Copy } from '../ui';
+import { claudeUrl } from './Claude';
 import { useSubmit } from './Gate';
 import { TokenField, TokenGuide } from './NewCompany';
 
-export const claudeUrl = () => `${CLOUD?.url ?? ''}/functions/v1/mcp`;
 /** Bản đang chạy trên Supabase. Rỗng là chưa cài, null là chưa biết. */
 async function running(): Promise<string> {
   const r = await fetch(`${claudeUrl()}/version`).catch(() => null);

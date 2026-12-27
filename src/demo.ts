@@ -87,6 +87,7 @@ const who = () => { if (!me) throw new ApiError(401, 'Chưa đăng nhập.'); re
 const admin = () => { if (who().role !== 'admin') throw new ApiError(403, 'Chỉ quản trị mới làm được việc này.'); };
 const TEMPORARY = 'mat-khau-mau';
 let moved = false, paired = 0;
+let claude = 1;
 let phones: Phone[] = [{ id: 'dt1', device: 'Samsung SM-S921B', at: ago(50).toISOString() }];
 let key: BackupKey | null = null, quota: number | null = null;
 let files: (Doc & { by: string })[] = [
@@ -164,6 +165,8 @@ export const demo: Backend = {
   async pairAnswer(_, __, allow) { if (allow) phones = [{ id: `dt${Date.now()}`, device: 'iPhone', at: new Date().toISOString() }, ...phones]; },
   phones: async () => phones,
   dropPhone: async id => { phones = phones.filter(p => p.id !== id); },
+  claudeCount: async () => claude,
+  dropClaude: async () => { claude = 0; },
   pairScan: off, pairEnter: off,
   setQuota: async bytes => { admin(); quota = bytes; },
   historyState: async () => { admin(); const was = { since: ago(24 * 700).toISOString(), until: ago(24 * 35).toISOString(), at: new Date().toISOString() }; return moved ? { live: 4e6, ready: 0, waiting: 0, moved: 21_400, size: 6_200_000, ...was } : { live: 58e6, ready: 54e6, waiting: 21_400, moved: 0, size: 0, since: null, until: null, at: null }; },

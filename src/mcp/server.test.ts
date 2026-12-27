@@ -32,6 +32,7 @@ const api = (token: string): Api => {
     me: async () => (users[who]?.role ? { name: who, person: '', role: users[who].role! } : null),
     pull: async () => ({ seq: 1, whole: true, touched: [], rows: { people: seed.people, projects: seed.projects, assignments: [], duties: [], trips: seed.trips, groups: [], settings: seed.settings, customers: [] } }),
     save: async () => ({}),
+    begin: async () => {},
   };
 };
 const serve = handler({ url: 'https://abc.supabase.co', key: 'sb_publishable_x', secret: 'bi-mat', web: WEB, version: '9.9.9', send, api, today: () => '2026-12-24' });
@@ -43,11 +44,13 @@ const post = (path: string, body: object | string, headers: Record<string, strin
 const VERIFIER = 'a'.repeat(50);
 const CHALLENGE = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(VERIFIER))));
 const authorizeUrl = (over: Record<string, string> = {}) => `/authorize?${new URLSearchParams({ response_type: 'code', client_id: 'claude-1', redirect_uri: CLAUDE, code_challenge: CHALLENGE, code_challenge_method: 'S256', state: 'trang-thai', resource: BASE, ...over })}`;
-/** Đi hết đường đăng nhập, trả về mã một lần mà Claude nhận. */
-async function login(email = 'ql@cty.vn', password = 'dung') {
+/** Trang đăng nhập tự mở phiên với Supabase từ trình duyệt. */
+const signIn = async (email: string, password = 'dung') => (await (await send('https://abc.supabase.co/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) })).json()).refresh_token as string;
+/** Đi hết đường đăng nhập, trả về câu trả lời có mã một lần mà Claude nhận. */
+async function login(email = 'ql@cty.vn') {
   const r = await get(authorizeUrl());
   const request = r.headers.get('location')!.split('#claude=')[1];
-  return post('/approve', { request, email, password });
+  return post('/approve', { request, session: await signIn(email) });
 }
 const codeOf = async (r: Response) => new URL((await r.json()).to).searchParams.get('code')!;
 const exchange = (code: string, verifier = VERIFIER) => post('/token', new URLSearchParams({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: CLAUDE, client_id: 'claude-1' }).toString());
@@ -92,14 +95,16 @@ test('đăng nhập ở bản web rồi quay về Claude với mã một lần',
   const peek = await post('/approve', { request }, { Origin: 'https://gantto.cty.workers.dev' });
   assert.deepEqual(await peek.json(), { host: 'claude.ai', local: false });
   assert.equal(peek.headers.get('access-control-allow-origin'), 'https://gantto.cty.workers.dev');
-  assert.equal((await post('/approve', { request, email: 'ql@cty.vn', password: 'sai' })).status, 401);
-  const ok = await post('/approve', { request, email: 'QL@cty.vn ', password: 'dung' });
+  assert.equal((await post('/approve', { request, session: 'rt-la' })).status, 401);
+  const page = await signIn('ql@cty.vn');
+  const ok = await post('/approve', { request, session: page });
   assert.equal(ok.status, 200);
+  assert.isFalse(refresh.has(page), 'phiên trang vừa mở đã đổi sang token mới, trang không giữ được token dùng tiếp');
   const back = new URL((await ok.json()).to);
   assert.equal(back.origin + back.pathname, CLAUDE);
   assert.equal(back.searchParams.get('state'), 'trang-thai');
   assert.equal(back.searchParams.get('iss'), BASE);
-  assert.equal((await post('/approve', { request: request.slice(0, -2) + 'xx', email: 'ql@cty.vn', password: 'dung' })).status, 410, 'yêu cầu bị sửa');
+  assert.equal((await post('/approve', { request: request.slice(0, -2) + 'xx', session: await signIn('ql@cty.vn') })).status, 410, 'yêu cầu bị sửa');
 });
 
 test('tài khoản quản trị hoặc bị khoá không kết nối được, phiên vừa mở bị đóng', async () => {

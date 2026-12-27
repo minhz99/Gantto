@@ -35,6 +35,7 @@ Ví dụ hỏi Claude: "Dự án nào quá hạn tuần này?", "Đánh dấu xo
 - Mọi thay đổi đi qua đúng hàm `save` mà Gantto dùng, nên database kiểm lại bằng RLS, lịch sử ghi đúng tên người, và hai người sửa cùng lúc không đè nhau.
 - Các công cụ sửa được đánh dấu là có thay đổi dữ liệu, Claude hỏi trước khi gọi.
 - Quản trị khoá tài khoản hoặc cấp lại mật khẩu tạm thì Claude của người đó mất quyền ngay ở lần gọi sau.
+- Mỗi người tự ngắt được mọi kết nối Claude của mình trong Gantto, nút **Claude** trên thanh trên cùng, bấm **Ngắt mọi kết nối Claude**. Claude mất quyền ngay ở lần gọi sau.
 
 ## Cài cho công ty
 
@@ -43,7 +44,7 @@ Gantto Admin tự cài hàm `mcp` lên Supabase, không phải chạy lệnh nà
 - **Công ty mới, hoặc nâng cấp có dán mã truy cập:** hàm được cài cùng lúc với hàm `accounts`.
 - **Database tự nâng cấp, không dán mã:** database không tự cài được hàm. Mở **Gantto Admin**, mục **Bản web**, phần **Kết nối Claude** cho biết hàm đang chạy bản nào. Chưa cài hoặc còn bản cũ thì bấm **Cài kết nối Claude** (hoặc **Cập nhật**), dán mã truy cập Supabase như lúc nâng cấp, bấm **Cài**.
 
-Cũng ở phần đó có địa chỉ connector, dạng `https://<mã dự án>.supabase.co/functions/v1/mcp`, bấm **Chép địa chỉ** rồi gửi cho mọi người.
+Cũng ở phần đó có địa chỉ connector, dạng `https://<mã dự án>.supabase.co/functions/v1/mcp`. Nhân viên không cần chờ quản trị gửi: trong Gantto có nút **Claude** ở thanh trên cùng, hiện địa chỉ này và cách thêm vào Claude.
 
 Trang đăng nhập cho Claude nằm ở bản web của công ty, vì Supabase không cho hàm trả về trang web. Nên phải đưa bản web lên trước, ở cùng mục **Bản web**. Hàm tự đọc địa chỉ bản web mà Gantto Admin đã ghi, đổi tên miền thì vài phút sau trang đăng nhập đổi theo. Gantto Admin cập nhật thì bản web cũng tự cập nhật theo.
 
@@ -60,7 +61,7 @@ Trên Windows PowerShell thay dòng thứ hai bằng `$env:SUPABASE_ACCESS_TOKEN
 
 ## Thêm vào Claude
 
-Mỗi người tự làm trên tài khoản Claude của mình:
+Mỗi người tự làm trên tài khoản Claude của mình. Trong Gantto, bấm nút **Claude** ở thanh trên cùng để chép địa chỉ connector.
 
 1. Mở Claude, vào **Settings**, mục **Connectors** (có nơi gọi là **Plugins**), bấm **Add custom connector**.
 2. Tên: `Gantto`. URL: địa chỉ connector ở bước 4 phía trên, đúng nguyên văn, không thêm dấu `/` ở cuối. Để trống phần OAuth Client ID và Client Secret.
@@ -76,7 +77,7 @@ claude mcp add --transport http gantto https://<mã dự án>.supabase.co/functi
 
 Rồi gõ `/mcp` trong Claude Code để đăng nhập.
 
-Ngắt kết nối: vào lại **Connectors**, chọn Gantto, bấm **Disconnect**. Kết nối không dùng trong 90 ngày thì phải đăng nhập lại.
+Ngắt kết nối: trong Gantto, nút **Claude**, bấm **Ngắt mọi kết nối Claude**. Phiên đăng nhập của Claude đóng ngay. Rồi vào **Connectors** trong Claude, chọn Gantto, bấm **Disconnect** để Claude thôi hỏi. Chỉ bấm **Disconnect** trong Claude thì phiên phía Gantto vẫn mở, tới khi không dùng 90 ngày.
 
 ## Khi có lỗi
 
@@ -94,7 +95,8 @@ Mã ở `src/mcp/`, trang đăng nhập ở `src/views/ClaudeLogin.tsx`, phần 
 - Hàm `mcp` vừa là máy chủ MCP, vừa là máy chủ OAuth mà Claude cần: khai báo (`/.well-known/...`), đăng ký ứng dụng (`/register`), đăng nhập (`/authorize`, `/approve`), cấp token (`/token`).
 - Địa chỉ bản web đọc bằng `public.claude_web()`, chỉ khoá bí mật gọi được, hoặc lấy từ biến `GANTTO_WEB` nếu có đặt.
 - `/authorize` chỉ nhận địa chỉ trả về của Claude (`https://claude.ai/api/mcp/auth_callback`, `https://claude.com/...`) và của Claude Code trên chính máy người dùng (`http://localhost/callback`, `http://127.0.0.1/callback`), bắt buộc PKCE S256. Rồi chuyển sang trang đăng nhập trên bản web.
-- Trang đăng nhập gửi email, mật khẩu tới hàm `mcp` trên Supabase của chính công ty, không gửi tới Claude. Hàm mở một phiên Supabase mới bằng mật khẩu, nên phiên này có đủ quyền như Gantto trên máy tính, không bị coi là điện thoại.
+- Trang đăng nhập tự đăng nhập thẳng với Supabase của chính công ty từ trình duyệt, như Gantto, rồi đưa phiên vừa mở cho `/approve`. Mật khẩu không đi qua hàm `mcp` hay Claude, và giới hạn nhập sai của Supabase tính theo từng máy, không chung cả công ty. Phiên mở bằng mật khẩu nên có đủ quyền như Gantto trên máy tính, không bị coi là điện thoại.
+- `/approve` đổi ngay sang token mới, nên trang không giữ được token dùng tiếp, rồi ghi phiên đó là của Claude (`public.claude_begin()`, bảng `private.claude_sessions`). Mỗi lần gọi công cụ, `public.claude_me()` chỉ trả về người dùng khi phiên còn và còn được ghi là của Claude; `public.drop_claude()` xoá các phiên đó.
 - Hàm không lưu gì. Yêu cầu đăng nhập, mã một lần và token đều được mã hoá AES-256-GCM, bên trong là phiên Supabase của người dùng. Khoá mã hoá suy ra từ khoá bí mật của dự án, khoá bí mật không dùng để gọi database.
 - Token đưa cho Claude chỉ dùng được với hàm `mcp`, không dùng thẳng được với Supabase. Mã một lần dùng được một lần, vì đổi mã là đổi luôn sang phiên mới.
 - Đọc bằng `pull()`, ghi bằng `save()` với token của người dùng. Giai đoạn, mốc trễ, hạn và chuyến đi tính bằng chính `src/logic.ts`, `src/trips.ts` của Gantto, nên Claude thấy đúng như trên màn hình.

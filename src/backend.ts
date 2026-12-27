@@ -102,6 +102,9 @@ export interface Backend extends DocsApi, HistoryApi {
   pairAnswer(pair: string, number: string, allow: boolean): Promise<void>;
   phones(): Promise<Phone[]>;
   dropPhone(id: string): Promise<void>;
+  /** Số kết nối Claude đang mở của chính mình, và ngắt tất cả. Xem docs/claude.md. */
+  claudeCount(): Promise<number>;
+  dropClaude(): Promise<void>;
   /** Trên điện thoại: báo đã quét, rồi hỏi tới khi được cho vào. `phone` là khoá riêng của lần nối này. */
   pairScan(code: string, phone: string, device: string): Promise<string>;
   pairEnter(code: string, phone: string): Promise<'wait' | 'gone' | 'in'>;
