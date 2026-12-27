@@ -4,10 +4,9 @@ import { useKept } from '../kept';
 import * as L from '../logic';
 import { during, labelOf, spanOf, type Period } from '../period';
 import { useAccess, useStore } from '../store';
-import { hueOf, isOver, jobName, nearOf, ownWork, settingsOf, stageName, waitName, worksOf } from '../settings';
+import { hueOf, isMine, isOver, jobName, nearOf, ownWork, settingsOf, stageName, waitName, worksOf } from '../settings';
 import type { Kind, Stage } from '../types';
 import { dm, wd } from '../ui';
-import { takesPart } from '../track';
 import { Ahead } from './Ahead';
 import { PeriodPicker } from './PeriodPicker';
 import { Team } from './Team';
@@ -46,7 +45,7 @@ export function Overview() {
   const show = (id: string) => { const p = db.projects.find(x => x.id === id); if (p) editProject(p); };
   const plan = (person: string, date: string) => assign({ people: [person], from: date, to: date });
 
-  const set = settingsOf(db), open = db.projects.filter(p => L.isOpen(p) && (!me || takesPart(p, me)));
+  const set = settingsOf(db), open = db.projects.filter(p => L.isOpen(p) && (!me || isMine(set, p, me)));
   const due = open.filter(p => L.deadlineState(p, now, set));
   const behind = open.filter(p => L.dueSteps(db, p, now, -1).length).length;
   const late = due.filter(p => L.dueOf(p, set) < now).length;

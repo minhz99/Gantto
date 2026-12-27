@@ -3,7 +3,7 @@ import { dm } from '../dates';
 import * as L from '../logic';
 import { entries, type Notice } from '../notices';
 import { DEFAULTS } from '../reminders';
-import { isOff, settingsOf } from '../settings';
+import { isMine, isOff, settingsOf } from '../settings';
 import type { Db, Project, Trip } from '../types';
 
 export interface Sub {
@@ -35,9 +35,9 @@ const tripName = (db: Db, t: Trip) => t.title || nameOf(db.projects.find(p => p.
 const span = (t: Trip) => (t.from && t.to && t.to !== t.from ? `${dm(t.from)} đến ${dm(t.to)}` : dm(t.from));
 const list = (lines: string[]) => [...lines.slice(0, LINES), ...(lines.length > LINES ? [`và ${lines.length - LINES} mục khác`] : [])].join('\n');
 
-/** Mốc đã trễ và sắp tới của dự án người này phụ trách hoặc hỗ trợ, như phần Thông báo trên máy tính. */
+/** Mốc đã trễ và sắp tới của các dự án tính là của người này, như phần Thông báo trên máy tính. */
 function due(db: Db, person: string, today: string): string[] {
-  return db.projects.filter(p => p.tech === person || p.sales === person || p.helpers.includes(person))
+  return db.projects.filter(p => isMine(settingsOf(db), p, person))
     .flatMap(p => L.dueSteps(db, p, today, DEFAULTS.days).map(s => ({ p, s })))
     .sort((a, b) => a.s.plan.localeCompare(b.s.plan))
     .map(({ p, s }) => `${nameOf(p)}: ${s.name}, ${s.plan < today ? `trễ từ ${dm(s.plan)}` : s.plan === today ? 'hôm nay' : dm(s.plan)}`);

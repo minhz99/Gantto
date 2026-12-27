@@ -46,7 +46,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
     return d >= at && d <= L.addDays(at, L.diffDays(live.item.v.from, live.item.v.to));
   };
   const busy = new Set(work.map(a => a.person));
-  const people = db.people.filter(p => p.dept === 'KT' && (p.name.toLowerCase().includes(words) || (!!words && unitName(s, p).toLowerCase().includes(words))) && ((p.active && access.sees(p.id)) || busy.has(p.id)));
+  const people = db.people.filter(p => (p.dept === 'KT' || busy.has(p.id)) && (p.name.toLowerCase().includes(words) || (!!words && unitName(s, p).toLowerCase().includes(words))) && ((p.active && access.sees(p.id)) || busy.has(p.id)));
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
   const cells = useMemo(() => L.groupBy(work, a => a.person + a.date), [work]);
   const at = (person: string, d: string): Assignment[] => cells.get(person + d) ?? [];
@@ -74,13 +74,13 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
     })}
     {isBad && <div><p className="red">Trùng lịch</p></div>}
   </>;
-  const active = people.filter(p => p.active && access.sees(p.id));
+  const active = people.filter(p => p.dept === 'KT' && p.active && access.sees(p.id));
   const free = (d: string) => active.filter(p => !at(p.id, d).length).length;
   const side = (d: string) => (isOff(s, d) ? 'sun ' : '') + (L.weekday(d) === 1 ? 'mon ' : '') + (d === now ? 'today ' : '');
   return (
     <div className="scroll" tabIndex={0} role="region" aria-label="Lịch điều phối theo người">
       <table className={`plan runs${tight ? ' tight' : ''}${live ? ' dragging' : ''}`}>
-        <thead><tr><th className="name">{s.tech}</th>
+        <thead><tr><th className="name">{people.some(p => p.dept !== 'KT') ? 'Họ tên' : s.tech}</th>
           {days.map(d => <th key={d} title={holidayOn(s, d) || undefined} className={side(d) + (d === now ? 'now' : '')}>{wd(d)}<small>{tight ? Number(d.slice(8)) : dm(d)}</small></th>)}
         </tr></thead>
         <tbody>

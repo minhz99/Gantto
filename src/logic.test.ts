@@ -3,7 +3,7 @@ import * as L from './logic';
 import { DEFAULTS, EARLIER } from './settings';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
-import type { Assignment, Db, Duty, Kind, Project, Shift, Status } from './types';
+import type { Assignment, Db, Duty, Kind, Project, Shift, Status, Role } from './types';
 
 const base = (assignments: Assignment[] = [], duties: Duty[] = []): Db => ({
   version: 2,
@@ -228,6 +228,13 @@ test('tích đã xong thì lấy ngày của mốc, không lấy ngày bấm', (
   assert.equal(L.doneDay({ plan: '2026-12-24' }, '2026-12-25'), '2026-12-24');
   assert.equal(L.doneDay({ plan: '2026-12-30' }, '2026-12-25'), '2026-12-25', 'chưa tới ngày');
   assert.equal(L.doneDay({ plan: '' }, '2026-12-25'), '2026-12-25', 'chưa có ngày');
+});
+
+test('mỗi loại mốc xếp lịch cho những vai đã chọn trong Cài đặt', () => {
+  const site = { id: 'p', company: 'X', tech: 'a', sales: 'k', helpers: ['b'], milestones: [{ key: 'khaosat', from: '', plan: '2026-12-25', done: '' }, { key: 'cung', from: '', plan: '2026-12-26', done: '' }] };
+  const run = (khaosat?: Role[], cung?: Role[]) => L.surveyWork([site], [], '2026-12-24', '2026-12-31', { ...EARLIER, steps: EARLIER.steps.map(x => (x.key === 'khaosat' ? { ...x, who: khaosat } : x.key === 'cung' ? { ...x, mark: 'CT', who: cung } : x)) }).map(a => a.person + a.date.slice(8)).join(' ');
+  assert.equal(run(), 'a25 b25 a26 b26', 'chưa đặt thì như trước');
+  assert.equal(run(['tech', 'sales', 'helpers'], ['sales']), 'a25 k25 b25 k26');
 });
 
 test('mốc khảo sát thành lịch của người phụ trách và người hỗ trợ', () => {

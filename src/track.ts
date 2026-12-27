@@ -34,5 +34,5 @@ export const progress = (steps: Step[]) => {
   const own = steps.filter(s => !isEdge(s));
   return { done: own.filter(s => s.state === 'done').length, total: own.length };
 };
-/** Người này phụ trách hoặc hỗ trợ dự án. */
+/** Người này có tên trong dự án, ở bất kỳ vai nào. Dự án nào tính là của mình thì xem isMine. */
 export const takesPart = (p: Project, person: string) => p.tech === person || p.sales === person || p.helpers.includes(person);

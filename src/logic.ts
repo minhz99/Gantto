@@ -1,5 +1,5 @@
 // Quy tắc nghiệp vụ. Không đụng tới giao diện hay nơi lưu dữ liệu, nên kiểm thử được bằng máy.
-import { DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, settingsError, settingsOf, stepLook, usedStage, worksOf } from './settings';
+import { goersOf, DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, settingsError, settingsOf, stepLook, usedStage, worksOf } from './settings';
 import type { Assignment, Conflict, Db, Duty, Kind, Mark, Milestone, Project, Settings, Site, Stage, Status, Trip } from './types';
 
 export const STAGE: Record<Stage, string> = {
@@ -220,7 +220,7 @@ const kindFor = (mark: Mark): Kind => (mark.base === 'di' ? 'hientruong' : 'baoc
 const SURVEY = 'moc:';
 /** Ô suy ra từ mốc của dự án, không phải lịch người dùng đã xếp. */
 export const isSurvey = (a: { id: string }) => a.id.startsWith(SURVEY);
-/** Mốc được gán loại chấm công thành lịch của người phụ trách và người hỗ trợ. Chỉ để hiện và tính, không lưu. Ngày nào đã xếp tay khảo sát cho đúng dự án đó thì thôi. */
+/** Mốc được gán loại chấm công thành lịch của những vai được chọn cho mốc đó trong Cài đặt. Chỉ để hiện và tính, không lưu. Ngày nào đã xếp tay khảo sát cho đúng dự án đó thì thôi. */
 export function surveyWork(sites: Site[], assigned: Assignment[], start: string, end: string, s: Settings): Assignment[] {
   const planned = new Set(assigned.filter(a => isTrip(a) && a.step).map(a => `${a.project} ${a.step}`)); // đã có chuyến thay cho mốc
   const have = new Set(assigned.filter(a => a.kind === 'khaosat').map(a => `${a.person} ${a.project} khaosat ${a.date}`)), out: Assignment[] = [];
@@ -229,9 +229,9 @@ export function surveyWork(sites: Site[], assigned: Assignment[], start: string,
     if (planned.has(`${p.id} ${step}`)) continue;
     const { from, to } = extent(m), a = from > start ? from : start, b = to < end ? to : end;
     if (a > b) continue;
-    for (const date of range(a, b)) for (const person of new Set([p.tech, ...p.helpers])) {
+    for (const date of range(a, b)) for (const person of goersOf(s, p, m)) {
       const key = `${person} ${p.id} ${step} ${date}`;
-      if (!person || have.has(key)) continue;
+      if (have.has(key)) continue;
       have.add(key);
       out.push({ id: `${SURVEY}${p.id}:${person}:${date}${survey ? '' : `:${step}`}`, person, date, kind: survey ? 'khaosat' : kindFor(mark), project: p.id, mark: mark.key, step, label: stepLook(s, m).name || jobName(s, 'khaosat') });
     }

@@ -29,7 +29,7 @@ export function People() {
                 <td className="name">{access.admin ? <button type="button" className="link" onClick={() => setEdit(p)}>{p.name}</button> : p.name}</td>
                 <td>{unitName(s, p)}</td>
                 {access.projects && <><td className={p.dept === 'KT' && isOver(s, n) ? 'red' : ''}>{n ? <a href={`#du-an/open/${p.id}`}>{n}</a> : n}</td>
-                <td>{p.dept === 'KT' ? away : ''}</td></>}
+                <td>{p.dept === 'KT' || away ? away : ''}</td></>}
                 <td>{p.active ? 'Đang làm' : 'Đã nghỉ việc'}</td>
               </tr>
             );

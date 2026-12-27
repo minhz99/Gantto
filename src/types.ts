@@ -54,7 +54,7 @@ export interface Project {
   shared: boolean; viewers: string[];
 }
 /** Phần của dự án mà ai cũng thấy trên trang Điều phối: tên, người đi và mốc khảo sát. */
-export interface Site { id: string; company: string; tech: string; helpers: string[]; status?: Status; milestones: Pick<Milestone, 'key' | 'from' | 'plan' | 'done'>[] }
+export interface Site { id: string; company: string; tech: string; /** Dự án bị hạn chế người xem thì không có. */ sales?: string; helpers: string[]; status?: Status; milestones: Pick<Milestone, 'key' | 'from' | 'plan' | 'done'>[] }
 /** Một người làm một việc trong một ngày. */
 export interface Assignment {
   id: string; person: string; date: string; kind: Kind; project: string;
@@ -101,6 +101,8 @@ export interface StepType { key: string; name: string; range: boolean; mark?: st
   types?: string[];
   /** Xong mốc này thì dự án sang giai đoạn này. */
   stage?: Stage;
+  /** Những vai có lịch vào các ngày của mốc, không có thì xem GOERS. */
+  who?: Role[];
 }
 /** Loại hình dự án. Dự án ghi tên chứ không ghi `key`, `key` để biết khi nào đổi tên. `off` là không cho chọn thêm. */
 export interface ProjectType { key: string; name: string; off?: boolean }
@@ -109,6 +111,8 @@ export interface Team { key: string; name: string; base: Dept }
 export interface Wait { key: string; name: string; off?: boolean }
 /** Phần của dự án mà công ty có thể không dùng. */
 export type Part = 'banhang' | 'hotro' | 'sanpham' | 'cho' | 'solieu' | 'lienhe';
+/** Vai của một người trong dự án: phụ trách, bán hàng, hỗ trợ. */
+export type Role = 'tech' | 'sales' | 'helpers';
 /** Quy tắc riêng của công ty. Mục nào không có thì theo mặc định, nên thêm mục mới không phải đổi database. */
 export interface Rules {
   /** Các ngày làm việc trong tuần, 0 là Chủ nhật. */
@@ -120,6 +124,8 @@ export interface Rules {
   near?: number;
   teams?: Team[];
   hide?: Part[];
+  /** Những vai coi dự án là của mình, không có thì xem MINE. */
+  mine?: Role[];
 }
 export interface Settings {
   id: string; tech: string; sales: string; max: number;

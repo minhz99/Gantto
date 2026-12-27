@@ -1,8 +1,7 @@
 import '../ahead.css';
 import * as L from '../logic';
 import { useAccess, useStore } from '../store';
-import { holidayOn, isOff, settingsOf } from '../settings';
-import { takesPart } from '../track';
+import { holidayOn, isMine, isOff, settingsOf } from '../settings';
 import { daysOf, visitsOf } from '../trips';
 import { dm, wd } from '../ui';
 
@@ -14,7 +13,7 @@ const MOST = 5;
 export function Ahead({ who, day, onDay }: { who: string; day: string; onDay: (d: string) => void }) {
   const { db, others } = useStore(), set = settingsOf(db);
   const access = useAccess(), now = L.today(), start = L.monday(now), end = L.addDays(start, WEEKS * 7 - 1);
-  const projects = who ? db.projects.filter(p => takesPart(p, who)) : db.projects;
+  const projects = who ? db.projects.filter(p => isMine(set, p, who)) : db.projects;
   const jobs = L.groupBy(projects.flatMap(p => L.dueSteps(db, p, now, L.diffDays(now, end))).filter(s => s.plan >= start), s => s.plan);
   const away = L.groupBy(daysOf(visitsOf(db, others), start, end, set).filter(a => !who || a.person === who), a => a.date);
   return (

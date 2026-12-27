@@ -2,9 +2,9 @@ import '../trips.css';
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { same } from '../changes';
 import { newId, update, useAccess, useStore } from '../store';
-import { BASES, canDrop, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, openMarks, paint, retype, settingsError, settingsOf, setTask, settle, setUse, stepLook, tasksOf, typesOf, useOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, PARTS, stagesOf, teamsOf } from '../settings';
+import { BASES, canDrop, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, openMarks, paint, retype, settingsError, settingsOf, setTask, settle, setUse, stepLook, tasksOf, typesOf, useOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, PARTS, stagesOf, teamsOf, GOERS, MINE, roleName, rolesOf } from '../settings';
 import { STAGE, today } from '../logic';
-import type { Base, Holiday, Mark, OwnField, Part as ProjectPart, ProjectType, Rules, Settings as Values, Stage, Team, Use, Wait, Work } from '../types';
+import type { Base, Holiday, Mark, OwnField, Part as ProjectPart, ProjectType, Role, Rules, Settings as Values, Stage, Team, Use, Wait, Work } from '../types';
 import { ColorPick, DateInput, DeleteButton, Field } from '../ui';
 import { Picker } from './PeoplePicker';
 
@@ -53,6 +53,7 @@ function tidy(r: Rules): Rules {
     ...(r.near !== undefined && r.near !== NEAR ? { near: r.near } : {}),
     ...(r.teams?.length ? { teams: named(r.teams) } : {}),
     ...(r.hide?.length ? { hide: r.hide } : {}),
+    ...(r.mine && !same([...r.mine].sort(), [...MINE].sort()) ? { mine: r.mine } : {}),
   };
 }
 
@@ -67,6 +68,7 @@ function Form({ now, used, typed, places, worked, waiting, staffed, part, setPar
   const set = (part: Partial<Values>) => { setV({ ...v, ...part }); setError(''); };
   const step = (i: number, part: Partial<Values['steps'][number]>) => set({ steps: v.steps.map((x, k) => (k === i ? { ...x, ...part } : x)) });
   const r = v.rules, rule = (part: Partial<Rules>) => set({ rules: { ...r, ...part } });
+  const roles = rolesOf(v).map(id => ({ id, name: roleName(v, id) })), mine = r.mine ?? MINE;
   const waits = waitsOf(v), teams = teamsOf(v), holidays = r.holidays ?? [], year = today().slice(0, 4);
   const stage = (k: Stage, part: { name?: string; off?: boolean }) => rule({ stages: { ...r.stages, [k]: { ...r.stages?.[k], ...part } } });
   const fixed = VN.filter(([, d]) => !holidays.some(h => h.yearly && h.from.slice(5) <= d && d <= h.to.slice(5)));
@@ -102,11 +104,12 @@ function Form({ now, used, typed, places, worked, waiting, staffed, part, setPar
       <div className="settings-part" data-part="du-an" hidden={part !== 'du-an'}>
       <section className="panel wide">
         <h2>Loại mốc của dự án</h2>
-        <List className="types" heads={['Tên', 'Kiểu', 'Chấm công', 'Màu', 'Loại hình', 'Xong thì sang']}>{v.steps.map((x, i) => (
+        <List className="types" heads={['Tên', 'Kiểu', 'Chấm công', 'Người tham gia', 'Màu', 'Loại hình', 'Xong thì sang']}>{v.steps.map((x, i) => (
           <li key={x.key}>
             <input required maxLength={100} aria-label="Tên mốc" value={x.name} onChange={e => step(i, { name: e.target.value })} />
             <select aria-label={`Kiểu của mốc ${x.name}`} value={x.range ? 'range' : 'day'} onChange={e => step(i, { range: e.target.value === 'range' })}><option value="day">Một ngày</option><option value="range">Nhiều ngày</option></select>
             <MarkSelect label={`Chấm công của mốc ${x.name}`} list={live} value={markOfStep(v, x)?.key ?? ''} none="Không lên lịch" onChange={mark => step(i, { mark })} />
+            <Picker label={`Người tham gia mốc ${x.name}`} none="Chưa chọn ai" disabled={!markOfStep(v, x)} options={roles} value={markOfStep(v, x) ? x.who ?? GOERS : []} onChange={ids => ids.length && step(i, { who: same([...ids].sort(), [...GOERS].sort()) ? undefined : ids as Role[] })} />
             <ColorPick label={`Màu của mốc ${x.name}`} value={stepLook(v, x).color} onChange={n => step(i, paint(n))} />
             <Picker label={`Loại hình có mốc ${x.name}`} none="Mọi loại hình" disabled={!v.types.length} options={v.types.filter(t => !t.off || x.types?.includes(t.key)).map(t => ({ id: t.key, name: t.name || '…' }))} value={x.types ?? []} onChange={types => step(i, { types: types.length ? types : undefined })} />
             <select aria-label={`Giai đoạn sau mốc ${x.name}`} value={x.stage ?? ''} onChange={e => step(i, { stage: (e.target.value || undefined) as Stage | undefined })}><option value="">Không đổi</option>{stagesOf(v, x.stage).filter(([k]) => AFTER.includes(k)).map(([k, name]) => <option key={k} value={k}>{name}</option>)}</select>
@@ -175,6 +178,13 @@ function Form({ now, used, typed, places, worked, waiting, staffed, part, setPar
           );
         })}</ul>}
         <div><button type="button" disabled={waits.length >= 20} onClick={() => rule({ waits: [...waits, { key: newId('w'), name: '' }] })}>Thêm lý do</button></div>
+      </section>
+      <section className="panel wide">
+        <h2>Tính là dự án của mình</h2>
+        <div className="checks">{roles.map(({ id, name }) => {
+          const on = mine.includes(id);
+          return <label key={id} className="check"><input type="checkbox" checked={on} disabled={on && mine.length === 1} onChange={() => rule({ mine: on ? mine.filter(x => x !== id) : [...mine, id] })} />{name}</label>;
+        })}</div>
       </section>
       <section className="panel wide">
         <h2>Biểu mẫu dự án</h2>

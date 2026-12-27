@@ -8,7 +8,7 @@ import { dropMenu, openDialog } from '../menu';
 import { during, spanOf, type Period } from '../period';
 import { store, useStored } from '../personal';
 import { useAccess, useStore } from '../store';
-import { hasPart, settingsOf, stageName, stagesOf } from '../settings';
+import { hasPart, isMine, settingsOf, stageName, stagesOf } from '../settings';
 import type { Db, Project, Stage } from '../types';
 import { progress, takesPart, urgency } from '../track';
 import { dmy, leftText } from '../ui';
@@ -82,8 +82,8 @@ export function Projects() {
   const matched = rowsOf(db, now)
     .sort((a, b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1))
     .filter(p => (!span || during(db, p, span, now))
-      // "Của tôi" là dự án mình phụ trách hoặc hỗ trợ, khớp với Việc của tôi. Lọc một người khác thì kể cả nơi họ chỉ có lịch đi.
-      && (!person || takesPart(p, person) || (person !== me && L.withTrips(db).assignments.some(a => a.project === p.id && a.person === person)))
+      // "Của tôi" theo các vai đặt trong Cài đặt, khớp với Việc của tôi. Lọc một người khác thì kể cả nơi họ chỉ có lịch đi.
+      && (!person || (person === me ? isMine(set, p, me) : takesPart(p, person) || L.withTrips(db).assignments.some(a => a.project === p.id && a.person === person)))
       && (!words || plain(`${p.company} ${clientOf(db, p.id)?.name ?? ''} ${p.industry} ${p.type}`).includes(words)));
   const rows = matched.filter(p => fits(p, stage));
   const sales = hasPart(set, 'banhang') || db.projects.some(p => p.sales);
