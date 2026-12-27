@@ -91,7 +91,6 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
             })}
           </div></fieldset>
           <fieldset className="wide trip-box"><legend>Thiết bị mang theo</legend><div className="trip-gear">
-            {!v.gear.length && <p className="hint">Không bắt buộc. Ghi máy đo, dụng cụ cần mang và số lượng.</p>}
             {v.gear.map((g, i) => (
               <div key={i}>
                 <input list="thiet-bi-da-dung" maxLength={100} placeholder="Tên thiết bị" aria-label={`Thiết bị ${i + 1}`} value={g.name} onChange={e => setGear(i, { name: e.target.value })} />

@@ -35,7 +35,7 @@ export function ClaudeSetup({ site }: { site: boolean }) {
   return (
     <section className="panel site">
       <div className="panel-head"><h2>Kết nối Claude</h2><span className={fresh ? 'tag on' : 'tag near'}>{send.busy ? 'Đang cài' : version === null ? 'Đang kiểm tra' : fresh ? `Đang chạy, bản ${version}` : version ? `Chờ lên bản ${__VERSION__}` : 'Chưa cài'}</span></div>
-      <p>Nhân viên dùng Claude để xem và sửa dự án bằng tài khoản Gantto của mình, đúng quyền như trong Gantto. Trong Claude, vào <b>Settings</b>, <b>Connectors</b>, bấm <b>Add custom connector</b> rồi dán địa chỉ này.</p>
+      <p>Trong Claude, vào <b>Settings</b>, <b>Connectors</b>, bấm <b>Add custom connector</b> rồi dán địa chỉ này.</p>
       {!site && <p className="warn">Đưa bản web lên trước, vì trang đăng nhập cho Claude nằm ở bản web.</p>}
       <div className="site-facts">
         <p className="site-url">{claudeUrl().replace(/^https:\/\//, '')}</p>

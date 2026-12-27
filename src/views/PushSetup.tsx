@@ -33,7 +33,6 @@ export function PushSetup({ site }: { site: boolean }) {
   return (
     <section className="panel site">
       <div className="panel-head"><h2>Thông báo đẩy</h2><span className={fresh ? 'tag on' : 'tag near'}>{send.busy ? 'Đang bật' : state === null ? 'Đang kiểm tra' : fresh ? `Đang chạy, bản ${state.version}` : state.ready ? `Chờ lên bản ${__VERSION__}` : 'Chưa bật'}</span></div>
-      <p>Nhân viên mở bản web trên điện thoại, bấm nút chuông để nhận thông báo: mốc sắp đến hạn mỗi sáng, thay đổi ở dự án của mình, chuyến công tác ngày mai. Android nhận ngay trong Chrome. iPhone cần iOS 16.4 trở lên và phải thêm trang ra màn hình chính.</p>
       {!site && <p className="warn">Đưa bản web lên trước, vì thông báo đi tới bản web trên điện thoại.</p>}
       {!fresh && !asking && state !== null && <div className="row"><button type="button" className="primary" onClick={() => setAsking(true)}>{state.ready ? 'Cập nhật' : 'Bật thông báo đẩy'}</button></div>}
       {asking && <form onSubmit={send.submit}>

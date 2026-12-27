@@ -209,7 +209,7 @@ export function handler(env: Env) {
           return ok({
             protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0], capabilities: { tools: { listChanged: false } },
             serverInfo: { name: 'gantto', title: 'Gantto', version: env.version },
-            instructions: 'Gantto là phần mềm theo dõi dự án và lịch công tác của phòng kỹ thuật. Claude dùng đúng tài khoản Gantto của người dùng, nên chỉ thấy và sửa được những gì họ được phép. Ngày luôn dạng YYYY-MM-DD theo giờ Việt Nam. Gọi chi_tiet_du_an trước khi sửa một dự án. Trước khi gọi công cụ sửa dữ liệu, nói rõ thay đổi và chờ người dùng đồng ý.',
+            instructions: 'Gantto là phần mềm quản lý dự án và lịch công tác của công ty. Claude dùng đúng tài khoản Gantto của người dùng, nên chỉ thấy và sửa được những gì họ được phép. Ngày luôn dạng YYYY-MM-DD theo giờ Việt Nam. Gọi chi_tiet_du_an trước khi sửa một dự án. Trước khi gọi công cụ sửa dữ liệu, nói rõ thay đổi và chờ người dùng đồng ý.',
           });
         }
         case 'ping': return ok({});

@@ -1,4 +1,4 @@
-// Những gì store.ts cần từ nơi lưu dùng chung. Bản đang dùng là cloud.ts (Supabase).
+// Những gì store.ts cần từ nơi lưu dùng chung. Bản nối Supabase nằm ở cloud.ts.
 import type { User } from './access';
 import type { Change } from './changes';
 import type { Staff } from './backup';
@@ -23,7 +23,7 @@ declare global {
   const __PREVIEW__: boolean;
   /** Bản xem thử theo tài khoản, xem demo.ts. */
   const __DEMO__: boolean;
-  /** Bản web chỉ xem. Dùng chung phần của nhân viên nên __EDITION__ là 'staff'. */
+  /** Bản web. Dùng chung phần của nhân viên nên __EDITION__ là 'staff'. */
   const __WEB__: boolean;
 }
 export const APP = __EDITION__ === 'admin' ? 'Gantto Admin' : 'Gantto';

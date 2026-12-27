@@ -1,4 +1,4 @@
-// Trang Lưu trữ của quản trị. Tách riêng khỏi các trang nghiệp vụ, để sau này chuyển sang ứng dụng quản trị được.
+// Trang Lưu trữ của Gantto Admin.
 import { useCallback, useEffect, useState } from 'react';
 import '../storage.css';
 import { sameDrive } from '../disk';

@@ -98,7 +98,7 @@ function Outside({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
           {DESKTOP && !auto && <button type="button" disabled={!key || pick.busy} onClick={() => void pick.submit()}>Tự lưu vào thư mục trên máy</button>}
           <button type="button" disabled={readable.busy || unsaved > 0} onClick={() => void readable.submit()}>Tải bản đọc được (.zip)</button>
         </div>
-        <p className="hint">Bản đọc được mở thẳng bằng Excel, không cần Gantto hay khoá khôi phục, và Gantto khôi phục được từ chính file đó. File không mã hoá, nên cất ở nơi chỉ người có quyền mới vào được.</p>
+        <p className="hint">File .zip không mã hoá, cất ở nơi chỉ người có quyền mới vào được.</p>
         {auto && <div className="row">
           <p>Tự lưu vào <b>{auto.dir}</b>{auto.at && !auto.error && <><br />Lần gần nhất {when(auto.at)}</>}</p>
           <button type="button" disabled={pick.busy} onClick={() => void pick.submit()}>Đổi thư mục</button>
@@ -151,7 +151,7 @@ function Confirm({ ready, onBack, onDone }: { ready: Ready; onBack: () => void; 
         {unknown && <p className="hint">File này không ghi là của công ty nào. Hãy xem kỹ số dòng dưới đây trước khi thay.</p>}
         <table><thead><tr><th /><th>Hiện tại</th><th>Sau khi thay</th></tr></thead>
           <tbody>{rows.map(([label, n]) => <tr key={label}><td>{label}</td><td>{n(db)}</td><td>{n(ready.db)}</td></tr>)}</tbody></table>
-        {ready.staff && <div className="row"><p className="hint">Chỉ muốn xem nội dung file này bằng Excel thì tải bản đọc được, dữ liệu hiện tại giữ nguyên.</p><button type="button" disabled={zipped.busy} onClick={() => void zipped.submit()}>Tải bản đọc được (.zip)</button></div>}
+        {ready.staff && <div className="row"><button type="button" disabled={zipped.busy} onClick={() => void zipped.submit()}>Tải bản đọc được (.zip)</button></div>}
         {error}{zipped.error}
       </div>
       <footer><button type="button" onClick={onBack}>Huỷ</button><button type="button" className="danger" disabled={busy || (other && !sure)} onClick={() => void submit()}>Thay toàn bộ dữ liệu</button></footer>

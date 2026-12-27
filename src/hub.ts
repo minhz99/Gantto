@@ -1,5 +1,5 @@
 // Phần Hub chạy trên máy lưu hồ sơ: chuyển lịch sử thay đổi khỏi database về máy này.
-// Không ai phải chờ Hub: máy này tắt thì lịch sử chỉ nằm lại trên Supabase lâu hơn. Không dính tới các trang nghiệp vụ, để nằm riêng trong ứng dụng quản trị được.
+// Không ai phải chờ Hub: máy này tắt thì lịch sử chỉ nằm lại trên Supabase lâu hơn.
 import { useSyncExternalStore } from 'react';
 import { tauriDisk } from './disk';
 import { docs, hubHere } from './docs';

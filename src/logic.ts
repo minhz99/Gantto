@@ -44,7 +44,6 @@ export const blankProject = (): Project => ({
 export const newProject = (s: Settings, signed: string): Project => ({ ...blankProject(), shared: true, milestones: newSteps(s), signed });
 /** Khoảng thời gian thiếu ngày cuối, hoặc ngày cuối sớm hơn ngày đầu. */
 export const badRange = (m: Milestone) => !!m.from && m.from > m.plan;
-// Giữ thứ tự mã 1.1 đến 7.7 của sheet "Lịch CT".
 export const KINDS: Record<Kind, { label: string; short: string; away?: boolean; project?: boolean }> = {
   khaosat: { label: 'Khảo sát', short: 'KS', away: true, project: true },
   hientruong: { label: 'Hiện trường', short: 'HT', away: true, project: true },

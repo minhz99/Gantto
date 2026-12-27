@@ -35,6 +35,6 @@ Hỏng hay mất mạng ở bước nào thì lần sau làm lại đoạn đó,
 
 ## Không phụ thuộc máy lưu hồ sơ
 
-Gantto của nhân viên chỉ nối với Supabase. Hub tắt thì lịch sử chỉ nằm lại trên Supabase lâu hơn, mọi việc khác vẫn chạy. Chỉ gửi, tải file hồ sơ và tự lưu file `.qlda` ra thư mục là cần máy đó bật. File hồ sơ không được sao lưu, theo quyết định của chủ sản phẩm.
+Gantto của nhân viên chỉ nối với Supabase. Hub tắt thì lịch sử chỉ nằm lại trên Supabase lâu hơn, mọi việc khác vẫn chạy. Chỉ gửi, tải file hồ sơ và tự lưu file `.qlda` ra thư mục là cần máy đó bật. File hồ sơ không nằm trong bản sao lưu nào.
 
-Khác với bản đề xuất ban đầu: không cần cài PostgreSQL hay máy chủ riêng trên Hub. Mỗi gói là một file độc lập, một file hỏng không ảnh hưởng gói khác.
+Không cần cài PostgreSQL hay máy chủ riêng trên Hub. Mỗi gói là một file độc lập, một file hỏng không ảnh hưởng gói khác.

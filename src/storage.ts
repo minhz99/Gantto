@@ -9,7 +9,7 @@ export interface Use { total: number; /** null là chưa chọn gói. */ quota: 
 export const quotaOf = (u: Use) => u.quota ?? PLANS[0][0];
 export const share = (u: Use) => u.total / quotaOf(u);
 export type Level = 'ok' | 'near' | 'full';
-/** Ngưỡng theo đề xuất kiến trúc: từ 75% là báo, từ 85% là gấp. */
+/** Từ 75% là báo, từ 85% là gấp. */
 export const levelOf = (u: Use): Level => (share(u) >= 0.85 ? 'full' : share(u) >= 0.75 ? 'near' : 'ok');
 /** Phần chiếm nhiều nhất ở trên. */
 export const partsOf = (u: Use) => (Object.keys(PARTS) as (keyof typeof PARTS)[]).map(k => ({ key: k, name: PARTS[k], size: u.parts[k] })).sort((a, b) => b.size - a.size);
