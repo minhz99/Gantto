@@ -112,8 +112,8 @@ Notifications can help keep responsible employees informed about relevant change
 
 ### Backups
 
-- Supabase keeps a nightly snapshot of the data when something has changed, up to 30, plus one before every restore.
-- Encrypted backup files (`.qlda`, AES-256-GCM) can be saved by hand or every day to a chosen folder, such as OneDrive. Only the organization's recovery key opens them.
+- Supabase keeps a nightly snapshot of the data when something has changed, up to 30, plus one before every restore. The nightly snapshot needs the `pg_cron` extension, which Supabase projects have; without it, snapshots are taken by hand.
+- Encrypted backup files (`.qlda`, AES-256-GCM) can be saved by hand or every day to a chosen folder, such as OneDrive. Files made now open only with the organization's recovery key; older password-protected files still open with their password.
 - A readable backup (`.zip`) holds `du-lieu.xlsx` with one sheet per table, one UTF-8 CSV file per table and `du-lieu.json` with the complete data. It opens in Excel or any other software without Gantto or a key, and Gantto can restore from it. It is not encrypted, so store it where only authorized people can reach it.
 - Project files on the storage computer are not part of any backup.
 
@@ -339,11 +339,11 @@ The Tauri configuration is maintained under `src-tauri/`. Check the current conf
 
 ## Release process
 
-A release is a push to `main` that changes the version in `src-tauri/tauri.conf.json`.
+The **Dựng ứng dụng Windows** workflow runs on every push to `main` that changes `src-tauri/tauri.conf.json`. It publishes a release only for a version that has none yet, so a release means raising the version:
 
 1. Run `node scripts/version.mjs X.Y.Z`. It changes the version in `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock` at once.
 2. Open a pull request. CI type-checks and builds Gantto, Gantto Admin and the demo, then runs the tests; changes to the Windows shell also build and try the installers on Windows.
-3. Merge it. The **Dựng ứng dụng Windows** workflow (`.github/workflows/exe.yml`) runs the tests, builds both installers, signs them for the updater, signs the new database upgrade files (`scripts/sign-db.mjs`), installs over older versions on Windows to check that no data is lost, and publishes the GitHub release `vX.Y.Z` with `latest.json`. A copy of the latest release goes to the `phat-hanh` branch as a fallback download.
+3. Merge it. The workflow (`.github/workflows/exe.yml`) runs the tests, builds both installers, signs them for the updater, signs the new database upgrade files (`scripts/sign-db.mjs`), installs over older versions on Windows to check that no data is lost, and publishes the GitHub release `vX.Y.Z` with `latest.json`. A copy of the latest release goes to the `phat-hanh` branch as a fallback download.
 
 A published release is never overwritten. New SQL files follow the rules in [`docs/supabase.md`](docs/supabase.md): named with a timestamp later than every released file, only adding to existing data, and marked when the administrator must paste a Supabase access token.
 
