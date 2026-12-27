@@ -37,7 +37,9 @@ export interface Project {
   products: Product[];
   /** Người hỗ trợ xem được dự án, không sửa được. */
   helpers: string[];
-  /** Các bộ phận phụ trách, rỗng là dự án theo cách cũ. Đọc bằng unitRows trong units.ts. */
+  /** Giai đoạn công ty tự thêm (`key` trong Settings.rules.phases). Chỉ có nghĩa khi `status` là 'lam', để máy bản cũ coi là đang làm. */
+  phase: string;
+  /** Những người phụ trách theo từng vai trò, rỗng là dự án theo cách cũ. Đọc bằng unitRows trong units.ts. */
   units: Unit[];
   industry: string; address: string; contact: string; phone: string;
   /** Từ đây đến `copies` không còn hiện trên giao diện, đã chép sang `extra`. */
@@ -55,7 +57,7 @@ export interface Project {
   /** Mọi nhân viên xem được. Sai thì chỉ người phụ trách, người hỗ trợ, người có trong lịch và `viewers` (id trong Nhân sự). */
   shared: boolean; viewers: string[];
 }
-/** Một bộ phận phụ trách dự án: `key` của bộ phận ('KT', 'KD' hoặc trong Settings.rules.teams), số người cần, và những người ngoài `tech`, `sales`. */
+/** Một vai trò phụ trách dự án: `key` trong Settings.rules.roles hoặc `key` của bộ phận, số người cần, và những người ngoài `tech`, `sales`. */
 export interface Unit { key: string; n: number; people: string[] }
 /** Phần của dự án mà ai cũng thấy trên trang Điều phối: tên, người đi và mốc khảo sát. */
 export interface Site { id: string; company: string; tech: string; /** Dự án bị hạn chế người xem thì không có. */ sales?: string; helpers: string[]; /** Không có bộ phận kinh doanh. Database chưa nâng cấp thì không có mục này. */ units?: Unit[]; status?: Status; milestones: Pick<Milestone, 'key' | 'from' | 'plan' | 'done'>[] }
@@ -98,17 +100,21 @@ export interface Duty { id: string; person: string; date: string; /** `key` củ
 export interface Group { id: string; name: string; members: string[] }
 /** Cài đặt của công ty, nhiều nhất một dòng. `max` bằng 0 là không giới hạn. Công tính cho một ngày, riêng thứ 7 tính cho một buổi. */
 /** Một mục thông tin thêm: chữ, số, ngày, hoặc có/không ('1' là có). */
-export interface OwnField { key: string; name: string; kind: 'chu' | 'so' | 'ngay' | 'co'; /** Có thì là danh sách chọn, `kind` là 'chu'. */ options?: string[] }
+export interface OwnField { key: string; name: string; kind: 'chu' | 'so' | 'ngay' | 'co'; /** Có thì là danh sách chọn, `kind` là 'chu'. */ options?: string[]; /** Không hiện ở dự án chưa ghi mục này. */ off?: boolean }
 /** Loại mốc. `mark` là loại chấm công của những ngày thuộc mốc, rỗng là mốc chỉ để theo dõi, không lên lịch. Không có thì xem markOfStep. `color` như của Work. */
 export interface StepType { key: string; name: string; range: boolean; mark?: string; color?: number; tint?: number;
   /** Chỉ có sẵn ở dự án mới thuộc các loại hình này (`key` trong Settings.types), không có là mọi dự án. */
   types?: string[];
   /** Xong mốc này thì dự án sang giai đoạn này. */
   stage?: Stage;
-  /** Những bộ phận lo mốc này, rỗng là mọi bộ phận, không có thì xem stepUnits. */
+  /** Như `stage` với giai đoạn công ty tự thêm, `stage` khi đó là 'lam'. */
+  phase?: string;
+  /** Những vai trò lo mốc này, rỗng là mọi vai trò, không có thì xem stepUnits. */
   units?: string[];
-  /** Những vai có lịch vào các ngày của mốc, không có thì xem GOERS. */
-  who?: Role[];
+  /** Những vai trò có lịch vào các ngày của mốc, không có thì xem usualGoers. */
+  who?: string[];
+  /** Không có sẵn ở dự án mới nữa, dự án cũ vẫn giữ. */
+  off?: boolean;
 }
 /** Loại hình dự án. Dự án ghi tên chứ không ghi `key`, `key` để biết khi nào đổi tên. `off` là không cho chọn thêm. */
 export interface ProjectType { key: string; name: string; off?: boolean }
@@ -118,8 +124,21 @@ export interface Team { key: string; name: string; base: Dept }
 export interface Wait { key: string; name: string; off?: boolean }
 /** Phần của dự án mà công ty có thể không dùng. */
 export type Part = 'banhang' | 'hotro' | 'sanpham' | 'cho' | 'solieu' | 'lienhe';
-/** Vai của một người trong dự án: phụ trách, bán hàng, hỗ trợ. */
-export type Role = 'tech' | 'sales' | 'helpers';
+/** Vai trò trong dự án. `key` 'helpers' là người hỗ trợ, `key` trùng với bộ phận là vai trò phụ trách của bộ phận đó. */
+export interface Role {
+  key: string;
+  /** Không có thì xem roleName. */
+  name?: string;
+  /** Người của bộ phận nào, rỗng là mọi bộ phận, không có thì theo `key`. */
+  unit?: string;
+  /** Số người ở dự án mới. */
+  n: number;
+  /** Chỉ được xem dự án. Database chặn theo mục này, xem 20261227110000_bo_phan_phu_trach.sql. */
+  read?: boolean;
+  /** Không coi dự án là của mình, nên không được nhắc việc. */
+  quiet?: boolean;
+  off?: boolean;
+}
 /** Việc nhân viên tự làm: chấm công của mình, sửa ngày và mốc, sửa thông tin liên hệ khách hàng ở dự án mình phụ trách. */
 export type StaffJob = 'cong' | 'moc' | 'khach';
 /** 'ngay': công cũ hơn `n` ngày thì khoá. 'thang': từ ngày `n` hằng tháng thì khoá công các tháng trước. */
@@ -134,6 +153,10 @@ export interface Rules {
   /** Nhân viên xem được chấm công của nhau, không có là mỗi người chỉ xem của mình. Database đọc mục này, xem 20261227090000_xem_cham_cong.sql. */
   openDuties?: boolean;
   stages?: Partial<Record<Stage, { name?: string; off?: boolean }>>;
+  /** Các giai đoạn công ty thêm, ngoài những giai đoạn có sẵn. */
+  phases?: Wait[];
+  /** Thứ tự các giai đoạn, không có thì xem allStages. */
+  stageOrder?: string[];
   waits?: Wait[];
   /** Báo sắp đến hạn trước bao nhiêu ngày. */
   near?: number;
@@ -141,15 +164,9 @@ export interface Rules {
   teams?: Team[];
   /** Bộ phận có sẵn đã xoá. */
   gone?: Dept[];
-  /** Các bộ phận phụ trách dự án mới và số người, không có thì xem leadUnits. */
-  leads?: Pick<Unit, 'key' | 'n'>[];
-  /** Những bộ phận phụ trách mà chỉ được xem dự án, không có là đều sửa được. Database chặn theo mục này, xem 20261227110000_bo_phan_phu_trach.sql. */
-  readers?: string[];
+  /** Không có thì xem usualRoles. */
+  roles?: Role[];
   hide?: Part[];
-  /** Những vai coi dự án là của mình, không có thì xem MINE. */
-  mine?: Role[];
-  /** Tên công ty gọi các vai, không có thì xem roleName. */
-  roles?: Partial<Record<Role, string>>;
   /** Những việc nhân viên không được tự làm. Database chặn theo `deny` và `lock`, xem 20261227100000_quyen_nhan_vien.sql. */
   deny?: StaffJob[];
   /** Khoá công cũ với nhân viên, không có là không khoá. */

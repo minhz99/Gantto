@@ -8,9 +8,9 @@ import { dropMenu, openDialog } from '../menu';
 import { during, spanOf, type Period } from '../period';
 import { store, useStored } from '../personal';
 import { useAccess, useStore } from '../store';
-import { hasPart, isMine, settingsOf, stageName, stagesOf } from '../settings';
+import { allStages, hasPart, isMine, settingsOf, stageName, stageTone, stagesOf } from '../settings';
 import { leadsIn } from '../units';
-import type { Db, Project, Stage, Dept } from '../types';
+import type { Db, Project, Dept } from '../types';
 import { progress, takesPart, urgency } from '../track';
 import { dmy, leftText } from '../ui';
 import { Board } from './Board';
@@ -25,7 +25,7 @@ const VIEWS: [View, string][] = [['gantt', 'Tiến độ dự án'], ['board', '
 /** Việc từng người là để người quản lý chia việc, nhân viên không cần. */
 export const viewsOf = (me: string) => VIEWS.filter(v => !me || v[0] !== 'board');
 /** Dự án kèm những gì suy ra từ mốc và lịch, để các góc nhìn không phải tính lại. */
-export interface Row extends Project { stage: Stage; steps: L.Step[]; next?: L.Step }
+export interface Row extends Project { stage: string; steps: L.Step[]; next?: L.Step }
 
 /** Gấp nhất ở trên: xếp theo mốc kế tiếp, dự án tạm dừng và đã xong xuống cuối. */
 export function rowsOf(db: Db, now: string): Row[] {
@@ -36,7 +36,7 @@ export function rowsOf(db: Db, now: string): Row[] {
   }).sort((a, b) => key(a).localeCompare(key(b)));
 }
 
-type Filter = '' | 'open' | 'behind' | 'late' | 'near' | 'waiting' | Stage;
+type Filter = '' | 'open' | 'behind' | 'late' | 'near' | 'waiting' | (string & {});
 const QUICK: [Filter, string][] = [['open', 'Chưa kết thúc'], ['behind', 'Có mốc trễ'], ['late', 'Quá hạn hợp đồng'], ['near', 'Sắp đến hạn hợp đồng'], ['waiting', 'Đang chờ'], ['', 'Tất cả']];
 /** Góc nhìn dùng lần trước, nhớ trên từng máy. */
 export const VIEW = 'quan-ly-du-an/goc-nhin';
@@ -46,7 +46,7 @@ export function Projects() {
   const access = useAccess();
   const { me } = access, views = viewsOf(me);
   const seen = useStored(VIEW), view = views.find(v => v[0] === seen)?.[0] ?? 'gantt';
-  const filters: [Filter, string][] = [...QUICK, ...(Object.keys(L.STAGE) as Stage[]).map((k): [Stage, string] => [k, stageName(set, k)])];
+  const filters: [Filter, string][] = [...QUICK, ...allStages(set).map((k): [Filter, string] => [k, stageName(set, k)])];
   // Trang Tổng quan mở trang này kèm bộ lọc: #du-an/<giai đoạn>/<người>.
   const [, asked = '', askedPerson = ''] = location.hash.split('/');
   // Bộ lọc từ địa chỉ thì nhớ riêng, để bấm lại thẻ Dự án là về đúng bộ lọc mình đang dùng.
@@ -90,7 +90,7 @@ export function Projects() {
   const names = (r: Project, base: Dept) => leadsIn(set, r, base).map(name).join(', ');
   const sales = hasPart(set, 'banhang') || db.projects.some(p => p.sales);
   // Bảng: bấm tên cột để xếp, bấm lần nữa để đảo chiều. Ô trống luôn nằm cuối.
-  const cols: [string, (r: Row) => string][] = [['Công ty', r => r.company], ['Giai đoạn', r => String(Object.keys(L.STAGE).indexOf(r.stage))],
+  const cols: [string, (r: Row) => string][] = [['Công ty', r => r.company], ['Giai đoạn', r => String(allStages(set).indexOf(r.stage)).padStart(2, '0')],
     ['Việc kế tiếp', r => (r.stage === 'xong' || r.stage === 'tamdung' ? '' : r.next?.plan ?? '')], ['Tiến độ', r => { const { done, total } = progress(r.steps); return total ? (done / total).toFixed(3) : ''; }],
     [set.tech, r => names(r, 'KT')], ...(sales ? [[set.sales, (r: Row) => names(r, 'KD')] as [string, (r: Row) => string]] : []), ['Ngày ký hợp đồng', r => r.signed], ['Thời hạn', r => L.dueOf(r, set)], ['Loại hình', r => r.type]];
   const sorted = !sort ? rows : [...rows].sort((a, b) => {
@@ -111,7 +111,7 @@ export function Projects() {
         {view !== 'customers' && <>
         <button type="button" className="fold" aria-expanded={unfold} onClick={() => setUnfold(!unfold)}>Lọc{used > 0 && <b>{used}</b>}</button>
         <div className={unfold ? 'filters on' : 'filters'}><select aria-label="Giai đoạn" value={stage} onChange={e => setStage(e.target.value as typeof stage)}>
-          {filters.filter(([k]) => k === stage || !Object.hasOwn(L.STAGE, k) || stagesOf(set).some(x => x[0] === k) || matched.some(p => p.stage === k)).map(([k, label]) => <option key={k} value={k}>{label} ({matched.filter(p => fits(p, k)).length})</option>)}
+          {filters.filter(([k]) => k === stage || !allStages(set).includes(k) || stagesOf(set).some(x => x[0] === k) || matched.some(p => p.stage === k)).map(([k, label]) => <option key={k} value={k}>{label} ({matched.filter(p => fits(p, k)).length})</option>)}
         </select>
         <select aria-label="Người tham gia" value={person} onChange={e => setPerson(e.target.value)}>
           <option value="">Mọi người</option>
@@ -143,7 +143,7 @@ export function Projects() {
               return (
                 <tr key={p.id} data-project={p.id}>
                   <td className="name"><button type="button" className="link" onClick={() => open(p.id)}>{p.company}</button>{clientOf(db, p.id)?.short && <small>{clientOf(db, p.id)!.name}</small>}</td>
-                  <td><span className={'tag s-' + p.stage}>{stageName(set, p.stage)}</span></td>
+                  <td><span className={'tag s-' + stageTone(p.stage)}>{stageName(set, p.stage)}</span></td>
                   <td>{next && <span className="next-cell">{next.name}{next.plan && <span className={`tag ${urgency(next.plan, now)}`}>{leftText(next.plan, now)}</span>}</span>}</td>
                   <td>{total > 0 && <span className="meter" role="img" aria-label={`${done} trên ${total} mốc đã xong`}><i><b style={{ width: `${(done / total) * 100}%` }} /></i>{done}/{total}</span>}</td>
                   <td>{names(p, 'KT')}</td>{sales && <td>{names(p, 'KD')}</td>}

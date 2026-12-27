@@ -4,7 +4,7 @@ import { useKept } from '../kept';
 import * as L from '../logic';
 import { during, labelOf, spanOf, type Period } from '../period';
 import { useAccess, useStore } from '../store';
-import { hueOf, inText, isMine, isOver, jobName, nearOf, ownWork, settingsOf, stageName, waitName, worksOf } from '../settings';
+import { allStages, hueOf, inText, isMine, isOver, jobName, nearOf, ownWork, roleOr, settingsOf, stageName, stageTone, waitName, worksOf } from '../settings';
 import { isTask, leadsIn } from '../units';
 import type { Kind, Stage } from '../types';
 import { dm, wd } from '../ui';
@@ -19,7 +19,6 @@ const REASON = {
   shift: 'Ghi hai nơi trong cùng một buổi',
 };
 
-const STAGE_ORDER: Stage[] = ['sap', 'lam', 'viet', 'duyet', 'tamdung', 'xong'];
 const STAGE_COLOR: Record<Stage, string> = {
   sap: '#8fa3e8',
   lam: '#2f5ef0',
@@ -67,7 +66,7 @@ export function Overview() {
   ticks.sort((x, y) => x - y);
 
   // Số dự án theo giai đoạn
-  const stageCounts = STAGE_ORDER.map(s => ({
+  const stageCounts = allStages(set).map(s => ({
     stage: s,
     label: stageName(set, s),
     count: inPeriod.filter(p => L.stageOf(db, p, now) === s).length,
@@ -146,7 +145,7 @@ export function Overview() {
       <div className="charts">
         <section className="panel">
           <div className="panel-head">
-            <h2>{set.rules.roles?.tech ? `Số dự án mỗi ${inText(set.rules.roles.tech)}` : period ? 'Số dự án mỗi người phụ trách' : 'Số dự án mỗi người đang phụ trách'}</h2>
+            <h2>{roleOr(set, 'KT', '') ? `Số dự án mỗi ${inText(roleOr(set, 'KT', ''))}` : period ? 'Số dự án mỗi người phụ trách' : 'Số dự án mỗi người đang phụ trách'}</h2>
             {overCount > 0 && <span className="count-pill bad">{overCount} vượt mức</span>}
           </div>
           <div className="chart-axis" aria-hidden="true">
@@ -192,7 +191,7 @@ export function Overview() {
             {stageCounts.map(x => (
               <li key={x.stage}>
                 <a className="load-name" href={`#du-an/${x.stage}`}>{x.label}</a>
-                <span className="track" role="img" aria-label={`${x.label}: ${x.count} trên ${totalProjects} dự án`}><i style={{ width: `${(x.count / mostStage) * 100}%`, background: STAGE_COLOR[x.stage] }} /></span>
+                <span className="track" role="img" aria-label={`${x.label}: ${x.count} trên ${totalProjects} dự án`}><i style={{ width: `${(x.count / mostStage) * 100}%`, background: STAGE_COLOR[stageTone(x.stage)] }} /></span>
                 <span className="load-val"><small>{Math.round((x.count / totalProjects) * 100)}%</small><b>{x.count}</b></span>
               </li>
             ))}

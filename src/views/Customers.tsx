@@ -5,7 +5,7 @@ import { calledOf, clientsOf, mergeClient, plain, saveClient, twinOf, yearOf, ty
 import { HAS_DOCS, useDocs } from '../docs';
 import * as L from '../logic';
 import { openDialog } from '../menu';
-import { nameKey, roleOr, settingsOf, stageName, tabOn } from '../settings';
+import { nameKey, roleOr, settingsOf, stageName, stageTone, tabOn } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
 import type { Project } from '../types';
 import { DeleteButton, dmy, Field, Modal } from '../ui';
@@ -51,14 +51,14 @@ function History({ projects, onOpen }: { projects: Project[]; onOpen?: (p: Proje
   return (
     <div className="scroll" tabIndex={0} role="region" aria-label="Các dự án đã làm">
       <table className="history">
-        <thead><tr><th>Năm</th><th>Loại hình</th><th>Giai đoạn</th><th>{roleOr(s, 'tech', 'Phụ trách')}</th><th>Ngày ký hợp đồng</th>{docs && <th>Hồ sơ</th>}</tr></thead>
+        <thead><tr><th>Năm</th><th>Loại hình</th><th>Giai đoạn</th><th>{roleOr(s, 'KT', 'Phụ trách')}</th><th>Ngày ký hợp đồng</th>{docs && <th>Hồ sơ</th>}</tr></thead>
         <tbody>{projects.map(p => {
           const stage = L.stageOf(db, p, now), files = d?.list.filter(x => x.project === p.id) ?? [], what = p.type || 'Dự án', products = p.products.map(x => x.name).filter(Boolean).join(', ');
           return (
             <tr key={p.id} data-project={onOpen ? p.id : undefined}>
               <td>{yearOf(p)}</td>
               <td className="name">{onOpen ? <button type="button" className="link" onClick={() => onOpen(p)}>{what}</button> : what}{products && products !== L.partsOf(p.type).join(', ') && <small>{products}</small>}</td>
-              <td><span className={'tag s-' + stage}>{stageName(settingsOf(db), stage)}</span></td>
+              <td><span className={'tag s-' + stageTone(stage)}>{stageName(settingsOf(db), stage)}</span></td>
               <td>{name(p.tech)}</td>
               <td>{dmy(p.signed)}</td>
               {docs && <td>{files.length ? <DocList list={files} company={p.company} /> : 'Chưa có'}<Add project={p} /></td>}

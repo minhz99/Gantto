@@ -43,6 +43,6 @@ test('nhắc hạn cho các vai tính là dự án của mình, không nhắc ng
   const db: Db = { version: 2, people: [], projects: [p], assignments: [], duties: [], trips: [], groups: [], settings: [], customers: [] };
   const seen = (who: string) => dueFor(db, who, '2026-12-24').map(x => x.step.key);
   assert.deepEqual([seen('a'), seen('b'), seen('c'), seen('')], [['mem', 'han'], [], [], []]);
-  db.settings = [{ ...SET, rules: { mine: ['helpers'] } }];
+  db.settings = [{ ...SET, rules: { roles: [{ key: 'KT', n: 1, quiet: true }, { key: 'helpers', n: 1 }] } }];
   assert.deepEqual([seen('a'), seen('b')], [[], ['mem', 'han']]);
 });

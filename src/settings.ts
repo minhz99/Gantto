@@ -1,8 +1,8 @@
 // Những gì mỗi công ty đặt khác nhau. Chưa đặt gì thì dùng DEFAULTS.
 import { addDays, diffDays, KINDS, kindOf, partsOf, STAGE, WAITING, weekday } from './logic';
 import { fromLunar, tet, toLunar } from './lunar';
-import { leadsIn } from './units';
-import type { Assignment, Base, Db, Dept, DutyLock, Holiday, Job, Kind, Mark, Milestone, OwnField, OwnTab, Part, Person, Project, ProjectType, Role, Settings, Stage, StaffJob, Team, Use, Site, Wait, Work } from './types';
+import { baseOf, leadsIn, unitRows } from './units';
+import type { Assignment, Base, Db, Dept, DutyLock, Holiday, Job, Kind, Mark, Milestone, OwnField, OwnTab, Part, Person, Project, ProjectType, Role, Settings, Stage, StaffJob, Status, StepType, Team, Use, Site, Wait, Work } from './types';
 
 const SETTINGS_ID = 'company';
 export const DEFAULTS: Settings = {
@@ -196,16 +196,32 @@ export const tabOn = (s: Settings, id: string) => !s.rules.tabsOff?.includes(id 
 
 export const NEAR = 14;
 export const nearOf = (s: Settings) => s.rules.near ?? NEAR;
-export const stageName = (s: Settings, k: Stage) => s.rules.stages?.[k]?.name ?? STAGE[k];
+const phasesOf = (s: Settings) => s.rules.phases ?? [];
+export const isPhase = (s: Settings, k: string) => phasesOf(s).some(x => x.key === k);
+export const stageName = (s: Settings, k: string) => (Object.hasOwn(STAGE, k) ? s.rules.stages?.[k as Stage]?.name ?? STAGE[k as Stage] : phasesOf(s).find(x => x.key === k)?.name ?? STAGE.lam);
 /** Giai đoạn "Sắp làm", "Đang làm", "Hoàn thành" luôn có, vì phần mềm phải suy ra được. */
 export const FIXED: Stage[] = ['sap', 'lam', 'xong'];
-const stageOn = (s: Settings, k: Stage) => FIXED.includes(k) || !s.rules.stages?.[k]?.off;
+/** Mọi giai đoạn theo thứ tự, kể cả đã ngừng dùng. "Sắp làm" luôn đứng đầu, "Hoàn thành" luôn đứng cuối. */
+export function allStages(s: Settings): string[] {
+  const all = ['lam', 'viet', 'duyet', ...phasesOf(s).map(x => x.key), 'tamdung'], order = s.rules.stageOrder;
+  const at = (k: string) => { const i = order!.indexOf(k); return i < 0 ? order!.length : i; };
+  return ['sap', ...(order ? all.sort((a, b) => at(a) - at(b)) : all), 'xong'];
+}
+const stageOn = (s: Settings, k: string) => FIXED.includes(k as Stage) || (Object.hasOwn(STAGE, k) ? !s.rules.stages?.[k as Stage]?.off : phasesOf(s).some(x => x.key === k && !x.off));
 /** Các giai đoạn đang dùng, `also` là giai đoạn dự án đang mang dù đã ngừng dùng. */
-export const stagesOf = (s: Settings, also = ''): [Stage, string][] => (Object.keys(STAGE) as Stage[]).filter(k => stageOn(s, k) || k === also).map(k => [k, stageName(s, k)]);
+export const stagesOf = (s: Settings, also = ''): [string, string][] => allStages(s).filter(k => stageOn(s, k) || k === also).map(k => [k, stageName(s, k)]);
 /** Giai đoạn suy ra mà công ty không dùng thì lùi về giai đoạn trước. */
-export const usedStage = (s: Settings, k: Stage): Stage => (stageOn(s, k) ? k : k === 'duyet' ? usedStage(s, 'viet') : 'lam');
-/** Các giai đoạn gán được cho mốc. "Hoàn thành" thì phần mềm tự biết khi xong hết các mốc. */
+export const usedStage = (s: Settings, k: string): string => (stageOn(s, k) ? k : k === 'duyet' ? usedStage(s, 'viet') : 'lam');
+/** Các giai đoạn có sẵn gán được cho mốc. "Hoàn thành" thì phần mềm tự biết khi xong hết các mốc. */
 export const AFTER: Stage[] = ['lam', 'viet', 'duyet'];
+/** Giai đoạn đặt tay của dự án, 'auto' là để phần mềm tự suy ra. */
+export const setStage = (s: Settings, p: Pick<Project, 'status' | 'phase'>): string => (p.status === 'lam' && isPhase(s, p.phase) ? p.phase : p.status);
+/** Ghi giai đoạn: giai đoạn công ty tự thêm thì với máy bản cũ là đang làm. */
+export const asStage = (s: Settings, k: string): Pick<Project, 'status' | 'phase'> => (isPhase(s, k) ? { status: 'lam', phase: k } : { status: k as Status, phase: '' });
+/** Giai đoạn sau khi xong mốc này, rỗng là không đổi. */
+export const stageAfter = (s: Settings, x: Pick<StepType, 'stage' | 'phase'>): string => (x.phase && x.stage === 'lam' && isPhase(s, x.phase) ? x.phase : x.stage ?? '');
+/** Màu của giai đoạn, giai đoạn tự thêm lấy màu đang làm. */
+export const stageTone = (k: string): Stage => (Object.hasOwn(STAGE, k) ? k as Stage : 'lam');
 
 export const waitsOf = (s: Settings): Wait[] => s.rules.waits ?? Object.entries(WAITING).map(([key, name]) => ({ key, name }));
 export const waitName = (s: Settings, key: string) => waitsOf(s).find(w => w.key === key)?.name ?? WAITING[key as keyof typeof WAITING] ?? 'Đang chờ';
@@ -224,24 +240,38 @@ export const inUnit = (s: Settings, p: Pick<Person, 'team' | 'dept'>, unit: stri
 export const PARTS: Record<Part, string> = { banhang: 'Kinh doanh phụ trách', hotro: 'Người hỗ trợ', sanpham: 'Sản phẩm bàn giao', cho: 'Đang chờ', solieu: 'Số liệu cần xin', lienhe: 'Thông tin liên hệ khách hàng' };
 export const hasPart = (s: Settings, k: Part) => !s.rules.hide?.includes(k);
 
-// ---------- Vai trong dự án ----------
-export const ROLES: Role[] = ['tech', 'sales', 'helpers'];
-/** Người hỗ trợ thường chỉ đi khảo sát cùng, nên chưa đặt gì thì dự án đó không tính là của họ. */
-export const MINE: Role[] = ['tech', 'sales'];
-/** Người có lịch theo mốc khi công ty chưa đặt gì. */
-export const GOERS: Role[] = ['tech', 'helpers'];
-export const roleName = (s: Settings, r: Role) => s.rules.roles?.[r] ?? (r === 'helpers' ? 'Người hỗ trợ' : `${s[r]} phụ trách`);
+// ---------- Vai trò trong dự án ----------
+export const HELPERS = 'helpers';
+/** Các vai trò khi công ty chưa đặt gì. Người hỗ trợ thường chỉ đi khảo sát cùng, nên dự án đó không tính là của họ. */
+export const usualRoles = (s: Settings): Role[] => [
+  { key: 'KT', n: 1 }, ...(hasPart(s, 'banhang') ? [{ key: 'KD', n: 1 }] : []), { key: HELPERS, n: 1, quiet: true, ...(hasPart(s, 'hotro') ? {} : { off: true }) },
+];
+/** Mọi vai trò, kể cả đã ngừng dùng. */
+export const allRoles = (s: Settings): Role[] => s.rules.roles ?? usualRoles(s);
+/** Vai trò theo `key`. Dự án chọn thẳng một bộ phận thì coi là vai trò phụ trách của bộ phận đó. */
+export const roleAt = (s: Settings, key: string): Role => allRoles(s).find(r => r.key === key) ?? { key, n: 1 };
+/** Người của bộ phận nào, rỗng là mọi bộ phận. */
+export const roleUnit = (s: Settings, key: string) => (key === HELPERS ? '' : roleAt(s, key).unit ?? key);
+export const roleName = (s: Settings, key: string) => {
+  const own = roleAt(s, key).name, unit = roleUnit(s, key);
+  return own || (key === HELPERS ? 'Người hỗ trợ' : unit === 'KT' || unit === 'KD' || teamsOf(s).some(t => t.key === unit) ? `${unitLabel(s, unit)} phụ trách` : 'Người phụ trách');
+};
+/** Các vai trò phụ trách đang dùng, không kể người hỗ trợ. */
+export const leadRoles = (s: Settings) => allRoles(s).filter(r => r.key !== HELPERS && !r.off);
 /** Viết giữa câu thì hạ chữ đầu, trừ tên viết tắt như PM. */
 export const inText = (name: string) => (/^\p{Lu}(?!\p{Lu})/u.test(name) ? name[0].toLowerCase() + name.slice(1) : name);
-/** Tên vai công ty tự đặt, chưa đặt thì dùng chữ `usual` hợp với chỗ đó. */
-export const roleOr = (s: Settings, r: Role, usual: string) => s.rules.roles?.[r] ?? usual;
-/** Các vai công ty đang dùng, vai đã ẩn khỏi biểu mẫu dự án thì không cho chọn. */
-export const rolesOf = (s: Settings) => ROLES.filter(r => r === 'tech' || hasPart(s, r === 'sales' ? 'banhang' : 'hotro'));
-const holders = (s: Settings, p: Project | Site, roles: Role[]) => [...new Set(roles.flatMap(r => (r === 'helpers' ? p.helpers : leadsIn(s, p, r === 'tech' ? 'KT' : 'KD'))))].filter(Boolean);
+/** Tên công ty tự đặt cho người hỗ trợ, hoặc cho vai trò phụ trách đầu tiên của kỹ thuật, kinh doanh. Chưa đặt thì dùng chữ `usual` hợp với chỗ đó. */
+export const roleOr = (s: Settings, of: Dept | typeof HELPERS, usual: string) => (of === HELPERS ? roleAt(s, of) : leadRoles(s).find(r => baseOf(s, r.key) === of))?.name || usual;
 /** Dự án này có tính là của người này không. Dùng cho Việc của tôi, bộ lọc Của tôi và nhắc việc. */
-export const isMine = (s: Settings, p: Project, person: string) => holders(s, p, s.rules.mine ?? MINE).includes(person);
+export const isMine = (s: Settings, p: Project, person: string) => !!person
+  && ((p.helpers.includes(person) && !roleAt(s, HELPERS).quiet) || unitRows(s, p).some(u => u.people.includes(person) && !roleAt(s, u.key).quiet));
+/** Những vai trò có lịch theo mốc khi công ty chưa đặt gì: mọi người phụ trách trừ kinh doanh, và người hỗ trợ. */
+export const usualGoers = (s: Settings) => allRoles(s).filter(r => r.key === HELPERS || baseOf(s, r.key) === 'KT').map(r => r.key);
 /** Những người có lịch vào các ngày của mốc này. */
-export const goersOf = (s: Settings, p: Project | Site, m: { key: string }) => holders(s, p, s.steps.find(x => x.key === kindOf(m))?.who ?? GOERS);
+export function goersOf(s: Settings, p: Project | Site, m: { key: string }): string[] {
+  const who = s.steps.find(x => x.key === kindOf(m))?.who;
+  return [...new Set([...(who ? unitRows(s, p).filter(u => who.includes(u.key)).flatMap(u => u.people) : leadsIn(s, p, 'KT')), ...(!who || who.includes(HELPERS) ? p.helpers : [])])].filter(Boolean);
+}
 
 /** Màu có sẵn của các mốc quen thuộc, mốc khác chưa chọn màu thì để xám. */
 export const STEP_COLOR: Record<string, number> = { khaosat: 1, mem: 6, cung: 5, nop: 3, thamdinh: 3, nghiemthu: 3 };
@@ -318,7 +348,7 @@ export const unitName = (s: Settings, p: Pick<Person, 'team' | 'dept'>) => unitL
 export const isOver = (s: Settings, n: number) => s.max > 0 && n > s.max;
 /** Mốc của dự án mới thuộc các loại hình `types` (theo tên). Mốc kéo dài nhiều ngày có sẵn ô ngày bắt đầu. */
 export const newSteps = (s: Settings, types: string[] = []): Milestone[] =>
-  s.steps.filter(x => !x.types?.length || s.types.some(t => x.types!.includes(t.key) && types.includes(t.name))).map(({ key, name, range }) => ({ key, name, ...(range ? { from: '' } : {}), plan: '', done: '' }));
+  s.steps.filter(x => !x.off && (!x.types?.length || s.types.some(t => x.types!.includes(t.key) && types.includes(t.name)))).map(({ key, name, range }) => ({ key, name, ...(range ? { from: '' } : {}), plan: '', done: '' }));
 
 /** Dự án mới đổi loại hình thì đổi theo các mốc riêng của loại hình. Mốc đã có ngày, đã đổi tên hoặc thêm tay thì giữ. */
 export function stepsFor(list: Milestone[], s: Settings, types: string[]): Milestone[] {
@@ -330,7 +360,17 @@ export function stepsFor(list: Milestone[], s: Settings, types: string[]): Miles
   return [...kept, ...added].sort((a, b) => at(a) - at(b));
 }
 
-const rolesOk = (v: unknown) => Array.isArray(v) && v.length > 0 && new Set(v).size === v.length && v.every(r => ROLES.includes(r));
+const keysOk = (v: unknown, min = 0) => Array.isArray(v) && v.length >= min && v.length <= 60 && new Set(v).size === v.length && v.every(k => typeof k === 'string' && !!k && k.length <= 60);
+const flag = (v: unknown) => v === undefined || typeof v === 'boolean';
+function rolesError(s: Settings): string {
+  const r = s.rules.roles;
+  if (r === undefined) return '';
+  if (!Array.isArray(r) || r.length > 50 || !keysOk(r.map(x => x?.key))
+    || !r.every(x => (x.name === undefined || (typeof x.name === 'string' && !!x.name.trim() && x.name.length <= 40)) && (x.unit === undefined || (typeof x.unit === 'string' && x.unit.length <= 60))
+      && (x.unit !== '' || x.name) && Number.isInteger(x.n) && x.n >= 1 && x.n <= 20 && [x.read, x.quiet, x.off].every(flag))) return 'Vai trò cần có tên, số người từ 1 đến 20.';
+  if (!leadRoles(s).length) return 'Cần ít nhất một vai trò phụ trách dự án.';
+  return r.some(x => !x.off && !x.quiet) ? '' : 'Cần ít nhất một vai trò được nhắc việc.';
+}
 
 function rulesError(s: Settings): string {
   const r = s.rules, text = (v: unknown, max: number) => typeof v === 'string' && !!v.trim() && v.length <= max;
@@ -340,20 +380,17 @@ function rulesError(s: Settings): string {
   if (r.week !== undefined && (!Array.isArray(r.week) || !r.week.length || new Set(r.week).size !== r.week.length || !r.week.every(n => Number.isInteger(n) && n >= 0 && n <= 6))) return 'Cần ít nhất một ngày làm việc trong tuần.';
   if (!list(r.holidays, 200) || r.holidays?.some(h => !day(h.from) || !day(h.to) || h.from > h.to || typeof h.yearly !== 'boolean' || (h.lunar !== undefined && typeof h.lunar !== 'boolean'))) return 'Ngày lễ cần có tên, ngày cuối phải từ ngày đầu trở đi.';
   if (r.stages !== undefined && (typeof r.stages !== 'object' || !r.stages || !Object.entries(r.stages).every(([k, v]) => Object.hasOwn(STAGE, k) && v && (v.name === undefined || text(v.name, 40))))) return 'Tên giai đoạn không hợp lệ.';
+  if (!list(r.phases, 20) || r.phases?.some(x => Object.hasOwn(STAGE, x.key) || x.key === 'auto' || x.name.length > 40) || (r.stageOrder !== undefined && !keysOk(r.stageOrder))) return 'Giai đoạn không hợp lệ.';
   if (!list(r.waits, 20)) return 'Lý do chờ không hợp lệ.';
   if (r.openDuties !== undefined && typeof r.openDuties !== 'boolean') return 'Cài đặt không hợp lệ.';
   if (r.near !== undefined && (!Number.isInteger(r.near) || r.near < 1 || r.near > 90)) return 'Số ngày báo trước phải từ 1 đến 90.';
   if (!list(r.teams, 50) || r.teams?.some(t => t.base !== 'KT' && t.base !== 'KD')) return 'Bộ phận không hợp lệ.';
   if (r.gone !== undefined && (!Array.isArray(r.gone) || !r.gone.every(k => k === 'KT' || k === 'KD') || !unitsOf(s).length)) return 'Cần ít nhất một bộ phận.';
-  if (r.leads !== undefined && (!Array.isArray(r.leads) || !r.leads.length || r.leads.length > 50 || new Set(r.leads.map(u => u?.key)).size !== r.leads.length || !r.leads.every(u => u && text(u.key, 60) && Number.isInteger(u.n) && u.n >= 1 && u.n <= 20))) return 'Dự án mới cần ít nhất một bộ phận phụ trách, mỗi bộ phận từ 1 đến 20 người.';
-  if (r.readers !== undefined && (!Array.isArray(r.readers) || r.readers.length > 52 || !r.readers.every(k => text(k, 60)))) return 'Cài đặt không hợp lệ.';
   if (r.hide !== undefined && (!Array.isArray(r.hide) || !r.hide.every(k => Object.hasOwn(PARTS, k)))) return 'Cài đặt không hợp lệ.';
-  if (r.roles !== undefined && (typeof r.roles !== 'object' || !r.roles || !Object.entries(r.roles).every(([k, v]) => ROLES.includes(k as Role) && text(v, 40)))) return 'Tên vai trò không hợp lệ.';
   const some = (v: unknown, of: object) => v === undefined || (Array.isArray(v) && new Set(v).size === v.length && v.every(k => Object.hasOwn(of, k)));
   if (!some(r.deny, STAFF_JOBS) || !some(r.tabsOff, OWN_TABS) || (r.closed !== undefined && typeof r.closed !== 'boolean')) return 'Cài đặt không hợp lệ.';
   if (r.lock !== undefined && (!r.lock || !Object.hasOwn(LOCK_MAX, r.lock.by) || !Number.isInteger(r.lock.n) || r.lock.n < 1 || r.lock.n > LOCK_MAX[r.lock.by])) return 'Khoá công không hợp lệ.';
-  if (r.mine !== undefined && !rolesOk(r.mine)) return 'Cần ít nhất một vai trò chịu trách nhiệm dự án.';
-  return '';
+  return rolesError(s);
 }
 
 export function settingsError(s: Settings): string {
@@ -374,12 +411,12 @@ export function settingsError(s: Settings): string {
     || !s.types.every(x => x && text(x.key, 60) && x.key && text(x.name, 60) && x.name.trim() && !x.name.includes('+') && (x.off === undefined || typeof x.off === 'boolean'))) return 'Loại hình dự án không hợp lệ: mỗi tên chỉ dùng một lần và không có dấu +.';
   if (typeof s.copies !== 'boolean' || !text(s.audit, 60)) return 'Thông tin thêm không hợp lệ.';
   if (!Array.isArray(s.fields) || s.fields.length > 50 || new Set(s.fields.map(x => x?.key)).size !== s.fields.length
-    || !s.fields.every(x => x && text(x.key, 60) && x.key && text(x.name, 100) && x.name.trim() && Object.hasOwn(FIELD_KINDS, x.kind)
+    || !s.fields.every(x => x && text(x.key, 60) && x.key && text(x.name, 100) && x.name.trim() && Object.hasOwn(FIELD_KINDS, x.kind) && flag(x.off)
       && (x.options === undefined || (Array.isArray(x.options) && x.options.length <= 100 && x.options.every(o => text(o, 200) && o.trim()))))) return 'Thông tin thêm không hợp lệ.';
   if (!Array.isArray(s.works) || s.works.length > 20 || new Set(s.works.map(x => x?.key)).size !== s.works.length
     || !s.works.every(x => x && text(x.key, 60) && x.key && text(x.name, 60) && x.name.trim() && Number.isInteger(x.color) && x.color >= 1 && x.color <= COLORS.length && (x.tint === undefined || isTint(x.tint)) && link(x.mark) && (x.use === undefined || Object.hasOwn(USES, x.use)))) return 'Loại việc không hợp lệ.';
   if (!Array.isArray(s.steps) || s.steps.length > 30 || new Set(s.steps.map(x => x?.key)).size !== s.steps.length
-    || !s.steps.every(x => x && text(x.key, 60) && /^[^@]+$/.test(x.key) && text(x.name, 100) && x.name.trim() && typeof x.range === 'boolean' && link(x.mark) && (x.units === undefined || (Array.isArray(x.units) && x.units.every(u => text(u, 60) && u))) && (x.color === undefined || (Number.isInteger(x.color) && x.color >= 1 && x.color <= COLORS.length)) && (x.tint === undefined || isTint(x.tint))
-      && (x.stage === undefined || AFTER.includes(x.stage)) && (x.types === undefined || (Array.isArray(x.types) && x.types.every(link))) && (x.who === undefined || rolesOk(x.who)))) return 'Mốc có sẵn không hợp lệ.';
+    || !s.steps.every(x => x && text(x.key, 60) && /^[^@]+$/.test(x.key) && text(x.name, 100) && x.name.trim() && typeof x.range === 'boolean' && link(x.mark) && (x.units === undefined || keysOk(x.units)) && link(x.phase) && flag(x.off) && (x.color === undefined || (Number.isInteger(x.color) && x.color >= 1 && x.color <= COLORS.length)) && (x.tint === undefined || isTint(x.tint))
+      && (x.stage === undefined || AFTER.includes(x.stage)) && (x.types === undefined || (Array.isArray(x.types) && x.types.every(link))) && (x.who === undefined || keysOk(x.who, 1)))) return 'Mốc có sẵn không hợp lệ.';
   return '';
 }

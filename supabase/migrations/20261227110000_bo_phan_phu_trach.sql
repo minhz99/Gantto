@@ -1,5 +1,5 @@
--- Một dự án có nhiều bộ phận phụ trách, mỗi bộ phận có thể nhiều người. Người đầu tiên của kỹ thuật và kinh doanh vẫn nằm ở cột tech, sales
--- như trước, cột units ghi các bộ phận và những người thêm. Rỗng là dự án cũ. Chỉ thêm cột và thay hàm, không dòng cũ nào đổi, máy chưa cập nhật vẫn chạy.
+-- Một dự án có nhiều vai trò phụ trách, mỗi vai trò có thể nhiều người. Người đầu tiên của kỹ thuật và kinh doanh vẫn nằm ở cột tech, sales
+-- như trước, cột units ghi các vai trò và những người thêm, rỗng là dự án cũ. Cột phase là giai đoạn công ty tự thêm, rỗng là không có. Chỉ thêm cột và thay hàm, không dòng cũ nào đổi, máy chưa cập nhật vẫn chạy.
 
 create function private.units_ok(v jsonb) returns boolean
 language sql immutable set search_path = '' as $$
@@ -12,8 +12,9 @@ $$;
 revoke all on function private.units_ok(jsonb) from public, anon;
 grant execute on function private.units_ok(jsonb) to authenticated, service_role;
 alter table public.projects add column units jsonb not null default '[]' check (private.units_ok(units));
+alter table public.projects add column phase text not null default '' check (length(phase) <= 60); -- chỉ có nghĩa khi status là 'lam'
 
-/* Người này có phụ trách dự án không, ở bất kỳ bộ phận nào. Phải khớp với leadsOf trong src/units.ts. */
+/* Người này có phụ trách dự án không, ở bất kỳ vai trò nào. Phải khớp với leadsOf trong src/units.ts. */
 create function private.leads(tech text, sales text, units jsonb, me text) returns boolean
 language sql immutable set search_path = '' as $$
   select coalesce(me, '') <> '' and (coalesce(me in (tech, sales), false)
@@ -22,11 +23,11 @@ $$;
 revoke all on function private.leads(text, text, jsonb, text) from public, anon;
 grant execute on function private.leads(text, text, jsonb, text) to authenticated, service_role;
 
-/* Như trước, thêm cột units cho máy chưa cập nhật gửi dự án mới lên. */
+/* Như trước, thêm cột units, phase cho máy chưa cập nhật gửi dự án mới lên. */
 create or replace function private.fill_new_columns() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if tg_table_name = 'projects' then new.extra := coalesce(new.extra, '{}'); new.units := coalesce(new.units, '[]');
+  if tg_table_name = 'projects' then new.extra := coalesce(new.extra, '{}'); new.units := coalesce(new.units, '[]'); new.phase := coalesce(new.phase, '');
   elsif tg_table_name = 'trips' then new.step := coalesce(new.step, ''); new.gear := coalesce(new.gear, '[]');
   elsif tg_table_name = 'people' then new.team := coalesce(new.team, '');
   elsif tg_table_name = 'assignments' then new.work := coalesce(new.work, '');
@@ -36,19 +37,27 @@ end $$;
 
 -- ---------- Quyền xem và sửa ----------
 
-/* Người này có sửa được dự án mình phụ trách không. Quản trị chọn được bộ phận chỉ xem ở rules.readers, chưa đặt thì mọi người phụ trách đều sửa được.
+/* Vai trò này thuộc nhóm nào theo bộ phận của nó: 'KT', 'KD', hoặc rỗng khi dành cho mọi bộ phận. `rules` là cài đặt của công ty. Phải khớp với baseOf trong src/units.ts. */
+create function private.base_of(rules jsonb, role text) returns text
+language sql immutable set search_path = '' as $$
+  with u as (select coalesce((select x ->> 'unit' from jsonb_array_elements(coalesce(rules -> 'roles', '[]')) x where x ->> 'key' = role limit 1), role) as unit)
+  select case when u.unit in ('', 'KD') then u.unit else coalesce((select t ->> 'base' from jsonb_array_elements(coalesce(rules -> 'teams', '[]')) t where t ->> 'key' = u.unit limit 1), 'KT') end from u
+$$;
+revoke all on function private.base_of(jsonb, text) from public, anon, authenticated;
+
+/* Người này có sửa được dự án mình phụ trách không. Quản trị chọn được vai trò chỉ xem ở rules.roles, chưa đặt thì mọi người phụ trách đều sửa được.
    Phải khớp với canWrite trong src/units.ts. */
 create function private.edits(tech text, sales text, units jsonb, me text) returns boolean
 language plpgsql stable security definer set search_path = '' as $$
-declare r jsonb := (select s.rules from public.settings s limit 1); readers jsonb := r -> 'readers'; sale text[]; tech_key text; sales_key text;
+declare r jsonb := (select s.rules from public.settings s limit 1); readers text[]; tech_key text; sales_key text;
 begin
   if not private.leads(tech, sales, units, me) then return false; end if;
-  if jsonb_typeof(readers) is distinct from 'array' or readers = '[]' then return true; end if;
-  sale := array(select t ->> 'key' from jsonb_array_elements(coalesce(r -> 'teams', '[]')) t where t ->> 'base' = 'KD') || 'KD'::text;
-  select u.x ->> 'key' into tech_key from jsonb_array_elements(units) with ordinality u (x, i) where u.x ->> 'key' <> all (sale) order by u.i limit 1;
-  select u.x ->> 'key' into sales_key from jsonb_array_elements(units) with ordinality u (x, i) where u.x ->> 'key' = any (sale) order by u.i limit 1;
-  return (me = tech and not readers ? coalesce(tech_key, 'KT')) or (me = sales and not readers ? coalesce(sales_key, 'KD'))
-    or exists (select from jsonb_array_elements(units) u where u -> 'people' ? me and not readers ? (u ->> 'key'));
+  readers := array(select x ->> 'key' from jsonb_array_elements(coalesce(r -> 'roles', '[]')) x where x -> 'read' = 'true');
+  if cardinality(readers) = 0 then return true; end if;
+  select u.x ->> 'key' into tech_key from jsonb_array_elements(units) with ordinality u (x, i) where private.base_of(r, u.x ->> 'key') = 'KT' order by u.i limit 1;
+  select u.x ->> 'key' into sales_key from jsonb_array_elements(units) with ordinality u (x, i) where private.base_of(r, u.x ->> 'key') = 'KD' order by u.i limit 1;
+  return (me = tech and coalesce(tech_key, 'KT') <> all (readers)) or (me = sales and coalesce(sales_key, 'KD') <> all (readers))
+    or exists (select from jsonb_array_elements(units) u where u -> 'people' ? me and u ->> 'key' <> all (readers));
 end $$;
 revoke all on function private.edits(text, text, jsonb, text) from public, anon;
 grant execute on function private.edits(text, text, jsonb, text) to authenticated, service_role;
@@ -137,11 +146,11 @@ end $$;
 
 -- ---------- Lịch và thông báo ----------
 
-/* Các bộ phận phụ trách trên trang Lịch của dự án không được xem: bỏ kinh doanh, vì trước nay không cho thấy. */
+/* Các vai trò phụ trách trên trang Lịch của dự án không được xem: bỏ kinh doanh, vì trước nay không cho thấy. */
 create function private.site_units(units jsonb) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(x order by i), '[]') from jsonb_array_elements(units) with ordinality u (x, i)
-  where x ->> 'key' <> 'KD' and not exists (select from public.settings s, jsonb_array_elements(coalesce(s.rules -> 'teams', '[]')) t where t ->> 'key' = x ->> 'key' and t ->> 'base' = 'KD')
+  where private.base_of((select s.rules from public.settings s limit 1), x ->> 'key') <> 'KD'
 $$;
 revoke all on function private.site_units(jsonb) from public, anon, authenticated;
 

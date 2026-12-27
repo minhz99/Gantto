@@ -4,8 +4,8 @@ import { CLOUD } from '../backend';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { findClient, retitle } from '../customers';
-import { hasPart, inText, isOver, joinTypes, roleName, roleOr, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
-import type { Milestone, OwnField, Product, Project, Status } from '../types';
+import { asStage, hasPart, inText, isOver, joinTypes, roleName, roleOr, setStage, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
+import type { Milestone, OwnField, Product, Project } from '../types';
 import { dmy, DateInput, Field, Modal } from '../ui';
 import { leadsIn, leadsOf } from '../units';
 import { LeadUnits } from './LeadUnits';
@@ -64,6 +64,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
   const many = p.products.length > 0;
   /** Hạn đã đặt chỉ người quản lý dự án bỏ được, xem sameDue trong src/access.ts. */
   const droppable = (x: Product) => access.edit || !x.deadline || (!initial.products.some(y => y.id === x.id) && x.deadline !== initial.deadline);
+  const fields = s.fields.filter(f => !f.off || first.extra[f.key]);
   const kinds = typesOf(s, p.type), client = findClient(db, p.company);
   /** Dự án mới của khách cũ thì lấy sẵn thông tin liên hệ của dự án gần nhất. */
   const choose = (company: string) => {
@@ -158,7 +159,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
             {asked && <p className="warn wide" role="alert">Chưa chọn khách hàng.</p>}
             <Picker label="Loại hình" none="Chưa chọn" value={kinds} onChange={v => setP({ ...p, type: joinTypes(s, v), ...(p.id ? {} : { milestones: stepsFor(p.milestones, s, v) }) })}
               options={[...s.types.filter(t => !t.off || kinds.includes(t.name)).map(t => t.name), ...kinds.filter(k => !s.types.some(t => t.name === k))].map(name => ({ id: name, name }))} />
-            <Field label="Giai đoạn"><select value={p.status} onChange={e => set('status', e.target.value as Status)}>{([['auto', L.STATUS.auto], ...stagesOf(s, p.status)] as [Status, string][]).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label="Giai đoạn"><select value={setStage(s, p)} onChange={e => setP({ ...p, ...asStage(s, e.target.value) })}>{[['auto', L.STATUS.auto], ...stagesOf(s, setStage(s, p))].map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
             <LeadUnits value={p} off={!access.edit} onChange={setP} />
             {(hasPart(s, 'hotro') || first.helpers.length > 0) && <div className="wide"><PeoplePicker label={roleName(s, 'helpers')} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></div>}
             {isOver(s, load) && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {s.max}.</p>}
@@ -166,8 +167,8 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
               <option value="">Không chờ ai</option>{waitsOf(s).filter(w => !w.off || w.key === p.waiting).map(w => <option key={w.key} value={w.key}>{w.name}</option>)}{p.waiting && !waitsOf(s).some(w => w.key === p.waiting) && <option value={p.waiting}>{waitName(s, p.waiting)}</option>}
             </select></Field>
             {p.waiting ? <Field label="Chờ từ ngày">{date('waitingSince')}</Field> : <span className="gap" />}</>}
-            {s.fields.length > 0 && <h3 className="wide">Thông tin thêm</h3>}
-            {s.fields.map(f => <OwnInput key={f.key} field={f} value={p.extra[f.key] ?? ''} onChange={v => {
+            {fields.length > 0 && <h3 className="wide">Thông tin thêm</h3>}
+            {fields.map(f => <OwnInput key={f.key} field={f} value={p.extra[f.key] ?? ''} onChange={v => {
               const { [f.key]: _, ...rest } = p.extra;
               set('extra', v ? { ...rest, [f.key]: v } : rest);
             }} />)}
@@ -197,7 +198,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
                   {canDate && x.deadline && <div><button type="button" onClick={() => setP(L.repeatProduct(p, x.id, newId('s')))}>Thêm bản năm sau</button></div>}
                 </section>
               ))}
-              {canDate && <div><button type="button" onClick={() => setP(old => { const next = L.addProduct(old, () => newId('s'), s.steps); return { ...next, milestones: next.milestones.map(m => openStep(m, s)) }; })}>Thêm sản phẩm</button></div>}
+              {canDate && <div><button type="button" onClick={() => setP(old => { const next = L.addProduct(old, () => newId('s'), s.steps.filter(x => !x.off)); return { ...next, milestones: next.milestones.map(m => openStep(m, s)) }; })}>Thêm sản phẩm</button></div>}
             </div></>}
             {days.length > 0 && <p className="wide hint">Số ngày trong lịch: {days.map(x => `${x.name} ${x.n}`).join(', ')}</p>}
           </div>
@@ -211,7 +212,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
             <div className="wide product-list"><DataList value={p.data} onChange={v => set('data', v)} /></div></>}
           </div>}
           {CLOUD && access.edit && <div {...panel('xem')}>
-              <p className="wide hint">{roleOr(s, 'tech', 'Người phụ trách')} và {inText(roleName(s, 'helpers'))} luôn xem được dự án.</p>
+              <p className="wide hint">{roleOr(s, 'KT', 'Người phụ trách')} và {inText(roleName(s, 'helpers'))} luôn xem được dự án.</p>
               <label className="check wide"><input type="checkbox" checked={!!p.shared} onChange={e => set('shared', e.target.checked)} />Mọi nhân viên đều xem được</label>
               {!p.shared && <>
                 <PeoplePicker label="Thêm người xem" people={free(p.viewers).filter(x => !p.helpers.includes(x.id))} value={p.viewers} onChange={v => set('viewers', v)} />

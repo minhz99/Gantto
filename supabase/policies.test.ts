@@ -267,7 +267,7 @@ test('quyền của nhân viên do quản trị đặt: ứng dụng và databas
   }
 });
 
-test('bộ phận phụ trách: người thêm vào xem và sửa được, quản trị chọn được bộ phận chỉ xem, máy bản cũ vẫn ghi được', async () => {
+test('vai trò phụ trách: người thêm vào xem và sửa được, quản trị chọn được vai trò chỉ xem, máy bản cũ vẫn ghi được', async () => {
   const base = seed.settings[0], user = { role: 'nhanvien' as const, person: me }, other = seed.people.find(p => p.id !== me)!.id;
   const rules = async (r: Settings['rules']) => { await pg.query("update public.settings set rules = $1", [JSON.stringify(r)]); return { ...base, rules: r }; };
   const teams = [{ key: 'tk', name: 'Thiết kế', base: 'KT' as const }, { key: 'bl', name: 'Bán lẻ', base: 'KD' as const }];
@@ -277,13 +277,16 @@ test('bộ phận phụ trách: người thêm vào xem và sửa được, qu�
     ['kỹ thuật, dự án cũ', { tech: me, units: [] }, 'KT'], ['kinh doanh, dự án cũ', { sales: me, units: [] }, 'KD'],
     ['người thứ hai của kỹ thuật', { tech: other, units: [u('KT', me)] }, 'KT'], ['đứng đầu Thiết kế', { tech: me, units: [u('KD'), u('tk')] }, 'tk'],
     ['thêm vào Thiết kế', { tech: other, units: [u('KT'), u('tk', me)] }, 'tk'], ['đứng đầu Bán lẻ', { sales: me, units: [u('KT'), u('bl')] }, 'bl'],
+    ['giám sát của mọi bộ phận', { tech: other, units: [u('gs', me), u('KT')] }, 'gs'], ['kỹ thuật đứng sau giám sát', { tech: me, units: [u('gs', other), u('KT')] }, 'KT'],
+    ['vai trò thứ hai của kinh doanh', { sales: other, units: [u('KD'), u('kt2', me)] }, 'kt2'], ['đứng đầu vai trò tự đặt của kinh doanh', { sales: me, units: [u('kt2'), u('KT')] }, 'kt2'],
   ];
+  const roles = (readers: string[]) => [...['KT', 'KD', 'tk', 'bl'].map(key => ({ key, n: 1 })), { key: 'gs', name: 'Giám sát', unit: '', n: 1 }, { key: 'kt2', name: 'Kế toán', unit: 'KD', n: 1 }].map(r => (readers.includes(r.key) ? { ...r, read: true } : r));
   for (const [i, [name, over, unit]] of cases.entries()) {
     const p = { ...blank, ...over, id: `bp${i}`, company: `Bộ phận ${i}` } as unknown as Item, add: Change = { table: 'projects', id: p.id, before: null, after: p };
-    await rules({ teams });
+    await rules({ teams, roles: roles([]) });
     await save('dieuphoi', [add]);
-    for (const readers of [undefined, [unit], ['KT', 'KD', 'tk', 'bl'].filter(k => k !== unit)]) {
-      const s = await rules({ teams, ...(readers ? { readers } : {}) }), ok = !readers?.includes(unit), c: Change = { table: 'projects', id: p.id, before: p, after: { ...p, note: 'mới' } };
+    for (const readers of [undefined, [unit], ['KT', 'KD', 'tk', 'bl', 'gs', 'kt2'].filter(k => k !== unit)]) {
+      const s = await rules({ teams, ...(readers ? { roles: roles(readers) } : {}) }), ok = !readers?.includes(unit), c: Change = { table: 'projects', id: p.id, before: p, after: { ...p, note: 'mới' } };
       assert.isTrue((await as('nhanvien', 'select id from public.projects')).some(x => x.id === p.id), `xem được: ${name}`);
       assert.equal(mayChange(user, c, p, s), ok, `ứng dụng: ${name} ${readers}`);
       assert.equal(!(await code(save('nhanvien', [c]))), ok, `database: ${name} ${readers}`);

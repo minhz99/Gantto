@@ -6,7 +6,7 @@ import { editProject, movable, projectMenu, shiftStep, stepMenu } from '../actio
 import { dropMenu, openMenu } from '../menu';
 import type { Span } from '../period';
 import { store, useStored } from '../personal';
-import { inText, nearOf, roleOr, settingsOf, stageName, stagesOf, waitName } from '../settings';
+import { inText, nearOf, roleOr, settingsOf, stageName, stageTone, stagesOf, waitName } from '../settings';
 import { stepHue } from '../stepcolor';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, lanes, num, zoom, type View } from '../timeline';
@@ -217,10 +217,10 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
               onClick={() => setShownProducts(expanded ? shownProducts.filter(x => x !== r.id) : [...shownProducts, r.id])}>{expanded ? '−' : '+'}</button>}
             {dense ? <div>
               <div className="pg-top"><button type="button" className="link" title={labelOf(db, r)} onClick={() => open?.(r.id)}>{r.company}</button>{extraOf(db, r) && <small className="kind" title={r.type}>{extraOf(db, r)}</small>}{group !== 'tech' && r.tech && <small title={name(r.tech)}>{db.people.find(p => p.id === r.tech)?.short}</small>}</div>
-              <div className="pg-sub"><span className={'tag s-' + r.stage}>{stageName(set, r.stage)}</span>{next || (many && <span className="pg-next">{ready}/{r.products.length} sản phẩm</span>)}</div>
+              <div className="pg-sub"><span className={'tag s-' + stageTone(r.stage)}>{stageName(set, r.stage)}</span>{next || (many && <span className="pg-next">{ready}/{r.products.length} sản phẩm</span>)}</div>
             </div> : <div>
               {open ? <button type="button" className="link" onClick={() => open(r.id)}>{r.company}</button> : <b>{r.company}</b>}
-              <div className="gmeta">{extraOf(db, r) && <span>{extraOf(db, r)}</span>}<span className={'tag s-' + r.stage}>{stageName(set, r.stage)}</span>{group !== 'tech' && <span>{name(r.tech)}</span>}{L.waited(r, now) !== null && r.waiting && <span className="tag wait">{waitName(set, r.waiting)} {L.waited(r, now)} ngày</span>}{many && <span className="done-pill">{ready}/{r.products.length} sản phẩm</span>}</div>
+              <div className="gmeta">{extraOf(db, r) && <span>{extraOf(db, r)}</span>}<span className={'tag s-' + stageTone(r.stage)}>{stageName(set, r.stage)}</span>{group !== 'tech' && <span>{name(r.tech)}</span>}{L.waited(r, now) !== null && r.waiting && <span className="tag wait">{waitName(set, r.waiting)} {L.waited(r, now)} ngày</span>}{many && <span className="done-pill">{ready}/{r.products.length} sản phẩm</span>}</div>
               {next}
             </div>}
           </div>
@@ -245,7 +245,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
       <TimeBar all={all} view={view} home={home} onChange={setChosen}>
         {tools}
         <button type="button" className="drop" aria-haspopup="menu" onClick={e => dropMenu(e, '', [
-          ...GROUPS.map(([k, label]) => ({ label: k === 'tech' ? `Nhóm theo ${inText(roleOr(settingsOf(db), 'tech', 'người phụ trách'))}` : label, checked: group === k, run: () => store(GROUP, k) })), '-',
+          ...GROUPS.map(([k, label]) => ({ label: k === 'tech' ? `Nhóm theo ${inText(roleOr(settingsOf(db), 'KT', 'người phụ trách'))}` : label, checked: group === k, run: () => store(GROUP, k) })), '-',
           { label: 'Dòng gọn', checked: dense, run: () => store(DENSE, 'gon') }, { label: 'Dòng đầy đủ', checked: !dense, run: () => store(DENSE, 'day-du') }, '-',
           { label: 'Chú giải màu', checked: key, run: () => store(KEY, key ? 'an' : null) },
           innerWidth <= 520 && { label: 'Toàn bộ thời gian', run: () => setChosen(fit(all)) },

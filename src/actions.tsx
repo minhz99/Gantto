@@ -4,10 +4,10 @@ import { HAS_DOCS } from './docs';
 import * as L from './logic';
 import { askFirst, openDialog, type Entry } from './menu';
 import { newId, update, updateSaying, type useAccess } from './store';
-import { dayJobs, hasPart, roleName, roleOr, settingsOf, stagesOf, tabOn, waitsOf, workName } from './settings';
+import { asStage, dayJobs, hasPart, roleName, roleOr, setStage, settingsOf, stagesOf, tabOn, waitsOf, workName } from './settings';
 import { leadsOf, setLead } from './units';
 import { blankTrip, type Visit } from './trips';
-import type { Assignment, Db, Milestone, Person, Project, Status } from './types';
+import type { Assignment, Db, Milestone, Person, Project } from './types';
 import { dm, dmy } from './ui';
 import { AssignForm, type Draft } from './views/AssignForm';
 import { openClient } from './views/Customers';
@@ -82,11 +82,11 @@ export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { d
     ] : [dates && { label: 'Thêm mốc', run: () => openDialog(close => <AddStep project={p.id} day="" onClose={close} />) }]),
     access.edit && { label: day ? `Phân công ngày ${when}` : 'Phân công', run: () => assign({ people: [], from: day ?? L.today(), to: day ?? L.today(), project: p.id }) },
     '-',
-    own && { label: 'Giai đoạn', items: ([['auto', L.STATUS.auto], ...stagesOf(s, p.status)] as [Status, string][]).map(([k, label]) => ({ label, checked: p.status === k, run: () => setProject(p.id, x => ({ ...x, status: k })) })) },
+    own && { label: 'Giai đoạn', items: ([['auto', L.STATUS.auto], ...stagesOf(s, setStage(s, p))]).map(([k, label]) => ({ label, checked: setStage(s, p) === k, run: () => setProject(p.id, x => ({ ...x, ...asStage(s, k) })) })) },
     own && (hasPart(s, 'cho') || p.waiting) && { label: 'Đang chờ', items: [
       ...waitsOf(s).filter(w => !w.off || w.key === p.waiting).map(({ key: k, name: label }) => ({ label, checked: p.waiting === k, run: () => setProject(p.id, x => ({ ...x, waiting: k, waitingSince: x.waiting === k ? x.waitingSince : L.today() })) })),
       { label: 'Không chờ ai', checked: !p.waiting, run: () => setProject(p.id, x => ({ ...x, waiting: '', waitingSince: '' })) }] },
-    access.edit && { label: roleOr(s, 'tech', 'Người phụ trách'), items: staff('KT', 'tech') },
+    access.edit && { label: roleOr(s, 'KT', 'Người phụ trách'), items: staff('KT', 'tech') },
     own && (hasPart(s, 'hotro') || p.helpers.length > 0) && { label: roleName(s, 'helpers'), items: db.people.filter(x => (x.active || p.helpers.includes(x.id)) && !leadsOf(p).includes(x.id)).map((x): Entry => ({
       label: x.name, checked: p.helpers.includes(x.id), run: () => setProject(p.id, y => ({ ...y, helpers: y.helpers.includes(x.id) ? y.helpers.filter(h => h !== x.id) : [...y.helpers, x.id] })) })) },
     '-',
@@ -100,7 +100,7 @@ export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { d
 
 /** Dự án mới cùng khách hàng và cùng các mốc, bỏ hết ngày tháng và tiến độ. */
 const copyOf = (p: Project): Project => ({
-  ...p, id: '', status: 'auto', signed: L.today(), deadline: '', waiting: '', waitingSince: '',
+  ...p, id: '', status: 'auto', phase: '', signed: L.today(), deadline: '', waiting: '', waitingSince: '',
   milestones: p.milestones.map(({ from, ...m }) => ({ ...m, ...(from ? { from: '' } : {}), plan: '', done: '' })),
   products: p.products.map(x => ({ ...x, deadline: '' })), data: p.data.map(x => ({ ...x, state: x.state === 'co' ? 'thieu' : x.state })),
 });

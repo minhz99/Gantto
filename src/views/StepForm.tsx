@@ -79,7 +79,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
 
 /** Các loại mốc trong Cài đặt mà dự án, hoặc sản phẩm này của dự án, chưa có. */
 export const missingSteps = (p: Pick<Project, 'milestones'> | undefined, s: Settings, product = '') =>
-  s.steps.filter(x => !p?.milestones.some(m => (m.product ?? '') === product && L.kindOf(m) === x.key));
+  s.steps.filter(x => !x.off && !p?.milestones.some(m => (m.product ?? '') === product && L.kindOf(m) === x.key));
 
 /** Thêm một mốc có sẵn trong Cài đặt hoặc tự đặt tên, `day` là ngày dự kiến điền sẵn. */
 export function AddStep({ project, day, onClose }: { project: string; day: string; onClose: () => void }) {

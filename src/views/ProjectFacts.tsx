@@ -4,8 +4,8 @@ import '../gantt.css';
 import '../project.css';
 import { dialOf, findClient } from '../customers';
 import * as L from '../logic';
-import { roleName, settingsOf, stageName, waitName, unitLabel } from '../settings';
-import { baseOf, rowRole, unitRows } from '../units';
+import { roleName, settingsOf, stageName, stageTone, waitName } from '../settings';
+import { baseOf, unitRows } from '../units';
 import { stepHue } from '../stepcolor';
 import { useStore } from '../store';
 import { urgency } from '../track';
@@ -34,12 +34,12 @@ export function ProjectFacts({ initial, onClose }: { initial: Project; onClose: 
       <Modal title={p.company} onClose={onClose}>
         <div className="body facts">
           <div className="facts-top">
-            <span className={'tag s-' + stage}>{stageName(s, stage)}</span>
+            <span className={'tag s-' + stageTone(stage)}>{stageName(s, stage)}</span>
             {p.type && <span>{p.type}</span>}
             {p.waiting && <span className="tag wait">{waitName(s, p.waiting)}{waited !== null && ` ${waited} ngày`}</span>}
             {before > 0 && <button type="button" onClick={() => setPast(true)}>Dự án đã làm ({before})</button>}
           </div>
-          {facts([...unitRows(s, p).filter(u => u.people.length || baseOf(s, u.key) === 'KT').map((u, _, all): [string, string] => [rowRole(s, all, u) || `${unitLabel(s, u.key)} phụ trách`, u.people.map(name).join(', ') || 'Chưa phân công']), [roleName(s, 'helpers'), p.helpers.map(name).filter(Boolean).join(', ')], ['Ngày ký hợp đồng', dmy(p.signed)]])}
+          {facts([...unitRows(s, p).filter(u => u.people.length || baseOf(s, u.key) === 'KT').map((u): [string, string] => [roleName(s, u.key), u.people.map(name).join(', ') || 'Chưa phân công']), [roleName(s, 'helpers'), p.helpers.map(name).filter(Boolean).join(', ')], ['Ngày ký hợp đồng', dmy(p.signed)]])}
           {steps.length > 0 && <section><h3>Các mốc</h3>
             <ul className="facts-steps">{steps.map(x => {
               const { from, to } = L.extent(x);

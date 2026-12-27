@@ -1,5 +1,5 @@
 // Quy tắc nghiệp vụ. Không đụng tới giao diện hay nơi lưu dữ liệu, nên kiểm thử được bằng máy.
-import { goersOf, DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, settingsError, settingsOf, stepLook, tabOn, usedStage, worksOf } from './settings';
+import { goersOf, DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, allStages, setStage, settingsError, settingsOf, stageAfter, stepLook, tabOn, usedStage, worksOf } from './settings';
 import { leadsIn, leadsOf, newUnits } from './units';
 import type { Assignment, Conflict, Db, Duty, Kind, Mark, Milestone, Project, Settings, Site, Stage, Status, Trip } from './types';
 
@@ -36,7 +36,7 @@ function insertStep(list: Milestone[], m: Milestone): Milestone[] {
 }
 
 export const blankProject = (): Project => ({
-  id: '', code: '', company: '', type: '', status: 'auto', tech: '', sales: '', helpers: [], units: [], signed: '', deadline: '',
+  id: '', code: '', company: '', type: '', status: 'auto', phase: '', tech: '', sales: '', helpers: [], units: [], signed: '', deadline: '',
   milestones: defaultMilestones(), products: [], industry: '', address: '', contact: '', phone: '', auditYear: '', auditBy: '', firstAudit: false,
   copies: 0, note: '', extra: {}, toe: 0, proposed: '', applied: '', shared: false, viewers: [],
   waiting: '', waitingSince: '', data: [],
@@ -116,13 +116,12 @@ const allDone = (p: Project) => {
   return p.milestones.length > 0 && p.milestones.every(m => m.done || standard(m)?.optional);
 };
 export const isOpen = (p: Project) => p.status !== 'xong' && !(p.status === 'auto' && allDone(p));
-const RANK: Stage[] = ['sap', 'lam', 'viet', 'duyet'];
 /** Giai đoạn xa nhất mà các mốc đã xong đưa tới, theo Cài đặt. Rỗng là chưa xong mốc nào như vậy, null là dự án không có mốc nào được gán. */
-function reached(p: Project, s: Settings): Stage | '' | null {
-  const to = new Map(s.steps.flatMap(x => (x.stage ? [[x.key, x.stage] as const] : [])));
+function reached(p: Project, s: Settings): string | null {
+  const to = new Map(s.steps.flatMap(x => (x.stage ? [[x.key, stageAfter(s, x)] as const] : []))), order = allStages(s);
   const own = p.milestones.filter(m => to.has(kindOf(m)));
   if (!own.length) return null;
-  return own.filter(m => own.every(o => kindOf(o) !== kindOf(m) || o.done)).map(m => to.get(kindOf(m))!).sort((a, b) => RANK.indexOf(b) - RANK.indexOf(a))[0] ?? '';
+  return own.filter(m => own.every(o => kindOf(o) !== kindOf(m) || o.done)).map(m => to.get(kindOf(m))!).sort((a, b) => order.indexOf(b) - order.indexOf(a))[0] ?? '';
 }
 /** Đã giao xong, chỉ còn chờ. Công ty gán giai đoạn cho mốc thì theo đó. Không thì là đã in hết báo cáo, chỉ còn các mốc sau đó: mốc thêm tay chưa xong, hoặc nộp, thẩm định, nghiệm thu. */
 const delivered = (p: Project, s: Settings) => {
@@ -315,10 +314,11 @@ export function nextStep(list: Step[]): Step | undefined {
   return left.filter(s => s.plan).sort((a, b) => a.plan.localeCompare(b.plan))[0] ?? left[0];
 }
 
-export function stageOf(db: Db, p: Project, now: string): Stage {
-  return p.status === 'auto' ? usedStage(settingsOf(db), autoStage(db, p, now)) : p.status;
+export function stageOf(db: Db, p: Project, now: string): string {
+  const s = settingsOf(db);
+  return p.status === 'auto' ? usedStage(s, autoStage(db, p, now)) : setStage(s, p);
 }
-function autoStage(db: Db, p: Project, now: string): Stage {
+function autoStage(db: Db, p: Project, now: string): string {
   if (!isOpen(p)) return 'xong';
   const set = settingsOf(db), at = reached(p, set);
   if (at) return at;
@@ -415,7 +415,7 @@ export function validate(input: unknown): string {
   const people = new Set(db.people.map(p => p && p.id));
   const projects = new Set(db.projects.map(p => p && p.id));
   if (!db.people.every(p => p && str(p.id) && str(p.name) && str(p.short) && typeof p.active === 'boolean' && (p.team === undefined || str(p.team)) && ['KT', 'KD'].includes(p.dept))) return 'Danh sách nhân sự không hợp lệ.';
-  if (!db.projects.every(p => p && typeof p.toe === 'number' && TEXT.every(k => str(p[k])) && Object.hasOwn(STATUS, p.status)
+  if (!db.projects.every(p => p && typeof p.toe === 'number' && TEXT.every(k => str(p[k])) && Object.hasOwn(STATUS, p.status) && str(p.phase) && p.phase.length <= 60
     && optDay(p.signed) && optDay(p.deadline)
     && typeof p.shared === 'boolean' && ids(p.viewers) && ids(p.helpers) && unitsOk(p.units)
     && typeof p.firstAudit === 'boolean' && Number.isInteger(p.copies) && p.copies >= 0 && /^(\d{4})?$/.test(p.auditYear)

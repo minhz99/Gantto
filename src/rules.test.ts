@@ -81,7 +81,7 @@ test('bộ phận, lý do chờ, danh sách chọn: kiểm tra khi lưu, dữ li
   assert.deepEqual([S.waitName(s, 'w1'), S.waitName(s, 'khach')], ['Chờ vật tư', L.WAITING.khach]);
   assert.equal(L.validate({ ...db, settings: [s], projects: db.projects.map(p => (p === project ? { ...p, waiting: 'w1' } : p)) }), '');
   assert.equal(S.settingsError({ ...s, fields: [{ key: 'f', name: 'Khu vực', kind: 'chu', options: ['Bắc', 'Nam'] }] }), '');
-  for (const bad of [{ openDuties: 1 }, { deny: ['x'] }, { deny: ['moc', 'moc'] }, { tabsOff: ['du-an'] }, { closed: 1 }, { roles: { tech: ' ' } }, { roles: { x: 'a' } }, { lock: { by: 'ngay', n: 0 } }, { lock: { by: 'thang', n: 29 } }, { lock: { by: 'x', n: 1 } }, { week: [] }, { week: [9] }, { near: 0 }, { teams: [{ key: 'b', name: ' ', base: 'KT' }] }, { holidays: [{ key: 'h', name: 'x', from: '2026-02-02', to: '2026-02-01', yearly: false }] }]) assert.notEqual(S.settingsError(with_(bad as Rules)), '');
+  for (const bad of [{ openDuties: 1 }, { deny: ['x'] }, { deny: ['moc', 'moc'] }, { tabsOff: ['du-an'] }, { closed: 1 }, { roles: [{ key: 'KT', name: ' ', n: 1 }] }, { roles: [{ key: 'x', unit: '', n: 1 }] }, { roles: [{ key: 'KT', n: 0 }] }, { roles: [{ key: 'helpers', n: 1 }] }, { roles: [{ key: 'KT', n: 1, quiet: true }] }, { phases: [{ key: 'lam', name: 'x' }] }, { phases: [{ key: 'g', name: ' ' }] }, { lock: { by: 'ngay', n: 0 } }, { lock: { by: 'thang', n: 29 } }, { lock: { by: 'x', n: 1 } }, { week: [] }, { week: [9] }, { near: 0 }, { teams: [{ key: 'b', name: ' ', base: 'KT' }] }, { holidays: [{ key: 'h', name: 'x', from: '2026-02-02', to: '2026-02-01', yearly: false }] }]) assert.notEqual(S.settingsError(with_(bad as Rules)), '');
 });
 
 test('khoá công: theo số ngày, hoặc theo ngày chốt hằng tháng', () => {
@@ -92,10 +92,10 @@ test('khoá công: theo số ngày, hoặc theo ngày chốt hằng tháng', () 
 });
 
 test('tên vai, thẻ và quyền xem của dự án mới: chưa đặt thì như cũ', () => {
-  const none = with_({}), own = with_({ roles: { tech: 'Kỹ sư chính', helpers: 'PM' }, tabsOff: ['cham-cong'], closed: true });
+  const none = with_({}), own = with_({ roles: [{ key: 'KT', name: 'Kỹ sư chính', n: 1 }, { key: 'KD', n: 1 }, { key: 'helpers', name: 'PM', n: 1, quiet: true }], tabsOff: ['cham-cong'], closed: true });
   assert.equal(S.settingsError(own), '');
-  assert.deepEqual(S.ROLES.map(r => S.roleName(none, r)), [`${none.tech} phụ trách`, `${none.sales} phụ trách`, 'Người hỗ trợ']);
-  assert.deepEqual(S.ROLES.map(r => S.roleName(own, r)), ['Kỹ sư chính', `${none.sales} phụ trách`, 'PM']);
+  assert.deepEqual(S.allRoles(none).map(r => S.roleName(none, r.key)), [`${none.tech} phụ trách`, `${none.sales} phụ trách`, 'Người hỗ trợ']);
+  assert.deepEqual(S.allRoles(own).map(r => S.roleName(own, r.key)), ['Kỹ sư chính', `${none.sales} phụ trách`, 'PM']);
   assert.deepEqual(['Kỹ sư chính', 'PM', 'Đội trưởng'].map(S.inText), ['kỹ sư chính', 'PM', 'đội trưởng']);
   assert.deepEqual([none, own].map(s => [S.tabOn(s, 'cham-cong'), S.tabOn(s, 'ho-so'), L.newProject(s, '2027-01-01').shared]), [[true, true, true], [false, true, false]]);
 });
@@ -121,7 +121,7 @@ test('ngày lễ mặc định, và công ty đã đặt thì giữ nguyên củ
 });
 
 test('bộ phận phụ trách: dự án cũ giữ nguyên, thêm bộ phận và người, máy cũ đổi người vẫn đúng', () => {
-  const s = with_({ teams: [{ key: 'tk', name: 'Thiết kế', base: 'KT' }], leads: [{ key: 'KT', n: 2 }, { key: 'tk', n: 1 }] }), old = { ...L.blankProject(), id: 'p', tech: 'a', sales: 'k', helpers: ['c'] };
+  const s = with_({ teams: [{ key: 'tk', name: 'Thiết kế', base: 'KT' }], roles: [{ key: 'KT', n: 2 }, { key: 'tk', n: 1 }] }), old = { ...L.blankProject(), id: 'p', tech: 'a', sales: 'k', helpers: ['c'] };
   assert.deepEqual(U.unitRows(s, old), [{ key: 'KT', n: 1, people: ['a'] }, { key: 'KD', n: 1, people: ['k'] }]);
   const p = U.withUnits(s, old, [{ key: 'KT', n: 2, people: ['a', 'b'] }, { key: 'KD', n: 1, people: ['k'] }, { key: 'tk', n: 1, people: ['c', 'a'] }]);
   assert.deepEqual([p.tech, p.sales, p.helpers, p.units.map(u => u.people)], ['a', 'k', [], [['b'], [], ['c']]]);
@@ -132,7 +132,7 @@ test('bộ phận phụ trách: dự án cũ giữ nguyên, thêm bộ phận v�
   assert.deepEqual(L.newProject(with_({}), '').units, []);
   assert.deepEqual([U.setLead(p, 'tech', 'c').units.map(u => u.people), U.setLead(p, 'tech', 'k').sales], [[['b'], [], []], '']);
   assert.deepEqual(S.unitsOf(with_({ gone: ['KD'] })).map(u => u.key), ['KT']);
-  for (const bad of [{ leads: [] }, { leads: [{ key: 'KT', n: 0 }] }, { gone: ['KT', 'KD'] as ('KT' | 'KD')[] }]) assert.notEqual(S.settingsError(with_(bad)), '');
+  for (const bad of [{ roles: [] }, { gone: ['KT', 'KD'] as ('KT' | 'KD')[] }]) assert.notEqual(S.settingsError(with_(bad)), '');
 });
 
 test('mốc giao cho bộ phận: chỉ người của bộ phận đó thấy là việc của mình', () => {
@@ -143,4 +143,33 @@ test('mốc giao cho bộ phận: chỉ người của bộ phận đó thấy l
   const own = { ...s, steps: s.steps.map(x => (x.key === 'cung' ? { ...x, units: ['KD'] } : x.key === 'mem' ? { ...x, units: [] } : x)) };
   assert.equal(S.settingsError(own), '');
   assert.deepEqual([who(own, 'cung'), who(own, 'mem')], ['kh', 'akh']);
+});
+
+test('vai trò tự thêm: tên, bộ phận, nhắc việc và lịch theo từng vai trò', () => {
+  const s = with_({ roles: [{ key: 'KT', n: 1 }, { key: 'gs', name: 'Giám sát', unit: '', n: 1, quiet: true }, { key: 'kt', name: 'Kế toán', unit: 'KD', n: 1 }, { key: 'helpers', n: 1, quiet: true }] });
+  assert.equal(S.settingsError(s), '');
+  assert.deepEqual(['KT', 'gs', 'kt', 'helpers', 'KD'].map(k => S.roleName(s, k)), [`${s.tech} phụ trách`, 'Giám sát', 'Kế toán', 'Người hỗ trợ', `${s.sales} phụ trách`]);
+  const p = U.withUnits(s, { ...L.blankProject(), id: 'p', helpers: ['h'] }, [{ key: 'gs', n: 1, people: ['g'] }, { key: 'KT', n: 1, people: ['a'] }, { key: 'kt', n: 1, people: ['k'] }]);
+  assert.deepEqual([p.tech, p.sales, p.units.map(u => u.people)], ['a', 'k', [['g'], [], []]]);
+  assert.deepEqual(U.unitRows(s, p).map(u => u.people), [['g'], ['a'], ['k']]);
+  assert.deepEqual(['g', 'a', 'k', 'h', ''].map(x => S.isMine(s, p, x)), [false, true, true, false, false]);
+  const go = (who?: string[]) => S.goersOf({ ...s, steps: s.steps.map(x => ({ ...x, who })) }, p, { key: 'khaosat' });
+  assert.deepEqual([go(), go(['gs', 'kt']), go(['helpers'])], [['a', 'h'], ['g', 'k'], ['h']]);
+});
+
+test('giai đoạn tự thêm: máy cũ coi là đang làm, thứ tự và mốc theo Cài đặt, ngừng dùng thì dự án cũ còn tên', () => {
+  const s = with_({ phases: [{ key: 'g1', name: 'Duyệt nội bộ' }], stageOrder: ['lam', 'viet', 'g1', 'duyet', 'tamdung'] }, { steps: [{ key: 'm1', name: 'Nháp', range: false, stage: 'lam', phase: 'g1' }, { key: 'm2', name: 'Nộp', range: false }] });
+  assert.equal(S.settingsError(s), '');
+  assert.deepEqual(S.allStages(s), ['sap', 'lam', 'viet', 'g1', 'duyet', 'tamdung', 'xong']);
+  assert.deepEqual(S.allStages(with_({})), ['sap', 'lam', 'viet', 'duyet', 'tamdung', 'xong']);
+  const p = { ...L.blankProject(), id: 'p', milestones: [{ key: 'm1', name: 'Nháp', plan: '', done: '2026-12-20' }, { key: 'm2', name: 'Nộp', plan: '', done: '' }] };
+  const at = (set: typeof s, q = p) => L.stageOf({ ...db, settings: [set], projects: [q], assignments: [], trips: [] }, q, '2026-12-24');
+  assert.equal(at(s), 'g1');
+  const set = { ...p, ...S.asStage(s, 'g1') };
+  assert.deepEqual([set.status, set.phase, at(s, set), at(s, { ...set, status: 'viet' })], ['lam', 'g1', 'g1', 'viet']);
+  assert.deepEqual(S.asStage(s, 'duyet'), { status: 'duyet', phase: '' });
+  const off = { ...s, rules: { ...s.rules, phases: [{ key: 'g1', name: 'Duyệt nội bộ', off: true }] } };
+  assert.deepEqual([at(off), at(off, set), S.stageName(off, 'g1'), S.stagesOf(off).some(x => x[0] === 'g1'), S.stagesOf(off, 'g1').some(x => x[0] === 'g1')], ['lam', 'g1', 'Duyệt nội bộ', false, true]);
+  assert.deepEqual([at(with_({}, { steps: s.steps })), at(with_({}), set)], ['lam', 'lam']);
+  assert.deepEqual(S.newSteps({ ...s, steps: s.steps.map(x => (x.key === 'm1' ? { ...x, off: true } : x)) }).map(m => m.key), ['m2']);
 });

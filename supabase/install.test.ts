@@ -134,7 +134,7 @@ const oldAccounts = (rows: unknown) => (rows as Record<string, unknown>[]).map((
 
 /** Cột mới ở nhân sự, dự án và lịch theo ngày: mọi dòng cũ để trống. Bỏ các cột đó ra để so phần cũ. */
 const without = (rows: unknown, col: string, empty: unknown = '') => (rows as Record<string, unknown>[]).map(({ [col]: added, ...old }) => { assert.deepEqual(added, empty); return old; });
-const filled = (after: Record<string, unknown>) => ({ 'public.people': without(after['public.people'], 'team'), 'public.assignments': without(after['public.assignments'], 'work'), 'public.projects': without(after['public.projects'], 'units', []) });
+const filled = (after: Record<string, unknown>) => ({ 'public.people': without(after['public.people'], 'team'), 'public.assignments': without(after['public.assignments'], 'work'), 'public.projects': without(without(after['public.projects'], 'units', []), 'phase') });
 
 /** Công ty đang dùng bản 0.16.0, bản đầu tiên có người dùng thật: đủ dữ liệu, đủ loại tài khoản. */
 const company016 = () => companyAt('20261225100000_tu_cham_cong');
