@@ -51,11 +51,12 @@ function changes(db: Db, s: Sub): string[] {
   return [...trips, ...edits];
 }
 
-export function plan(s: Sub, w: Pick<Work, 'db' | 'seq'>, now: Date): { messages: Message[]; next: Next } {
+/** `sent[i]` là trạng thái khi mới gửi được tới tin thứ i, để tin sau hỏng thì lượt tới không gửi lại các tin trước. */
+export function plan(s: Sub, w: Pick<Work, 'db' | 'seq'>, now: Date): { messages: Message[]; next: Next; sent: Next[] } {
   const { db } = w, { day, hour } = vietnam(now), set = settingsOf(db);
   const next: Next = { id: s.id, seq: s.seq, day, count: s.day === day ? s.count : 0, morning_on: s.morning_on, evening_on: s.evening_on, remind_on: s.remind_on, last_at: s.last_at };
-  const messages: Message[] = [];
-  const send = (m: Message) => { if (next.count >= MAX_A_DAY) return false; messages.push(m); next.count++; next.last_at = now.toISOString(); return true; };
+  const messages: Message[] = [], sent: Next[] = [];
+  const send = (m: Message, seq = next.seq) => { if (next.count >= MAX_A_DAY) return; messages.push(m); next.count++; next.last_at = now.toISOString(); next.seq = seq; sent.push({ ...next }); };
   const awake = hour >= 6.5 && hour < 21.5;
   const pending = changes(db, s), top = Math.max(s.seq, ...s.notices.map(n => n.seq), ...s.trips.map(t => t.seq));
   // Không có gì liên quan thì nhảy tới bản mới nhất, để lượt sau khỏi xét lại.
@@ -65,7 +66,7 @@ export function plan(s: Sub, w: Pick<Work, 'db' | 'seq'>, now: Date): { messages
     next.morning_on = day;
     const steps = due(db, s.person, day), edits = pending.length > 1 ? `${pending.length} thay đổi ở dự án, như: ${pending[0]}` : pending[0];
     const body = steps.length ? [list(steps), edits].filter(Boolean).join('\n') : list(pending);
-    if (body && send({ title: steps.length ? `${steps.length} mốc cần lo` : 'Thay đổi ở dự án của bạn', body, tag: 'sang', url: '#tong-quan' }) && pending.length) next.seq = top;
+    if (body) send({ title: steps.length ? `${steps.length} mốc cần lo` : 'Thay đổi ở dự án của bạn', body, tag: 'sang', url: '#tong-quan' }, pending.length ? top : next.seq);
   }
   if (awake && hour >= 18 && s.evening_on !== day) {
     next.evening_on = day;
@@ -77,7 +78,7 @@ export function plan(s: Sub, w: Pick<Work, 'db' | 'seq'>, now: Date): { messages
     next.remind_on = day;
     if (!db.duties.some(d => d.person === s.person && d.date === day)) send({ title: 'Bạn chưa chấm công hôm nay', body: 'Bấm để chấm công.', tag: 'cham-cong', url: '#cham-cong' });
   }
-  if (awake && hour >= 7 && hour < 21 && pending.length && next.seq < top && (!next.last_at || now.getTime() - Date.parse(next.last_at) >= GAP)
-    && send({ title: 'Thay đổi ở dự án của bạn', body: list(pending), tag: 'thay-doi', url: '#tong-quan' })) next.seq = top;
-  return { messages, next };
+  if (awake && hour >= 7 && hour < 21 && pending.length && next.seq < top && (!next.last_at || now.getTime() - Date.parse(next.last_at) >= GAP))
+    send({ title: 'Thay đổi ở dự án của bạn', body: list(pending), tag: 'thay-doi', url: '#tong-quan' }, top);
+  return { messages, next, sent };
 }

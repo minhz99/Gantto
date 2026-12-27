@@ -43,7 +43,7 @@ export function Docs() {
       <div className="tools"><input type="search" aria-label="Tìm dự án hoặc file" placeholder="Tìm dự án hoặc file" value={q} onChange={e => setQ(e.target.value)} /></div>
       <div className="scroll" tabIndex={0} role="region" aria-label="Hồ sơ theo dự án">
         <table className="docs-table">
-          <thead><tr><th>Dự án</th><th>Hồ sơ</th><th /></tr></thead>
+          <thead><tr><th>Dự án</th><th>Hồ sơ</th><th aria-label="Thao tác" /></tr></thead>
           <tbody>
             {rows.map(p => (
               <tr key={p.id} data-project={p.id}>

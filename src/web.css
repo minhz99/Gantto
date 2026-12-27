@@ -10,6 +10,7 @@
   .web nav a[aria-current] { background: none; color: var(--link) }
   .web nav a:focus-visible { outline-color: var(--link) }
   .web nav svg { display: block; width: 24px; height: 24px; fill: currentColor }
+  .web .toast { bottom: calc(76px + env(safe-area-inset-bottom)) }
   .web main { padding-bottom: calc(84px + env(safe-area-inset-bottom)) }
 }
 /* Nút thông báo: chữ trên máy tính, chuông trên điện thoại. */

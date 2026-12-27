@@ -23,7 +23,12 @@
   /* Chiều cao nút và ô nhập. Màn cảm ứng thì cao hơn để dễ chạm. */
   --ctl: 36px;
 }
-@media (pointer: coarse) { :root { --ctl: 42px } }
+@media (pointer: coarse) {
+  :root { --ctl: 42px }
+  /* iPhone tự phóng to trang khi chạm vào ô có chữ dưới 16px. */
+  :root:root :is(input:not([type=checkbox]), select, textarea) { font-size: 16px }
+  .link.link { padding-block: 6px; margin-block: -6px }
+}
 :root[data-theme=light] { color-scheme: light }
 :root[data-theme=dark] { color-scheme: dark }
 * { box-sizing: border-box; min-width: 0 }
@@ -340,6 +345,15 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .cols { grid-template-columns: minmax(0, 1fr) }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
+/* Cửa sổ mặc định rộng 1360: thu khoảng cách để thanh trên vẫn một hàng. */
+@media (max-width: 1560px) {
+  .bar { column-gap: 12px }
+  nav a { padding-inline: 10px }
+  .actions { gap: 0 }
+  .actions > button { padding-inline: 8px }
+  .actions .whoami { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+}
+@media (min-width: 1241px) and (max-width: 1400px) { .actions .whoami { max-width: 84px } }
 @media (max-width: 1240px) {
   nav { order: 1; flex: 1 0 100%; margin-right: 0 }
 }
@@ -381,7 +395,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .load-name { font-size: 13.5px }
   .plan .name { min-width: 104px; max-width: 104px; font-size: 13px; padding: 6px 8px }
   td.name { min-width: 180px }
-  .tools > select { flex: 1 1 140px }
+  .tools > select { flex: 1 1 180px }
   .seg { max-width: 100%; flex-wrap: nowrap; overflow-x: auto }
   .seg button { flex: none; padding: 6px 10px; font-size: 14.5px }
 }

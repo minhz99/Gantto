@@ -67,6 +67,8 @@ export const knownPush = (endpoint: string) => {
   } catch { return false; }
 };
 
+/** Máy chủ thông báo không trả lời trong chừng này thì coi là hỏng, lượt sau gửi lại. */
+const WAIT = 10_000;
 export type Sent = 'ok' | 'gone' | 'fail';
 /** Gửi một thông báo. `gone` là trình duyệt đã huỷ đăng ký, nên xoá đi. */
 export async function push(t: Target, payload: object, v: Vapid, sub: string, send: typeof fetch = fetch): Promise<Sent> {
@@ -75,6 +77,7 @@ export async function push(t: Target, payload: object, v: Vapid, sub: string, se
     method: 'POST',
     headers: { Authorization: await vapidHeader(t.endpoint, v, sub), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(12 * 3600), Urgency: 'normal' },
     body: buf(await encrypt(t, JSON.stringify(payload))),
+    signal: AbortSignal.timeout(WAIT),
   }).catch(() => null);
   if (!r) return 'fail';
   await r.body?.cancel().catch(() => {});

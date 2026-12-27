@@ -25,7 +25,6 @@
 .switch[aria-checked='true'] { border-color: light-dark(#c98a00, #d99a10); background: light-dark(#fff1cc, #4a3a0c); font-weight: 600 }
 .switch[aria-checked='true'] i { background: light-dark(#b87e00, #e0a92a) }
 .switch[aria-checked='true'] i::after { transform: translateX(14px) }
-.att tr:not(.mine) td > span { opacity: .8 }
 /* Dòng được chấm thì tên có vạch xanh. */
 .att .mine .name { box-shadow: inset 3px 0 0 var(--link) }
 .att-tools .seg i { display: inline-block; min-width: 26px; margin-right: 7px; padding: 2px 4px; border-radius: 4px; font-size: 11.5px; font-style: normal; font-weight: 600; line-height: 1.3; text-align: center }

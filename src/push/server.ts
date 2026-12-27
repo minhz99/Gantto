@@ -1,12 +1,14 @@
 // Hàm push trên Supabase. pg_cron gọi /run mỗi 15 phút kèm mã riêng; điện thoại gọi /test bằng phiên của nó để gửi thử; Gantto Admin hỏi /version.
 // Khoá riêng VAPID là biến bí mật GANTTO_PUSH_KEY, mã của pg_cron là GANTTO_PUSH_CRON, cả hai do Gantto Admin đặt (src/install.ts).
 import { migrate } from '../migrate';
-import { plan, type Next, type Work } from './plan';
-import { publicOf, push, type Sent, type Target } from './webpush';
+import { plan, type Next, type Sub, type Work } from './plan';
+import { publicOf, push, type Target } from './webpush';
 import type { Db } from '../types';
 
 export interface Env { url: string; key: string; secret: string; vapid: string; cron: string; version: string; send?: typeof fetch; now?: () => Date }
 
+/** Số điện thoại gửi cùng lúc. */
+const TOGETHER = 10;
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' } });
 /** So sánh không lộ độ dài khớp qua thời gian chạy. */
@@ -26,19 +28,31 @@ export function handler(env: Env) {
     const r = await rpc<Work>('push_work', {});
     if (!r.ok) return json({ error: 'Không đọc được dữ liệu.' }, 502);
     const w = { ...r.body, db: (migrate(r.body.db) ?? r.body.db) as Db }, at = now(), v = vapid(), sub = w.site || `${env.url}/`;
-    const done: (Next | { id: string; gone: true })[] = [];
     let sent = 0;
-    for (const s of w.subs) {
-      const { messages, next } = plan(s, w, at);
-      let result: Sent = 'ok';
-      for (const m of messages) { result = await push(s, m, v, sub, send); if (result !== 'ok') break; sent++; }
-      // Gửi hỏng vì mạng thì lượt sau gửi lại, nên không ghi là đã báo.
-      done.push(result === 'gone' ? { id: s.id, gone: true } : result === 'fail' ? { ...next, ...pick(s) } : next);
+    /** Một điện thoại hỏng (khoá sai, mạng lỗi) không được làm hỏng lượt của người khác. */
+    const one = async (s: Sub): Promise<Next | { id: string; gone: true }> => {
+      let last = pick(s);
+      try {
+        const p = plan(s, w, at);
+        for (const [i, m] of p.messages.entries()) {
+          const result = await push(s, m, v, sub, send);
+          if (result === 'gone') return { id: s.id, gone: true };
+          // Gửi hỏng thì lượt sau gửi lại từ tin này, các tin trước đã tới nơi.
+          if (result === 'fail') return last;
+          sent++;
+          last = p.sent[i];
+        }
+        return p.next;
+      } catch { return last; }
+    };
+    // Ghi sau mỗi nhóm, để hàm bị ngắt giữa chừng thì người đã nhận không bị báo lại.
+    for (let i = 0; i < w.subs.length; i += TOGETHER) {
+      const results = await Promise.all(w.subs.slice(i, i + TOGETHER).map(one));
+      if (!(await rpc('push_done', { results })).ok) return json({ error: 'Không ghi được đã báo tới đâu.' }, 502);
     }
-    if (done.length) await rpc('push_done', { results: done });
     return json({ subs: w.subs.length, sent });
   }
-  const pick = ({ id, seq, day, count, morning_on, evening_on, remind_on, last_at }: Next) => ({ id, seq, day, count, morning_on, evening_on, remind_on, last_at });
+  const pick = ({ id, seq, day, count, morning_on, evening_on, remind_on, last_at }: Next): Next => ({ id, seq, day, count, morning_on, evening_on, remind_on, last_at });
 
   async function test(req: Request) {
     const jwt = /^Bearer (.+)$/.exec(req.headers.get('authorization') ?? '')?.[1] ?? '';
