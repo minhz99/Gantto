@@ -35,6 +35,18 @@ export function diff(from: Db, to: Db): Change[] {
   });
 }
 
+/** Thêm và sửa theo thứ tự bảng, xoá theo thứ tự ngược lại, như hàm save() trong database. Cắt ra nhiều lần gửi theo thứ tự này thì không lần nào trỏ tới mục chưa có. */
+export function ordered(changes: Change[]): Change[] {
+  const at = (c: Change) => TABLES.indexOf(c.table);
+  return [...changes.filter(c => c.after).sort((a, b) => at(a) - at(b)), ...changes.filter(c => !c.after).sort((a, b) => at(b) - at(a))];
+}
+/** Chia thành từng nhóm không quá `size` thay đổi, giữ đúng thứ tự của ordered(). */
+export function chunks(changes: Change[], size: number): Change[][] {
+  const list = ordered(changes), out: Change[][] = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
 /** Ghép thay đổi vào bản hiện tại theo từng trường. Hai người sửa hai trường khác nhau thì giữ cả hai. */
 export function merge(current: Item | null, { before, after }: Change): Item | null {
   if (same(current, after)) return current;

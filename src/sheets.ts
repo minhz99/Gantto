@@ -95,10 +95,10 @@ export async function xlsx(sheets: Sheet[], at = new Date()): Promise<Uint8Array
   return zip(files, at);
 }
 
-function readme(sheets: Sheet[], at: Date): string {
+function readme(sheets: Sheet[], at: Date, company: string): string {
   const when = `${at.toLocaleDateString('vi-VN')} ${at.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
   return [
-    `Bản sao lưu đọc được của Gantto, tạo lúc ${when}.`,
+    `Bản sao lưu đọc được của Gantto, tạo lúc ${when}${company ? `, của công ty có mã ${company}` : ''}.`,
     '',
     'File này KHÔNG mã hoá: ai có file cũng đọc được dữ liệu dự án, khách hàng, chấm công và email tài khoản.',
     'Hãy cất ở nơi chỉ người có quyền mới vào được. Bản tự lưu hằng ngày (.qlda) thì được mã hoá.',
@@ -115,11 +115,11 @@ function readme(sheets: Sheet[], at: Date): string {
 }
 
 /** Gói đọc được, từ cùng nội dung với file .qlda. */
-export async function readableBackup(db: Db, staff: Staff[], at = new Date()): Promise<Uint8Array<ArrayBuffer>> {
+export async function readableBackup(db: Db, staff: Staff[], at = new Date(), company = ''): Promise<Uint8Array<ArrayBuffer>> {
   const sheets = sheetsOf(db, staff), text = (s: string) => new TextEncoder().encode(s);
   return zip([
-    { name: README, data: text(readme(sheets, at)) },
-    { name: DATA, data: text(JSON.stringify(packed(db, staff, at), null, 1)) },
+    { name: README, data: text(readme(sheets, at, company)) },
+    { name: DATA, data: text(JSON.stringify(packed(db, staff, at, company), null, 1)) },
     { name: BOOK, data: await xlsx(sheets, at) },
     ...sheets.map(s => ({ name: `csv/${s.file}`, data: text(csv(s)) })),
   ], at);

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
 import { DEFAULTS, EARLIER, oldExtra, settingsError } from '../src/settings';
-import { diff, type Change } from '../src/changes';
+import { chunks, diff, type Change } from '../src/changes';
 import { ACCOUNTS, demoData, noticesFor, surveysOf, visible } from '../src/demo';
 import { mayChange } from '../src/access';
 import { makeSeed } from '../src/seed';
@@ -66,6 +66,17 @@ beforeEach(async () => {
   await pg.query('insert into auth.sessions values ($1, $2) on conflict do nothing', [SESSION, uuid(ids.admin)]);
   await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.trips, public.groups, public.settings, public.customers, private.log restart identity cascade');
   await save('admin', diff(EMPTY, seed));
+});
+
+test('khôi phục lớn gửi thành nhiều lần nhỏ: lần nào cũng không trỏ tới mục chưa có hay đã xoá', async () => {
+  const person = { ...seed.people[0], id: 'kt-moi', name: 'Người mới' }, project = { ...seed.projects[0], id: 'p-moi', tech: 'kt-moi', sales: '', helpers: [], viewers: [] };
+  const target = { ...seed, people: [person], projects: [project], assignments: [{ id: 'a-moi', person: 'kt-moi', date: '2026-12-28', kind: 'hientruong' as const, project: 'p-moi', work: '' }],
+    duties: [], trips: [{ ...seed.trips[1], id: 'c-moi', project: 'p-moi', people: [{ person: 'kt-moi', role: '' }] }], groups: [], customers: [] };
+  const all = diff(seed, target);
+  assert.isAbove(all.length, 100);
+  for (const batch of chunks(all, 3)) assert.equal(await code(save('admin', batch)), '', JSON.stringify(batch.map(c => `${c.table} ${c.id} ${c.after ? 'ghi' : 'xoá'}`)));
+  const r = await pull('admin');
+  for (const t of TABLES) assert.deepEqual(r.rows[t], byId<{ id: string }>(target[t]), t);
 });
 
 test('ghi rồi đọc lại đúng nguyên dữ liệu', async () => {
