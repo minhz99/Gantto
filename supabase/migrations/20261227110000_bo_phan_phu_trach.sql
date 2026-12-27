@@ -80,16 +80,19 @@ $$;
 revoke all on function private.rights(text, text, jsonb, jsonb, jsonb, text), private.edits(text, text, jsonb, jsonb, jsonb, text) from public, anon;
 grant execute on function private.edits(text, text, jsonb, jsonb, jsonb, text) to authenticated, service_role;
 
+/* Mỗi lần nhân viên tải hay lưu một dòng đều gọi hàm này, nên viết bằng plpgsql để giữ lại kế hoạch chạy, và viết thẳng điều kiện của private.leads vì gọi hàm cho từng dự án chậm gấp năm. */
 create or replace function private.my_projects() returns setof text
-language sql stable security definer set search_path = '' as $$
-  with me as materialized (select private.person() as id, private.role() as role)
-  select p.id from public.projects p, me
-    where me.role = 'nhanvien' and (p.shared or private.leads(p.tech, p.sales, p.units, me.id) or p.viewers ? me.id or p.helpers ? me.id)
-  union
-  select a.project from public.assignments a where a.person = (select me.id from me) and a.project <> ''
-  union
-  select t.project from public.trips t, me where t.project <> '' and me.id is not null and t.people @> jsonb_build_array(jsonb_build_object('person', me.id))
-$$;
+language plpgsql stable security definer set search_path = '' as $$
+declare me text := private.person(); trip jsonb := jsonb_build_array(jsonb_build_object('person', me)); lead jsonb := jsonb_build_array(jsonb_build_object('people', jsonb_build_array(me)));
+begin
+  if private.role() = 'nhanvien' then
+    return query select p.id from public.projects p where p.shared or p.tech = me or p.sales = me or p.viewers ? me or p.helpers ? me or p.units @> lead;
+  end if;
+  if me is not null then
+    return query select distinct a.project from public.assignments a where a.person = me and a.project <> '';
+    return query select t.project from public.trips t where t.project <> '' and t.people @> trip;
+  end if;
+end $$;
 
 create or replace function private.shows(p jsonb, me text) returns boolean
 language sql immutable set search_path = '' as $$
