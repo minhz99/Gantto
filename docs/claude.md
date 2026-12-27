@@ -33,7 +33,7 @@ Ví dụ hỏi Claude: "Dự án nào quá hạn tuần này?", "Đánh dấu xo
 | Quản trị, tài khoản bị khoá, còn mật khẩu tạm | Không kết nối được | |
 
 - Mọi thay đổi đi qua đúng hàm `save` mà Gantto dùng, nên database kiểm lại bằng RLS, lịch sử ghi đúng tên người, và hai người sửa cùng lúc không đè nhau.
-- Các công cụ sửa được đánh dấu là có thay đổi dữ liệu, Claude hỏi trước khi gọi.
+- Các công cụ sửa được đánh dấu là có thay đổi dữ liệu, nên Claude hỏi trước khi gọi, trừ khi người dùng đã cho phép luôn trong Claude.
 - Quản trị khoá tài khoản hoặc cấp lại mật khẩu tạm thì Claude của người đó mất quyền ngay ở lần gọi sau.
 
 ## Cài cho công ty
@@ -63,7 +63,7 @@ Trên Windows PowerShell thay dòng thứ hai bằng `$env:SUPABASE_ACCESS_TOKEN
 Mỗi người tự làm trên tài khoản Claude của mình:
 
 1. Mở Claude, vào **Settings**, mục **Connectors** (có nơi gọi là **Plugins**), bấm **Add custom connector**.
-2. Tên: `Gantto`. URL: địa chỉ connector ở bước 4 phía trên, đúng nguyên văn, không thêm dấu `/` ở cuối. Để trống phần OAuth Client ID và Client Secret.
+2. Tên: `Gantto`. URL: địa chỉ connector chép ở phần **Kết nối Claude** trong Gantto Admin, đúng nguyên văn, không thêm dấu `/` ở cuối. Để trống phần OAuth Client ID và Client Secret.
 3. Bấm **Connect**. Trang Gantto của công ty mở ra: nhập email và mật khẩu Gantto, bấm **Đăng nhập và kết nối**. Trang tự quay về Claude.
 
 Gói Team hoặc Enterprise của Claude: chủ tài khoản tổ chức thêm connector một lần, rồi mỗi người bấm **Connect** để đăng nhập.

@@ -77,6 +77,7 @@ Plan business trips and allocate people to project work:
 - Identify scheduling conflicts.
 - Track tentative, confirmed, and undated trips.
 - Generate trips from relevant project milestones.
+- Record the equipment each trip takes (optional, name and quantity), with names suggested from earlier trips.
 - Review workload by employee, date, and project.
 
 ### Attendance
@@ -109,6 +110,13 @@ Notifications can help keep responsible employees informed about relevant change
 - Overdue milestones.
 - Milestones approaching their due date.
 
+### Backups
+
+- Supabase keeps a nightly snapshot of the data when something has changed, up to 30, plus one before every restore.
+- Encrypted backup files (`.qlda`, AES-256-GCM) can be saved by hand or every day to a chosen folder, such as OneDrive. Only the organization's recovery key opens them.
+- A readable backup (`.zip`) holds `du-lieu.xlsx` with one sheet per table, one UTF-8 CSV file per table and `du-lieu.json` with the complete data. It opens in Excel or any other software without Gantto or a key, and Gantto can restore from it. It is not encrypted, so store it where only authorized people can reach it.
+- Project files on the storage computer are not part of any backup.
+
 ### Employee and account administration
 
 Administrators can manage user accounts, employee records, roles, and organization settings.
@@ -137,7 +145,7 @@ When an administrator account is signed in to Gantto, the application installs G
 The web edition is read-only and intended for phones, shared screens, and TV dashboards. Each organization hosts its own copy on its own Cloudflare account:
 
 - The administrator pastes a Cloudflare API token once under **Bản web** in Gantto Admin, which publishes the site and keeps it on the same version as the application.
-- There is no email or password form. An employee opens **Điện thoại** in Gantto, scans the one-time QR code, and confirms the matching number.
+- Employees do not sign in to the dashboard with a password. An employee opens **Điện thoại** in Gantto, scans the one-time QR code, and confirms the matching number. The site's only password form is the sign-in page of the Claude connector, which sends the password to the organization's own Supabase project.
 - Phone sessions cannot write data or change the account password; this is enforced in the database. Paired phones can be removed from Gantto at any time.
 
 ### Claude connector
@@ -198,11 +206,12 @@ Each organization uses its own Supabase project. The desktop application is dist
           Organization's
           Supabase project
                  |
-        +--------+--------+
-        |                 |
-    PostgreSQL         Realtime
-        |
-    RLS policies
+        +--------+--------+------------------+
+        |                 |                  |
+    PostgreSQL         Realtime        Edge Functions
+        |                               accounts, mcp
+    RLS policies                              |
+                                       Claude connector
 ```
 
 ### Repository layout
@@ -216,8 +225,10 @@ Gantto/
 ├── docs/                # Project and deployment documentation
 ├── scripts/             # Build, versioning, and release scripts
 ├── src/                 # Frontend and application logic
+│   └── mcp/             # Claude connector (MCP server and OAuth)
 ├── src-tauri/           # Tauri desktop application
 ├── supabase/
+│   ├── functions/       # Edge Function `accounts`
 │   └── migrations/      # Database migrations
 ├── package.json
 ├── tsconfig.json
@@ -232,9 +243,11 @@ Some important application areas include business logic, state management, acces
 ### For end users
 
 1. Download the Windows installer from [GitHub Releases](https://github.com/minhz99/Gantto/releases).
-2. Install and launch Gantto.
+2. Install and launch Gantto. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**; the installers are not yet Authenticode-signed.
 3. To create a new organization, install Gantto Admin, follow the in-app setup flow, and connect the organization's Supabase project.
-4. To join an existing organization, use the invitation or onboarding details provided by its administrator.
+4. To join an existing organization, paste the invitation from the administrator into Gantto and set a new password.
+
+Gantto checks for a new version when it opens and every hour, and installs it when nobody has used the application for five minutes. When a version needs a database upgrade, the administrator updates Gantto Admin first and follows the **Nâng cấp cơ sở dữ liệu** screen; other computers are offered the version after that.
 
 For organization setup and backend requirements, see [`docs/supabase.md`](docs/supabase.md).
 
@@ -243,7 +256,7 @@ For organization setup and backend requirements, see [`docs/supabase.md`](docs/s
 #### Prerequisites
 
 - Git.
-- Node.js (use the version required by the repository and its CI configuration).
+- Node.js 22, the version CI uses.
 - npm.
 - For Windows desktop builds: the Rust toolchain and the Windows build prerequisites required by Tauri.
 
@@ -266,7 +279,7 @@ npm install
 npm run dev
 ```
 
-The default development mode may use local or demo data depending on the configured build mode. Check the scripts and application configuration before connecting production data.
+`npm run dev` runs on built-in sample data and connects to no Supabase project. The `app`, `admin` and `web` build modes connect to Supabase; see `vite.config.ts`.
 
 ## Development
 
@@ -318,25 +331,23 @@ The output directory depends on the selected build target and its Vite configura
 Install the Tauri prerequisites for your development environment, then build the desktop application:
 
 ```bash
-npx tauri build
-npx tauri build --config src-tauri/tauri.admin.conf.json
+npx --yes @tauri-apps/cli@2.13.1 build
+npx --yes @tauri-apps/cli@2.13.1 build --config src-tauri/tauri.admin.conf.json
 ```
 
 The Tauri configuration is maintained under `src-tauri/`. Check the current configuration for the installer format and platform-specific settings.
 
 ## Release process
 
-The repository includes GitHub Actions workflows and release scripts for automating parts of the Windows build and release process.
+A release is a push to `main` that changes the version in `src-tauri/tauri.conf.json`.
 
-Before publishing a release:
+1. Run `node scripts/version.mjs X.Y.Z`. It changes the version in `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock` at once.
+2. Open a pull request. CI type-checks and builds Gantto, Gantto Admin and the demo, then runs the tests; changes to the Windows shell also build and try the installers on Windows.
+3. Merge it. The **Dựng ứng dụng Windows** workflow (`.github/workflows/exe.yml`) runs the tests, builds both installers, signs them for the updater, signs the new database upgrade files (`scripts/sign-db.mjs`), installs over older versions on Windows to check that no data is lost, and publishes the GitHub release `vX.Y.Z` with `latest.json`. A copy of the latest release goes to the `phat-hanh` branch as a fallback download.
 
-1. Update the application version using the repository's versioning workflow.
-2. Run the relevant tests.
-3. Build and verify the application.
-4. Verify installer signing and updater artifacts where configured.
-5. Publish release notes and attach the generated artifacts.
+A published release is never overwritten. New SQL files follow the rules in [`docs/supabase.md`](docs/supabase.md): named with a timestamp later than every released file, only adding to existing data, and marked when the administrator must paste a Supabase access token.
 
-Check `.github/workflows/`, `scripts/`, and the release documentation for the current, authoritative procedure. Do not overwrite an already-published release artifact with a different build.
+The `TAURI_SIGNING_PRIVATE_KEY` secret signs both the installers and the database upgrade files that every organization's database runs, so whoever holds it can ship code and SQL to every organization. Keep it secret.
 
 ## Security and data
 
@@ -381,7 +392,7 @@ Changes involving authentication, authorization, RLS policies, migrations, or fi
 
 Gantto is open-source software licensed under the [MIT License](LICENSE).
 
-Copyright (c) the Gantto copyright holder(s).
+Copyright (c) 2026 minhz99.
 
 ---
 
