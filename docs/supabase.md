@@ -50,7 +50,7 @@ Chữ ký tạo lúc phát hành bằng khoá ký bộ cài (`scripts/sign-db.mj
 
 ## Dựng và phát hành
 
-- **Ứng dụng .exe:** xem "Phát hành bản mới" trong README. Hai bộ cài, Gantto và Gantto Admin, dùng cho mọi công ty.
+- **Ứng dụng .exe:** xem mục "Release process" trong README. Hai bộ cài, Gantto và Gantto Admin, dùng cho mọi công ty.
 - **Bản xem thử:** `npm run build:xemthu`, dữ liệu giả, không nối tới đâu, đi thử được luồng cài cho công ty mới.
 - **Bản web:** nằm sẵn trong Gantto Admin (`ban-web.json`, do `npm run build:admin` dựng kèm). Quản trị mở **Bản web**, dán khoá Cloudflare một lần, Gantto Admin đưa trang lên tài khoản Cloudflare của công ty và tự cập nhật theo phiên bản.
 - **Điện thoại:** nhân viên bấm **Điện thoại** trong Gantto, quét mã QR rồi bấm **Cho vào**. Mã dùng một lần, sống ba phút. Phiên trên điện thoại chỉ đọc được, chặn ở database (`20261226160000_dien_thoai.sql`). Đổi mật khẩu thì mọi điện thoại phải nối lại.
