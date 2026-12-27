@@ -76,8 +76,12 @@ export interface Trip {
   people: Crew[];
   /** `key` của các loại việc trong Settings.works. */
   works: string[];
+  /** Thiết bị mang theo, không bắt buộc. */
+  gear: Gear[];
 }
 export interface Crew { person: string; role: string }
+/** Một loại thiết bị mang theo chuyến đi, `count` từ 1 đến 999. */
+export interface Gear { name: string; count: number }
 /** Loại việc của chuyến đi, công ty tự đặt. `color` là số màu từ 1 đến 6, `tint` là màu chọn trong bảng màu, xem hueOf trong settings.ts. */
 export interface Work { key: string; name: string; color: number; tint?: number; /** Loại chấm công của ngày đi, không có là công tác. */ mark?: string; /** Dùng ở đâu, không có là chỉ cho chuyến đi. Việc có sẵn trong lịch theo ngày thì theo Settings.jobs. */ use?: Use }
 /** Rỗng là đã xoá, chỉ giữ tên cho lịch cũ. */

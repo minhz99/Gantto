@@ -16,7 +16,7 @@ function upgrade<T extends object>(p: T) {
   return { extra: Array.isArray(full.products) ? oldExtra(full) : {}, ...full };
 }
 const upgradeSettings = <T extends Partial<Settings>>(s: T, projects: ProjectV1[]) => ({ types: typesFrom(projects.filter(p => typeof p?.type === 'string')), works: [], marks: [], jobs: [], rules: {}, fields: oldFields({ copies: s.copies ?? false, audit: s.audit ?? '' }), ...s });
-const upgradeTrip = <T extends Partial<Trip>>(t: T) => ({ step: '', ...t });
+const upgradeTrip = <T extends Partial<Trip>>(t: T) => ({ step: '', gear: [], ...t });
 
 const { types: _, ...earlier } = EARLIER;
 

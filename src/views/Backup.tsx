@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CLOUD, DESKTOP, type Snapshot } from '../backend';
-import { checked, FILE_TYPES, openBackup, type Restored } from '../backup';
+import { checked, FILE_TYPES, openBackup, type Restored, type Staff } from '../backup';
 import { download } from '../download';
 import { fileName, folder, forgetFolder, pickFolder, saveToFolder, sealNow } from '../folder';
 import { today } from '../logic';
@@ -13,7 +13,7 @@ import { RecoveryKey } from './RecoveryKey';
 
 const KINDS: Record<Snapshot['kind'], string> = { auto: 'Tự động', manual: 'Tự bấm', before: 'Trước khi khôi phục' };
 /** Dữ liệu đang chờ xác nhận để thay cho dữ liệu hiện tại. */
-interface Ready { db: Db; from: string }
+interface Ready { db: Db; from: string; /** Có khi mở từ file, để chuyển file đó sang bản đọc được. */ staff?: Staff[] }
 
 export function Backup({ onClose }: { onClose: () => void }) {
   const { db, unsaved, notice } = useStore();
@@ -50,7 +50,7 @@ export function Backup({ onClose }: { onClose: () => void }) {
           {first.error}{take.error}{open.error}
         </section>}
         {CLOUD && <Outside db={db} onDone={setMsg} />}
-        <section><h3>Khôi phục từ file</h3><OpenFile settings={db.settings} onOpen={(r, name) => setReady({ db: r.db, from: name })} /></section>
+        <section><h3>Khôi phục từ file</h3><OpenFile settings={db.settings} onOpen={(r, name) => setReady({ db: r.db, from: name, staff: r.staff })} /></section>
       </div>
     </Modal>
   );
@@ -76,6 +76,11 @@ function Outside({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
     download(await sealNow(await backend, db), fileName());
     onDone(`Đã lưu ${fileName()}.`);
   });
+  const readable = useSubmit(async () => {
+    const { readableBackup, readableName } = await import('../sheets');
+    download(await readableBackup(db, await (await backend).backupStaff()), readableName(today()));
+    onDone(`Đã lưu ${readableName(today())}.`);
+  });
   const toFolder = async () => { setAuto(await saveToFolder(await backend, db)); };
   const pick = useSubmit(async () => { if (await pickFolder()) await toFolder(); });
   return (
@@ -91,14 +96,16 @@ function Outside({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
         <div className="row">
           <button type="button" className="primary" disabled={!key || toFile.busy || unsaved > 0} onClick={() => void toFile.submit()}>Lưu file sao lưu</button>
           {DESKTOP && !auto && <button type="button" disabled={!key || pick.busy} onClick={() => void pick.submit()}>Tự lưu vào thư mục trên máy</button>}
+          <button type="button" disabled={readable.busy || unsaved > 0} onClick={() => void readable.submit()}>Tải bản đọc được (.zip)</button>
         </div>
+        <p className="hint">Bản đọc được mở thẳng bằng Excel, không cần Gantto hay khoá khôi phục, và Gantto khôi phục được từ chính file đó. File không mã hoá, nên cất ở nơi chỉ người có quyền mới vào được.</p>
         {auto && <div className="row">
           <p>Tự lưu vào <b>{auto.dir}</b>{auto.at && !auto.error && <><br />Lần gần nhất {when(auto.at)}</>}</p>
           <button type="button" disabled={pick.busy} onClick={() => void pick.submit()}>Đổi thư mục</button>
           <button type="button" onClick={() => setAuto(forgetFolder())}>Ngừng tự lưu</button>
         </div>}
         {auto?.error && <p className="warn" role="alert">Không ghi được vào thư mục này: {auto.error}</p>}
-        {toFile.error}{pick.error}
+        {toFile.error}{pick.error}{readable.error}
       </section>
       {making && <RecoveryKey replacing={!!key} onClose={() => setMaking(false)} onDone={k => { setMaking(false); void use(k); onDone('Đã đặt khoá khôi phục.'); if (auto) void toFolder(); }} />}
     </>
@@ -122,6 +129,10 @@ export function OpenFile({ settings, label = 'Mở file', onOpen }: { settings: 
 
 function Confirm({ ready, onBack, onDone }: { ready: Ready; onBack: () => void; onDone: () => void }) {
   const { db } = useStore();
+  const zipped = useSubmit(async () => {
+    const { readableBackup, readableName } = await import('../sheets');
+    download(await readableBackup(ready.db, ready.staff ?? []), readableName(today()));
+  });
   const { submit, busy, error } = useSubmit(async () => {
     if (CLOUD) await (await backend).takeSnapshot(true);
     replaceAll(ready.db);
@@ -134,7 +145,8 @@ function Confirm({ ready, onBack, onDone }: { ready: Ready; onBack: () => void; 
         <p><b>{ready.from}</b></p>
         <table><thead><tr><th /><th>Hiện tại</th><th>Sau khi thay</th></tr></thead>
           <tbody>{rows.map(([label, n]) => <tr key={label}><td>{label}</td><td>{n(db)}</td><td>{n(ready.db)}</td></tr>)}</tbody></table>
-        {error}
+        {ready.staff && <div className="row"><p className="hint">Chỉ muốn xem nội dung file này bằng Excel thì tải bản đọc được, dữ liệu hiện tại giữ nguyên.</p><button type="button" disabled={zipped.busy} onClick={() => void zipped.submit()}>Tải bản đọc được (.zip)</button></div>}
+        {error}{zipped.error}
       </div>
       <footer><button type="button" onClick={onBack}>Huỷ</button><button type="button" className="danger" disabled={busy} onClick={() => void submit()}>Thay toàn bộ dữ liệu</button></footer>
     </Modal>

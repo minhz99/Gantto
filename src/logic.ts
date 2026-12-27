@@ -394,6 +394,10 @@ export function loadIn(db: Db, person: string, start: string, end: string) {
   return { used, capacity: workdays.length, free: workdays.length - used, weekend };
 }
 
+/** Như private.gear_ok() trong database. */
+export const gearOk = (v: unknown) => Array.isArray(v) && v.length <= 100 && v.every(g => g && typeof g.name === 'string' && g.name.trim().length >= 1 && g.name.trim().length <= 100
+  && Number.isInteger(g.count) && g.count >= 1 && g.count <= 999);
+
 // Kiểm tra bản sao lưu trước khi ghi đè dữ liệu đang có.
 export function validate(input: unknown): string {
   // Dữ liệu từ bên ngoài, chưa biết hình dạng nên kiểm tra từng phần.
@@ -427,7 +431,7 @@ export function validate(input: unknown): string {
     && str(d.place) && d.place && d.place.length <= 60 && ['S', 'C'].includes(d.shift))) return 'Bảng chấm công không hợp lệ.';
   if (!db.trips.every(t => t && str(t.id) && t.id && str(t.project) && typeof t.survey === 'boolean' && str(t.step) && typeof t.firm === 'boolean' && str(t.title) && t.title.trim() && str(t.place)
     && (t.from === '' && t.to === '' ? /^\d{4}-\d{2}$/.test(t.month) : day(t.from) && day(t.to) && t.from <= t.to && t.month === '')
-    && Array.isArray(t.people) && t.people.every(c => c && str(c.person) && str(c.role)) && ids(t.works))) return 'Danh sách chuyến đi không hợp lệ.';
+    && Array.isArray(t.people) && t.people.every(c => c && str(c.person) && str(c.role)) && ids(t.works) && gearOk(t.gear))) return 'Danh sách chuyến đi không hợp lệ.';
   if (db.settings.length > 1 || db.settings.some(settingsError)) return 'Cài đặt không hợp lệ.';
   if (!db.customers.every(c => c && str(c.id) && c.id && str(c.name) && c.name.trim() && str(c.short))) return 'Danh sách khách hàng không hợp lệ.';
   if (!db.groups.every(g => g && str(g.id) && str(g.name) && ids(g.members))) return 'Danh sách nhóm không hợp lệ.';

@@ -5,7 +5,8 @@ import * as L from '../logic';
 import { openDialog } from '../menu';
 import { hueOf, settingsOf, stepLook, tripWorks, worksOf } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
-import { bind, busyWith, freeSteps, placeOf, removeTrip, saveTrip, visitsOf, workNames, type Visit } from '../trips';
+import { bind, busyWith, freeSteps, gearNames, gearText, placeOf, removeTrip, saveTrip, visitsOf, workNames, type Visit } from '../trips';
+import type { Gear } from '../types';
 import { DateInput, DeleteButton, dmy, Field, Modal } from '../ui';
 
 export const openTrip = (v: Visit) => openDialog(close => <TripForm initial={v} onClose={close} />);
@@ -45,6 +46,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
         {v.place && <><dt>Nơi đến</dt><dd>{v.place}</dd></>}
         {workNames(v, s) && <><dt>Loại việc</dt><dd>{workNames(v, s)}</dd></>}
         <dt>Người đi</dt><dd>{v.people.map(c => name(c.person) + (c.role && ` (${c.role})`)).filter(Boolean).join(', ') || 'Chưa có'}</dd>
+        {v.gear.length > 0 && <><dt>Thiết bị</dt><dd>{gearText(v.gear)}</dd></>}
       </dl>
     </Modal>
   );
@@ -52,6 +54,8 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
   const at = L.boundTo(v), free = freeSteps(db, v.project, initial.id), steps = at && !free.some(x => x.key === at) ? [...free, { key: at, name: stepLook(s, { key: at }).name || at }] : free;
   const staff = db.people.filter(p => (p.active && p.dept === 'KT') || v.people.some(c => c.person === p.id));
   const rest = db.people.filter(p => p.active && !staff.includes(p));
+  const known = gearNames(db.trips);
+  const setGear = (i: number, part: Partial<Gear>) => set({ gear: v.gear.map((g, k) => (k === i ? { ...g, ...part } : g)) });
   return (
     <Modal guard dirty={dirty} title={isNew ? 'Thêm chuyến' : 'Sửa chuyến'} onClose={onClose}>
       <form onSubmit={save}>
@@ -85,6 +89,18 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
                 </div>
               );
             })}
+          </div></fieldset>
+          <fieldset className="wide trip-box"><legend>Thiết bị mang theo</legend><div className="trip-gear">
+            {!v.gear.length && <p className="hint">Không bắt buộc. Ghi máy đo, dụng cụ cần mang và số lượng.</p>}
+            {v.gear.map((g, i) => (
+              <div key={i}>
+                <input list="thiet-bi-da-dung" maxLength={100} placeholder="Tên thiết bị" aria-label={`Thiết bị ${i + 1}`} value={g.name} onChange={e => setGear(i, { name: e.target.value })} />
+                <input type="number" min={1} max={999} step={1} aria-label={`Số lượng thiết bị ${i + 1}`} value={g.count || ''} onChange={e => setGear(i, { count: Number(e.target.value) })} />
+                <button type="button" className="ghost" aria-label={`Bỏ thiết bị ${i + 1}`} onClick={() => set({ gear: v.gear.filter((_, k) => k !== i) })}>Bỏ</button>
+              </div>
+            ))}
+            <div><button type="button" onClick={() => set({ gear: [...v.gear, { name: '', count: 1 }] })}>Thêm thiết bị</button></div>
+            <datalist id="thiet-bi-da-dung">{known.map(n => <option key={n} value={n} />)}</datalist>
           </div></fieldset>
           {long && <p className="warn wide">Mỗi chuyến dài tối đa 3 tháng.</p>}
         </div>

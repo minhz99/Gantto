@@ -4,7 +4,7 @@ import { makeSeed } from './seed';
 import { DEFAULTS, EARLIER } from './settings';
 import { fillFromSchedule } from './attendance';
 import { migrate } from './migrate';
-import { blankTrip, bind, busyWith, freeSteps, moveTrip, removeTrip, saveTrip, stateOf, toneOf, visitsOf, workNames } from './trips';
+import { blankTrip, bind, busyWith, cleanGear, freeSteps, gearNames, gearText, moveTrip, removeTrip, saveTrip, stateOf, toneOf, visitsOf, workNames } from './trips';
 import type { Assignment, Db, Project } from './types';
 
 const now = '2026-12-25';
@@ -132,4 +132,19 @@ test('loại việc của chuyến gán ở văn phòng thì không tính công 
   assert.deepEqual(all.map(v => busyWith(both, all, 'a', v)), ['', ''], 'họp ở công ty không làm người đó bận');
   assert.lengthOf(L.conflicts(put(office, ['hop'], 'q')), 0);
   assert.lengthOf(L.conflicts(put(put(db, ['di'], 'p'), ['di'], 'q')), 1);
+});
+
+test('thiết bị mang theo: bỏ dòng trống, gộp dòng trùng tên, gợi ý theo chuyến trước', () => {
+  assert.deepEqual(cleanGear([{ name: ' Camera  nhiệt ', count: 1 }, { name: '', count: 3 }, { name: 'camera nhiệt', count: 2 }, { name: 'Ampe kìm', count: 0 }, { name: 'Lux kế', count: 2000 }]),
+    [{ name: 'Camera nhiệt', count: 3 }, { name: 'Ampe kìm', count: 1 }, { name: 'Lux kế', count: 999 }]);
+  assert.equal(gearText([{ name: 'Camera nhiệt', count: 1 }, { name: 'Ampe kìm', count: 2 }]), 'Camera nhiệt, Ampe kìm (2)');
+  const db = makeSeed(now);
+  assert.equal(gearNames(db.trips)[0], 'Camera nhiệt');
+  const saved = saveTrip(db, null, { ...blankTrip(now), title: 'Đo kiểm', gear: [{ name: ' Lux kế ', count: 2 }, { name: ' ', count: 1 }] }, () => 'c-moi');
+  assert.deepEqual(saved.trips.find(t => t.id === 'c-moi')!.gear, [{ name: 'Lux kế', count: 2 }]);
+  assert.equal(L.validate(saved), '');
+  assert.notEqual(L.validate({ ...saved, trips: [{ ...saved.trips[0], gear: [{ name: 'x', count: 1.5 }] }] }), '');
+  const { gear: _, ...old } = db.trips[0];
+  assert.deepEqual(visitsOf({ ...db, trips: [old as typeof db.trips[0]] }).find(v => v.id === old.id)!.gear, [], 'database chưa nâng cấp');
+  assert.deepEqual((migrate({ ...db, trips: [old] }) as Db).trips[0].gear, []);
 });
