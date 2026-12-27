@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import { leads, mayChange, type User } from './access';
 import { ApiError, CLOUD, type Backend } from './backend';
-import { apply, ConflictError, diff, invert, type Change, type Item } from './changes';
+import { apply, chunks, ConflictError, diff, invert, ordered, type Change, type Item } from './changes';
 import { today, validate } from './logic';
 import { migrate } from './migrate';
 import { keep, kept } from './outbox';
@@ -76,6 +76,8 @@ let sending = false;
 let stop: (() => void) | null = null; // ngừng nghe thay đổi
 let partial = false; // tài khoản chỉ thấy một phần dự án
 let owner = ''; // hàng chờ thuộc về ai, để không gửi nhầm dưới tên người khác
+/** Supabase dừng mỗi câu lệnh sau 8 giây, nên thay đổi lớn như khôi phục cả file sao lưu được gửi thành nhiều lần, mỗi lần không quá chừng này. */
+const CHUNK = 500;
 
 /** Hàng chờ đổi thì bản trên máy đổi theo. Bản xem thử không lưu gì. */
 const line = (next: Change[][]) => { queue = next; return __DEMO__ ? true : keep(owner, next); };
@@ -138,9 +140,17 @@ async function flush() {
         rebase({ online: true });
       } else await pull();
     } catch (e) {
-      const status = e instanceof ApiError ? e.status : -1;
+      const status = e instanceof ApiError ? e.status : -1, code = e instanceof ApiError ? e.code : '';
       if (status === 401) { signedOut(); break; }
-      if (status === 0 || status >= 500) {
+      // Database đầy chỉ cho đọc: giữ hàng chờ, báo rõ, thử lại sau. Không coi là mất mạng.
+      if (code === '25006') { set({ notice: (e as Error).message }); flushing.later(); break; }
+      // Chạy quá lâu: chia đôi nhóm này rồi gửi tiếp, thay vì thử lại mãi đúng nhóm đó.
+      if (code === '57014' && batch.length > 1 && queue[0] === batch) {
+        const list = ordered(batch), half = Math.ceil(list.length / 2);
+        line([list.slice(0, half), list.slice(half), ...queue.slice(1)]);
+        continue;
+      }
+      if ((status === 0 || status >= 500) && code !== '57014') {
         // Giữ nguyên hàng chờ. Gửi lại nhóm đã ghi rồi cũng không sao, máy chủ thấy giống nhau thì bỏ qua.
         offline();
         flushing.later();
@@ -224,7 +234,7 @@ function commit(changes: Change[], history: Change[][]): boolean {
     return false;
   }
   if (REMOTE) {
-    const safe = line([...queue, changes]);
+    const safe = line([...queue, ...(changes.length > CHUNK ? chunks(changes, CHUNK) : [changes])]);
     set({ db, history, unsaved: queue.length, safe, notice: '' });
     void flush();
   } else set({ db, history, persistent: writeLocal(db), notice: '' });

@@ -1,6 +1,6 @@
 import { assert, test } from 'vitest';
 import { mayChange } from './access';
-import { apply, ConflictError, diff, invert, merge, type Change, type Item } from './changes';
+import { apply, chunks, ConflictError, diff, invert, merge, ordered, type Change, type Item } from './changes';
 import { makeSeed } from './seed';
 
 const db = makeSeed('2026-12-24');
@@ -51,4 +51,13 @@ test('nhân viên sửa được dự án mình phụ trách, trừ tên và ng�
   assert.isFalse(mayChange({ role: 'nhanvien', person: 'kt1' }, work('kt2'), null), 'chấm cho người khác');
   assert.isFalse(mayChange({ role: 'nhanvien', person: 'kt1' }, work('kt1'), { id: 'd', person: 'kt2' }), 'khai sai bản cũ');
   assert.isTrue(mayChange({ role: 'dieuphoi', person: '' }, handed, p as unknown as Item));
+});
+
+test('chia thay đổi lớn: thêm và sửa theo thứ tự bảng, xoá theo thứ tự ngược lại, không mất mục nào', () => {
+  const c = (table: Change['table'], id: string, gone = false): Change => ({ table, id, before: { id }, after: gone ? null : { id } } as Change);
+  const list = [c('assignments', 'a1', true), c('people', 'n1'), c('projects', 'p1', true), c('assignments', 'a2'), c('people', 'n2', true), c('projects', 'p2')];
+  assert.deepEqual(ordered(list).map(x => x.id), ['n1', 'p2', 'a2', 'a1', 'p1', 'n2']);
+  const parts = chunks(list, 4);
+  assert.deepEqual(parts.map(p => p.length), [4, 2]);
+  assert.deepEqual(parts.flat(), ordered(list));
 });

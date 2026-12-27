@@ -1,5 +1,6 @@
 // Nội dung một file sao lưu: dữ liệu và danh sách tài khoản (không có mật khẩu), để từ một file dựng lại được cả công ty.
 import type { Role } from './access';
+import { refOf } from './connection';
 import { validate } from './logic';
 import { migrate } from './migrate';
 import { isZip, unzip } from './plainzip';
@@ -7,12 +8,15 @@ import type { Db } from './types';
 import { unseal, type BackupKey } from './vault';
 
 export interface Staff { username: string; name: string; role: Role; person: string }
-export interface Restored { db: Db; staff: Staff[]; key: BackupKey | null }
+/** `company` là công ty của file (mã dự án Supabase), `at` là lúc tạo file. File cũ không có hai mục này. */
+export interface Restored { db: Db; staff: Staff[]; key: BackupKey | null; company?: string; at?: string }
+/** Mã của công ty theo địa chỉ Supabase: mã dự án, hoặc nguyên địa chỉ nếu không phải Supabase của supabase.co. */
+export const companyOf = (url = '') => refOf(url) || url.replace(/\/+$/, '');
 export const FILE_TYPES = '.qlda,.zip,.json';
 /** Dữ liệu đầy đủ trong bản sao lưu đọc được (.zip), xem sheets.ts. */
 export const DATA = 'du-lieu.json';
 
-export const packed = (db: Db, staff: Staff[], at = new Date()) => ({ format: 2, at: at.toISOString(), db, staff });
+export const packed = (db: Db, staff: Staff[], at = new Date(), company = '') => ({ format: 2, at: at.toISOString(), ...(company ? { company } : {}), db, staff });
 
 /** Bản sao lưu cũ chưa có phần cài đặt thì dùng `settings`. */
 export function checked(raw: unknown, settings: Db['settings']): Db {
@@ -34,7 +38,8 @@ export async function openBackup(file: ArrayBuffer, secret: string, settings: Db
   // Bản sao rất cũ là chữ JSON, không mã hoá. Bản đọc được là .zip, cũng không mã hoá.
   const plain = new Uint8Array(file)[0] === 0x7b;
   const { data, key } = plain ? { data: JSON.parse(new TextDecoder().decode(file)) as unknown, key: null } : isZip(file) ? { data: await fromZip(file), key: null } : await unseal(file, secret);
-  const v = data as { format?: number; db?: unknown; staff?: Staff[] };
+  const v = data as { format?: number; db?: unknown; staff?: Staff[]; company?: unknown; at?: unknown };
   if (v?.format !== 2) return { db: checked(data, settings), staff: [], key };
-  return { db: checked(v.db, settings), staff: (Array.isArray(v.staff) ? v.staff : []).filter(isStaff), key };
+  return { db: checked(v.db, settings), staff: (Array.isArray(v.staff) ? v.staff : []).filter(isStaff), key,
+    ...(typeof v.company === 'string' && v.company ? { company: v.company } : {}), ...(typeof v.at === 'string' ? { at: v.at } : {}) };
 }

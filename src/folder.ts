@@ -1,6 +1,6 @@
 // Tự lưu file sao lưu đã mã hoá vào một thư mục trên máy, ví dụ thư mục của OneDrive. Chỉ có trong ứng dụng .exe.
 // Ứng dụng chỉ đụng được tới đúng thư mục người dùng đã chọn, Tauri chặn mọi chỗ khác.
-import { packed } from './backup';
+import { companyOf, packed } from './backup';
 import { CLOUD, DESKTOP, type Backend } from './backend';
 import { today } from './logic';
 import { hold } from './quiet';
@@ -35,7 +35,7 @@ export const extra = (names: string[]) => names.filter(n => /^sao-luu-\d{4}-\d{2
 export async function sealNow(backend: Backend, db: Db) {
   const key = await backend.backupKey();
   if (!key) throw new Error('Chưa có khoá khôi phục.');
-  return seal(packed(db, await backend.backupStaff()), key);
+  return seal(packed(db, await backend.backupStaff(), new Date(), companyOf(CLOUD?.url)), key);
 }
 
 let last: Promise<unknown> = Promise.resolve();
