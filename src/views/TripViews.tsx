@@ -6,7 +6,7 @@ import type { Span } from '../period';
 import { holidayOn, hueOf, isOff, jobsOf, markOfStep, settingsOf, stepLook, worksOf } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
 import { lanes } from '../timeline';
-import { blankTrip, busyWith, moveTrip, saveTrip, stateOf, toneOf, visitsOf, workNames, type State, type Visit } from '../trips';
+import { blankTrip, busyWith, gearText, moveTrip, saveTrip, stateOf, toneOf, visitsOf, workNames, type State, type Visit } from '../trips';
 import { briefName, dm } from '../ui';
 import { openTrip, whenOf } from './TripForm';
 
@@ -52,7 +52,7 @@ export function TripCalendar({ span: { start, end }, find }: { span: Span; find:
     const clash = bad.get(v.id);
     return (
       <div key={v.id} role="button" tabIndex={0} data-trip={v.id} style={style} className={`trip ${toneOf(v, s)} s-${stateOf(v, now)}${clash?.size ? ' bad' : ''}${live?.item.id === v.id ? ' held' : ''}${cls}`}
-        title={[`${v.title}${v.place && `, ${v.place}`}`, whenOf(v), workNames(v, s)].filter(Boolean).join('\n')}
+        title={[`${v.title}${v.place && `, ${v.place}`}`, whenOf(v), workNames(v, s), v.gear.length ? `Thiết bị: ${gearText(v.gear)}` : ''].filter(Boolean).join('\n')}
         onPointerDown={(e: PointerEvent) => { if (access.edit) grab(e, v); }} onClick={() => { if (!dragged()) openTrip(v); }} onKeyDown={press(() => openTrip(v))}>
         <b>{briefName(v.title)}{v.place && <em> {v.place}</em>}</b><span>{!v.from && `Tháng ${Number(v.month.slice(5))}: `}{crew(v, names, clash)}</span>
       </div>

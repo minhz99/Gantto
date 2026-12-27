@@ -171,7 +171,7 @@ test('lịch công tác: ai cũng xem, chỉ người quản lý xếp, có tên
   assert.isFalse(await sees());
   await save('dieuphoi', add);
   assert.isTrue(await sees());
-  for (const bad of [{ title: ' ' }, { from: '2027-02-01', to: '2027-01-01' }, { from: '', to: '', month: '' }, { month: '2027-01' }, { people: [{ role: '' }] }, { works: [1] }])
+  for (const bad of [{ title: ' ' }, { from: '2027-02-01', to: '2027-01-01' }, { from: '', to: '', month: '' }, { month: '2027-01' }, { people: [{ role: '' }] }, { works: [1] }, { gear: [{ name: ' ', count: 1 }] }, { gear: [{ name: 'Ampe kìm', count: 0 }] }, { gear: [{ name: 'Ampe kìm', count: 1.5 }] }, { gear: [{ name: 'x'.repeat(101), count: 1 }] }, { gear: {} }])
     assert.equal(await code(save('dieuphoi', diff(seed, { ...seed, trips: [...seed.trips, { ...trip, id: 'c-hong', ...bad } as typeof trip] }))), '23514', JSON.stringify(bad));
   // Máy chưa cập nhật không biết bảng này vẫn xoá được dự án.
   const free = seed.projects.find(p => seed.trips.some(t => t.project === p.id))!;
@@ -181,11 +181,11 @@ test('lịch công tác: ai cũng xem, chỉ người quản lý xếp, có tên
 
 test('chuyến của dự án bị hạn chế: người ngoài chỉ thấy tên dự án, người đi, ngày', async () => {
   const p = seed.projects.find(x => ![x.tech, x.sales, ...x.helpers].includes(me) && !seed.assignments.some(a => a.person === me && a.project === x.id) && !seed.trips.some(t => t.project === x.id))!;
-  const trip = { ...seed.trips[0], id: 'c-kin', project: p.id, survey: false, title: 'BÍ MẬT', place: 'BÍ MẬT', works: ['BÍ MẬT'], people: [{ person: 'kt9', role: 'BÍ MẬT' }] };
+  const trip = { ...seed.trips[0], id: 'c-kin', project: p.id, survey: false, title: 'BÍ MẬT', place: 'BÍ MẬT', works: ['BÍ MẬT'], gear: [{ name: 'BÍ MẬT', count: 2 }], people: [{ person: 'kt9', role: 'BÍ MẬT' }] };
   await save('dieuphoi', diff(seed, { ...seed, trips: [...seed.trips, trip] }));
   const board = async () => (await as('nhanvien', 'select public.board() as r'))[0].r;
   const seen = async () => [(await pull('nhanvien')).rows, await board()].map(r => r.trips.find((t: { id: string }) => t.id === trip.id));
-  for (const t of await seen()) assert.deepEqual(t, { ...trip, title: p.company, place: '', works: [], people: [{ person: 'kt9', role: '' }] });
+  for (const t of await seen()) assert.deepEqual(t, { ...trip, title: p.company, place: '', works: [], gear: [], people: [{ person: 'kt9', role: '' }] });
   assert.lengthOf(await as('nhanvien', 'select from public.trips where id = $1', [trip.id]), 0, 'đọc thẳng vào bảng');
   await save('dieuphoi', edit(p.id, { shared: true }));
   for (const t of await seen()) assert.deepEqual(t, trip);
@@ -433,9 +433,14 @@ test('mốc tự đặt được gán loại chấm công thì ai cũng thấy n
   assert.equal(await code(save('nhanvien', duty(''))), '23514');
   await save('nhanvien', duty('l1'));
   // Máy chưa cập nhật gửi chuyến thiếu cột mới.
-  const { step: _, ...old } = { ...seed.trips[0], id: 'c-cu' };
+  const { step: _, gear: __, ...old } = { ...seed.trips[0], id: 'c-cu' };
   await save('dieuphoi', [{ table: 'trips', id: 'c-cu', before: null, after: old }]);
-  assert.deepEqual((await as('dieuphoi', "select step from public.trips where id = 'c-cu'")), [{ step: '' }]);
+  assert.deepEqual((await as('dieuphoi', "select step, gear from public.trips where id = 'c-cu'")), [{ step: '', gear: [] }]);
+  // Sửa chuyến có thiết bị từ máy chưa cập nhật thì thiết bị vẫn còn.
+  const full = { ...seed.trips[0], id: 'c-cu', step: '', gear: [{ name: 'Camera nhiệt', count: 1 }] };
+  await save('dieuphoi', [{ table: 'trips', id: 'c-cu', before: { ...old, step: '', gear: [] }, after: full }]);
+  await save('dieuphoi', [{ table: 'trips', id: 'c-cu', before: old, after: { ...old, title: 'Đổi tên' } }]);
+  assert.deepEqual((await as('dieuphoi', "select title, gear from public.trips where id = 'c-cu'")), [{ title: 'Đổi tên', gear: full.gear }]);
 });
 
 test('ngày khảo sát ai cũng thấy, nhưng không lộ gì khác của dự án không được xem', async () => {

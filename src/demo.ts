@@ -42,7 +42,7 @@ export function visible(db: Db, u: User): Db {
     trips: db.trips.flatMap(t => {
       if (!t.project || mine.has(t.project)) return [t];
       const p = db.projects.find(x => x.id === t.project);
-      return p ? [{ ...t, title: p.company, place: '', works: [], people: t.people.map(c => ({ ...c, role: '' })) }] : [];
+      return p ? [{ ...t, title: p.company, place: '', works: [], gear: [], people: t.people.map(c => ({ ...c, role: '' })) }] : [];
     }),
   };
 }

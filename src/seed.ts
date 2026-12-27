@@ -132,7 +132,8 @@ export function makeSeed(now: string): Db {
   // Lịch công tác: đã đi, chính thức, dự kiến, chưa có ngày, và sự kiện.
   const trip = (project: string, title: string, place: string, at: number | null, days: number, team: number[], works: string[], firm: boolean): Trip => ({
     id: 'c' + (trips.length + 1), project, survey: false, step: '', title: title || (projects.find(p => p.id === project)?.company ?? ''), place, from: at === null ? '' : L.addDays(m, at), to: at === null ? '' : L.addDays(m, at + days - 1), month: at === null ? L.addMonths(now.slice(0, 7), 1) : '',
-    firm, people: team.map((t, i) => ({ person: 'kt' + t, role: works.length > 1 && i < 2 ? ['Trưởng nhóm', 'Đo kiểm'][i] : '' })), works });
+    firm, people: team.map((t, i) => ({ person: 'kt' + t, role: works.length > 1 && i < 2 ? ['Trưởng nhóm', 'Đo kiểm'][i] : '' })), works,
+    gear: works.includes('hientruong') ? [{ name: 'Máy phân tích chất lượng điện', count: 1 }, { name: 'Camera nhiệt', count: 1 }, ...(team.length > 2 ? [{ name: 'Ampe kìm', count: 2 }] : [])] : [] });
   const trips: Trip[] = [];
   const go = (...a: Parameters<typeof trip>) => trips.push(trip(...a));
   go('', 'Hội thảo khách hàng', 'Hà Nội', -6, 1, [5, 10, 12], ['sukien'], true);

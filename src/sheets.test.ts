@@ -1,0 +1,49 @@
+import { assert, test } from 'vitest';
+import { openBackup } from './backup';
+import { isZip, unzip, zip } from './plainzip';
+import { makeSeed } from './seed';
+import { csv, readableBackup, sheetsOf, xlsx } from './sheets';
+
+const db = makeSeed('2026-12-27');
+const staff = [{ username: 'a@cty.vn', name: 'Nguyễn Văn A', role: 'dieuphoi' as const, person: 'kt1' }];
+const text = (b: Uint8Array | null) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(b!);
+
+test('gói .zip đọc lại được đúng từng byte, tên có dấu', async () => {
+  const big = new TextEncoder().encode('Điện năng '.repeat(5000)), tiny = new Uint8Array([1, 2, 3]);
+  const file = (await zip([{ name: 'thư mục/điện.txt', data: big }, { name: 'nhỏ.bin', data: tiny }])).buffer;
+  assert.isTrue(isZip(file));
+  assert.deepEqual(await unzip(file, 'thư mục/điện.txt'), big);
+  assert.deepEqual(await unzip(file, 'nhỏ.bin'), tiny);
+  assert.isNull(await unzip(file, 'khong-co'));
+  const broken = new Uint8Array(file.slice(0)); broken[60] ^= 0xff;
+  try { await unzip(broken.buffer, 'thư mục/điện.txt'); assert.fail('phải báo hỏng'); } catch (e) { assert.match(String(e), /hỏng|đọc được/); }
+});
+
+test('bản sao lưu đọc được: Gantto khôi phục đúng dữ liệu, không cần khoá', async () => {
+  const file = (await readableBackup(db, staff)).buffer;
+  const back = await openBackup(file, '');
+  assert.deepEqual(back.db, db);
+  assert.deepEqual(back.staff, staff);
+  assert.isNull(back.key);
+  assert.match(text(await unzip(file, 'DOC-TRUOC.txt')), /KHÔNG mã hoá/);
+  const trips = text(await unzip(file, 'csv/thiet-bi.csv'));
+  assert.isTrue(trips.startsWith('\ufeffMã chuyến,Tên chuyến,Từ ngày,Đến ngày,Thiết bị,Số lượng\r\n'));
+  assert.include(trips, ',Camera nhiệt,1');
+  assert.include(text(await unzip(file, 'csv/tai-khoan.csv')), 'a@cty.vn,Nguyễn Văn A,Quản lý dự án,kt1');
+  assert.isNotNull(await unzip(file, 'du-lieu.xlsx'));
+});
+
+test('CSV: ô có dấu phẩy, ngoặc kép, xuống dòng; công thức không chạy trong Excel', () => {
+  assert.equal(csv({ head: ['a', 'b'], rows: [['x, "y"', 'dòng 1\ndòng 2'], ['=1+1', '+84 912'], [2.5, '-tạm']] }),
+    '\ufeffa,b\r\n"x, ""y""","dòng 1\ndòng 2"\r\n\'=1+1,+84 912\r\n2.5,\'-tạm\r\n');
+});
+
+test('file Excel có đủ các trang, tên trang và chữ có dấu', async () => {
+  const sheets = sheetsOf(db, staff), book = (await xlsx(sheets)).buffer;
+  const workbook = text(await unzip(book, 'xl/workbook.xml'));
+  for (const s of sheets) assert.include(workbook, `name="${s.name}"`);
+  const people = text(await unzip(book, 'xl/worksheets/sheet1.xml'));
+  assert.include(people, `<t xml:space="preserve">${db.people[0].name}</t>`);
+  assert.include(text(await unzip(book, `xl/worksheets/sheet${sheets.findIndex(s => s.name === 'Thiết bị') + 1}.xml`)), '<v>1</v>');
+  assert.equal(sheets.find(s => s.name === 'Dự án')!.rows.length, db.projects.length);
+});

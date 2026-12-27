@@ -49,6 +49,8 @@ fieldset.trip-box { display: block }
 .trip-crew { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px }
 .trip-crew > div { display: flex; align-items: center; gap: 8px } .trip-crew .check { flex: 1 } .trip-crew input:not([type=checkbox]) { width: 96px; min-height: 34px; padding: 3px 8px; font-size: 14px }
 .trip-crew .busy small { color: var(--red) }
+.trip-gear { display: grid; gap: 6px } .trip-gear > div { display: flex; align-items: center; gap: 8px } .trip-gear p { margin: 0 }
+.trip-gear input:not([type=number]) { flex: 1; min-width: 0 } .trip-gear input[type=number] { width: 80px } .trip-gear button { min-height: 34px; padding: 3px 12px; font-size: 14px }
 .trip-facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; margin: 0 } .trip-facts dt { color: var(--mute) } .trip-facts dd { margin: 0 }
 
 /* Thanh chuyến đi trong lịch theo người. */
