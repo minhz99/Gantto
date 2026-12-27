@@ -5,7 +5,7 @@ import { plan, type Next, type Sub, type Work } from './plan';
 import { publicOf, push, type Target } from './webpush';
 import type { Db } from '../types';
 
-export interface Env { url: string; key: string; secret: string; vapid: string; cron: string; version: string; send?: typeof fetch; now?: () => Date }
+interface Env { url: string; key: string; secret: string; vapid: string; cron: string; version: string; send?: typeof fetch; now?: () => Date }
 
 /** Số điện thoại gửi cùng lúc. */
 const TOGETHER = 10;

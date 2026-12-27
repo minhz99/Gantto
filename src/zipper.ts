@@ -1,4 +1,5 @@
 // Nén một thư mục thành .zip, đọc và ghi từng khúc nên thư mục nhiều GB cũng không đầy bộ nhớ.
+import { joined } from './bytes';
 import type { Disk } from './disk';
 
 const TABLE = new Uint32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
@@ -22,12 +23,6 @@ function fields(...list: [size: 2 | 4 | 8, value: number][]): Uint8Array {
   }
   return new Uint8Array(v.buffer);
 }
-const joined = (...parts: Uint8Array[]) => {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-};
 const dos = (d: Date): [number, number] => (d.getFullYear() < 1980 ? [0, 33]
   : [d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1, (d.getFullYear() - 1980) << 9 | (d.getMonth() + 1) << 5 | d.getDate()]);
 

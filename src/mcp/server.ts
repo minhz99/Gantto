@@ -6,7 +6,7 @@ import { claims, keyFrom, open, pkceOk, seal } from './seal';
 import { callTool, load, ToolError, TOOLS, type Context } from './tools';
 import type { Db } from '../types';
 
-export interface Env {
+interface Env {
   /** Địa chỉ dự án Supabase, ví dụ https://abc.supabase.co */
   url: string;
   /** Khoá công khai (sb_publishable_...). */
@@ -37,7 +37,7 @@ const json = (status: number, body: unknown, extra: Record<string, string> = {})
 const plain = (status: number, body: string) => new Response(body, { status, headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8' } });
 const oauthError = (status: number, error: string, description?: string) => json(status, { error, ...(description ? { error_description: description } : {}) });
 
-export const vietnamToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+const vietnamToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 
 /** Chỉ trả mã về cho Claude: các ứng dụng Claude trên web, máy tính, điện thoại, và Claude Code trên chính máy người dùng. */
 export function callbackOk(uri: string): boolean {

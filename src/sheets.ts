@@ -7,9 +7,9 @@ import { marksOf, settingsOf, stageName, teamsOf, waitsOf, workName, worksOf } f
 import type { Db, Stage } from './types';
 
 type Cell = string | number;
-export interface Sheet { name: string; file: string; about: string; head: string[]; rows: Cell[][] }
+interface Sheet { name: string; file: string; about: string; head: string[]; rows: Cell[][] }
 
-export const BOOK = 'du-lieu.xlsx', README = 'DOC-TRUOC.txt';
+const BOOK = 'du-lieu.xlsx', README = 'DOC-TRUOC.txt';
 export const readableName = (day: string) => `sao-luu-doc-duoc-${day}.zip`;
 
 const yes = (b: boolean) => (b ? 'Có' : 'Không');

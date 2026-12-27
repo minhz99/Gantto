@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { today } from '../logic';
+import type { Span } from '../period';
+import { usePersonal } from '../personal';
 import { around, dayOf, fit, follow, MIN_DAYS, num, ticks, zoom, type View } from '../timeline';
 import { dm, dmy } from '../ui';
 
@@ -14,6 +16,16 @@ export function useWidth(ref: RefObject<HTMLElement | null>, fallback: number) {
     return () => o.disconnect();
   }, [ref]);
   return width;
+}
+
+/** Khung đang xem. Chọn tháng, quý, năm thì khung nhảy tới đó, sau đó vẫn kéo và co giãn tự do. */
+export function useSpanView(span: Span | null, today: number) {
+  const { span: days } = usePersonal();
+  const home: View = span ? { at: num(span.start), days: num(span.end) + 1 - num(span.start) } : { at: today - days / 4, days };
+  const [chosen, setChosen] = useState<View | null>(null);
+  const spanKey = span ? span.start + span.end : '', [shownSpan, setShownSpan] = useState(spanKey);
+  if (shownSpan !== spanKey) { setShownSpan(spanKey); setChosen(null); }
+  return { home, view: fit(chosen ?? home), setChosen, spanKey };
 }
 
 /** Lăn chuột để co giãn, lăn ngang để di chuyển. `strip` là dải mà phần tử đang vẽ, không có thì phần tử vẽ đúng khung đang xem.

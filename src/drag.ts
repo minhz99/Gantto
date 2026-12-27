@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 
 /** Một ô ngày có `data-day`, ở lịch theo người thì có thêm `data-row` là người của dòng đó. */
-export interface Spot { day: string; row: string }
+interface Spot { day: string; row: string }
 const spotAt = (x: number, y: number): Spot | null => {
   const el = document.elementsFromPoint(x, y).find((e): e is HTMLElement => e instanceof HTMLElement && !!e.dataset.day);
   return el ? { day: el.dataset.day!, row: el.dataset.row ?? '' } : null;

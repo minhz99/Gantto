@@ -39,10 +39,9 @@
 .due-pop .link { min-height: 0 }
 @media (pointer: coarse) { .due-pop .link.link { min-height: 36px } }
 .due-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px }
-.notices > .set { margin-bottom: 14px }
+.notices > .set { margin-bottom: 14px; justify-self: start }
 .reminder { display: grid; gap: 12px }
 @media (max-width: 520px) { .due-pop { right: 14px; bottom: 14px } .due-pop ul { display: none } }
-.notices > .set { justify-self: start }
 .issued.key { font-size: 19px; letter-spacing: .02em; text-align: center; overflow-wrap: anywhere }
 .backup .row > p { flex: 1 1 240px; margin: 0; overflow-wrap: anywhere }
 .no-manager + * { margin-top: 0 }

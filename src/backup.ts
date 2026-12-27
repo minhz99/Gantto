@@ -26,7 +26,7 @@ export function checked(raw: unknown, settings: Db['settings']): Db {
   return oneShift(data as Db);
 }
 /** Bản sao lưu có từ trước khi database chặn chấm trùng có thể có hai dòng cho một buổi. Giữ dòng đầu, để khôi phục không bị từ chối. */
-export function oneShift(db: Db): Db {
+function oneShift(db: Db): Db {
   const seen = new Set<string>(), duties = db.duties.filter(d => { const k = `${d.person}|${d.date}|${d.shift}`; if (seen.has(k)) return false; seen.add(k); return true; });
   return duties.length === db.duties.length ? db : { ...db, duties };
 }

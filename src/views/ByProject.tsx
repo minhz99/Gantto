@@ -4,15 +4,14 @@ import { workMenu } from '../actions';
 import * as L from '../logic';
 import { during, type Span } from '../period';
 import { openMenu } from '../menu';
-import { usePersonal } from '../personal';
 import { lookOf, settingsOf, workName } from '../settings';
 import { useAccess, useStore } from '../store';
-import { dayOf, fit, num, type View } from '../timeline';
+import { dayOf, fit, num } from '../timeline';
 import type { Assignment, Project } from '../types';
 import { dm, dmy, wd } from '../ui';
 import { ProjectForm } from './ProjectForm';
 import type { ViewProps } from './Schedule';
-import { TimeBar, TimeGrid, TimeHead, usePan, useWheel, useWidth } from './TimeBar';
+import { TimeBar, TimeGrid, TimeHead, usePan, useSpanView, useWheel, useWidth } from './TimeBar';
 
 /** Kéo và co giãn thời gian như biểu đồ Tiến độ dự án. `span` là tháng, quý, năm đang chọn, null là mọi thời gian. */
 export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'find' | 'open'> & { span: Span | null; tools: ReactNode }) {
@@ -21,12 +20,7 @@ export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'fin
   const [shown, setShown] = useState<string[]>([]);
   const [edit, setEdit] = useState<Project | null>(null);
   const now = L.today(), today = num(now), s = settingsOf(db), words = find.trim().toLowerCase();
-  const { span: days } = usePersonal();
-  const home: View = span ? { at: num(span.start), days: num(span.end) + 1 - num(span.start) } : { at: today - days / 4, days };
-  const [chosen, setChosen] = useState<View | null>(null);
-  const spanKey = span ? span.start + span.end : '', [shownSpan, setShownSpan] = useState(spanKey);
-  if (shownSpan !== spanKey) { setShownSpan(spanKey); setChosen(null); }
-  const view = fit(chosen ?? home);
+  const { home, view, setChosen, spanKey } = useSpanView(span, today);
   const head = useRef<HTMLDivElement>(null), width = useWidth(head, 900);
   useWheel(head, view, setChosen);
   const pan = usePan(view, width, setChosen);

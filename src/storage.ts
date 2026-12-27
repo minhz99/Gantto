@@ -8,7 +8,7 @@ export interface Use { total: number; /** null là chưa chọn gói. */ quota: 
 
 export const quotaOf = (u: Use) => u.quota ?? PLANS[0][0];
 export const share = (u: Use) => u.total / quotaOf(u);
-export type Level = 'ok' | 'near' | 'full';
+type Level = 'ok' | 'near' | 'full';
 /** Từ 75% là báo, từ 85% là gấp. */
 export const levelOf = (u: Use): Level => (share(u) >= 0.85 ? 'full' : share(u) >= 0.75 ? 'near' : 'ok');
 /** Phần chiếm nhiều nhất ở trên. */

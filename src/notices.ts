@@ -39,7 +39,7 @@ export function describe(a: Dates, b: Dates): string[] {
   return out;
 }
 
-export interface Entry { seq: number; at: string; who: string; projects: string[]; lines: string[] }
+interface Entry { seq: number; at: string; who: string; projects: string[]; lines: string[] }
 const HOUR = 3_600_000;
 
 /** Gộp cho dễ đọc: nhiều lần sửa liền nhau của một người vào một dự án là một mục, nhập nhiều dự án một lúc cũng là một mục. Mới nhất ở trên. */

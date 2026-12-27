@@ -1,6 +1,7 @@
 // File sao lưu được mã hoá bằng AES-256-GCM. Có hai loại:
 // - QLDA2: mã hoá bằng khoá công khai của công ty, chỉ khoá khôi phục mở được. Nhờ vậy máy nào cũng tự lưu được mà không phải giữ bí mật gì.
 // - QLDA1: bản cũ, khoá suy từ mật khẩu. Chỉ còn mở, không tạo mới.
+import { joined } from './bytes';
 type Bytes = Uint8Array<ArrayBuffer>;
 const OLD = 'QLDA1', MAGIC = 'QLDA2', ROUNDS = 600_000, SALT = 16, IV = 12;
 const CURVE = { name: 'ECDH', namedCurve: 'P-256' } as const;
@@ -9,12 +10,6 @@ const random = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 const pipe = async (data: BlobPart, through: GenericTransformStream) => new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(through)).arrayBuffer());
 const pack = (data: unknown) => pipe(JSON.stringify(data), new CompressionStream('gzip'));
 const unpack = async (packed: ArrayBuffer): Promise<unknown> => JSON.parse(new TextDecoder().decode(await pipe(packed, new DecompressionStream('gzip'))));
-function join(...parts: Bytes[]): Bytes {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-}
 const base64 = (b: Bytes) => btoa(Array.from(b, x => String.fromCharCode(x)).join(''));
 const bytesOf = (s: string): Bytes => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
@@ -41,7 +36,7 @@ export async function newKey(): Promise<{ key: string; stored: BackupKey }> {
   const locked = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await derive(text(chars), salt, 'qlda khoa khoi phuc', 'encrypt'), secret));
   return {
     key: chars.match(/.{4}/g)!.join('-'),
-    stored: { pub: base64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))), wrapped: base64(join(salt, iv, locked)) },
+    stored: { pub: base64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))), wrapped: base64(joined(salt, iv, locked)) },
   };
 }
 /** Mã ngắn để biết file nào dùng khoá nào. */
@@ -61,9 +56,9 @@ export async function seal(data: unknown, { pub, wrapped }: BackupKey): Promise<
   const info = text(JSON.stringify({ pub, wrapped, once: base64(new Uint8Array(await crypto.subtle.exportKey('raw', once.publicKey))) }));
   const size = new Uint8Array(4);
   new DataView(size.buffer).setUint32(0, info.length);
-  const head = join(text(MAGIC), size, info);
+  const head = joined(text(MAGIC), size, info);
   const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: head }, await shared(once.privateKey, pub, iv, 'encrypt'), await pack(data)));
-  return join(head, iv, body);
+  return joined(head, iv, body);
 }
 
 const NOT_OURS = 'Đây không phải file sao lưu của phần mềm.', BROKEN = 'File sao lưu đã bị hỏng.';

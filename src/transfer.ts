@@ -32,9 +32,9 @@ export interface Job { id: string; op: 'gui' | 'tai'; project: string; company: 
 export interface Live { state: 'nen' | 'cho' | 'noi' | 'chay' | 'xong' | 'loi'; done: number; total: number; error: string }
 export interface Shown { docs: Docs | null; error: string; jobs: Job[]; live: Record<string, Live>; hubError: string; /** Máy này từng là máy lưu hồ sơ, nay máy khác đã được chọn thay. */ lost: boolean }
 
-export interface Places { /** Ngăn chờ gửi của ứng dụng. */ outbox: string; /** Nơi chứa file tải về. */ downloads: string }
-export interface Memory { get(): string | null; set(v: string): void }
-export interface Parts {
+interface Places { /** Ngăn chờ gửi của ứng dụng. */ outbox: string; /** Nơi chứa file tải về. */ downloads: string }
+interface Memory { get(): string | null; set(v: string): void }
+interface Parts {
   api: DocsApi; disk: Disk; places: Places; memory: Memory;
   /** Khác null khi máy này là máy lưu hồ sơ. */
   hub(): { device: string; dir: string } | null;

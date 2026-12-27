@@ -36,7 +36,7 @@ export function follow(strip: View, v: View): View {
 }
 
 /** `n` là ngày của vạch, không trùng nhau nên dùng làm khoá khi vẽ. Nhãn thì có thể trùng: năm nào cũng có T3. */
-export interface Tick { n: number; x: number; label: string }
+interface Tick { n: number; x: number; label: string }
 /** Vạch chia theo bề rộng thật: `major` là tháng hoặc năm, `minor` là ngày hoặc đầu tuần. */
 export function ticks(v: View, width: number): { major: Tick[]; minor: Tick[] } {
   const day = width / v.days, month = day * 30.4;

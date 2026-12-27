@@ -10,7 +10,7 @@ import { seal } from './vault';
 /** Gantto và Gantto Admin có thể cùng lưu vào một thư mục nên mỗi bên một file tạm. */
 const TEMP = __EDITION__ === 'admin' ? 'sao-luu-dang-ghi-admin.tmp' : 'sao-luu-dang-ghi.tmp';
 const KEY = 'quan-ly-du-an/thu-muc-sao-luu', KEEP = 30, EVERY = 3 * 3_600_000;
-export interface Folder { dir: string; /** Địa chỉ Supabase của công ty. Máy chuyển sang công ty khác thì phải chọn thư mục khác, kẻo hai công ty ghi đè file của nhau. */ company: string; /** Lần lưu gần nhất, dạng ISO. */ at: string; error: string }
+interface Folder { dir: string; /** Địa chỉ Supabase của công ty. Máy chuyển sang công ty khác thì phải chọn thư mục khác, kẻo hai công ty ghi đè file của nhau. */ company: string; /** Lần lưu gần nhất, dạng ISO. */ at: string; error: string }
 
 export function folder(): Folder | null {
   try {

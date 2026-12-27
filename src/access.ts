@@ -11,7 +11,7 @@ export const ROLES: Record<Role, { name: string }> = {
 export interface User { id: string; username: string; name: string; role: Role; person: string; mustChange: boolean; /** Đang chờ nhận quyền quản trị, đặt xong mật khẩu là nhận. */ heir?: boolean }
 
 /** Database cho cả hai vai ghi dự án, vì quản trị phải khôi phục và nhập được dữ liệu. Trên giao diện, chỉ người quản lý dự án sửa dự án, xem useAccess. */
-export const canEdit = (u: Pick<User, 'role'>) => u.role === 'admin' || u.role === 'dieuphoi';
+const canEdit = (u: Pick<User, 'role'>) => u.role === 'admin' || u.role === 'dieuphoi';
 export const leads = (u: Pick<User, 'person'>, p: { id: string; tech?: unknown; sales?: unknown }) =>
   !!u.person && (p.tech === u.person || p.sales === u.person);
 

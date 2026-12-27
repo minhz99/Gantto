@@ -6,9 +6,9 @@ const DONE = `${OWN}da-ban-giao`, SESSION = /^sb-[a-z0-9]+-auth-token$/;
 const STAY = [DONE, `${OWN}tu-cap-nhat`, `${OWN}tu-cai-admin`];
 
 /** Gantto gửi. `session` là dấu của phiên đăng nhập đi kèm, rỗng là chỉ gửi cài đặt. */
-export interface Offer { at: string; items: Record<string, string>; session: string; autostart: boolean }
+interface Offer { at: string; items: Record<string, string>; session: string; autostart: boolean }
 /** Gantto Admin trả lời. */
-export interface Taken { at: string; session: string; /** Đã nhận cài đặt của máy. */ used?: boolean }
+interface Taken { at: string; session: string; /** Đã nhận cài đặt của máy. */ used?: boolean }
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & { keys(): string[] };
 const local: Store = { getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v), removeItem: k => localStorage.removeItem(k), keys: () => Object.keys(localStorage) };
 

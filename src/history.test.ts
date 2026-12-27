@@ -5,9 +5,9 @@ import path from 'node:path';
 import { afterAll, assert, test } from 'vitest';
 import type { Disk } from './disk';
 import { extra } from './folder';
-import { copyName, moveHistory, packName, readCopy, readPack, SHELF, type HistoryApi, type Pack } from './history';
+import { copyName, moveHistory, packName, readPack, SHELF, type HistoryApi, type Pack } from './history';
 import { disk } from './testdisk';
-import { newKey } from './vault';
+import { newKey, unseal } from './vault';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lich-su-'));
 afterAll(() => fs.rmSync(tmp, { recursive: true }));
@@ -36,9 +36,10 @@ test('chuyển lịch sử: đúng ở cả hai nơi rồi mới xoá, hỏng gi
   assert.deepEqual(trims[0], ['d', 2, all[0].sha, fs.statSync(full).size, full]);
   assert.equal(await readPack(disk, full, all[0].sha), all[0].text);
   const copy = path.join(dir, copyName(all[0]));
+  const readCopy = async (secret: string) => ((await unseal(new Uint8Array(fs.readFileSync(copy)).buffer, secret)).data as { text: string }).text;
   assert.isFalse(fs.readFileSync(copy).includes('Ghi chú'), 'đã mã hoá');
-  assert.equal(await readCopy(disk, copy, key), all[0].text);
-  assert.match(await readCopy(disk, copy, 'sai').then(() => '', e => e.message), /không đúng/);
+  assert.equal(await readCopy(key), all[0].text);
+  assert.match(await readCopy('sai').then(() => '', e => e.message), /không đúng/);
   assert.lengthOf(extra(fs.readdirSync(dir)), 0, 'dọn bản sao lưu cũ không đụng tới lịch sử');
   fs.writeFileSync(full, 'x');
   assert.match(await readPack(disk, full, all[0].sha).then(() => '', e => e.message), /không đúng/);
