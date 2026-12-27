@@ -26,6 +26,11 @@ export function openMenu(e: Click, title: string, items: Entry[]) {
   e.preventDefault();
   if (tidy(items).length) show({ x: e.clientX, y: e.clientY, title, items });
 }
+/** Mở danh sách ngay dưới nút vừa bấm. */
+export function dropMenu(e: { currentTarget: HTMLElement; preventDefault: () => void }, title: string, items: Entry[]) {
+  const b = e.currentTarget.getBoundingClientRect();
+  openMenu({ clientX: b.left, clientY: b.bottom + 4, preventDefault: () => e.preventDefault() }, title, items);
+}
 export const openDialog = (render: (close: () => void) => ReactNode) => showDialog(render);
 
 /** Mục xoá: bấm vào thì hỏi lại ngay trong menu. */

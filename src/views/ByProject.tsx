@@ -20,7 +20,7 @@ export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'fin
   const [shown, setShown] = useState<string[]>([]);
   const [edit, setEdit] = useState<Project | null>(null);
   const now = L.today(), today = num(now), s = settingsOf(db), words = find.trim().toLowerCase();
-  const { home, view, setChosen, spanKey } = useSpanView(span, today);
+  const { home, view, setChosen, spanKey } = useSpanView('dieu-phoi/khung', span, today);
   const head = useRef<HTMLDivElement>(null), width = useWidth(head, 900);
   useWheel(head, view, setChosen);
   const pan = usePan(view, width, setChosen);

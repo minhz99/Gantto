@@ -3,7 +3,7 @@ import '../gantt.css';
 import { extraOf, labelOf } from '../customers';
 import * as L from '../logic';
 import { editProject, movable, projectMenu, shiftStep, stepMenu } from '../actions';
-import { openMenu } from '../menu';
+import { dropMenu, openMenu } from '../menu';
 import type { Span } from '../period';
 import { store, useStored } from '../personal';
 import { hueOf as pickedHue, nearOf, settingsOf, stageName, stagesOf, STEP_COLOR, waitName } from '../settings';
@@ -30,6 +30,8 @@ const shared = (s: { key: string }) => !['khaosat', 'mem', 'cung'].includes(L.ki
 const LANE = 24, HEAD = 26;
 /** Kiểu gọn hay đầy đủ, nhớ trên từng máy. */
 const DENSE = 'quan-ly-du-an/tien-do';
+const GROUP = 'quan-ly-du-an/nhom', KEY = 'quan-ly-du-an/chu-giai';
+const GROUPS: [Group, string][] = [['none', 'Không nhóm, gấp nhất ở trên'], ['tech', 'Nhóm theo người phụ trách'], ['stage', 'Nhóm theo giai đoạn']];
 /** Bề rộng chữ ước lượng, đủ để tránh các nhãn đè nhau. */
 const textWidth = (s: string) => s.length * 6.7 + 8;
 
@@ -41,8 +43,8 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
   const { db } = useStore();
   const access = useAccess();
   const now = L.today(), today = num(now), set = settingsOf(db), hue = hueOf(set);
-  const { home, view, setChosen } = useSpanView(span, today);
-  const [group, setGroup] = useState<Group>('none');
+  const { home, view, setChosen } = useSpanView(open ? 'du-an/khung' : 'tv/khung', span, today);
+  const grouped = useStored(GROUP), group: Group = (open && GROUPS.find(g => g[0] === grouped)?.[0]) || 'none', key = useStored(KEY) !== 'an' || !open;
   const [edit, setEdit] = useState<{ project: string; step: L.Step } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [shownProducts, setShownProducts] = useState<string[]>([]);
@@ -247,21 +249,21 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
   return (
     <>
       <TimeBar all={all} view={view} home={home} onChange={setChosen}>
-        <select aria-label="Nhóm theo" value={group} onChange={e => setGroup(e.target.value as Group)}>
-          <option value="none">Không nhóm, gấp nhất ở trên</option><option value="tech">Nhóm theo người phụ trách</option><option value="stage">Nhóm theo giai đoạn</option>
-        </select>
-        <div className="seg" role="group" aria-label="Độ cao dòng">
-          {([['gon', 'Gọn'], ['day-du', 'Đầy đủ']] as const).map(([k, label]) => <button type="button" key={k} aria-pressed={dense === (k === 'gon')} onClick={() => store(DENSE, k)}>{label}</button>)}
-        </div>
         {tools}
+        <button type="button" className="drop" aria-haspopup="menu" onClick={e => dropMenu(e, '', [
+          ...GROUPS.map(([k, label]) => ({ label, checked: group === k, run: () => store(GROUP, k) })), '-',
+          { label: 'Dòng gọn', checked: dense, run: () => store(DENSE, 'gon') }, { label: 'Dòng đầy đủ', checked: !dense, run: () => store(DENSE, 'day-du') }, '-',
+          { label: 'Chú giải màu', checked: key, run: () => store(KEY, key ? 'an' : null) },
+          innerWidth <= 520 && { label: 'Toàn bộ thời gian', run: () => setChosen(fit(all)) },
+        ])}>Hiển thị</button>
       </TimeBar>
-      <div className="pg-tools">
+      {key && <div className="pg-tools">
         <p className="legend">
           <span><i className="pg-key" />Ký đến thời hạn</span><span><i className="pg-key over" />Quá hạn</span>
           {set.steps.filter(x => hue(x) !== 'khac').map(x => <span key={x.key}><i className={`c-${hue(x)}`} />{x.name}</span>)}{rows.some(r => r.milestones.some(m => hue(m) === 'duyet')) && !set.steps.some(x => hue(x) === 'duyet') && <span><i className="c-duyet" />Nghiệm thu</span>}<span><i className="c-khac" />Mốc khác</span>
           <span><i className="c-khac done" />Đã xong</span><span><i className="c-khac todo" />Chưa xong</span><span><i className="late" />Trễ</span>
         </p>
-      </div>
+      </div>}
       <div className="scroll" tabIndex={0} role="region" aria-label="Tiến độ dự án" hidden={!rows.length}>
         <div className={dense ? 'gantt pan dense' : 'gantt pan'} style={{ minWidth: 860 }} {...pan} onContextMenu={onMenu}>
           <div className="grow ghead">

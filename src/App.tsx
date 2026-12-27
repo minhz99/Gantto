@@ -4,9 +4,9 @@ import { openByDefault } from './desktop';
 import { HAS_DOCS, startDocs } from './docs';
 import { browse, projectPage } from './external';
 import { personMenu, projectMenu } from './actions';
-import { MenuHost, openMenu } from './menu';
+import { dropMenu, MenuHost, openDialog, openMenu } from './menu';
 import { personal } from './personal';
-import { dismiss, REMOTE, undo, useAccess, useStore } from './store';
+import { dismiss, logout, REMOTE, undo, useAccess, useStore } from './store';
 import { remember } from './support';
 import { Accounts } from './views/Accounts';
 import { Attendance } from './views/Attendance';
@@ -18,8 +18,9 @@ import { Lock } from './views/Lock';
 import { Overview } from './views/Overview';
 import { People } from './views/People';
 import { PersonalSettings, type Group } from './views/Personal';
-import { PhoneButton } from './views/Phones';
-import { ClaudeButton } from './views/Claude';
+import { Phones, useSite } from './views/Phones';
+import { ClaudeHelp } from './views/Claude';
+import { Finder } from './views/Finder';
 import { Projects } from './views/Projects';
 import { Schedule } from './views/Schedule';
 import { Settings } from './views/Settings';
@@ -54,7 +55,8 @@ export function App() {
     document.documentElement.classList.add('admin');
     return () => document.documentElement.classList.remove('admin');
   }, [admin]);
-  const [tab, setTab] = useState(current);
+  const [tab, setTab] = useState(current), [hash, setHash] = useState(location.hash);
+  const site = useSite();
   const [backup, setBackup] = useState(false);
   /** Nhóm đang mở trong cài đặt cá nhân. */
   const [settings, setSettings] = useState<Group | null>(null);
@@ -65,7 +67,7 @@ export function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => (user && HAS_DOCS ? startDocs(user) : undefined), [who]);
   useEffect(() => {
-    const f = () => setTab(current());
+    const f = () => { setTab(current()); setHash(location.hash); };
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);
@@ -82,6 +84,17 @@ export function App() {
   const tabs = TABS.filter(t => allowed[t[0]] ?? access.projects);
   const shown = tabs.find(t => t === tab) ?? tabs[0];
   const View = shown[2];
+  // Alt và số thứ tự để sang trang khác.
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      const t = e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^Digit[1-9]$/.test(e.code) && tabs[Number(e.code.slice(5)) - 1];
+      if (!t || document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      location.hash = t[0];
+    };
+    addEventListener('keydown', f);
+    return () => removeEventListener('keydown', f);
+  });
   // Chỗ không có menu riêng: theo dự án hoặc người ở chỗ bấm, không có thì menu chung. Ô nhập và chữ đang bôi đen giữ menu sẵn có để cắt, chép, dán.
   useEffect(() => {
     const f = (e: MouseEvent) => {
@@ -106,20 +119,26 @@ export function App() {
         <div className="bar">
           <h1><svg viewBox="0 0 22 18" aria-hidden="true"><rect width="14" height="4" rx="2" fill="#fff" /><rect x="6" y="7" width="16" height="4" rx="2" fill="#9db4ff" /><rect x="3" y="14" width="14" height="4" rx="2" fill="#fff" /></svg>{__EDITION__ === 'all' && access.admin ? 'Gantto Admin' : APP}</h1>
           <nav aria-label="Các phần">
-            {tabs.map(([id, label]) => (
-              <a key={id} href={'#' + id} aria-current={id === shown[0] ? 'page' : undefined}>{label}</a>
+            {tabs.map(([id, label], i) => (
+              <a key={id} title={`Alt+${i + 1}`} href={'#' + id} aria-current={id === shown[0] ? 'page' : undefined}>{label}</a>
             ))}
           </nav>
           <div className="actions">
-            {user && <span className="whoami" title={user.name}>{user.name}</span>}
+            {user && access.admin && <span className="whoami" title={user.name}>{user.name}</span>}
+            {__EDITION__ !== 'admin' && access.projects && <Finder tabs={tabs.map(([id, label]) => ({ id, label }))} />}
             {DESKTOP && user && <UpdateButton admin={access.admin} unsaved={unsaved > 0} ask={ask} />}
-            {__EDITION__ !== 'admin' && REMOTE && <PhoneButton />}
-            {__EDITION__ !== 'admin' && REMOTE && <ClaudeButton />}
             {user?.person && access.projects && <Bell user={user} onSettings={() => setSettings('thong-bao')} />}
             {__EDITION__ !== 'admin' && <ShotButton label={shown[1]} />}
             <button type="button" onClick={undo} disabled={!history.length}>Hoàn tác</button>
             {__EDITION__ !== 'staff' && access.admin && <button type="button" onClick={() => setBackup(true)}>Sao lưu</button>}
-            <button type="button" onClick={() => setSettings('man-hinh')}>Cài đặt</button>
+            {!user || access.admin ? <button type="button" onClick={() => setSettings('man-hinh')}>Cài đặt</button>
+              : <button type="button" className="me" title={user.name} aria-haspopup="menu" onClick={e => dropMenu(e, user.name, [
+                REMOTE && site && { label: 'Điện thoại', run: () => openDialog(close => <Phones site={site} onClose={close} />) },
+                REMOTE && site && { label: 'Claude', run: () => openDialog(close => <ClaudeHelp onClose={close} />) },
+                { label: 'Cài đặt', run: () => setSettings('man-hinh') },
+                '-',
+                REMOTE && { label: 'Đăng xuất', off: unsaved > 0, run: () => void logout() },
+              ])}><span>{user.name}</span></button>}
           </div>
         </div>
       </div>
@@ -134,7 +153,8 @@ export function App() {
         {__EDITION__ !== 'staff' && shown[0] !== 'luu-tru' && <SpaceAlert />}
         {__EDITION__ !== 'staff' && access.admin && DESKTOP && <HubWork />}
         {__EDITION__ !== 'staff' && access.admin && DESKTOP && <SiteWork at={shown[0]} />}
-        <View />
+        {/* Bộ lọc của trang Dự án nằm trong địa chỉ, đổi địa chỉ thì phải đọc lại. */}
+        <View key={shown[0] === 'du-an' ? hash : shown[0]} />
       </main>
       {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}
       {settings && <PersonalSettings user={user} at={settings} tabs={tabs.map(([id, label]) => ({ id, label }))} onClose={() => setSettings(null)} onUpdate={() => { setSettings(null); setAsk(ask + 1); }} />}

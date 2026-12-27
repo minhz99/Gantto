@@ -9,10 +9,10 @@ import { Copy, DeleteButton, dmy, Modal } from '../ui';
 
 const ASK_MS = 1500;
 
-/** Nút chỉ hiện khi công ty đã có bản web. */
-export function PhoneButton() {
+/** Địa chỉ bản web của công ty, rỗng là chưa có hoặc tài khoản này không dùng. */
+export function useSite() {
   const { user, online } = useStore();
-  const [site, setSite] = useState(''), [open, setOpen] = useState(false);
+  const [site, setSite] = useState('');
   const may = online && !!user && user.role !== 'admin';
   useEffect(() => {
     if (!may) return;
@@ -21,12 +21,11 @@ export function PhoneButton() {
     ask();
     const t = setInterval(ask, 3_600_000);
     return () => { live = false; clearInterval(t); };
-  }, [may, open]);
-  if (!site) return null;
-  return <><button type="button" onClick={() => setOpen(true)}>Điện thoại</button>{open && <Phones site={site} onClose={() => setOpen(false)} />}</>;
+  }, [may]);
+  return may ? site : '';
 }
 
-function Phones({ site, onClose }: { site: string; onClose: () => void }) {
+export function Phones({ site, onClose }: { site: string; onClose: () => void }) {
   const [round, setRound] = useState(0);
   const [pair, setPair] = useState<{ id: string; url: string } | null>(null);
   const [state, setState] = useState<Pairing | null>(null);

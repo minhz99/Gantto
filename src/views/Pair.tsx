@@ -43,7 +43,7 @@ export function Pair({ code: first, onDone }: { code: string | null; onDone: () 
     <Panel title={document.title}>
       {error && <p className="warn" role="alert">{error}</p>}
       {scanning ? <Scanner onCode={c => { setScanning(false); setError(''); setCode(c); }} onFail={m => { setScanning(false); setError(m); }} onClose={() => setScanning(false)} /> : <>
-        <ol className="pair-how"><li>Trên máy tính, mở Gantto</li><li>Bấm <b>Điện thoại</b></li><li>Quét mã QR hiện ra</li></ol>
+        <ol className="pair-how"><li>Trên máy tính, mở Gantto</li><li>Bấm tên của bạn ở góc trên, chọn <b>Điện thoại</b></li><li>Quét mã QR hiện ra</li></ol>
         <button type="button" className="primary" onClick={() => setScanning(true)}>Quét mã QR</button>
         <AddToHome />
       </>}

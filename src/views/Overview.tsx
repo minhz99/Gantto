@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { assign, editProject } from '../actions';
+import { useKept } from '../kept';
 import * as L from '../logic';
 import { during, labelOf, spanOf, type Period } from '../period';
 import { useAccess, useStore } from '../store';
@@ -33,9 +34,9 @@ export function Overview() {
   /** Ngày đang chọn trên dải 5 tuần, rỗng là xem mọi việc. */
   const [day, setDay] = useState('');
   // Nhân viên mở lên là thấy việc của mình trước, người quản lý thì thấy của mọi người.
-  const [who, setWho] = useState(user?.role === 'nhanvien' ? user.person : '');
+  const [who, setWho] = useKept('tong-quan/ai', user?.role === 'nhanvien' ? user.person : '');
   /** null là số liệu của hiện tại. */
-  const [period, setPeriod] = useState<Period | null>(null);
+  const [period, setPeriod] = useKept<Period | null>('tong-quan/thoi-gian', null);
   const now = L.today(), span = period && spanOf(period);
   const weekStart = L.monday(now);
   const weekEnd = L.addDays(weekStart, 6);

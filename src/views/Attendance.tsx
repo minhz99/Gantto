@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import '../attendance.css';
 import * as A from '../attendance';
+import { useKept } from '../kept';
 import * as L from '../logic';
 import { openMenu, type Entry } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
@@ -17,26 +18,21 @@ const SHIFT_NAME: Record<Shift, string> = { S: 'sáng', C: 'chiều' };
 const HALVES = { ngay: ['Cả ngày', ['S', 'C']], sang: ['Buổi sáng', ['S']], chieu: ['Buổi chiều', ['C']] } as const;
 
 export function Attendance() {
-  const [month, setMonth] = useState(L.today().slice(0, 7));
-  const [only, setOnly] = useState<number | null>(null);
+  const [month, setMonth] = useKept('cham-cong/thang', L.today().slice(0, 7));
+  const [only, setOnly] = useKept<number | null>('cham-cong/thu', null);
   // Luôn tắt khi mới vào trang, để không chấm nhầm cho người khác.
   const [others, setOthers] = useState(false);
-  return (
-    <>
-      <div className="tools">
-        <Stepper label={`Tháng ${Number(month.slice(5))}/${month.slice(0, 4)}`} now="Tháng này"
-          onPrev={() => setMonth(L.addMonths(month, -1))} onNext={() => setMonth(L.addMonths(month, 1))} onNow={() => setMonth(L.today().slice(0, 7))} />
-        <div className="seg" role="group" aria-label="Lọc ngày">
-          <button type="button" aria-pressed={only === null} onClick={() => setOnly(null)}>Tất cả</button>
-          {WEEK.map(n => <button type="button" key={n} aria-pressed={only === n} onClick={() => setOnly(n)}>{n ? `Thứ ${n + 1}` : 'Chủ nhật'}</button>)}
-        </div>
-      </div>
-      <Month month={month} only={only} others={others} setOthers={setOthers} />
-    </>
-  );
+  return <Month month={month} only={only} others={others} setOthers={setOthers}>
+    <Stepper label={`Tháng ${Number(month.slice(5))}/${month.slice(0, 4)}`} now="Tháng này"
+      onPrev={() => setMonth(L.addMonths(month, -1))} onNext={() => setMonth(L.addMonths(month, 1))} onNow={() => setMonth(L.today().slice(0, 7))} />
+    <select aria-label="Lọc ngày" value={only ?? ''} onChange={e => setOnly(e.target.value === '' ? null : Number(e.target.value))}>
+      <option value="">Mọi ngày</option>{WEEK.map(n => <option key={n} value={n}>{n ? `Thứ ${n + 1}` : 'Chủ nhật'}</option>)}
+    </select>
+  </Month>;
 }
 
-function Month({ month, only, others, setOthers }: { month: string; only: number | null; others: boolean; setOthers: (on: boolean) => void }) {
+/** `children` là phần chọn tháng, chọn thứ, nằm đầu hàng nút. */
+function Month({ month, only, others, setOthers, children }: { month: string; only: number | null; others: boolean; setOthers: (on: boolean) => void; children: ReactNode }) {
   const { db, user } = useStore();
   const s = settingsOf(db);
   const access = useAccess(), { edit, sees } = access, all = edit && others;
@@ -46,7 +42,7 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
   const mark = picked === '' || marks.some(m => m.key === picked) ? picked! : marks.find(m => m.base === 'lam')?.key ?? '';
   const [half, setHalf] = useState<keyof typeof HALVES>('ngay');
   /** Khối hoặc bộ phận. */
-  const [dept, setDept] = useState('');
+  const [dept, setDept] = useKept('cham-cong/khoi', '');
   const now = L.today();
   const days = L.monthDays(month).filter(d => only === null || L.weekday(d) === only);
   const totals = useMemo(() => A.totals(db, month), [db, month]);
@@ -76,12 +72,11 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
   const canFill = `${month}-01` <= now;
   return (
     <>
-      {(edit || paints) && (
         <div className={all ? 'tools att-tools on' : 'tools att-tools'}>
+          {children}
           {edit && <select aria-label="Lọc khối" value={dept} onChange={e => setDept(e.target.value)}>
           <option value="">Mọi khối</option>{(['KT', 'KD'] as const).flatMap(d => [<option key={d} value={d}>{d === 'KT' ? s.tech : s.sales}</option>, ...teamsOf(s).filter(t => t.base === d).map(t => <option key={t.key} value={t.key}>{t.name}</option>)])}
         </select>}
-          {edit && <button type="button" role="switch" aria-checked={others} className="switch" onClick={() => setOthers(!others)}><i />Chấm cho người khác</button>}
           {paints && <><div className="seg" role="group" aria-label="Loại công sẽ ghi">
             {marks.map(m => (
               <button type="button" key={m.key} aria-pressed={mark === m.key} onClick={() => setMark(m.key)}><i className={TONE[m.base]}>{m.short}</i>{m.name}</button>
@@ -91,9 +86,9 @@ function Month({ month, only, others, setOthers }: { month: string; only: number
           <select aria-label="Ghi cho buổi nào" value={half} onChange={e => setHalf(e.target.value as keyof typeof HALVES)}>
             {Object.entries(HALVES).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
           </select></>}
+          {edit && <button type="button" role="switch" aria-checked={others} className="switch" onClick={() => setOthers(!others)}><i />Chấm cho người khác</button>}
           {all && <button type="button" disabled={!canFill} onClick={() => update(d => A.fillFromSchedule(d, month, now, () => newId('d')))}>Điền ngày trống theo lịch</button>}
         </div>
-      )}
       {key.length > 0 && <ul className="att-key">
           {key.map(m => <li key={m.key}><i className={TONE[m.base]}>{m.short}</i>{m.name}</li>)}
       </ul>}

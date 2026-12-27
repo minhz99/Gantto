@@ -46,9 +46,9 @@ export function WebGate() {
 
 function Web() {
   const { user, online, asleep, notice } = useStore();
-  const [hash, setHash] = useState(at);
+  const [hash, setHash] = useState(at), [full, setFull] = useState(location.hash);
   useEffect(() => {
-    const f = () => { setHash(at()); scrollTo(0, 0); };
+    const f = () => { setHash(at()); setFull(location.hash); scrollTo(0, 0); };
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);
@@ -72,7 +72,7 @@ function Web() {
       </div></div>
       <main>
         {!online && <p className="notice bad" role="status"><span aria-hidden="true" className="notice-dot" />{asleep ? 'Supabase đang tạm dừng, dữ liệu vẫn còn. Báo người quản trị bật lại.' : 'Mất kết nối, đang hiện bản cũ.'}</p>}
-        <View />
+        <View key={id === 'du-an' ? full : id} />
       </main>
       {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}
       <MenuHost />

@@ -3,29 +3,15 @@ import { useCallback, useEffect, useState } from 'react';
 import '../setup.css';
 import '../site.css';
 import { CLOUD } from '../backend';
-import { backend, useStore } from '../store';
+import { backend } from '../store';
 import { Copy, DeleteButton, Modal } from '../ui';
 
 export const claudeUrl = () => `${CLOUD?.url ?? ''}/functions/v1/mcp`;
 /** Hàm mcp đã cài chưa. Bản xem thử thì coi như đã cài. */
 const installed = async () => __DEMO__ || !!(await fetch(`${claudeUrl()}/version`).then(r => r.ok, () => false));
 
-/** Nút chỉ hiện khi công ty đã có bản web, vì trang đăng nhập cho Claude nằm ở đó. */
-export function ClaudeButton() {
-  const { user, online } = useStore();
-  const [site, setSite] = useState(''), [open, setOpen] = useState(false);
-  const may = online && !!user && user.role !== 'admin';
-  useEffect(() => {
-    if (!may) return;
-    let live = true;
-    void backend.then(b => b.siteAddress()).then(s => { if (live) setSite(s); }, () => {});
-    return () => { live = false; };
-  }, [may]);
-  if (!site) return null;
-  return <><button type="button" onClick={() => setOpen(true)}>Claude</button>{open && <ClaudeHelp onClose={() => setOpen(false)} />}</>;
-}
-
-function ClaudeHelp({ onClose }: { onClose: () => void }) {
+/** Chỉ mở được khi công ty đã có bản web, vì trang đăng nhập cho Claude nằm ở đó. */
+export function ClaudeHelp({ onClose }: { onClose: () => void }) {
   const [ready, setReady] = useState<boolean | null>(null), [count, setCount] = useState(0), [error, setError] = useState('');
   const load = useCallback(() => backend.then(b => b.claudeCount()).then(setCount, () => setCount(0)), []);
   useEffect(() => { void installed().then(setReady); void load(); }, [load]);
