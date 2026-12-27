@@ -92,3 +92,27 @@ test('hàm push: lịch chạy phải có đúng mã, gửi thử dùng phiên c
   assert.deepEqual(await (await off(new Request(`${base}/version`))).json(), { version: '9.9.9', ready: false });
   assert.equal((await off(new Request(`${base}/run`, { method: 'POST', headers: { 'x-gantto-cron': '' } }))).status, 503);
 });
+
+test('hàm push: một đăng ký hỏng không chặn người khác, tin đã tới thì không gửi lại', async () => {
+  const v = await newVapid(), tomorrow = L.addDays(day, 1);
+  const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
+  const good = { p256dh: b64url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))), auth: b64url(new Uint8Array(16)) };
+  const trip = { ...db.trips[0], id: 'c-mai', firm: true, from: tomorrow, to: tomorrow, people: [{ person, role: '' }] };
+  const evening = { ...blank, ...good, morning_on: day, notices: [notice(12)], remind: true };
+  // Khoá đủ 65 byte nhưng không phải một điểm trên đường cong, nên lúc mã hoá mới lỗi.
+  const bad = b64url(Uint8Array.from({ length: 65 }, (_, i) => (i ? 1 : 4)));
+  const subs = [{ ...evening, id: 'truoc' }, { ...evening, id: 'hong', p256dh: bad }, { ...evening, id: 'nua', endpoint: 'https://fcm.googleapis.com/nua' }];
+  let half = 0;
+  const done: { id: string; evening_on: string | null; remind_on: string | null; count: number }[] = [];
+  const send = (async (url: string, init: RequestInit) => {
+    if (String(url).endsWith('/push_work')) return Response.json({ key: v.public, site: '', seq: 20, subs, db: { ...db, trips: [trip], duties: [] } });
+    if (String(url).endsWith('/push_done')) { done.push(...JSON.parse(String(init.body)).results); return new Response(null, { status: 204 }); }
+    assert.instanceOf(init.signal, AbortSignal, 'có giới hạn chờ');
+    if (String(url).endsWith('/nua') && ++half === 2) throw new Error('mất mạng');
+    return new Response(null, { status: 201 });
+  }) as typeof fetch;
+  const h = handler({ url: 'https://abc.supabase.co', key: 'k', secret: 's', vapid: v.secret, cron: 'ma', version: '1', send, now: () => at(18, 10) });
+  const r = await h(new Request('https://abc.supabase.co/functions/v1/push/run', { method: 'POST', headers: { 'x-gantto-cron': 'ma' } }));
+  assert.deepEqual(await r.json(), { subs: 3, sent: 3 });
+  assert.deepEqual(done.map(x => [x.id, x.evening_on, x.remind_on, x.count]), [['truoc', day, day, 2], ['hong', null, null, 0], ['nua', day, null, 1]]);
+});

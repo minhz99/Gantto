@@ -102,7 +102,7 @@ export function TripList({ find }: { find: string }) {
   return <>{groups.map(g => (
     <section key={g.k} className="panel trip-list">
       <div className="panel-head"><h2 className={`t-${g.k}`}>{g.name}</h2><span className="count-pill">{g.list.length}</span>{g.more > 0 && <button type="button" onClick={() => setBack(back + 180)}>Xem cũ hơn</button>}</div>
-      <table className="trips"><thead><tr><th>Ngày</th><th>Khách hàng</th><th>Nơi đến</th><th>Người đi</th><th>Loại việc</th><th /></tr></thead>
+      <table className="trips"><thead><tr><th>Ngày</th><th>Khách hàng</th><th>Nơi đến</th><th>Người đi</th><th>Loại việc</th><th aria-label="Thao tác" /></tr></thead>
         <tbody>{g.list.map(v => (
           <tr key={v.id} data-trip={v.id}>
             <td>{whenOf(v)}</td><td><button type="button" className="link" onClick={() => openTrip(v)}>{v.title}</button></td><td>{v.place}</td><td>{crew(v, names, bad.get(v.id))}</td>

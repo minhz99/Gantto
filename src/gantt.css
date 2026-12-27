@@ -39,6 +39,19 @@
 .tl-head .seg button { min-height: 26px; padding: 2px 10px }
 .tl-head .period-at button { border-radius: 0 }
 
+@media (pointer: coarse) {
+  .tl-head button, .tl-head select { min-height: 40px }
+  .tl-head .seg button { min-height: 36px }
+}
+/* Điện thoại: khoảng ngày và hai nút chung một hàng, chú giải cuộn ngang, để biểu đồ hiện ra sớm hơn. */
+@media (max-width: 520px) {
+  .tl-head strong { order: -2; flex: 1 0 112px; width: 112px; font-size: 14px; line-height: 1.3 }
+  .tl-head > button { order: -1 }
+  .tl-head > select { flex: 1 1 140px }
+  .pg-tools .legend { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap }
+  .pg-tools .legend > span { flex: none }
+}
+
 /* Kiểu gọn: mỗi dự án hai dòng chữ, các mốc chung một hàng ngay dưới thanh. */
 .gantt.dense { --gname: 330px }
 .dense .pg .gname { padding-block: 4px; align-items: center }
@@ -71,7 +84,7 @@
 .pan .gtrack { cursor: grab; user-select: none }
 .pan:active .gtrack { cursor: grabbing }
 
-.pg-step, .pg-due { position: absolute; z-index: 3; min-height: 0; height: 22px; padding: 0; border: 0; background: none; display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 500; white-space: nowrap }
+.pg-step, .pg-due { position: absolute; z-index: 3; min-width: 24px; min-height: 0; height: 24px; padding: 0; border: 0; background: none; display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 500; white-space: nowrap }
 .pg-step.flip, .pg-due.flip { flex-direction: row-reverse }
 .pg-step > i { flex: none; height: 14px; border: 2px solid var(--c); border-radius: 50%; background: color-mix(in srgb, var(--c) 22%, var(--card)) }
 .pg-step.range > i { height: 16px; border-radius: 4px }
@@ -83,7 +96,7 @@
 .pg-step.late span, .pg-due.late span { color: var(--red); font-weight: 600 }
 .pg-step span, .pg-due span { border-radius: 4px; padding: 0 2px; background: color-mix(in srgb, var(--card) 85%, transparent) }
 .pg-due.late span { background: var(--card) }
-.pg-due { top: 3px }
+.pg-due { top: 2px }
 .pg-due > i { flex: none; width: 4px; height: 22px; border-radius: 2px; background: var(--ink) }
 .pg-due.late > i { background: var(--red) }
 .pg-step.can, .pg-due.can { cursor: ew-resize; touch-action: none }

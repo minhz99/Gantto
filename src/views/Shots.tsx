@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 
 function Shot({ label, address, children }: { label: string; address: string; children: ReactNode }) {
-  return <figure className="shot" role="img" aria-label={label}><div className="shot-bar" aria-hidden="true"><i /><i /><i /><span>{address}</span></div><div className="shot-page" aria-hidden="true">{children}</div></figure>;
+  return <figure className="shot" role="img" aria-label={label}><div className="shot-url" aria-hidden="true"><i /><i /><i /><span>{address}</span></div><div className="shot-page" aria-hidden="true">{children}</div></figure>;
 }
 const Box = ({ name, value, hit }: { name: string; value: string; hit?: boolean }) => <div className="shot-field"><span>{name}</span><b className={hit ? 'hit' : ''}>{value}</b></div>;
 

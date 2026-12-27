@@ -104,7 +104,7 @@ export function App() {
             ))}
           </nav>
           <div className="actions">
-            {user && <span className="whoami">{user.name}</span>}
+            {user && <span className="whoami" title={user.name}>{user.name}</span>}
             {DESKTOP && user && <UpdateButton admin={access.admin} unsaved={unsaved > 0} ask={ask} />}
             {__EDITION__ !== 'admin' && REMOTE && <PhoneButton />}
             {__EDITION__ !== 'admin' && REMOTE && <ClaudeButton />}

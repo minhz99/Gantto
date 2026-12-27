@@ -3,7 +3,7 @@ import { useEffect, useState, type ComponentType } from 'react';
 import '../web.css';
 import { CLOUD } from '../backend';
 import { takeCode } from '../pairing';
-import { logout, useStore } from '../store';
+import { dismiss, logout, useStore } from '../store';
 import { AddToHome } from './AddToHome';
 import { ClaudeLogin, takeRequest } from './ClaudeLogin';
 import { Panel } from './Gate';
@@ -45,7 +45,7 @@ export function WebGate() {
 }
 
 function Web() {
-  const { user, online, asleep } = useStore();
+  const { user, online, asleep, notice } = useStore();
   const [hash, setHash] = useState(at);
   useEffect(() => {
     const f = () => { setHash(at()); scrollTo(0, 0); };
@@ -74,6 +74,7 @@ function Web() {
         {!online && <p className="notice bad" role="status"><span aria-hidden="true" className="notice-dot" />{asleep ? 'Supabase đang tạm dừng, dữ liệu vẫn còn. Báo người quản trị bật lại.' : 'Mất kết nối, đang hiện bản cũ.'}</p>}
         <View />
       </main>
+      {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}
       <MenuHost />
     </div>
   );

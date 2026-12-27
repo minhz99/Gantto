@@ -18,7 +18,7 @@ export function People() {
       {access.admin && <div className="tools">
         <button type="button" className="primary" onClick={() => setEdit({ id: '', name: '', short: '', dept: 'KT', team: '', active: true })}>Thêm người</button>
       </div>}
-      <div className="scroll">
+      <div className="scroll" tabIndex={0} role="region" aria-label="Danh sách nhân sự">
         <table>
           <thead><tr><th>Họ tên</th><th>{teamsOf(s).length ? 'Bộ phận' : 'Khối'}</th>{access.projects && <><th>Dự án đang phụ trách</th><th>Ngày đi trong tháng</th></>}<th>Tình trạng</th></tr></thead>
           <tbody>{db.people.map(p => {
