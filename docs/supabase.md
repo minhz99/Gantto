@@ -34,7 +34,7 @@ Database đã có `20261227010000_tu_nang_cap` thì từ đó Gantto Admin tự 
 
 - Đặt tên theo ngày giờ, lớn hơn mọi file đã phát hành. Chữ ký gắn với file đứng ngay trước, nên không chen file vào giữa.
 - Mọi lệnh `update`, `delete` phải có `where`, viết `where true` nếu muốn mọi dòng.
-- Sửa `supabase/functions/accounts` thì phải kèm một file SQL có dòng đầu `-- @can-ma-truy-cap`. Bản đó quản trị phải dán mã, vì database không tự cài lại hàm này được. Hàm `mcp` thì không cần: phần **Kết nối Claude** trong mục **Bản web** báo khi hàm còn bản cũ và cài lại bằng một lần dán mã.
+- Sửa `supabase/functions/accounts` thì phải kèm một file SQL có dòng đầu `-- @can-ma-truy-cap`. Bản đó quản trị phải dán mã, vì database không tự cài lại hàm này được. Hàm `mcp` và hàm `push` thì không cần: phần **Kết nối Claude** và **Thông báo đẩy** trong mục **Bản web** báo khi hàm còn bản cũ và cài lại bằng một lần dán mã.
 
 Chữ ký tạo lúc phát hành bằng khoá ký bộ cài (`scripts/sign-db.mjs`), bản dựng thử không có. Ai giữ khoá đó vừa phát hành được bộ cài, vừa đưa được SQL vào database của mọi công ty khi máy quản trị cập nhật, nên phải giữ thật kín.
 
@@ -53,5 +53,5 @@ Chữ ký tạo lúc phát hành bằng khoá ký bộ cài (`scripts/sign-db.mj
 - **Ứng dụng .exe:** xem mục "Release process" trong README. Hai bộ cài, Gantto và Gantto Admin, dùng cho mọi công ty.
 - **Bản xem thử:** `npm run build:xemthu`, dữ liệu giả, không nối tới đâu, đi thử được luồng cài cho công ty mới.
 - **Bản web:** nằm sẵn trong Gantto Admin (`ban-web.json`, do `npm run build:admin` dựng kèm). Quản trị mở **Bản web**, dán khoá Cloudflare một lần, Gantto Admin đưa trang lên tài khoản Cloudflare của công ty và tự cập nhật theo phiên bản.
-- **Điện thoại:** nhân viên bấm **Điện thoại** trong Gantto, quét mã QR rồi bấm **Cho vào**. Mã dùng một lần, sống ba phút. Phiên trên điện thoại chỉ đọc được, chặn ở database (`20261226160000_dien_thoai.sql`). Đổi mật khẩu thì mọi điện thoại phải nối lại.
+- **Điện thoại:** nhân viên bấm **Điện thoại** trong Gantto, quét mã QR, gõ số hiện trên điện thoại vào Gantto rồi bấm **Cho vào**. Mã dùng một lần, sống ba phút. Phiên trên điện thoại chỉ đọc được, trừ chấm công hôm nay và hôm qua theo đúng quyền của vai, chặn ở database (`20261226160000_dien_thoai.sql`, `20261227070000_cham_cong_dien_thoai.sql`). Đổi mật khẩu thì mọi điện thoại phải nối lại.
 - **TV:** tạo một tài khoản **Nhân viên** không gắn với ai trong Nhân sự, đăng nhập trong Gantto trên một máy tính, bấm **Điện thoại**, **Chép liên kết** và mở liên kết trên TV, rồi bấm **Chiếu lên TV**.

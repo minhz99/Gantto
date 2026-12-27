@@ -1055,3 +1055,73 @@ test('một buổi chỉ một dòng chấm công: máy gửi sau bị báo như
   assert.equal(await code(save('dieuphoi', [{ table: 'duties', id: 'd-g', before: { id: 'd-g', person: 'kt1', date: '2026-12-30', place: 'CT', shift: 'S' }, after: null } as Change])), '');
   assert.lengthOf((await pg.query("select from public.duties where person = 'kt1' and date = '2026-12-30'")).rows, 1);
 });
+
+// ---------- Thông báo đẩy ----------
+
+const KEY = 'B'.repeat(87), sub = (n: number) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, p256dh: 'A'.repeat(87), auth: 'C'.repeat(22) });
+const join = (who: Who, jwt: object, s = sub(1), morning = 7, remind = false) =>
+  as(who, 'select public.push_join($1, $2, $3, $4, $5)', [s.endpoint, s.p256dh, s.auth, morning, remind], jwt);
+const work = async () => (await server('select public.push_work() as r', []))[0].r;
+
+test('thông báo đẩy: chỉ điện thoại đã nối mới đăng ký được, chỉ thấy đăng ký của mình, gỡ điện thoại là mất đăng ký', async () => {
+  await clean();
+  await pg.exec('delete from private.push_key');
+  const a = await joined('nhanvien', 6), b = await joined('dieuphoi', 7);
+  assert.equal((await as('nhanvien', 'select public.push_key() as r', [], a.jwt))[0].r, '');
+  assert.equal(await code(join('nhanvien', a.jwt)), '55000', 'quản trị chưa bật');
+  await pg.query('insert into private.push_key (public) values ($1)', [KEY]);
+  assert.equal((await as('nhanvien', 'select public.push_key() as r', [], a.jwt))[0].r, KEY);
+  for (const [who, jwt] of [['nhanvien', pcJwt], ['admin', pcJwt], ['anon', a.jwt], ['dieuphoi', a.jwt]] as const) assert.equal(await code(join(who, jwt)), '42501', `${who} ${JSON.stringify(jwt).slice(0, 30)}`);
+  for (const bad of [{ ...sub(1), endpoint: 'http://fcm.googleapis.com/x' }, { ...sub(1), p256dh: 'ngắn' }, { ...sub(1), auth: 'A'.repeat(23) }]) assert.equal(await code(join('nhanvien', a.jwt, bad)), '23514');
+  assert.equal(await code(join('nhanvien', a.jwt, sub(1), 12)), '23514', 'giờ báo buổi sáng');
+  await join('nhanvien', a.jwt);
+  await join('nhanvien', a.jwt, sub(2), 8, true); // trình duyệt đổi đăng ký thì thay, không thêm
+  assert.equal(await code(join('dieuphoi', b.jwt, sub(3))), '42501', 'tài khoản không gắn với ai trong Nhân sự');
+  const c = await joined('nhanvien', 9);
+  await join('nhanvien', c.jwt, sub(3));
+  assert.deepEqual((await as('nhanvien', 'select public.push_mine() as r', [], a.jwt))[0].r, { endpoint: sub(2).endpoint, morning: 8, remind: true });
+  for (const who of ['nhanvien', 'dieuphoi', 'admin'] as const) {
+    for (const t of ['push_key', 'push_subs']) assert.equal(await code(as(who, `select * from private.${t}`, [], a.jwt)), '42501', t);
+    for (const f of ['push_work()', "push_done('[]')"]) assert.equal(await code(as(who, `select public.${f}`, [], pcJwt)), '42501', f);
+  }
+  // Gửi thử chỉ trả về đăng ký của chính điện thoại đó, và không gửi dồn dập.
+  assert.deepEqual((await as('nhanvien', 'select public.push_test() as r', [], a.jwt))[0].r, sub(2));
+  assert.equal(await code(as('nhanvien', 'select public.push_test()', [], a.jwt)), '55000');
+  // Hàm push thấy đủ người và dữ liệu.
+  const w = await work();
+  assert.equal(w.key, KEY);
+  assert.sameMembers(w.subs.map((s: { endpoint: string }) => s.endpoint), [sub(2).endpoint, sub(3).endpoint]);
+  assert.equal(w.subs.find((s: { endpoint: string }) => s.endpoint === sub(2).endpoint).person, me);
+  assert.isAbove(w.db.projects.length, 0);
+  // Gỡ điện thoại, hoặc phiên của nó bị đóng, là mất đăng ký.
+  const [phone] = (await pg.query<{ id: string }>('select id from private.phones where session = $1', [a.session])).rows;
+  await as('nhanvien', 'select public.drop_phone($1)', [phone.id], pcJwt);
+  assert.lengthOf((await work()).subs, 1);
+  await pg.query('delete from auth.sessions where id = $1', [c.session]);
+  assert.lengthOf((await work()).subs, 0);
+  assert.lengthOf((await pg.query('select from private.push_subs')).rows, 0);
+});
+
+test('thông báo đẩy: báo thay đổi của người khác ở dự án mình phụ trách và chuyến mình được thêm vào, không báo lại', async () => {
+  await clean();
+  await pg.exec('delete from private.push_key');
+  await pg.query('insert into private.push_key (public) values ($1)', [KEY]);
+  const a = await joined('nhanvien', 8);
+  await join('nhanvien', a.jwt);
+  assert.deepEqual((await work()).subs[0].notices, [], 'thay đổi trước lúc bật không báo');
+  const p = seed.projects.find(x => x.tech === me)!, other = seed.projects.find(x => x.tech !== me && x.sales !== me && !x.helpers.includes(me))!;
+  await save('dieuphoi', edit(p.id, { deadline: '2027-02-02' }));
+  await save('dieuphoi', edit(other.id, { deadline: '2027-02-03' }));
+  await save('nhanvien', edit(p.id, { note: 'tự sửa' }, { ...seed, projects: seed.projects.map(x => (x.id === p.id ? { ...x, deadline: '2027-02-02' } : x)) }));
+  const trip = { ...seed.trips[0], id: 'c-day', people: [{ person: me, role: '' }] };
+  await save('dieuphoi', diff(seed, { ...seed, trips: [...seed.trips, trip] }));
+  const [s] = (await work()).subs;
+  assert.deepEqual(s.notices.map((n: { project: string }) => n.project), [p.id]);
+  assert.deepEqual(s.trips.map((t: { id: string }) => t.id), ['c-day']);
+  const top = Math.max(...s.trips.map((t: { seq: number }) => t.seq));
+  await server('select public.push_done($1::jsonb)', [JSON.stringify([{ id: s.id, seq: top, day: '2026-12-27', count: 1, morning_on: null, evening_on: null, remind_on: null, last_at: new Date().toISOString() }])]);
+  const [again] = (await work()).subs;
+  assert.deepEqual([again.notices, again.trips, again.count], [[], [], 1]);
+  await server('select public.push_done($1::jsonb)', [JSON.stringify([{ id: s.id, gone: true }])]);
+  assert.lengthOf((await work()).subs, 0);
+});

@@ -8,6 +8,7 @@ import { AddToHome } from './AddToHome';
 import { ClaudeLogin, takeRequest } from './ClaudeLogin';
 import { Panel } from './Gate';
 import { Overview } from './Overview';
+import { Notify } from './Notify';
 import { Pair } from './Pair';
 import { Projects } from './Projects';
 import { Punch } from './Punch';
@@ -64,6 +65,7 @@ function Web() {
         <div className="actions">
           <span className="whoami">{user?.name}</span>
           <AddToHome />
+          <Notify />
           <button type="button" className="to-tv" onClick={project}>Chiếu lên TV</button>
           <button type="button" onClick={() => void logout()}>Đăng xuất</button>
         </div>

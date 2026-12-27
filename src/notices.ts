@@ -2,7 +2,7 @@
 import * as L from './logic';
 import { DEFAULTS, type Prefs } from './reminders';
 import type { Db, Milestone, Project } from './types';
-import { dmy } from './ui';
+import { dmy } from './dates';
 
 export type Dates = Pick<Project, 'deadline' | 'milestones' | 'products'>;
 export interface Notice {

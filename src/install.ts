@@ -1,5 +1,6 @@
 // Cài và nâng cấp Supabase của một công ty bằng Management API. Mã truy cập chỉ nằm trong bộ nhớ lúc đang cài, không ghi ra đâu.
 import type { Link } from './connection';
+import { newVapid } from './push/webpush';
 
 /** Gọi https://api.supabase.com, trả về nội dung JSON. Ném InstallError khi hỏng. */
 export type Call = (method: string, path: string, body?: unknown) => Promise<any>;
@@ -7,7 +8,7 @@ export class InstallError extends Error {
   status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
-export interface Sources { migrations: { name: string; sql: string }[]; accounts: string; /** Hàm mcp cho Claude đã gói thành một file, xem scripts/mcp-build.mjs. Không có thì bỏ qua. */ mcp?: string; /** Chữ ký của từng file nâng cấp, chỉ có trong bản phát hành, xem scripts/sign-db.mjs. */ signatures?: Record<string, string> }
+export interface Sources { migrations: { name: string; sql: string }[]; accounts: string; /** Hàm mcp cho Claude đã gói thành một file, xem scripts/mcp-build.mjs. Không có thì bỏ qua. */ mcp?: string; /** Hàm push gửi thông báo tới điện thoại, gói như hàm mcp. */ push?: string; /** Chữ ký của từng file nâng cấp, chỉ có trong bản phát hành, xem scripts/sign-db.mjs. */ signatures?: Record<string, string> }
 export interface Admin { name: string; email: string; password: string }
 export interface Remote { ref: string; name: string; status: string }
 
@@ -118,6 +119,28 @@ export async function deployMcp(call: Call, ref: string, source: string) {
   await call('POST', `/v1/projects/${ref}/functions/deploy?slug=mcp`, form);
 }
 
+/** Thông báo đẩy tới điện thoại, xem docs/thong-bao.md: đưa hàm push lên, tạo khoá VAPID nếu chưa có, đặt lịch chạy mỗi 15 phút.
+    Khoá riêng chỉ nằm trong biến bí mật của Supabase. Mã cho lịch chạy được tạo mới mỗi lần, nên chạy lại bao nhiêu lần cũng được. */
+export async function setUpPush(call: Call, ref: string, source: string) {
+  const form = new FormData();
+  form.append('metadata', JSON.stringify({ name: 'push', entrypoint_path: 'index.js', verify_jwt: false })); // hàm tự kiểm người gọi
+  form.append('file', new Blob([source], { type: 'application/javascript' }), 'index.js');
+  await call('POST', `/v1/projects/${ref}/functions/deploy?slug=push`, form);
+  const names = new Set(((await call('GET', `/v1/projects/${ref}/secrets`)) as { name: string }[] ?? []).map(x => x.name));
+  const [{ have }] = await query(call, ref, 'select exists (select from private.push_key) as have');
+  const cron = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
+  if (have && names.has('GANTTO_PUSH_KEY')) await call('POST', `/v1/projects/${ref}/secrets`, [{ name: 'GANTTO_PUSH_CRON', value: cron }]);
+  else {
+    // Khoá mới thì đăng ký cũ không dùng được nữa. Bỏ khoá cũ trước, để hỏng giữa chừng thì lần sau tạo lại từ đầu, không bao giờ lệch hai nửa.
+    const v = await newVapid();
+    await query(call, ref, 'delete from private.push_subs; delete from private.push_key;');
+    await call('POST', `/v1/projects/${ref}/secrets`, [{ name: 'GANTTO_PUSH_KEY', value: v.secret }, { name: 'GANTTO_PUSH_CRON', value: cron }]);
+    await query(call, ref, `insert into private.push_key (public) values (${quote(v.public)});`);
+  }
+  await query(call, ref, `create extension if not exists pg_cron; create extension if not exists pg_net;
+select cron.schedule('gantto-push', '*/15 * * * *', $gantto$ select net.http_post(url := 'https://${ref}.supabase.co/functions/v1/push/run', headers := jsonb_build_object('x-gantto-cron', '${cron}'), body := '{}'::jsonb) $gantto$);`);
+}
+
 export async function publicLink(call: Call, ref: string): Promise<Link> {
   const find = (list: any[]) => list.find(k => k.type === 'publishable')?.api_key as string | undefined;
   const key = find(await call('GET', `/v1/projects/${ref}/api-keys`)) ?? (await call('POST', `/v1/projects/${ref}/api-keys`, { type: 'publishable', name: 'default' }))?.api_key;
@@ -199,6 +222,7 @@ export async function setUp(plan: Plan, { call, sources, send, on, wait = ms => 
   on('accounts');
   await deployAccounts(call, ref, sources.accounts);
   if (sources.mcp) await deployMcp(call, ref, sources.mcp);
+  if (sources.push) await setUpPush(call, ref, sources.push).catch(() => {}); // hỏng thì trang Bản web của Gantto Admin cho bật lại
   const link = await publicLink(call, ref);
 
   if (!(await hasAdmin(call, ref))) {
@@ -240,6 +264,7 @@ export async function upgrade(call: Call, ref: string, sources: Sources): Promis
   const n = await migrate(call, ref, sources.migrations);
   await deployAccounts(call, ref, sources.accounts);
   if (sources.mcp) await deployMcp(call, ref, sources.mcp);
+  if (sources.push) await setUpPush(call, ref, sources.push).catch(() => {});
   await call('PATCH', `/v1/projects/${ref}/config/realtime`, { private_only: true }).catch(() => {}); // nơi cài bằng tay trước đây có thể chưa đặt
   return n;
 }
@@ -256,5 +281,5 @@ export async function sources(): Promise<Sources> {
   const files = import.meta.glob<string>('../supabase/migrations/*.sql', { query: '?raw', import: 'default' });
   const migrations = await Promise.all(Object.keys(files).sort().map(async f => ({ name: f.split('/').at(-1)!.replace('.sql', ''), sql: (await files[f]()).replaceAll('\r\n', '\n') }))); // chữ ký tính trên bản xuống dòng kiểu này
   const signed = import.meta.glob<Record<string, string>>('../supabase/signatures.json', { import: 'default' });
-  return { migrations, signatures: await Object.values(signed)[0]?.(), accounts: (await import('../supabase/functions/accounts/index.ts?raw')).default, mcp: (await import('virtual:gantto-mcp')).default };
+  return { migrations, signatures: await Object.values(signed)[0]?.(), accounts: (await import('../supabase/functions/accounts/index.ts?raw')).default, mcp: (await import('virtual:gantto-mcp')).default, push: (await import('virtual:gantto-push')).default };
 }

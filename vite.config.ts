@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { bundleMcp } from './scripts/mcp-build.mjs';
+import { bundleMcp, bundlePush } from './scripts/mcp-build.mjs';
 
 /** Các bản dựng nối thẳng Supabase: `--mode app` cho Gantto, `--mode admin` cho Gantto Admin, `--mode web` cho bản web chỉ xem. */
 function cloud(mode: string) {
@@ -40,11 +40,12 @@ const carry = {
   },
 };
 
-/** Gantto Admin mang theo hàm mcp đã gói sẵn, để tự cài lên Supabase cùng lúc với hàm accounts. Chỉ gói khi có phần nào cần tới. */
+/** Gantto Admin mang theo hàm mcp và hàm push đã gói sẵn, để tự cài lên Supabase cùng lúc với hàm accounts. Chỉ gói khi có phần nào cần tới. */
+const BUNDLES: Record<string, () => Promise<string>> = { 'virtual:gantto-mcp': bundleMcp, 'virtual:gantto-push': bundlePush };
 const mcp = {
   name: 'ham-mcp',
-  resolveId: (id: string) => (id === 'virtual:gantto-mcp' ? '\0virtual:gantto-mcp' : null),
-  load: async (id: string) => (id === '\0virtual:gantto-mcp' ? `export default ${JSON.stringify(await bundleMcp())};` : null),
+  resolveId: (id: string) => (id in BUNDLES ? `\0${id}` : null),
+  load: async (id: string) => (id.startsWith('\0') && id.slice(1) in BUNDLES ? `export default ${JSON.stringify(await BUNDLES[id.slice(1)]())};` : null),
 };
 
 const version: string = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
