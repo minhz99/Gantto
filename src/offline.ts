@@ -5,7 +5,7 @@ import { TABLES } from './changes';
 import type { Db, Site } from './types';
 
 const KEY = 'quan-ly-du-an/ban-gan-nhat';
-export interface Last { user: User; seq: number; db: Db; others: Site[] }
+interface Last { user: User; seq: number; db: Db; others: Site[] }
 
 export function remember(v: Last) {
   try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* đầy chỗ thì thôi, lần sau mở lúc có mạng */ }

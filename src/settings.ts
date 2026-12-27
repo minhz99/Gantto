@@ -69,7 +69,7 @@ export function markOfWorks(s: Settings, works: string[]): Mark {
 }
 const JOB_BASE: Record<Kind, Base> = { khaosat: 'di', hientruong: 'di', dichuyen: 'di', nghi: 'nghi', trong: 'lam', baocao: 'lam', dihoc: 'lam' };
 const FIRST: Record<Base, string> = { lam: 'VP', di: 'CT', nghi: 'NP' };
-export function jobOf(s: Settings, key: Kind): Job {
+function jobOf(s: Settings, key: Kind): Job {
   const job = s.jobs.find(j => j.key === key), work = worksOf(s).find(w => w.key === key);
   return { key, name: work?.name ?? job?.name ?? KINDS[key].label, ...(work?.mark ?? job?.mark ? { mark: work?.mark ?? job?.mark } : {}), ...(job?.off ? { off: true } : {}) };
 }
@@ -81,7 +81,7 @@ export const jobShort = (s: Settings, kind: Kind) => { const name = jobName(s, k
 export const markOfJob = (s: Settings, kind: Kind): Mark => pickMark(s, jobOf(s, kind).mark ?? FIRST[JOB_BASE[kind]], JOB_BASE[kind]);
 
 /** Một loại việc trong Cài đặt: `work` là dùng được cho chuyến đi, `job` là xếp được theo ngày, có cả hai là việc dùng chung. */
-export interface Task { key: string; name: string; mark: string; work?: Work; job?: Job }
+interface Task { key: string; name: string; mark: string; work?: Work; job?: Job }
 export const USES: Record<Use, string> = { 'ca-hai': 'Cả hai', chuyen: 'Chuyến đi', ngay: 'Theo ngày', '': 'Đã xoá' };
 export function tasksOf(s: Settings): Task[] {
   const works = worksOf(s), jobs = jobsOf(s);
@@ -111,7 +111,7 @@ export function setUse(s: Settings, t: Task, use: Use): Partial<Settings> {
 }
 
 /** Một việc xếp được cho từng người từng ngày. `need` là phải chọn dự án. */
-export interface DayJob { id: string; name: string; kind: Kind; work: string; project: boolean; need: boolean }
+interface DayJob { id: string; name: string; kind: Kind; work: string; project: boolean; need: boolean }
 export const dayJobs = (s: Settings): DayJob[] => [
   ...jobsOf(s).filter(j => !j.off).map(({ key, name }) => ({ id: key, name, kind: key, work: '', project: !!KINDS[key].project, need: !!KINDS[key].project })),
   ...worksOf(s).filter(w => !Object.hasOwn(KINDS, w.key) && (w.use === 'ca-hai' || w.use === 'ngay'))
@@ -159,7 +159,7 @@ export const waitsOf = (s: Settings): Wait[] => s.rules.waits ?? Object.entries(
 export const waitName = (s: Settings, key: string) => waitsOf(s).find(w => w.key === key)?.name ?? WAITING[key as keyof typeof WAITING] ?? 'Đang chờ';
 
 export const teamsOf = (s: Settings): Team[] => s.rules.teams ?? [];
-export const teamOf = (s: Settings, p: Pick<Person, 'team' | 'dept'>) => teamsOf(s).find(t => t.key === p.team && t.base === p.dept);
+const teamOf = (s: Settings, p: Pick<Person, 'team' | 'dept'>) => teamsOf(s).find(t => t.key === p.team && t.base === p.dept);
 /** Người này thuộc bộ phận hoặc khối đang lọc, rỗng là không lọc. */
 export const inUnit = (s: Settings, p: Pick<Person, 'team' | 'dept'>, unit: string) => !unit || p.dept === unit || teamOf(s, p)?.key === unit;
 

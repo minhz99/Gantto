@@ -11,7 +11,7 @@ import type { Api, Me } from './api';
 
 export class ToolError extends Error {}
 export interface Context { api: Api; me: Me; now: string; db(): Promise<Db> }
-export interface Tool {
+interface Tool {
   name: string; title: string; description: string;
   inputSchema: object;
   annotations: { readOnlyHint: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint: false };
@@ -46,7 +46,7 @@ const STAGES = ['sap', 'lam', 'viet', 'duyet', 'tamdung', 'xong'] as const;
 const STATUSES = ['auto', ...STAGES] as const;
 
 /** Tìm người theo mã, tên gọi hoặc họ tên. */
-export function person(db: Db, q: string): string {
+function person(db: Db, q: string): string {
   if (!q) return '';
   const k = nameKey(q), all = db.people;
   const hit = all.find(p => p.id === q) ?? all.find(p => nameKey(p.name) === k) ?? (all.filter(p => nameKey(p.short) === k).length === 1 ? all.find(p => nameKey(p.short) === k) : undefined);
@@ -56,7 +56,7 @@ export function person(db: Db, q: string): string {
   throw new ToolError(near.length ? `"${q}" trùng nhiều người: ${near.slice(0, 8).map(p => `${p.name} (${p.id})`).join(', ')}. Hãy chọn một.` : `Không có ai tên "${q}" trong Nhân sự. Gọi danh_muc để xem danh sách.`);
 }
 /** Tìm dự án theo mã hoặc tên khách hàng. Trùng nhiều dự án thì ưu tiên dự án chưa xong. */
-export function project(db: Db, q: string): Project {
+function project(db: Db, q: string): Project {
   if (!q) throw new ToolError('Thiếu dự án.');
   const k = nameKey(q), all = db.projects;
   const exact = all.find(p => p.id === q) ? [all.find(p => p.id === q)!] : all.filter(p => nameKey(p.company) === k);
@@ -111,7 +111,7 @@ const overlaps = (v: Trip, from: string, to: string) => (v.from ? v.from <= to &
 
 // ---------- Ghi ----------
 
-export const newId = (prefix: string) => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const newId = (prefix: string) => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const cleanStep = ({ from, ...m }: Milestone): Milestone => (from && from !== m.plan ? { ...m, from } : m);
 
 /** Kiểm tra trước khi gửi, rồi ghi. Database vẫn kiểm lại toàn bộ bằng RLS. */

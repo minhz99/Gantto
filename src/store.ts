@@ -17,7 +17,7 @@ import type { Db, Project, Site } from './types';
 const KEY = 'quan-ly-du-an/v1';
 export const REMOTE = !!CLOUD;
 /** Bản web trên điện thoại chỉ để xem, trừ chấm công hôm nay và hôm qua. Database chặn đúng như vậy, xem 20261227070000_cham_cong_dien_thoai.sql. */
-export const VIEW_ONLY = __WEB__;
+const VIEW_ONLY = __WEB__;
 const PHONE_ONLY = 'Trên điện thoại chỉ chấm được công hôm nay và hôm qua. Việc khác làm trong Gantto trên máy tính.';
 const phoneOk = (changes: Change[]) => {
   const days = phoneDays(today());
@@ -27,7 +27,7 @@ const phoneOk = (changes: Change[]) => {
 export const backend: Promise<Backend> = __DEMO__ ? import('./demo').then(m => m.demo) : __CLOUD__ ? import('./cloud').then(m => m.cloud) : new Promise<never>(() => {});
 const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [], customers: [] };
 
-export interface State {
+interface State {
   db: Db; history: Change[][];
   /** Mốc khảo sát của những dự án tài khoản này không được xem. */
   others: Site[];

@@ -14,7 +14,7 @@ export const HAS_DOCS = DESKTOP || __DEMO__;
 
 const HUB = 'quan-ly-du-an/may-luu-ho-so';
 /** Máy này là máy lưu hồ sơ, `dir` là thư mục chứa. */
-export interface Here { device: string; dir: string }
+interface Here { device: string; dir: string }
 export function hubHere(): Here | null {
   try {
     const v = JSON.parse(stored(HUB) ?? 'null') as Here | null;

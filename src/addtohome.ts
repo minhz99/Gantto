@@ -18,6 +18,6 @@ export async function install(o: Offer) {
 }
 /** Đang chạy như ứng dụng rồi. */
 export const installed = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
-export type Way = 'ios' | 'android' | 'inside' | 'desktop';
+type Way = 'ios' | 'android' | 'inside' | 'desktop';
 /** `inside` là đang mở trong Zalo, Facebook: ở đó không tạo ứng dụng được. */
 export const wayOf = (agent: string): Way => (/Zalo|FBAN|FBAV|Messenger/i.test(agent) ? 'inside' : /iPhone|iPad/.test(agent) ? 'ios' : /Android/.test(agent) ? 'android' : 'desktop');

@@ -11,7 +11,7 @@ const SITE = 'quan-ly-du-an/ban-web', KEY = 'quan-ly-du-an/khoa-cloudflare', FAI
 const link: Link = { url: CLOUD?.url ?? '', key: CLOUD?.key ?? '' };
 
 /** Máy đã đổi sang công ty khác thì trang của công ty cũ không tính. */
-export function readSite(text: string | null, ref: string): Site | null {
+function readSite(text: string | null, ref: string): Site | null {
   try {
     const v = JSON.parse(text ?? 'null') as Site | null;
     return v && v.ref === ref && [v.account, v.script, v.subdomain, v.name, v.version].every(x => typeof x === 'string' && x) ? { ...v, domain: v.domain ?? '' } : null;

@@ -57,7 +57,7 @@ export const workNames = (v: Trip, s: Settings) => looks(v, s).map(w => w.name).
 export const toneOf = (v: Trip, s: Settings) => { const list = looks(v, s); return list.length > 1 ? 'w-many' : `w-${list[0]?.color ?? 0}`; };
 
 /** Phải có mặt ở nơi khác. Mốc hay việc làm tại công ty thì làm kèm việc khác được. */
-export const isOut = (s: Settings, v: Trip) => L.markOfTrip(s, v).base === 'di';
+const isOut = (s: Settings, v: Trip) => L.markOfTrip(s, v).base === 'di';
 /** Người này bận gì trong những ngày của chuyến. Rỗng là rảnh. */
 export function busyWith(db: Db, all: Visit[], person: string, v: Trip): string {
   if (!v.from) return '';

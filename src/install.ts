@@ -64,7 +64,7 @@ const TRACES = ["to_regclass('public.projects') is not null",
   "exists (select 1 from storage.buckets where id = 'ban-cai')"];
 
 /** Tên các bản nâng cấp đã có. */
-export async function applied(call: Call, ref: string, names: string[]): Promise<Set<string>> {
+async function applied(call: Call, ref: string, names: string[]): Promise<Set<string>> {
   const [{ ledger }] = await query(call, ref, "select to_regclass('private.migrations') is not null as ledger");
   if (ledger) return new Set((await query(call, ref, 'select name from private.migrations')).map(r => r.name as string));
   const [found] = await query(call, ref, `select ${TRACES.map((t, i) => `${t} as t${i}`).join(', ')}`);
@@ -90,7 +90,7 @@ const COMPARE = `do $qlda$ declare t text; n int; bad int := 0; begin
 end $qlda$;`;
 
 /** Chạy phần còn thiếu trong một lượt: được cả, hoặc database trở lại nguyên như trước. */
-export async function migrate(call: Call, ref: string, all: Sources['migrations']): Promise<number> {
+async function migrate(call: Call, ref: string, all: Sources['migrations']): Promise<number> {
   const have = await applied(call, ref, all.map(m => m.name));
   if (!have.size) {
     const [{ taken }] = await query(call, ref, "select exists (select 1 from pg_tables where schemaname = 'public') as taken");
@@ -104,7 +104,7 @@ export async function migrate(call: Call, ref: string, all: Sources['migrations'
   return missing.length;
 }
 
-export async function deployAccounts(call: Call, ref: string, source: string) {
+async function deployAccounts(call: Call, ref: string, source: string) {
   const form = new FormData();
   form.append('metadata', JSON.stringify({ name: 'accounts', entrypoint_path: 'index.ts', verify_jwt: false })); // hàm tự kiểm tra người gọi
   form.append('file', new Blob([source], { type: 'application/typescript' }), 'index.ts');
@@ -141,7 +141,7 @@ export async function setUpPush(call: Call, ref: string, source: string) {
 select cron.schedule('gantto-push', '*/15 * * * *', $gantto$ select net.http_post(url := 'https://${ref}.supabase.co/functions/v1/push/run', headers := jsonb_build_object('x-gantto-cron', '${cron}'), body := '{}'::jsonb) $gantto$);`);
 }
 
-export async function publicLink(call: Call, ref: string): Promise<Link> {
+async function publicLink(call: Call, ref: string): Promise<Link> {
   const find = (list: any[]) => list.find(k => k.type === 'publishable')?.api_key as string | undefined;
   const key = find(await call('GET', `/v1/projects/${ref}/api-keys`)) ?? (await call('POST', `/v1/projects/${ref}/api-keys`, { type: 'publishable', name: 'default' }))?.api_key;
   if (!/^sb_publishable_/.test(key ?? '')) throw new InstallError(422, 'Không lấy được khoá công khai của dự án.');
@@ -168,14 +168,14 @@ update public.accounts set must_change = true where id = ${quote(row.id)};`);
   return row.username;
 }
 
-export interface Plan {
+interface Plan {
   /** Dự án có sẵn, hoặc tên và tổ chức để tạo mới. Tài khoản Supabase vừa đăng ký chưa có tổ chức nào thì để rỗng. */
   target: { ref: string } | { name: string; organization: string };
   admin: Admin;
 }
 interface Tools { call: Call; sources: Sources; send: typeof fetch; on: (step: StepName) => void; wait?: (ms: number) => Promise<void> }
 
-export async function hasAdmin(call: Call, ref: string): Promise<boolean> {
+async function hasAdmin(call: Call, ref: string): Promise<boolean> {
   const [{ there }] = await query(call, ref, "select to_regclass('public.accounts') is not null as there");
   return !!there && (await query(call, ref, "select exists (select 1 from public.accounts where role = 'admin' and active) as some"))[0].some;
 }

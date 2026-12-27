@@ -1,4 +1,5 @@
 // Gói .zip nhỏ trong bộ nhớ: viết và đọc lại. Dùng cho bản sao lưu đọc được và file .xlsx. Thư mục lớn thì dùng zipFolder trong zipper.ts.
+import { joined } from './bytes';
 import { crc32 } from './zipper';
 
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -6,12 +7,6 @@ export interface Entry { name: string; data: Uint8Array }
 
 const through = async (data: Uint8Array, stream: GenericTransformStream): Promise<Bytes> =>
   new Uint8Array(await new Response(new Blob([data as Bytes]).stream().pipeThrough(stream)).arrayBuffer());
-function joined(parts: Uint8Array[]): Bytes {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-}
 function fields(list: [2 | 4, number][]): Uint8Array {
   const v = new DataView(new ArrayBuffer(list.reduce((n, x) => n + x[0], 0)));
   let at = 0;
@@ -28,13 +23,13 @@ export async function zip(entries: Entry[], at = new Date()): Promise<Bytes> {
     const name = new TextEncoder().encode(e.name), packed = await through(e.data, new CompressionStream('deflate-raw'));
     const method = packed.length < e.data.length ? 8 : 0, body = method ? packed : e.data, crc = crc32(e.data);
     const common: [2 | 4, number][] = [[2, 0x800], [2, method], [2, time], [2, date], [4, crc], [4, body.length], [4, e.data.length], [2, name.length], [2, 0]];
-    const head = joined([fields([[4, 0x04034b50], [2, 20], ...common]), name]);
-    central.push(joined([fields([[4, 0x02014b50], [2, 20], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, offset]]), name]));
+    const head = joined(fields([[4, 0x04034b50], [2, 20], ...common]), name);
+    central.push(joined(fields([[4, 0x02014b50], [2, 20], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, offset]]), name));
     local.push(head, body);
     offset += head.length + body.length;
   }
-  const dir = joined(central);
-  return joined([...local, dir, fields([[4, 0x06054b50], [2, 0], [2, 0], [2, entries.length], [2, entries.length], [4, dir.length], [4, offset], [2, 0]])]);
+  const dir = joined(...central);
+  return joined(...local, dir, fields([[4, 0x06054b50], [2, 0], [2, 0], [2, entries.length], [2, entries.length], [4, dir.length], [4, offset], [2, 0]]));
 }
 
 export const isZip = (file: ArrayBuffer) => file.byteLength > 4 && new DataView(file).getUint32(0, true) === 0x04034b50;

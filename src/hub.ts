@@ -15,7 +15,7 @@ export const auto = () => stored(AUTO_KEY) === '1';
 export const setAuto = (on: boolean) => store(AUTO_KEY, on ? '1' : null);
 
 /** Máy này đang là máy lưu hồ sơ, đã được database xác nhận. */
-export function active() {
+function active() {
   const h = hubHere(), s = docs()?.get();
   return h && s && !s.lost && s.docs?.hub?.device === h.device ? h : null;
 }

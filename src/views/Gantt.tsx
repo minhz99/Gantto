@@ -5,7 +5,7 @@ import * as L from '../logic';
 import { editProject, movable, projectMenu, shiftStep, stepMenu } from '../actions';
 import { openMenu } from '../menu';
 import type { Span } from '../period';
-import { store, usePersonal, useStored } from '../personal';
+import { store, useStored } from '../personal';
 import { hueOf as pickedHue, nearOf, settingsOf, stageName, stagesOf, STEP_COLOR, waitName } from '../settings';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, lanes, num, zoom, type View } from '../timeline';
@@ -13,7 +13,7 @@ import type { Settings } from '../types';
 import { dm, dmy, leftText } from '../ui';
 import type { Row } from './Projects';
 import { StepForm } from './StepForm';
-import { TimeBar, TimeGrid, TimeHead, usePan, useWheel, useWidth } from './TimeBar';
+import { TimeBar, TimeGrid, TimeHead, usePan, useSpanView, useWheel, useWidth } from './TimeBar';
 
 type Group = 'none' | 'tech' | 'stage';
 /** `keys` là đang dời bằng phím mũi tên, thả phím mới lưu một lần. */
@@ -41,13 +41,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
   const { db } = useStore();
   const access = useAccess();
   const now = L.today(), today = num(now), set = settingsOf(db), hue = hueOf(set);
-  // Chọn tháng, quý, năm thì khung nhảy tới đó. Sau đó vẫn kéo và co giãn tự do.
-  const spanView: View | null = span && { at: num(span.start), days: num(span.end) + 1 - num(span.start) };
-  const { span: days } = usePersonal();
-  const home: View = spanView ?? { at: today - days / 4, days };
-  const [chosen, setChosen] = useState<View | null>(null);
-  const spanKey = span ? span.start + span.end : '', [shownSpan, setShownSpan] = useState(spanKey);
-  if (shownSpan !== spanKey) { setShownSpan(spanKey); setChosen(null); }
+  const { home, view, setChosen } = useSpanView(span, today);
   const [group, setGroup] = useState<Group>('none');
   const [edit, setEdit] = useState<{ project: string; step: L.Step } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -62,7 +56,6 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
   const dates = rows.flatMap(r => r.steps.flatMap(s => [s.from, s.plan, s.done])).filter(Boolean).map(num);
   const lo = dates.reduce((a, b) => Math.min(a, b), today - 60) - 14, hi = dates.reduce((a, b) => Math.max(a, b), today + 120) + 30;
   const all: View = { at: lo, days: hi - lo };
-  const view = fit(chosen ?? home);
   useWheel(head, view, setChosen);
 
   const px = (n: number) => ((n - view.at) / view.days) * width;

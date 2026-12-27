@@ -16,7 +16,7 @@ export interface Sub {
   notices: Notice[]; trips: { seq: number; id: string }[];
 }
 export interface Work { key: string; site: string; seq: number; subs: Sub[]; db: Db }
-export interface Message { title: string; body: string; tag: string; url: string }
+interface Message { title: string; body: string; tag: string; url: string }
 export type Next = Pick<Sub, 'id' | 'seq' | 'day' | 'count' | 'morning_on' | 'evening_on' | 'remind_on' | 'last_at'>;
 
 export const MAX_A_DAY = 3;

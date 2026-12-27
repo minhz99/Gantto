@@ -4,13 +4,13 @@
 const text = new TextEncoder(), back = new TextDecoder();
 
 export const b64url = (b: Uint8Array) => btoa(Array.from(b, x => String.fromCharCode(x)).join('')).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-export function unb64url(s: string): Uint8Array | null {
+function unb64url(s: string): Uint8Array | null {
   if (!/^[\w-]*$/.test(s)) return null;
   try { return Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0)); } catch { return null; }
 }
 
 /** Mỗi loại mã một nhãn, để mã loại này không dùng thay được loại khác. */
-export type Kind = 'hoi' | 'ma' | 'vao' | 'lam-moi';
+type Kind = 'hoi' | 'ma' | 'vao' | 'lam-moi';
 
 export async function keyFrom(secret: string): Promise<CryptoKey> {
   if (!secret) throw new Error('Thiếu khoá bí mật của dự án Supabase.');

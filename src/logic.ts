@@ -394,7 +394,7 @@ export function loadIn(db: Db, person: string, start: string, end: string) {
 }
 
 /** Như private.gear_ok() trong database. */
-export const gearOk = (v: unknown) => Array.isArray(v) && v.length <= 100 && v.every(g => g && typeof g.name === 'string' && g.name.trim().length >= 1 && g.name.trim().length <= 100
+const gearOk = (v: unknown) => Array.isArray(v) && v.length <= 100 && v.every(g => g && typeof g.name === 'string' && g.name.trim().length >= 1 && g.name.trim().length <= 100
   && Number.isInteger(g.count) && g.count >= 1 && g.count <= 999);
 
 // Kiểm tra bản sao lưu trước khi ghi đè dữ liệu đang có.

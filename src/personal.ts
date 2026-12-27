@@ -6,7 +6,7 @@ export const SIZES = [[90, 'Nhỏ'], [100, 'Vừa'], [115, 'Lớn'], [130, 'Rấ
 export const SPANS = [[30, '1 tháng'], [60, '2 tháng'], [120, '4 tháng'], [365, '1 năm']] as const;
 export const LOCKS = [[0, 'Không tự khóa'], [5, '5 phút'], [15, '15 phút'], [30, '30 phút'], [60, '1 giờ']] as const;
 
-export interface Personal {
+interface Personal {
   theme: (typeof THEMES)[number][0];
   /** Cỡ chữ, phần trăm. */
   size: (typeof SIZES)[number][0];

@@ -12,7 +12,7 @@ export function credit(d: Duty, s: Settings): number {
 
 export const SHIFTS: Shift[] = ['S', 'C'];
 
-export interface Total { person: string; score: number; away: number; leave: number }
+interface Total { person: string; score: number; away: number; leave: number }
 /** Tổng tháng của từng người. `away` và `leave` tính bằng ngày, mỗi buổi là nửa ngày. */
 export function totals(db: Db, month: string): Map<string, Total> {
   const out = new Map<string, Total>(), s = settingsOf(db);
