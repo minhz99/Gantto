@@ -132,6 +132,16 @@ export function ColorPick({ label, value, onChange }: { label: string; value: nu
   );
 }
 
+/** Bảng rộng hơn màn hình thì mở ra là thấy cột hiện tại. `key` đổi thì cuộn lại. */
+export function useNowShown(key: string) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current, at = el?.querySelector<HTMLElement>('thead .now'), name = el?.querySelector<HTMLElement>('thead .name');
+    if (el) el.scrollLeft = at && name ? at.offsetLeft - name.offsetWidth - (el.clientWidth - name.offsetWidth - at.offsetWidth) / 2 : 0;
+  }, [key]);
+  return box;
+}
+
 /** Nhấn giữ chuột rồi quét qua nhiều ô. Bấm một ô thì vẫn là bấm bình thường. */
 export function useSweep(onDone: (from: string, to: string) => void) {
   const [span, setSpan] = useState<[string, string] | null>(null);

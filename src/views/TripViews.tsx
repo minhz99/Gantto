@@ -10,7 +10,7 @@ import { blankTrip, busyWith, gearText, moveTrip, saveTrip, stateOf, toneOf, vis
 import { briefName, dm } from '../ui';
 import { openTrip, whenOf } from './TripForm';
 
-const GROUPS: [State, string][] = [['done', 'Đã thực hiện'], ['firm', 'Kế hoạch chính thức'], ['plan', 'Kế hoạch dự kiến']];
+const GROUPS: [State, string][] = [['firm', 'Kế hoạch chính thức'], ['plan', 'Kế hoạch dự kiến'], ['done', 'Đã thực hiện']];
 
 /** Mọi chuyến kèm người bị trùng lịch, lọc theo chữ tìm. */
 function useVisits(find: string) {
@@ -97,6 +97,7 @@ export function TripList({ find }: { find: string }) {
   const settle = (v: Visit) => update(d => saveTrip(d, v, { ...v, firm: true }, () => newId('c')));
   const groups = GROUPS.map(([k, name]) => {
     const list = shown.filter(v => stateOf(v, now) === k).sort((a, b) => (a.from || `${a.month}-99`).localeCompare(b.from || `${b.month}-99`));
+    if (k === 'done') list.reverse(); // vừa đi xong ở trên
     const recent = k === 'done' && !find.trim() ? list.filter(v => v.to >= since) : list;
     return { k, name, list: recent, more: list.length - recent.length };
   }).filter(g => g.list.length || g.more);

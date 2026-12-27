@@ -11,7 +11,7 @@ import { daysOf, isVisit, moveTrip, stateOf, toneOf, visitsOf, workNames, type V
 import type { Assignment } from '../types';
 import { usePeek } from './Peek';
 import { openTrip, whenOf } from './TripForm';
-import { briefName, dm, useSweep, wd } from '../ui';
+import { briefName, dm, useNowShown, useSweep, wd } from '../ui';
 import type { ViewProps } from './Schedule';
 
 /** Ô một ngày trong bảng dài chỉ đủ chỗ cho vài chữ cái. */
@@ -76,9 +76,10 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
   </>;
   const active = people.filter(p => p.dept === 'KT' && p.active && access.sees(p.id));
   const free = (d: string) => active.filter(p => !at(p.id, d).length).length;
+  const box = useNowShown(start + end);
   const side = (d: string) => (isOff(s, d) ? 'sun ' : '') + (L.weekday(d) === 1 ? 'mon ' : '') + (d === now ? 'today ' : '');
   return (
-    <div className="scroll" tabIndex={0} role="region" aria-label="Lịch điều phối theo người">
+    <div className="scroll" ref={box} tabIndex={0} role="region" aria-label="Lịch điều phối theo người">
       <table className={`plan runs${tight ? ' tight' : ''}${live ? ' dragging' : ''}`}>
         <thead><tr><th className="name">{people.some(p => p.dept !== 'KT') ? 'Họ tên' : s.tech}</th>
           {days.map(d => <th key={d} title={holidayOn(s, d) || undefined} className={side(d) + (d === now ? 'now' : '')}>{wd(d)}<small>{tight ? Number(d.slice(8)) : dm(d)}</small></th>)}

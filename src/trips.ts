@@ -61,9 +61,9 @@ const isOut = (s: Settings, v: Trip) => L.markOfTrip(s, v).base === 'di';
 /** Người này bận gì trong những ngày của chuyến. Rỗng là rảnh. */
 export function busyWith(db: Db, all: Visit[], person: string, v: Trip): string {
   if (!v.from) return '';
-  const s = settingsOf(db), other = isOut(s, v) && all.find(x => x.from && x.from <= v.to && x.to >= v.from && x.id !== v.id && !(v.project && x.project === v.project) && x.people.some(c => c.person === person) && isOut(s, x));
+  const s = settingsOf(db), out = isOut(s, v), other = out && all.find(x => x.from && x.from <= v.to && x.to >= v.from && x.id !== v.id && !(v.project && x.project === v.project) && x.people.some(c => c.person === person) && isOut(s, x));
   if (other) return other.title;
-  const off = db.assignments.find(a => a.person === person && a.date >= v.from && a.date <= v.to && (a.kind === 'nghi' || a.kind === 'dihoc'));
+  const off = db.assignments.find(a => a.person === person && a.date >= v.from && a.date <= v.to && (a.kind === 'nghi' || (out && (a.kind === 'dihoc' || (!isVisit(a) && a.project !== v.project && L.onTrip(s, a))))));
   return off ? workName(s, off) : '';
 }
 

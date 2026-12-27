@@ -369,20 +369,36 @@ const markClash = (s: Settings, marks: Duty[], a: Assignment) => {
   return a.kind === 'dihoc' ? marks.every(d => base(d) === 'nghi') : !marks.some(d => base(d) === 'di');
 };
 
+const clashes = new WeakMap<Db, Conflict[]>();
+/** Mọi ngày bị trùng, gồm cả ngày suy ra từ mốc của dự án. Nhiều trang cùng hỏi nên giữ lại tới khi dữ liệu đổi. */
 export function conflicts(db: Db): Conflict[] {
-  interface Slot { person: string; date: string; work: Assignment[]; duty: Duty[] }
+  let out = clashes.get(db);
+  if (!out) clashes.set(db, (out = findConflicts(db)));
+  return out;
+}
+function findConflicts(db: Db): Conflict[] {
+  /** `steps` là ngày theo mốc: mới là dự kiến nên không so với chấm công. */
+  interface Slot { person: string; date: string; work: Assignment[]; steps: Assignment[]; duty: Duty[] }
   const by = new Map<string, Slot>(), set = settingsOf(db);
   const slot = (person: string, date: string) => {
     const k = person + '|' + date;
     let s = by.get(k);
-    if (!s) by.set(k, (s = { person, date, work: [], duty: [] }));
+    if (!s) by.set(k, (s = { person, date, work: [], steps: [], duty: [] }));
     return s;
   };
-  withTrips(db).assignments.forEach(a => slot(a.person, a.date).work.push(a));
+  const assigned = withTrips(db).assignments;
+  assigned.forEach(a => slot(a.person, a.date).work.push(a));
+  // Khảo sát đã xếp tay ngày nào trong khoảng của mốc thì lịch theo phần xếp tay, như visitsOf.
+  const manual = groupBy(assigned.filter(a => a.kind === 'khaosat' && a.project && !isTrip(a)), a => a.project);
+  const sites = db.projects.map(p => {
+    const days = manual.get(p.id);
+    return days ? { ...p, milestones: p.milestones.filter(m => { const { from, to } = extent(m); return boundKey(m) !== 'khaosat' || !days.some(a => a.date >= from && a.date <= to); }) } : p;
+  });
+  surveyWork(sites, assigned, '1000-01-01', '9000-01-01', set).forEach(a => slot(a.person, a.date).steps.push(a));
   if (tabOn(set, 'cham-cong')) db.duties.forEach(d => slot(d.person, d.date).duty.push(d));
   const out: Conflict[] = [];
   for (const s of by.values()) {
-    const work = s.work.some((a, i) => s.work.slice(i + 1).some(b => clash(set, a, b)));
+    const all = [...s.work, ...s.steps], work = all.some((a, i) => all.slice(i + 1).some(b => clash(set, a, b)));
     const duty = s.duty.length > 0 && s.work.some(a => markClash(set, s.duty, a));
     const shift = s.duty.some((d, i) => s.duty.slice(i + 1).some(e => e.shift === d.shift));
     if (work || duty || shift) out.push({ person: s.person, date: s.date, reason: work ? 'work' : duty ? 'duty' : 'shift' });

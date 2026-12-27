@@ -8,10 +8,12 @@ test('khoảng thời gian khớp với lịch', () => {
   expect(spanOf({ unit: 'quy', at: '2026-12-25' })).toEqual({ start: '2026-10-01', end: '2026-12-31' });
   expect(spanOf({ unit: 'nam', at: '2026-05-05' })).toEqual({ start: '2026-01-01', end: '2026-12-31' });
   expect(spanOf({ unit: 'haituan', at: '2026-12-27' })).toEqual({ start: '2026-12-21', end: '2027-01-03' });
+  expect(spanOf({ unit: 'muoihaituan', at: '2026-12-27' })).toEqual({ start: '2026-12-21', end: '2027-03-14' });
 });
 test('lùi, tiến qua năm và đổi đơn vị', () => {
   expect(labelOf(move({ unit: 'thang', at: '2026-12-31' }, 1))).toBe('Tháng 1/2027');
   expect(labelOf(move({ unit: 'quy', at: '2026-02-01' }, -1))).toBe('Quý 4/2025');
+  expect(spanOf(move({ unit: 'muoihaituan', at: '2026-12-27' }, 1))).toEqual({ start: '2027-01-18', end: '2027-04-11' });
   expect(change({ unit: 'nam', at: '2026-01-01' }, 'thang', '2026-12-25').at).toBe('2026-12-25');
   expect(change({ unit: 'nam', at: '2025-03-01' }, 'thang', '2026-12-25').at).toBe('2025-01-01');
   expect(monthsIn({ start: '2026-11-01', end: '2027-01-31' })).toEqual(['2026-11', '2026-12', '2027-01']);

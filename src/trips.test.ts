@@ -148,3 +148,20 @@ test('thiết bị mang theo: bỏ dòng trống, gộp dòng trùng tên, gợi
   assert.deepEqual(visitsOf({ ...db, trips: [old as typeof db.trips[0]] }).find(v => v.id === old.id)!.gear, [], 'database chưa nâng cấp');
   assert.deepEqual((migrate({ ...db, trips: [old] }) as Db).trips[0].gear, []);
 });
+
+test('Tổng quan, lịch theo người và lịch công tác báo trùng giống nhau', () => {
+  for (const day of ['2026-12-24', '2026-12-27', '2027-02-28', '2028-02-29']) {
+    const db = makeSeed(day), all = visitsOf(db), found = L.conflicts(db).filter(c => c.reason === 'work');
+    const inTrips = new Set(all.flatMap(v => v.people.filter(c => busyWith(db, all, c.person, v)).map(c => `${c.person} ${v.id}`)));
+    const inDays = new Set(all.flatMap(v => v.people.filter(c => found.some(x => x.person === c.person && x.date >= v.from && x.date <= v.to)).map(c => `${c.person} ${v.id}`)));
+    assert.deepEqual([...inDays].sort(), [...inTrips].sort());
+  }
+});
+test('mốc khảo sát trùng ngày với chuyến khác thì báo, mới là dự kiến nên không so với chấm công', () => {
+  const p = project('p', survey('2026-12-28', '2026-12-29')), q = project('q');
+  const db: Db = { ...base([p, q]), duties: [{ id: 'd', person: 'a', date: '2026-12-29', shift: 'S', place: 'VP' }] };
+  assert.lengthOf(L.conflicts(db), 0);
+  const both = { ...db, assignments: [work('a', '2026-12-28', 'hientruong', 'q')] };
+  assert.deepEqual(L.conflicts(both).map(c => [c.person, c.date, c.reason]), [['a', '2026-12-28', 'work']]);
+  assert.lengthOf(L.conflicts({ ...both, assignments: [work('a', '2026-12-28')] }), 0, 'cùng dự án thì không trùng');
+});

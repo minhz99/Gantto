@@ -67,4 +67,5 @@ fieldset.trip-box { display: block }
   .trip-crew { grid-template-columns: minmax(0, 1fr) }
   .trip-list table, .trip-list tbody, .trip-list tr, .trip-list td { display: block } .trip-list thead { display: none }
   .trip-list tr { padding: 10px 0; border-top: 1px solid var(--line) } .trip-list td { border: 0; padding: 2px 0; height: auto } .trip-list td:empty { display: none }
+  .trip-list tr.mine { padding-left: 12px; box-shadow: inset 4px 0 0 var(--ink) } .trips tr.mine td:first-child { box-shadow: none }
 }

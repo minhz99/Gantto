@@ -7,7 +7,7 @@ import { openMenu, type Entry } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
 import { holidayOn, inUnit, isOff, markAt, openMarks, settingsOf, unitsOf } from '../settings';
 import type { Base, Duty, Settings, Shift } from '../types';
-import { dm, Stepper, useSweep, wd } from '../ui';
+import { dm, Stepper, useNowShown, useSweep, wd } from '../ui';
 
 const num = (n: number) => String(n).replace('.', ',');
 /** Màu theo nhóm. */
@@ -69,6 +69,7 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
     paint(people.slice(top, bottom + 1).flatMap(p => days.slice(left, right + 1).filter(date => duty(p.id, date)).map(date => ({ person: p.id, date }))));
   });
   const box = span && area(...span);
+  const scroll = useNowShown(`${month} ${only}`);
   const canFill = `${month}-01` <= now;
   return (
     <>
@@ -92,7 +93,7 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
       {key.length > 0 && <ul className="att-key">
           {key.map(m => <li key={m.key}><i className={TONE[m.base]}>{m.short}</i>{m.name}</li>)}
       </ul>}
-      <div className="scroll" tabIndex={0} role="region" aria-label="Bảng chấm công">
+      <div className="scroll" ref={scroll} tabIndex={0} role="region" aria-label="Bảng chấm công">
         <table className="att">
           <thead><tr>
             <th className="name">Họ tên</th>

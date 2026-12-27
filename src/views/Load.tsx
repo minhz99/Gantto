@@ -1,10 +1,9 @@
-import { useEffect, useRef } from 'react';
 import * as L from '../logic';
 import { monthsIn, weeksIn, type Span } from '../period';
 import { useAccess, useStore } from '../store';
 import { isOver, settingsOf, unitName } from '../settings';
 import type { Db } from '../types';
-import { dm } from '../ui';
+import { dm, useNowShown } from '../ui';
 
 /** Mức bận của từng người theo tuần hoặc theo tháng. Bấm một ô để mở lịch của tuần hoặc tháng đó. */
 export function Load({ span, by, find = '', onPick }: { span: Span; by: 'week' | 'month'; find?: string; onPick: (day: string) => void }) {
@@ -15,17 +14,14 @@ export function Load({ span, by, find = '', onPick }: { span: Span; by: 'week' |
     : weeksIn(span).map(d => ({ start: d, end: L.addDays(d, 6), head: 'Tuần', sub: dm(d), said: `tuần ${dm(d)}` }));
   const full = L.withTrips(db);
   const work: Db = { ...full, assignments: [...full.assignments, ...L.surveyWork([...db.projects, ...others], full.assignments, span.start, L.addDays(span.end, 6), s)] };
+  // Ngày đã qua không còn nhận việc được nên không tính là trống. Xem một kỳ cũ thì đếm cả kỳ.
+  const last = cols.at(-1)!.end, from = now > cols[0].start && now <= last ? now : cols[0].start;
   const words = find.trim().toLowerCase();
   const rows = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id) && (p.name.toLowerCase().includes(words) || (!!words && unitName(s, p).toLowerCase().includes(words)))).map(p => {
     const load = cols.map(c => L.loadIn(work, p.id, c.start, c.end));
-    return { ...p, load, free: load.reduce((n, w) => n + w.free, 0), projects: L.openCount(db, p.id) };
+    return { ...p, load, free: L.loadIn(work, p.id, from, last).free, projects: L.openCount(db, p.id) };
   }).sort((a, b) => b.free - a.free || a.projects - b.projects);
-  // Mở ra là thấy kỳ hiện tại, kể cả khi bảng rộng hơn màn hình.
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = box.current, at = el?.querySelector<HTMLElement>('thead .now'), name = el?.querySelector<HTMLElement>('thead .name');
-    if (el) el.scrollLeft = at && name ? at.offsetLeft - name.offsetWidth - (el.clientWidth - name.offsetWidth - at.offsetWidth) / 2 : 0;
-  }, [span.start, by]);
+  const box = useNowShown(span.start + by);
   return (
     <>
       <div className="heat-legend" aria-label="Chú thích mức độ bận">

@@ -400,7 +400,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .actions .whoami { display: none }
   .chart-axis, .load li { grid-template-columns: 112px 1fr 56px; gap: 8px }
   .load-name { font-size: var(--fs-md) }
-  .plan .name { min-width: 104px; max-width: 104px; font-size: var(--fs-sm); padding: 6px 8px }
+  .plan .name { min-width: 104px; max-width: 104px; font-size: var(--fs-sm); padding: 6px 8px; white-space: normal }
   td.name { min-width: 180px }
   .tools > select { flex: 1 1 180px }
   .seg { max-width: 100%; flex-wrap: nowrap; overflow-x: auto }
