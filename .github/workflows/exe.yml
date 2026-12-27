@@ -1,5 +1,5 @@
 # Dựng bộ cài .exe trên máy Windows của GitHub. Tải ở mục Artifacts của lần chạy.
-name: Dựng ứng dụng Windows
+name: Build Windows app
 on:
   workflow_dispatch:
   push:
