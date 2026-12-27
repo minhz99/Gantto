@@ -123,25 +123,31 @@ export function handler(env: Env) {
     return Response.redirect(`${web}#claude=${await seal(await key, 'hoi', ask, 600)}`, 302);
   }
 
-  /** Trang đăng nhập gọi vào đây: không kèm mật khẩu là hỏi xem yêu cầu còn dùng được không, kèm mật khẩu là đăng nhập. */
+  /** Trang đăng nhập gọi vào đây: không kèm phiên là hỏi xem yêu cầu còn dùng được không, kèm phiên là kết nối.
+      Trang tự đăng nhập thẳng với Supabase từ trình duyệt, nên mật khẩu không đi qua hàm này và giới hạn nhập sai tính theo từng máy, không chung cả công ty. */
   async function approve(req: Request, origin: Record<string, string>) {
     const reply = (status: number, body: object) => json(status, body, origin);
-    const body = await req.json().catch(() => null) as { request?: unknown; email?: unknown; password?: unknown } | null;
+    const body = await req.json().catch(() => null) as { request?: unknown; session?: unknown; email?: unknown } | null;
     const ask = typeof body?.request === 'string' ? await open<Ask>(await key, 'hoi', body.request) : null;
     if (!ask || !callbackOk(ask.r)) return reply(410, { error: 'Yêu cầu kết nối đã hết hạn. Quay lại Claude và bấm kết nối lại.' });
-    if (body?.email === undefined) return reply(200, { host: new URL(ask.r).host, local: isLocal(ask.r) });
-    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '', password = typeof body.password === 'string' ? body.password : '';
-    if (!email || !password || email.length > 254 || password.length > 200) return reply(422, { error: 'Nhập email và mật khẩu Gantto.' });
-    const s = await auth('password', { email, password });
-    if (s === 'bad') return reply(401, { error: 'Sai email hoặc mật khẩu.' });
-    if (s === 'busy') return reply(429, { error: 'Thử sai nhiều lần quá. Chờ vài phút rồi thử lại.' });
-    if (s === 'down') return reply(502, { error: 'Không kết nối được máy chủ đăng nhập. Hãy thử lại.' });
+    // Trang của bản cũ gửi mật khẩu tới đây. Bản web tự lên bản mới sau vài phút, tải lại là được.
+    if (body?.email !== undefined) return reply(409, { error: 'Trang đăng nhập còn bản cũ. Tải lại trang này rồi đăng nhập lại.' });
+    // `login` cho trang biết hàm này nhận phiên mở từ trình duyệt. Hàm bản cũ không có, trang báo quản trị cài lại.
+    if (body?.session === undefined) return reply(200, { host: new URL(ask.r).host, local: isLocal(ask.r), login: 'browser' });
+    if (typeof body.session !== 'string' || !body.session || body.session.length > 500) return reply(422, { error: 'Đăng nhập lại rồi thử lại.' });
+    // Đổi ngay sang token mới, để token trang vừa nhận không còn dùng được nữa.
+    const s = await auth('refresh_token', { refresh_token: body.session });
+    if (s === 'bad') return reply(401, { error: 'Phiên đăng nhập không còn dùng được. Đăng nhập lại rồi thử lại.' });
+    if (s === 'down' || s === 'busy') return reply(502, { error: 'Không kết nối được máy chủ đăng nhập. Hãy thử lại.' });
     let me: Me | null = null;
-    try { me = await api(s.access_token).me(); } catch { await logout(s.access_token); return reply(502, { error: 'Không đọc được tài khoản. Hãy thử lại.' }); }
+    try {
+      const db = api(s.access_token);
+      await db.begin().catch(() => {}); // tài khoản không dùng được thì me() dưới đây trả về rỗng
+      me = await db.me();
+    } catch { await logout(s.access_token); return reply(502, { error: 'Không đọc được tài khoản. Hãy thử lại.' }); }
     if (!me || !ROLES.includes(me.role)) {
       await logout(s.access_token); // không để lại phiên của tài khoản bị từ chối
-      return reply(403, { error: me?.role === 'admin' ? 'Tài khoản quản trị không có phần dự án. Hãy dùng tài khoản quản lý dự án hoặc nhân viên.'
-        : 'Tài khoản này chưa dùng được: có thể đang bị khoá, hoặc còn mật khẩu tạm. Hãy đăng nhập Gantto và đổi mật khẩu trước.' });
+      return reply(403, { error: 'Tài khoản này không kết nối được Claude. Tài khoản quản trị không có phần dự án, hãy dùng tài khoản quản lý dự án hoặc nhân viên. Tài khoản còn mật khẩu tạm thì đăng nhập Gantto, đặt mật khẩu mới trước.' });
     }
     const code = await seal(await key, 'ma', { t: s.refresh_token, c: ask.c, r: ask.r, p: ask.p }, 300);
     const to = new URL(ask.r);
@@ -213,7 +219,8 @@ export function handler(env: Env) {
           const fail = (text: string) => ok({ content: [{ type: 'text', text }], isError: true });
           if (!TOOLS.some(t => t.name === name)) return { jsonrpc: '2.0', id: msg.id, error: { code: -32602, message: `Không có công cụ "${name}".` } };
           try {
-            const who = await (me ??= db.me());
+            // Phiên kết nối từ trước khi có bảng ghi phiên vẫn dùng tiếp: token này chỉ hàm mcp cấp, nên chắc chắn là của Claude. Phiên đã ngắt thì không còn để ghi lại.
+            const who = await (me ??= db.me().then(async w => w ?? db.begin().then(() => db.me(), () => null)));
             if (!who || !ROLES.includes(who.role)) return fail('Tài khoản Gantto này không còn dùng được: bị khoá, đổi vai hoặc phải đổi mật khẩu. Hãy ngắt kết nối Gantto trong Claude rồi kết nối lại.');
             const result = await callTool(ctx(who), name, args);
             return ok({ content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result });

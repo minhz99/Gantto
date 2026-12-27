@@ -4,8 +4,10 @@ import type { Change } from '../changes';
 
 export interface Me { name: string; person: string; role: string }
 export interface Api {
-  /** null là tài khoản không dùng được: bị khoá, chưa đổi mật khẩu tạm, hoặc không có dòng tài khoản. */
+  /** null là không dùng được nữa: phiên đã bị ngắt, tài khoản bị khoá, phải đổi mật khẩu tạm, hoặc không phải quản lý dự án hay nhân viên. */
   me(): Promise<Me | null>;
+  /** Ghi phiên đang dùng là phiên của Claude, để người dùng tự ngắt được trong Gantto. */
+  begin(): Promise<void>;
   pull(): Promise<unknown>;
   save(changes: Change[]): Promise<unknown>;
 }
@@ -45,13 +47,8 @@ export function rest(url: string, key: string, jwt: string, send: typeof fetch =
   }
   const rpc = (name: string, args: object = {}) => call(`rpc/${name}`, { method: 'POST', body: JSON.stringify(args) });
   return {
-    async me() {
-      const role = await rpc('my_role') as string | null;
-      if (!role) return null;
-      const sub = JSON.parse(atob(jwt.split('.')[1].replaceAll('-', '+').replaceAll('_', '/'))).sub as string;
-      const [row] = await call(`accounts?select=name,person&id=eq.${encodeURIComponent(sub)}`) as { name: string; person: string }[];
-      return { name: row?.name ?? '', person: row?.person ?? '', role };
-    },
+    me: async () => (await rpc('claude_me') as Me | null) ?? null,
+    async begin() { await rpc('claude_begin'); },
     pull: () => rpc('pull'),
     save: changes => rpc('save', { changes }),
   };

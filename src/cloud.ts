@@ -175,6 +175,8 @@ export const cloud: Backend = {
   async pairAnswer(pair, number, allow) { await run(db.rpc('pair_answer', { pair, number, allow })); },
   phones: () => run<Phone[]>(db.rpc('my_phones')),
   async dropPhone(phone) { await run(db.rpc('drop_phone', { phone })); },
+  claudeCount: () => run<number>(db.rpc('my_claude')),
+  async dropClaude() { await run(db.rpc('drop_claude')); },
   pairScan: async (code, phone, device) => (await pair<{ number: string }>({ pair: code, phone, device })).number,
   async pairEnter(code, phone) {
     const { state, ticket } = await pair<{ state: 'wait' | 'gone' | 'in'; ticket?: string }>({ pair: code, phone });

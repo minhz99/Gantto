@@ -17,7 +17,8 @@ const seed = makeSeed(NOW);
 const ids = { admin: 1, dieuphoi: 2, nhanvien: 3, khoa: 4, nhanvien2: 5 } as const;
 type Who = keyof typeof ids;
 const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
-const SESSION = '00000000-0000-4000-9000-000000000001';
+/** Mỗi người một phiên đăng nhập, như khi kết nối Claude. */
+const session = (who: Who) => `00000000-0000-4000-9000-00000000000${ids[who]}`;
 const me = seed.projects.find(p => p.tech)!.tech; // nhân viên phụ trách vài dự án
 const other = seed.people.find(p => p.dept === 'KT' && p.id !== me && seed.projects.some(x => x.tech === p.id))!.id;
 
@@ -25,19 +26,15 @@ let pg: PGlite;
 async function as<T = any>(who: Who, sql: string, args: unknown[] = []): Promise<T[]> {
   return pg.transaction(async tx => {
     await tx.query("select set_config('test.uid', $1, true), set_config('test.topic', 'qlda', true), set_config('test.jwt', $2, true)",
-      [uuid(ids[who]), JSON.stringify({ session_id: SESSION, amr: [{ method: 'password' }] })]); // phiên mở bằng mật khẩu, như đăng nhập ở trang kết nối
+      [uuid(ids[who]), JSON.stringify({ session_id: session(who), amr: [{ method: 'password' }] })]); // phiên mở bằng mật khẩu, như đăng nhập ở trang kết nối
     await tx.exec('set local role authenticated');
     return (await tx.query<T>(sql, args)).rows;
   });
 }
 /** Giống rest() trong src/mcp/api.ts nhưng gọi thẳng SQL. */
 const sqlApi = (who: Who): Api => ({
-  async me() {
-    const [{ role }] = await as<{ role: string | null }>(who, 'select public.my_role() as role');
-    if (!role) return null;
-    const [row] = await as<{ name: string; person: string }>(who, 'select name, person from public.accounts where id = auth.uid()');
-    return { ...row, role };
-  },
+  me: async () => (await as(who, 'select public.claude_me() as r'))[0].r,
+  async begin() { await as(who, 'select public.claude_begin()'); },
   pull: async () => (await as(who, 'select public.pull() as r'))[0].r,
   async save(changes: Change[]) {
     try { return (await as(who, 'select public.save($1::jsonb) as r', [JSON.stringify(changes)]))[0].r; } catch (e) { throw new ApiError((e as Error).message, (e as { code?: string }).code); }
@@ -81,7 +78,10 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(() => pg.close());
 beforeEach(async () => {
-  await pg.query('insert into auth.sessions values ($1, $2) on conflict do nothing', [SESSION, uuid(ids.admin)]);
+  for (const who of Object.keys(ids) as Who[]) {
+    await pg.query('insert into auth.sessions values ($1, $2) on conflict do nothing', [session(who), uuid(ids[who])]);
+    await sqlApi(who).begin().catch(() => {}); // tài khoản bị khoá thì không ghi được, đúng như khi kết nối
+  }
   await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.trips, public.groups, public.settings, public.customers, private.log restart identity cascade');
   // Như dự án thật: chia sẻ có chọn lọc, để nhân viên không thấy hết.
   const data = { ...seed, projects: seed.projects.map((p, i) => ({ ...p, shared: i % 2 === 0 })) };
@@ -206,4 +206,33 @@ test('chỉ hàm mcp (khoá bí mật) đọc được địa chỉ bản web qu
   assert.equal(code, '42501');
   const r = await pg.transaction(async tx => { await tx.exec('set local role service_role'); return (await tx.query<{ url: string }>('select public.claude_web() as url')).rows; });
   assert.deepEqual(r, [{ url: 'https://gantto.thu.workers.dev/' }]);
+});
+
+describe('Ngắt kết nối Claude', () => {
+  test('ngắt trong Gantto thì phiên của Claude đóng ngay, phiên khác không sao', async () => {
+    assert.isFalse((await tool('nhanvien', 'tong_quan')).error);
+    assert.deepEqual(await as('nhanvien', 'select public.my_claude() as n'), [{ n: 1 }]);
+    await as('nhanvien', 'select public.drop_claude()');
+    assert.isEmpty((await pg.query('select from auth.sessions where id = $1', [session('nhanvien')])).rows, 'phiên đăng nhập bị xoá');
+    const r = await tool('nhanvien', 'tong_quan');
+    assert.isTrue(r.error);
+    assert.match(r.text, /không còn dùng được/);
+    assert.deepEqual(await as('nhanvien', 'select public.my_claude() as n'), [{ n: 0 }], 'phiên đã ngắt không được ghi lại');
+    assert.isEmpty((await pg.query('select from private.claude_sessions where session = $1', [session('nhanvien')])).rows);
+    assert.isFalse((await tool('dieuphoi', 'tong_quan')).error, 'người khác vẫn dùng được');
+  });
+  test('kết nối từ bản trước, chưa được ghi phiên, tự được ghi ở lần gọi đầu', async () => {
+    await pg.query('delete from private.claude_sessions where session = $1', [session('dieuphoi')]);
+    assert.deepEqual(await as('dieuphoi', 'select public.my_claude() as n'), [{ n: 0 }]);
+    assert.isFalse((await tool('dieuphoi', 'tong_quan')).error);
+    assert.deepEqual(await as('dieuphoi', 'select public.my_claude() as n'), [{ n: 1 }], 'Gantto thấy và ngắt được kết nối này');
+  });
+  test('phiên của điện thoại không ghi được là của Claude', async () => {
+    const phone = await pg.transaction(async tx => {
+      await tx.query("select set_config('test.uid', $1, true), set_config('test.jwt', $2, true)", [uuid(ids.dieuphoi), JSON.stringify({ session_id: session('dieuphoi'), amr: [{ method: 'otp' }] })]);
+      await tx.exec('set local role authenticated');
+      await tx.query('select public.claude_begin()');
+    }).then(() => '', (e: { code?: string }) => e.code ?? '');
+    assert.equal(phone, '42501');
+  });
 });

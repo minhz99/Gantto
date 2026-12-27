@@ -19,6 +19,7 @@ import { Overview } from './views/Overview';
 import { People } from './views/People';
 import { PersonalSettings, type Group } from './views/Personal';
 import { PhoneButton } from './views/Phones';
+import { ClaudeButton } from './views/Claude';
 import { Projects } from './views/Projects';
 import { Schedule } from './views/Schedule';
 import { Settings } from './views/Settings';
@@ -106,6 +107,7 @@ export function App() {
             {user && <span className="whoami">{user.name}</span>}
             {DESKTOP && user && <UpdateButton admin={access.admin} unsaved={unsaved > 0} ask={ask} />}
             {__EDITION__ !== 'admin' && REMOTE && <PhoneButton />}
+            {__EDITION__ !== 'admin' && REMOTE && <ClaudeButton />}
             {user?.person && access.projects && <Bell user={user} onSettings={() => setSettings('thong-bao')} />}
             {__EDITION__ !== 'admin' && <ShotButton label={shown[1]} />}
             <button type="button" onClick={undo} disabled={!history.length}>Hoàn tác</button>
