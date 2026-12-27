@@ -352,7 +352,7 @@ function rulesError(s: Settings): string {
   const some = (v: unknown, of: object) => v === undefined || (Array.isArray(v) && new Set(v).size === v.length && v.every(k => Object.hasOwn(of, k)));
   if (!some(r.deny, STAFF_JOBS) || !some(r.tabsOff, OWN_TABS) || (r.closed !== undefined && typeof r.closed !== 'boolean')) return 'Cài đặt không hợp lệ.';
   if (r.lock !== undefined && (!r.lock || !Object.hasOwn(LOCK_MAX, r.lock.by) || !Number.isInteger(r.lock.n) || r.lock.n < 1 || r.lock.n > LOCK_MAX[r.lock.by])) return 'Khoá công không hợp lệ.';
-  if (r.mine !== undefined && !rolesOk(r.mine)) return 'Cần ít nhất một vai được tính là dự án của mình.';
+  if (r.mine !== undefined && !rolesOk(r.mine)) return 'Cần ít nhất một vai trò chịu trách nhiệm dự án.';
   return '';
 }
 

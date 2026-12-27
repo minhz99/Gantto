@@ -148,12 +148,12 @@ function Form({ now, used, typed, places, worked, waiting, staffed, part, setPar
       </section>
       <section className="panel wide">
         <h2>Vai trò trong dự án</h2>
-        <List className="roles" heads={['Tên gọi', 'Tính là dự án của mình']}>{roles.map(({ id, name }) => {
+        <List className="roles" heads={['Tên gọi', 'Chịu trách nhiệm dự án']}>{roles.map(({ id, name }) => {
           const on = mine.includes(id), usual = roleName({ ...v, rules: {} }, id);
           return (
             <li key={id}>
               <input maxLength={40} aria-label={`Tên gọi của ${usual}`} placeholder={usual} value={r.roles?.[id] ?? usual} onChange={e => rule({ roles: { ...r.roles, [id]: e.target.value } })} />
-              <label className="check"><input type="checkbox" aria-label={`Dự án có ${name} tính là của mình`} checked={on} disabled={on && mine.length === 1} onChange={() => rule({ mine: on ? mine.filter(x => x !== id) : [...mine, id] })} /><span className="narrow">Tính là dự án của mình</span></label>
+              <label className="check"><input type="checkbox" aria-label={`${name} chịu trách nhiệm dự án`} checked={on} disabled={on && mine.length === 1} onChange={() => rule({ mine: on ? mine.filter(x => x !== id) : [...mine, id] })} /><span className="narrow">Chịu trách nhiệm dự án</span></label>
             </li>
           );
         })}</List>
