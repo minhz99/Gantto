@@ -118,6 +118,8 @@ export interface Rules {
   /** Các ngày làm việc trong tuần, 0 là Chủ nhật. */
   week?: number[];
   holidays?: Holiday[];
+  /** Nhân viên xem được chấm công của nhau, không có là mỗi người chỉ xem của mình. Database đọc mục này, xem 20261227090000_xem_cham_cong.sql. */
+  openDuties?: boolean;
   stages?: Partial<Record<Stage, { name?: string; off?: boolean }>>;
   waits?: Wait[];
   /** Báo sắp đến hạn trước bao nhiêu ngày. */

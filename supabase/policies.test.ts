@@ -216,6 +216,34 @@ test('nhân viên tự chấm công của mình, không đụng được công c
   assert.lengthOf(await as('nhanvien', "delete from public.duties where id = 'd-moi' returning id"), 1);
 });
 
+test('quản trị cho nhân viên xem chấm công của nhau: chỉ thêm quyền đọc, tắt là mất ngay', async () => {
+  const other = seed.people.find(p => p.id !== me)!.id, base = seed.settings[0], open = { ...base, rules: { ...base.rules, openDuties: true } };
+  const theirs = { id: 'd-ho', person: other, date: '2027-03-01', place: 'VP' as const, shift: 'S' as const }, own = byId(seed.duties.filter(d => d.person === me));
+  const set = (who: Who, before: object, after: object) => save(who, [{ table: 'settings', id: base.id, before, after } as Change]);
+  for (const who of ['nhanvien', 'dieuphoi'] as const) assert.equal(await code(set(who, base, open)), '42501', `${who} không tự bật được`);
+  let at = (await pull('nhanvien')).seq;
+  await set('admin', base, open);
+  const on = await pull('nhanvien', at);
+  assert.isTrue(on.whole);
+  assert.deepEqual(on.rows.duties, byId(seed.duties));
+  await save('dieuphoi', diff(seed, { ...seed, duties: [...seed.duties, theirs] }));
+  const next = await pull('nhanvien', on.seq);
+  assert.isFalse(next.whole, 'chấm thêm một buổi thì chỉ tải buổi đó');
+  assert.deepEqual([next.rows.duties, next.touched], [[theirs], [['duties', 'd-ho']]]);
+  assert.lengthOf(await as('nhanvien', "update public.duties set place = 'CT' where id = 'd-ho' returning id"), 0, 'xem được nhưng không sửa được');
+  assert.equal(await code(save('nhanvien', [{ table: 'duties', id: 'd-ho', before: theirs, after: null }])), '42501');
+  assert.lengthOf((await pull('nhanvien')).rows.projects, (await as('nhanvien', 'select from public.projects')).length);
+  const phone = { session_id: SESSION, amr: [{ method: 'otp' }] };
+  assert.isEmpty((await as('nhanvien', 'select person from public.duties', [], phone)).filter(d => d.person !== me), 'điện thoại không tải công của người khác');
+  for (const who of ['anon', 'khoa', 'la'] as const) assert.isEmpty(await as(who, 'select * from public.duties').catch(() => []), who);
+  at = next.seq;
+  await set('admin', open, base);
+  const off = await pull('nhanvien', at);
+  assert.isTrue(off.whole);
+  assert.deepEqual(off.rows.duties, own);
+  assert.deepEqual(byId(await as('nhanvien', 'select * from public.duties')), own, 'đọc thẳng bảng cũng vậy');
+});
+
 test('có tên trong lịch thì xem được dự án nhưng không sửa được', async () => {
   const p = seed.projects.find(x => ![x.tech, x.sales, ...x.helpers].includes(me) && !seed.assignments.some(a => a.person === me && a.project === x.id))!;
   const a = { id: 'a-moi', person: me, date: '2026-12-25', kind: 'hientruong' as const, project: p.id };

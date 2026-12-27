@@ -12,6 +12,7 @@ import { keep, kept } from './outbox';
 import { phoneDays } from './attendance';
 import { forget, recall, remember } from './offline';
 import { makeSeed } from './seed';
+import { openDuties, settingsOf } from './settings';
 import type { Db, Project, Site } from './types';
 
 const KEY = 'quan-ly-du-an/v1';
@@ -292,7 +293,7 @@ export const useStore = () => useSyncExternalStore(f => {
 
 /** Quyền của người đang dùng. Ở chế độ trình duyệt thì được làm mọi thứ. */
 export function useAccess() {
-  const { user } = useStore();
+  const { user, db } = useStore();
   const edit = !REMOTE || (user?.role === 'dieuphoi' && !VIEW_ONLY);
   const admin = !REMOTE || user?.role === 'admin';
   return {
@@ -309,5 +310,7 @@ export function useAccess() {
     /** Có đủ dữ liệu của người này không. Trên Supabase, nhân viên chỉ tải được lịch của mình,
         nên không hiện dòng trống của người khác để khỏi tưởng họ rảnh. */
     sees: (person: string) => !CLOUD || user?.role !== 'nhanvien' || person === user.person,
+    /** Có chấm công của người này không: nhân viên chỉ có của mình, trừ khi quản trị cho xem của nhau. */
+    seesDuty: (person: string) => !CLOUD || user?.role !== 'nhanvien' || person === user.person || openDuties(settingsOf(db)),
   };
 }

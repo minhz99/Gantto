@@ -48,6 +48,7 @@ function tidy(r: Rules): Rules {
   return {
     ...(r.week && !same([...r.week].sort(), [1, 2, 3, 4, 5]) ? { week: [...r.week].sort() } : {}),
     ...(r.holidays?.length ? { holidays: named(r.holidays) } : {}),
+    ...(r.openDuties ? { openDuties: true } : {}),
     ...(Object.keys(stages).length ? { stages } : {}),
     ...(r.waits ? { waits: named(r.waits) } : {}),
     ...(r.near !== undefined && r.near !== NEAR ? { near: r.near } : {}),
@@ -261,6 +262,7 @@ function Form({ now, used, typed, places, worked, waiting, staffed, part, setPar
           </li>
         ))}</List>
         <div><button type="button" disabled={marks.length >= 30} onClick={() => { const like = live.find(m => m.base === 'lam'); set({ marks: [...marks, { key: newId('l'), name: '', short: '', base: 'lam', day: like?.day ?? 1, sat: like?.sat ?? 0.5 }] }); }}>Thêm loại chấm công</button></div>
+        <label className="check"><input type="checkbox" checked={!!r.openDuties} onChange={e => rule({ openDuties: e.target.checked })} />Nhân viên xem được chấm công của nhau</label>
       </section>
       <section className="panel wide">
         <h2>Loại việc</h2>

@@ -62,6 +62,7 @@ test('hàng nghìn thay đổi ngẫu nhiên: tải phần đổi luôn khớp t
     () => add('projects', id => project(id, { company: called(), helpers: some(), shared: !rnd(3) })),
     () => put('people', one(WHO), { short: `s${++serial}` }), () => put('groups', 'g', { name: `g${++serial}` }),
     async () => { const id = one(ids.projects); await pg.query('delete from public.assignments where project = $1', [id]); await pg.query('delete from public.trips where project = $1', [id]); await pg.query('delete from public.projects where id = $1', [id]); for (const t of ['assignments', 'trips'] as const) { const left = new Set((await pg.query<{ id: string }>(`select id from public.${t}`)).rows.map(r => r.id)); ids[t] = ids[t].filter(i => left.has(i)); } ids.projects = ids.projects.filter(i => i !== id); },
+    async () => { if (!rnd(3)) await pg.query("update public.settings set rules = jsonb_build_object('openDuties', $1::boolean) where true", [!rnd(2)]); },
     async () => { if (!rnd(4)) await pg.query('update public.accounts set person = $2 where id = $1', [uuid(one(STAFF)), rnd(3) ? one(WHO) : '']); },
   ];
   for (let i = 0; i < 8; i++) await ops[0]();
@@ -88,7 +89,7 @@ test('hàng nghìn thay đổi ngẫu nhiên: tải phần đổi luôn khớp t
           const { rows: at } = await pg.query<{ r: Item }>('select to_jsonb(c) as r from public.customers c where id = $1', [id]);
           assert.isTrue([...seen, ...at.map(x => x.r)].some(v => names.has(v.name as string) || names.has(v.short as string)), `khách hàng ${id} không được xem`);
         }
-        if (t === 'assignments' || t === 'duties') assert.isTrue(seen.some(v => (me && v.person === me) || mine.has(v.project as string) || r.touched.some(x => x[0] === 'projects' && x[1] === v.project)), `${t} ${id} không được xem`);
+        if (t === 'assignments' || (t === 'duties' && !full.settings[0].rules.openDuties)) assert.isTrue(seen.some(v => (me && v.person === me) || mine.has(v.project as string) || r.touched.some(x => x[0] === 'projects' && x[1] === v.project)), `${t} ${id} không được xem`);
       }
       assert.isFalse(r.touched.some(x => x[0] === 'groups'));
       for (const t of TABLES) for (const got of r.rows[t]) assert.deepInclude(full[t] as unknown as Item[], got);
