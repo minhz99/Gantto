@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import '../trips.css';
 import { labelOf } from '../customers';
 import * as L from '../logic';
@@ -20,6 +20,8 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
   const isNew = !initial.id;
   const [v, setV] = useState<Visit>(() => (isNew && !initial.works.length ? { ...initial, works: [tripWorks(s)[0].key] } : initial));
   const [dirty, setDirty] = useState(false);
+  /** Đã bấm Lưu mà còn thiếu. */
+  const [asked, setAsked] = useState(false), title = useRef<HTMLInputElement>(null);
   const set = (part: Partial<Visit>) => { setV(old => ({ ...old, ...part })); setDirty(true); };
   const company = (id: string) => db.projects.find(p => p.id === id)?.company ?? '';
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
@@ -35,7 +37,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
   const ready = !!v.title.trim() && !long && (v.from ? v.from <= v.to : !!v.month);
   const save = (e: FormEvent) => {
     e.preventDefault();
-    if (!ready) return;
+    if (!ready) { setAsked(true); if (!v.title.trim()) title.current?.focus(); return; }
     update(d => saveTrip(d, isNew ? null : initial, v, () => newId('c')));
     onClose();
   };
@@ -64,7 +66,8 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
             <option value="">Không thuộc dự án</option>
             {db.projects.filter(p => L.isOpen(p) || p.id === v.project).sort((a, b) => a.company.localeCompare(b.company, 'vi')).map(p => <option key={p.id} value={p.id}>{labelOf(db, p)}</option>)}
           </select></Field>
-          <Field label="Tên chuyến"><input required maxLength={300} value={v.title} onChange={e => set({ title: e.target.value })} /></Field>
+          <Field label="Tên chuyến"><input ref={title} aria-required="true" aria-invalid={asked && !v.title.trim() ? true : undefined} maxLength={300} value={v.title} onChange={e => set({ title: e.target.value })} /></Field>
+          {asked && !v.title.trim() && <p className="warn wide" role="alert">Chưa có tên chuyến.</p>}
           {steps.length > 0 && <Field label="Mốc của dự án" wide><select value={L.boundTo(v)} onChange={e => set(bind(e.target.value))}><option value="">Không gắn với mốc</option>{steps.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</select></Field>}
           <Field label="Nơi đến" wide><input maxLength={300} value={v.place} onChange={e => set({ place: e.target.value })} /></Field>
           {v.from ? <>
@@ -105,7 +108,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
         </div>
         <footer>
           {!isNew && <DeleteButton label="Xoá" sure="Xoá chuyến" onDelete={() => { update(d => removeTrip(d, initial)); onClose(); }} />}
-          <button className="primary" disabled={!ready}>Lưu</button>
+          <button className="primary">Lưu</button>
         </footer>
       </form>
     </Modal>

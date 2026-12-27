@@ -1,0 +1,26 @@
+/* Biểu mẫu dự án chia thẻ. Thẻ đứng yên khi cuộn, khung giữ chiều cao để không nhảy khi đổi thẻ. */
+.project-form .tabs { position: sticky; top: calc(var(--ctl) + 21px); z-index: 8; display: flex; gap: 4px; overflow-x: auto; padding: 0 16px; background: var(--card); border-bottom: 1px solid var(--line) }
+.tabs button { flex: none; min-height: var(--ctl); padding: 8px 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--mute) }
+.tabs button:hover { color: var(--ink) }
+.tabs [aria-selected=true] { border-color: var(--link); color: var(--link); font-weight: 600 }
+.tabs :focus-visible { outline-offset: -3px }
+.project-form [role=tabpanel] { min-height: min(500px, calc(100dvh - 220px)); align-content: start }
+.project-form [hidden] { display: none }
+
+/* Trang tóm tắt cho người chỉ xem. */
+.facts { gap: 18px }
+.facts-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
+.facts dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0 }
+.facts dt { color: var(--mute) }
+.facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line }
+.facts section { display: grid; gap: 8px }
+.facts-steps li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 38px; padding: 5px 0; border-top: 1px solid var(--line) }
+.facts-steps time { color: var(--mute); font-size: var(--fs-md); font-variant-numeric: tabular-nums }
+.facts .call { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 5px 18px; border-radius: 6px; background: var(--brand); color: #fff; font-weight: 600; text-decoration: none }
+
+/* Thẻ thông tin khi rê chuột trên lịch Theo người. */
+.peek { position: fixed; z-index: 12; width: max-content; max-width: 320px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-md); font-size: var(--fs-md); line-height: 1.45; pointer-events: none }
+.peek > div + div { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line) }
+.peek b { display: block }
+.peek p { color: var(--mute) }
+.peek p.red { color: var(--red) }

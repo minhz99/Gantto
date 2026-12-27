@@ -13,7 +13,7 @@ import { Pair } from './Pair';
 import { Projects } from './Projects';
 import { Punch } from './Punch';
 import { Schedule } from './Schedule';
-import { MenuHost } from '../menu';
+import { dropMenu, MenuHost } from '../menu';
 import { Tv } from './Tv';
 
 const TABS: (readonly [id: string, label: string, view: ComponentType, icon: string])[] = [
@@ -63,11 +63,12 @@ function Web() {
           <a key={key} href={`#${key}`} aria-current={key === id ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>{label}</a>
         ))}</nav>
         <div className="actions">
-          <span className="whoami">{user?.name}</span>
           <AddToHome />
           <Notify />
           <button type="button" className="to-tv" onClick={project}>Chiếu lên TV</button>
-          <button type="button" onClick={() => void logout()}>Đăng xuất</button>
+          <button type="button" className="me" aria-label={`Tài khoản ${user?.name}`} aria-haspopup="menu" onClick={e => dropMenu(e, user?.name ?? '', [
+            { label: 'Đăng xuất', danger: true, title: 'Vào lại phải quét mã QR', items: [{ label: 'Đăng xuất', danger: true, run: () => void logout() }, { label: 'Ở lại', run: () => {} }] },
+          ])}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.4 0-8 2.3-8 5.2V21h16v-1.8c0-2.9-3.6-5.2-8-5.2z" /></svg><span>{user?.name}</span></button>
         </div>
       </div></div>
       <main>

@@ -1,21 +1,21 @@
 /* Trang Tổng quan: việc cần theo dõi và hôm nay ai làm gì. */
 .cols.follow { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) }
 .work, .team { gap: 10px }
-.work .panel-head select { width: auto; max-width: 60%; min-height: 36px; padding-block: 4px; font-size: 14.5px }
-.work-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 4px 8px; border: 0; background: var(--zone); font-size: 14px; font-weight: 600; text-align: left }
+.work .panel-head select { width: auto; max-width: 60%; min-height: 36px; padding-block: 4px; font-size: var(--fs-md) }
+.work-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 4px 8px; border: 0; background: var(--zone); font-size: var(--fs-md); font-weight: 600; text-align: left }
 .work-head i { width: 7px; height: 7px; margin: 0 3px 3px 2px; border: solid var(--mute); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s ease }
 .work-head[aria-expanded=false] i { transform: rotate(-45deg); margin-bottom: 0 }
 .work-head b { margin-left: auto; font-variant-numeric: tabular-nums }
 .work-group.late .work-head { background: var(--redbg); color: var(--red) }
 .work-group.today .work-head { background: var(--amberbg) }
-.work li { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.5fr) 44px 98px; gap: 10px; align-items: center; min-height: 36px; padding: 3px 8px; border-top: 1px solid var(--line); font-size: 14.5px }
+.work li { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.5fr) 44px 98px; gap: 10px; align-items: center; min-height: 36px; padding: 3px 8px; border-top: 1px solid var(--line); font-size: var(--fs-md) }
 .work li:first-child, .work li.again { border-top-color: transparent }
 .work li:hover { background: var(--zone-soft) }
 .work .link { min-height: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 1.35 }
-.work .more { padding: 6px 8px; font-size: 14px }
+.work .more { padding: 6px 8px; font-size: var(--fs-md) }
 .work-step { font-weight: 500 }
 .work-of small { line-height: 1.3 }
-.work time { color: var(--mute); font-size: 13.5px; text-align: right; font-variant-numeric: tabular-nums }
+.work time { color: var(--mute); font-size: var(--fs-md); text-align: right; font-variant-numeric: tabular-nums }
 .work .tag { justify-self: end }
 .tag.near { background: var(--amberbg); color: var(--ink) }
 .tick { position: relative; width: 22px; height: 22px; min-height: 0; padding: 0; border: 2px solid var(--mute); border-radius: 50%; background: none }
@@ -24,9 +24,9 @@
 .tick:hover:not(:disabled), .tick:focus-visible { border-color: var(--green) }
 .tick:hover::after, .tick:focus-visible::after { opacity: 1 }
 
-.team table { font-size: 14.5px; table-layout: fixed }
+.team table { font-size: var(--fs-md); table-layout: fixed }
 .team th, .team td { padding: 5px 8px; height: 38px }
-.team thead th { position: static; height: 32px; font-size: 13px }
+.team thead th { position: static; height: 32px; font-size: var(--fs-sm) }
 .team thead th:first-child { width: 27%; border-radius: 7px 0 0 7px } .team thead th:last-child { border-radius: 0 7px 7px 0 }
 .team .n { width: 74px; text-align: right; font-variant-numeric: tabular-nums }
 .team tbody th { font-weight: 500 }
@@ -53,16 +53,19 @@
 }
 
 /* Bảng dự án */
-.projects { font-size: 14.5px }
+.projects { font-size: var(--fs-md) }
 .projects th, .projects td { padding-inline: 9px }
 .projects td.name { min-width: 200px }
+/* Cuộn ngang thì cột tên đứng yên. */
+.projects :is(th, td):first-child { position: sticky; left: 0; box-shadow: inset -1px 0 0 var(--line) }
+.projects td:first-child { z-index: 1; background: var(--card) } .projects.projects thead th:first-child { z-index: 6 }
 .projects .link { min-height: 0 }
 .next-cell { display: flex; align-items: center; justify-content: space-between; gap: 10px }
-.meter { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums }
+.meter { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--mute); font-variant-numeric: tabular-nums }
 .meter i { width: 64px; height: 7px; border-radius: 4px; background: light-dark(#d5dce2, #3a444f); overflow: hidden }
 .meter b { display: block; height: 100%; background: var(--green) }
 
 .work p.work-head { cursor: default }
 .work li.work-trip { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto }
 .stages li { grid-template-columns: 140px 1fr 64px }
-.stages .load-val small { font-size: 12.5px }
+.stages .load-val small { font-size: var(--fs-sm) }

@@ -3,7 +3,7 @@ import type { DataItem } from '../types';
 const STATES: Record<DataItem['state'], string> = { thieu: 'Thiếu', co: 'Đã có', khong: 'Không áp dụng' };
 
 /** Danh sách số liệu xin khách hàng, đánh dấu từng mục. */
-export function DataList({ value, can, onChange }: { value: DataItem[]; can: boolean; onChange: (v: DataItem[]) => void }) {
+export function DataList({ value, onChange }: { value: DataItem[]; onChange: (v: DataItem[]) => void }) {
   const set = (i: number, v: Partial<DataItem>) => onChange(value.map((x, j) => (j === i ? { ...x, ...v } : x)));
   return (
     <>
@@ -16,9 +16,9 @@ export function DataList({ value, can, onChange }: { value: DataItem[]; can: boo
           <button type="button" className="danger" aria-label={`Xoá ${x.name}`} title="Xoá" onClick={() => onChange(value.filter((_, j) => j !== i))}>✕</button>
         </li>
       ))}</ul>}
-      {can && <div className="row-actions">
+      <div className="row-actions">
         <button type="button" onClick={() => onChange([...value, { name: '', state: 'thieu' }])}>Thêm số liệu</button>
-      </div>}
+      </div>
     </>
   );
 }

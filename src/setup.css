@@ -1,7 +1,7 @@
 /* Cài đặt cho công ty mới. */
 .gate.setup { grid-template-columns: minmax(0, 720px); place-content: start center }
 .setup p { margin: 0; line-height: 1.55 }
-.setup-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--mute) }
+.setup-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--mute) }
 .setup-steps li { display: grid; gap: 6px; padding-top: 10px; border-top: 4px solid var(--line) }
 .setup-steps i { display: none }
 .setup-steps .done { border-color: var(--green) }
@@ -14,12 +14,12 @@
 .how button { display: flex; align-items: center; margin-top: 10px }
 .setup-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 6px }
 .aside { padding: 12px 14px; border-radius: 8px; background: var(--zone) }
-.shot { margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; color: #1c1c1c; font-size: 12px }
+.shot { margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; color: #1c1c1c; font-size: var(--fs-xs) }
 .shot-url { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: #ececec; color: #555 }
 .shot-url i { width: 7px; height: 7px; border-radius: 50%; background: #bbb }
-.shot-url span { margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px }
+.shot-url span { margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs) }
 .shot-page { display: grid; gap: 10px; padding: 12px }
-.shot-page p { font-size: 12px; line-height: 1.7 }
+.shot-page p { font-size: var(--fs-xs); line-height: 1.7 }
 .shot-field { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 6px }
 .shot-field b { padding: 4px 8px; border: 1px solid #ccc; border-radius: 5px; font-weight: 500 }
 .shot-btn { justify-self: start; padding: 4px 10px; border: 1px solid #ccc; border-radius: 5px; background: #fafafa; font-weight: 600 }
@@ -33,8 +33,8 @@
 .preview-bar button { min-height: 34px; padding: 3px 12px; background: none; color: inherit; border-color: currentColor }
 .preview-bar [aria-pressed=true] { background: var(--card); color: var(--ink) }
 @media (max-width: 700px) {
-  .preview-tag { font-size: 13px; min-height: 36px; padding: 4px 10px }
+  .preview-tag { font-size: var(--fs-sm); min-height: 36px; padding: 4px 10px }
   .how > li { grid-template-columns: 32px minmax(0, 1fr) }
   .how > li > .shot { grid-column: 2 }
-  .setup-steps span { font-size: 12px }
+  .setup-steps span { font-size: var(--fs-xs) }
 }

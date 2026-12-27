@@ -1,5 +1,5 @@
 import { assert, test } from 'vitest';
-import { clientOf, clientsOf, findClient, labelOf, mergeClient, saveClient, twinOf } from './customers';
+import { clientOf, clientsOf, dialOf, findClient, labelOf, mergeClient, saveClient, twinOf } from './customers';
 import * as L from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
@@ -69,4 +69,8 @@ test('file sao lưu của bản cũ mở được: chưa có khách hàng, loạ
   const db = migrate({ ...old, settings: [settings] }) as Db;
   assert.equal(L.validate(db), '');
   assert.deepEqual([db.customers, db.settings[0].types.map(t => t.name)], [[], ['Tư vấn', 'Đánh giá']]);
+});
+
+test('số để gọi lấy từ ô số điện thoại, kể cả khi có tên hay nhiều số', () => {
+  assert.deepEqual(['0903 123 456', 'Anh Ba 0903.123.456 / 028 3822 1234', '+84 903 123 456', 'máy lẻ 12', ''].map(dialOf), ['0903123456', '0903123456', '+84903123456', '', '']);
 });

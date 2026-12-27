@@ -6,7 +6,7 @@
   .web .to-tv { display: none }
   .web .actions { flex: none }
   .web nav { position: fixed; inset: auto 0 0; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 0; padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line) }
-  .web nav a { display: grid; justify-items: center; gap: 1px; padding: 7px 4px 6px; border-radius: 0; color: var(--mute); font-size: 12.5px }
+  .web nav a { display: grid; justify-items: center; gap: 1px; padding: 7px 4px 6px; border-radius: 0; color: var(--mute); font-size: var(--fs-sm) }
   .web nav a[aria-current] { background: none; color: var(--link) }
   .web nav a:focus-visible { outline-color: var(--link) }
   .web nav svg { display: block; width: 24px; height: 24px; fill: currentColor }
@@ -21,3 +21,10 @@
 }
 .notify select { margin-left: 8px; width: auto }
 .notify form { display: grid; gap: 10px }
+/* Tài khoản: tên trên máy tính, hình người trên điện thoại. */
+.web .me svg { display: none; width: 20px; height: 20px; fill: currentColor }
+@media (max-width: 720px) {
+  .web .me svg { display: block }
+  .web .me span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .web .me::after { display: none }
+}

@@ -17,12 +17,12 @@
 .runs thead .today.now { background: var(--brand) }
 .runs .clash .chip { box-shadow: inset 0 0 0 2px var(--red) }
 .runs .free th, .runs .free td { background: var(--zone-soft); height: 36px }
-.runs .free .name { font-weight: 500; font-size: 13.5px; color: var(--mute) }
-.runs .free td button { min-height: 30px; text-align: center; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums }
+.runs .free .name { font-weight: 500; font-size: var(--fs-md); color: var(--mute) }
+.runs .free td button { min-height: 30px; text-align: center; font-size: var(--fs-md); font-weight: 600; font-variant-numeric: tabular-nums }
 .runs .free .none { color: var(--red) }
 .plan.tight td, .plan.tight thead th:not(.name) { min-width: 36px; padding: 1px }
-.tight thead th:not(.name) { font-size: 12px }
-.tight .chip { padding: 2px 5px; font-size: 12px; white-space: nowrap; text-overflow: ellipsis; display: block; overflow: hidden }
+.tight thead th:not(.name) { font-size: var(--fs-xs) }
+.tight .chip { padding: 2px 5px; font-size: var(--fs-xs); white-space: nowrap; text-overflow: ellipsis; display: block; overflow: hidden }
 .tight .chip:not(.long) { padding-inline: 0; text-align: center }
 .tight .chip:not(.long) b { margin: 0 }
 .tight .long { padding-block: 6px }

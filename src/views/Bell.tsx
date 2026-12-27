@@ -40,6 +40,13 @@ export function Bell({ user, onSettings }: { user: User; onSettings: () => void 
     return () => { clearTimeout(first); clearInterval(t); };
   }, []);
 
+  // Sang trang khác thì thẻ nhắc thu về nút Thông báo, số đếm vẫn còn.
+  useEffect(() => {
+    const f = () => setPopup([]);
+    addEventListener('hashchange', f);
+    return () => removeEventListener('hashchange', f);
+  }, []);
+
   // Dữ liệu vừa đổi thì hỏi lại. Lỗi mạng đã có dòng báo chung, lần đổi sau sẽ hỏi tiếp.
   useEffect(() => {
     let live = true;

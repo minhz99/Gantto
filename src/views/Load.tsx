@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import * as L from '../logic';
 import { monthsIn, weeksIn, type Span } from '../period';
 import { useAccess, useStore } from '../store';
@@ -19,6 +20,12 @@ export function Load({ span, by, find = '', onPick }: { span: Span; by: 'week' |
     const load = cols.map(c => L.loadIn(work, p.id, c.start, c.end));
     return { ...p, load, free: load.reduce((n, w) => n + w.free, 0), projects: L.openCount(db, p.id) };
   }).sort((a, b) => b.free - a.free || a.projects - b.projects);
+  // Mở ra là thấy kỳ hiện tại, kể cả khi bảng rộng hơn màn hình.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current, at = el?.querySelector<HTMLElement>('thead .now'), name = el?.querySelector<HTMLElement>('thead .name');
+    if (el) el.scrollLeft = at && name ? at.offsetLeft - name.offsetWidth - (el.clientWidth - name.offsetWidth - at.offsetWidth) / 2 : 0;
+  }, [span.start, by]);
   return (
     <>
       <div className="heat-legend" aria-label="Chú thích mức độ bận">
@@ -28,7 +35,7 @@ export function Load({ span, by, find = '', onPick }: { span: Span; by: 'week' |
         <span className="swatch-row"><i className="h3" />Dưới 100%</span>
         <span className="swatch-row"><i className="h4" />Kín hoặc nghỉ</span>
       </div>
-      <div className="scroll" tabIndex={0} role="region" aria-label={month ? 'Bảng tải công việc theo tháng' : 'Bảng tải công việc theo tuần'}>
+      <div className="scroll" ref={box} tabIndex={0} role="region" aria-label={month ? 'Bảng tải công việc theo tháng' : 'Bảng tải công việc theo tuần'}>
         <table className="plan heat">
           <thead><tr><th className="name">{s.tech}</th><th>Ngày trống</th><th>Dự án</th>
             {cols.map(c => <th key={c.start} className={now >= c.start && now <= c.end ? 'now' : ''}>{c.head}<small>{c.sub}</small></th>)}</tr></thead>
