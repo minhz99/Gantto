@@ -1,0 +1,239 @@
+// Hàm mcp trên Supabase: máy chủ MCP cho Claude, kèm phần đăng nhập OAuth mà Claude cần.
+// Không lưu gì: yêu cầu đăng nhập, mã một lần và token đều được mã hoá (seal.ts), bên trong là phiên Supabase của chính người dùng.
+// Trang nhập mật khẩu nằm ở bản web của công ty (src/views/ClaudeLogin.tsx), vì Supabase không cho hàm trả về trang HTML.
+import { AuthError, ApiError, explain, rest, type Api, type Me } from './api';
+import { claims, keyFrom, open, pkceOk, seal } from './seal';
+import { callTool, load, ToolError, TOOLS, type Context } from './tools';
+import type { Db } from '../types';
+
+export interface Env {
+  /** Địa chỉ dự án Supabase, ví dụ https://abc.supabase.co */
+  url: string;
+  /** Khoá công khai (sb_publishable_...). */
+  key: string;
+  /** Khoá bí mật của dự án, chỉ dùng để tạo khoá mã hoá. */
+  secret: string;
+  /** Địa chỉ bản web của công ty, nơi có trang đăng nhập cho Claude. */
+  web: string;
+  version: string;
+  send?: typeof fetch;
+  /** Hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD. */
+  today?: () => string;
+  /** Thay cách gọi database, để thử. */
+  api?: (jwt: string) => Api;
+}
+
+const ROLES = ['dieuphoi', 'nhanvien'];
+const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
+const REFRESH_DAYS = 90;
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, content-type, mcp-protocol-version, mcp-session-id',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Expose-Headers': 'WWW-Authenticate',
+};
+const json = (status: number, body: unknown, extra: Record<string, string> = {}) =>
+  Response.json(body, { status, headers: { ...CORS, 'Cache-Control': 'no-store', ...extra } });
+const plain = (status: number, body: string) => new Response(body, { status, headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8' } });
+const oauthError = (status: number, error: string, description?: string) => json(status, { error, ...(description ? { error_description: description } : {}) });
+
+export const vietnamToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+
+/** Chỉ trả mã về cho Claude: các ứng dụng Claude trên web, máy tính, điện thoại, và Claude Code trên chính máy người dùng. */
+export function callbackOk(uri: string): boolean {
+  try {
+    const u = new URL(uri);
+    if (u.hash || u.username || u.password) return false;
+    if (u.protocol === 'https:') return ['claude.ai', 'claude.com'].includes(u.hostname) && !u.port && u.pathname === '/api/mcp/auth_callback';
+    return u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname) && u.pathname === '/callback';
+  } catch { return false; }
+}
+const isLocal = (uri: string) => new URL(uri).protocol === 'http:';
+
+interface Ask { c: string; r: string; s: string; p: string }
+interface Session { access_token: string; refresh_token: string; expires_in?: number }
+
+export function handler(env: Env) {
+  const base = `${env.url.replace(/\/+$/, '')}/functions/v1/mcp`, send = env.send ?? fetch, today = env.today ?? vietnamToday;
+  const api = env.api ?? ((jwt: string) => rest(env.url, env.key, jwt, send));
+  const web = env.web.trim() ? env.web.trim().replace(/\/*$/, '/') : '';
+  const key = keyFrom(env.secret);
+  const metadata = `${base}/.well-known/oauth-protected-resource`;
+  const challenge = (error = '') => ({ 'WWW-Authenticate': `Bearer ${error ? `error="${error}", ` : ''}resource_metadata="${metadata}", scope="gantto"` });
+
+  async function auth(grant: string, body: object): Promise<Session | 'bad' | 'down' | 'busy'> {
+    const r = await send(`${env.url}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: { apikey: env.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    if (!r || r.status >= 500) return 'down';
+    if (r.status === 429) return 'busy';
+    const data = await r.json().catch(() => null) as Session | null;
+    return r.ok && data?.access_token && data.refresh_token ? data : 'bad';
+  }
+  const logout = (jwt: string) => send(`${env.url}/auth/v1/logout?scope=local`, { method: 'POST', headers: { apikey: env.key, Authorization: `Bearer ${jwt}` } }).catch(() => null);
+  async function tokens(s: Session) {
+    const k = await key, ttl = Math.max(60, Math.min(s.expires_in ?? 3600, 86_400));
+    return json(200, { access_token: await seal(k, 'vao', { a: s.access_token }, ttl), token_type: 'Bearer', expires_in: ttl, refresh_token: await seal(k, 'lam-moi', { t: s.refresh_token }, REFRESH_DAYS * 86_400), scope: 'gantto' });
+  }
+
+  // ---------- Khai báo cho Claude tìm phần đăng nhập ----------
+
+  const resource = () => json(200, { resource: base, authorization_servers: [base], scopes_supported: ['gantto'], bearer_methods_supported: ['header'], resource_name: 'Gantto' });
+  const server = () => json(200, {
+    issuer: base, authorization_endpoint: `${base}/authorize`, token_endpoint: `${base}/token`, registration_endpoint: `${base}/register`,
+    response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'], code_challenge_methods_supported: ['S256'],
+    token_endpoint_auth_methods_supported: ['none'], scopes_supported: ['gantto', 'offline_access'], authorization_response_iss_parameter_supported: true,
+    // Ba mục dưới để trình đọc OpenID Connect không từ chối. Gantto không cấp id_token.
+    jwks_uri: `${env.url}/auth/v1/.well-known/jwks.json`, subject_types_supported: ['public'], id_token_signing_alg_values_supported: ['RS256', 'ES256'],
+  });
+
+  /** Không lưu gì về ứng dụng đăng ký, chỉ kiểm địa chỉ nhận mã. Lúc đăng nhập kiểm lại lần nữa. */
+  async function register(req: Request) {
+    const body = await req.json().catch(() => null) as { redirect_uris?: unknown; client_name?: unknown } | null;
+    const uris = Array.isArray(body?.redirect_uris) ? body.redirect_uris.filter((x): x is string => typeof x === 'string') : [];
+    if (!uris.length || !uris.every(callbackOk)) return oauthError(400, 'invalid_redirect_uri', 'Gantto chỉ nhận kết nối từ Claude.');
+    return json(201, {
+      client_id: `claude-${crypto.randomUUID()}`, client_id_issued_at: Math.floor(Date.now() / 1000), redirect_uris: uris,
+      client_name: typeof body?.client_name === 'string' ? body.client_name.slice(0, 100) : 'Claude',
+      token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'],
+    });
+  }
+
+  // ---------- Đăng nhập ----------
+
+  async function authorize(u: URL) {
+    const q = (k: string) => u.searchParams.get(k) ?? '';
+    const redirect = q('redirect_uri');
+    if (!callbackOk(redirect)) return plain(400, 'Gantto chỉ nhận kết nối từ Claude. Hãy bắt đầu lại từ phần Connectors trong Claude.');
+    const back = (error: string) => { const to = new URL(redirect); to.searchParams.set('error', error); if (q('state')) to.searchParams.set('state', q('state')); return Response.redirect(to.href, 302); };
+    if (q('response_type') !== 'code' || !q('client_id') || !/^[\w-]{43,128}$/.test(q('code_challenge')) || q('code_challenge_method') !== 'S256') return back('invalid_request');
+    if (q('resource') && q('resource').replace(/\/+$/, '') !== base) return back('invalid_target');
+    if (!web) return plain(500, 'Gantto chưa có địa chỉ bản web để đăng nhập. Người quản trị cần đặt GANTTO_WEB khi cài hàm mcp, xem docs/claude.md.');
+    const ask: Ask = { c: q('client_id'), r: redirect, s: q('state'), p: q('code_challenge') };
+    return Response.redirect(`${web}#claude=${await seal(await key, 'hoi', ask, 600)}`, 302);
+  }
+
+  /** Trang đăng nhập gọi vào đây: không kèm mật khẩu là hỏi xem yêu cầu còn dùng được không, kèm mật khẩu là đăng nhập. */
+  async function approve(req: Request, origin: Record<string, string>) {
+    const reply = (status: number, body: object) => json(status, body, origin);
+    const body = await req.json().catch(() => null) as { request?: unknown; email?: unknown; password?: unknown } | null;
+    const ask = typeof body?.request === 'string' ? await open<Ask>(await key, 'hoi', body.request) : null;
+    if (!ask || !callbackOk(ask.r)) return reply(410, { error: 'Yêu cầu kết nối đã hết hạn. Quay lại Claude và bấm kết nối lại.' });
+    if (body?.email === undefined) return reply(200, { host: new URL(ask.r).host, local: isLocal(ask.r) });
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '', password = typeof body.password === 'string' ? body.password : '';
+    if (!email || !password || email.length > 254 || password.length > 200) return reply(422, { error: 'Nhập email và mật khẩu Gantto.' });
+    const s = await auth('password', { email, password });
+    if (s === 'bad') return reply(401, { error: 'Sai email hoặc mật khẩu.' });
+    if (s === 'busy') return reply(429, { error: 'Thử sai nhiều lần quá. Chờ vài phút rồi thử lại.' });
+    if (s === 'down') return reply(502, { error: 'Không kết nối được máy chủ đăng nhập. Hãy thử lại.' });
+    let me: Me | null = null;
+    try { me = await api(s.access_token).me(); } catch { await logout(s.access_token); return reply(502, { error: 'Không đọc được tài khoản. Hãy thử lại.' }); }
+    if (!me || !ROLES.includes(me.role)) {
+      await logout(s.access_token); // không để lại phiên của tài khoản bị từ chối
+      return reply(403, { error: me?.role === 'admin' ? 'Tài khoản quản trị không có phần dự án. Hãy dùng tài khoản quản lý dự án hoặc nhân viên.'
+        : 'Tài khoản này chưa dùng được: có thể đang bị khoá, hoặc còn mật khẩu tạm. Hãy đăng nhập Gantto và đổi mật khẩu trước.' });
+    }
+    const code = await seal(await key, 'ma', { t: s.refresh_token, c: ask.c, r: ask.r, p: ask.p }, 300);
+    const to = new URL(ask.r);
+    to.searchParams.set('code', code);
+    if (ask.s) to.searchParams.set('state', ask.s);
+    to.searchParams.set('iss', base);
+    return reply(200, { to: to.href, name: me.name });
+  }
+
+  async function token(req: Request) {
+    const raw = await req.text().catch(() => '');
+    let form: URLSearchParams;
+    try { form = (req.headers.get('content-type') ?? '').includes('json') ? new URLSearchParams(Object.entries(JSON.parse(raw || '{}') as object).map(([k, v]) => [k, String(v)])) : new URLSearchParams(raw); } catch { return oauthError(400, 'invalid_request'); }
+    const k = await key, q = (n: string) => form.get(n) ?? '';
+    let refresh: string | undefined;
+    if (q('grant_type') === 'authorization_code') {
+      const code = await open<{ t: string; c: string; r: string; p: string }>(k, 'ma', q('code'));
+      if (!code || code.r !== q('redirect_uri') || (q('client_id') && q('client_id') !== code.c) || !(await pkceOk(q('code_verifier'), code.p))) return oauthError(400, 'invalid_grant');
+      refresh = code.t;
+    } else if (q('grant_type') === 'refresh_token') {
+      refresh = (await open<{ t: string }>(k, 'lam-moi', q('refresh_token')))?.t;
+      if (!refresh) return oauthError(400, 'invalid_grant');
+    } else return oauthError(400, 'unsupported_grant_type');
+    // Đổi sang phiên mới ngay: mã một lần đã dùng thì không dùng lại được, vì Supabase thay token cũ.
+    const s = await auth('refresh_token', { refresh_token: refresh });
+    if (s === 'bad') return oauthError(400, 'invalid_grant');
+    if (s !== 'down' && s !== 'busy') return tokens(s);
+    return oauthError(503, 'temporarily_unavailable', 'Máy chủ đăng nhập đang bận.');
+  }
+
+  // ---------- MCP ----------
+
+  async function mcp(req: Request) {
+    const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '')?.[1];
+    if (!bearer) return json(401, { error: 'Cần đăng nhập Gantto.' }, challenge());
+    const jwt = (await open<{ a: string }>(await key, 'vao', bearer))?.a, exp = jwt ? claims(jwt)?.exp ?? 0 : 0;
+    if (!jwt || exp * 1000 <= Date.now()) return json(401, { error: 'Phiên đăng nhập đã hết.' }, challenge('invalid_token'));
+    let body: unknown;
+    try { body = await req.json(); } catch { return json(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); }
+    const db = api(jwt), now = today();
+    let me: Promise<Me | null> | undefined, data: Promise<Db> | undefined;
+    const ctx = (who: Me): Context => ({ api: db, me: who, now, db: () => (data ??= load(db)) });
+    try {
+      const batch = Array.isArray(body), out = (await Promise.all((batch ? body as unknown[] : [body]).map(m => answer(m)))).filter(Boolean);
+      return out.length ? json(200, batch ? out : out[0]) : new Response(null, { status: 202, headers: CORS });
+    } catch (e) {
+      if (e instanceof AuthError) return json(401, { error: 'Phiên đăng nhập đã hết.' }, challenge('invalid_token'));
+      throw e;
+    }
+
+    async function answer(m: unknown) {
+      const msg = m as { jsonrpc?: string; id?: string | number | null; method?: unknown; params?: any };
+      if (!msg || typeof msg !== 'object' || typeof msg.method !== 'string') return msg && typeof msg === 'object' && 'id' in msg && !('method' in msg) ? null : { jsonrpc: '2.0', id: msg?.id ?? null, error: { code: -32600, message: 'Invalid Request' } };
+      if (msg.id === undefined) return null; // thông báo, không cần trả lời
+      const ok = (result: unknown) => ({ jsonrpc: '2.0', id: msg.id, result });
+      switch (msg.method) {
+        case 'initialize': {
+          const asked = String(msg.params?.protocolVersion ?? '');
+          return ok({
+            protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0], capabilities: { tools: { listChanged: false } },
+            serverInfo: { name: 'gantto', title: 'Gantto', version: env.version },
+            instructions: 'Gantto là phần mềm theo dõi dự án và lịch công tác của phòng kỹ thuật. Claude dùng đúng tài khoản Gantto của người dùng, nên chỉ thấy và sửa được những gì họ được phép. Ngày luôn dạng YYYY-MM-DD theo giờ Việt Nam. Gọi chi_tiet_du_an trước khi sửa một dự án. Trước khi gọi công cụ sửa dữ liệu, nói rõ thay đổi và chờ người dùng đồng ý.',
+          });
+        }
+        case 'ping': return ok({});
+        case 'tools/list': return ok({ tools: TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations: { title, ...annotations } })) });
+        case 'tools/call': {
+          const name = String(msg.params?.name ?? ''), args = msg.params?.arguments && typeof msg.params.arguments === 'object' ? msg.params.arguments : {};
+          const fail = (text: string) => ok({ content: [{ type: 'text', text }], isError: true });
+          if (!TOOLS.some(t => t.name === name)) return { jsonrpc: '2.0', id: msg.id, error: { code: -32602, message: `Không có công cụ "${name}".` } };
+          try {
+            const who = await (me ??= db.me());
+            if (!who || !ROLES.includes(who.role)) return fail('Tài khoản Gantto này không còn dùng được: bị khoá, đổi vai hoặc phải đổi mật khẩu. Hãy ngắt kết nối Gantto trong Claude rồi kết nối lại.');
+            const result = await callTool(ctx(who), name, args);
+            return ok({ content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result });
+          } catch (e) {
+            if (e instanceof AuthError) throw e;
+            if (e instanceof ToolError) return fail(e.message);
+            if (e instanceof ApiError) return fail(explain(e));
+            console.error(e);
+            return fail('Gantto gặp lỗi khi làm việc này. Hãy thử lại.');
+          }
+        }
+        default: return { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'Method not found' } };
+      }
+    }
+  }
+
+  return async (req: Request): Promise<Response> => {
+    const u = new URL(req.url), path = u.pathname.replace(/^.*?\/mcp(?=\/|$)/, '').replace(/\/+$/, '') || '/';
+    const origin: Record<string, string> = web ? { 'Access-Control-Allow-Origin': new URL(web).origin, Vary: 'Origin' } : {};
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...CORS, ...(path === '/approve' ? origin : {}) } });
+    try {
+      if (req.method === 'GET' && path.startsWith('/.well-known/oauth-protected-resource')) return resource();
+      if (req.method === 'GET' && (path.startsWith('/.well-known/oauth-authorization-server') || path.startsWith('/.well-known/openid-configuration'))) return server();
+      if (req.method === 'POST' && path === '/register') return register(req);
+      if (req.method === 'GET' && path === '/authorize') return authorize(u);
+      if (req.method === 'POST' && path === '/approve') return approve(req, origin);
+      if (req.method === 'POST' && path === '/token') return token(req);
+      if (path === '/') return req.method === 'POST' ? mcp(req) : new Response(null, { status: 405, headers: { ...CORS, Allow: 'POST' } });
+      return plain(404, 'Không có trang này.');
+    } catch (e) {
+      console.error(e);
+      return json(500, { error: 'Gantto gặp lỗi. Hãy thử lại.' });
+    }
+  };
+}
