@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import '../schedule.css';
 import { useKept } from '../kept';
 import * as L from '../logic';
@@ -31,7 +31,7 @@ export function Schedule() {
   const access = useAccess(), views = viewsOf(access.me);
   const now = L.today();
   const seen = useStored(VIEW), view = views.find(v => v[0] === seen)?.[0] ?? 'trips', setView = (v: View) => store(VIEW, v);
-  const [q, setQ] = useKept('dieu-phoi/tim', '');
+  const [q, setQ] = useKept('dieu-phoi/tim', ''), find = useDeferredValue(q);
   // Mỗi góc nhìn nhớ khoảng thời gian riêng, vì theo người cần xem gần còn theo dự án cần xem xa.
   const [periods, setPeriods] = useKept<Record<View, Period>>('dieu-phoi/thoi-gian', { trips: { unit: 'sautuan', at: now }, list: { unit: 'thang', at: now }, person: { unit: 'sautuan', at: now }, project: { unit: 'quy', at: now }, load: { unit: 'quy', at: now } });
   /** Theo dự án thì kéo và co giãn tự do như trang Dự án, chọn tháng, quý, năm là nhảy tới đó. */
@@ -58,11 +58,11 @@ export function Schedule() {
         <span><i className="k-khaosat auto" />Theo mốc dự án</span>
         {s.steps.filter(x => hue(x) !== 'khac').map(x => <span key={x.key}><i className={`mark c-${hue(x)}`} />Mốc {x.name}</span>)}<span><i className="mark c-khac" />Mốc khác</span>
         <span><i className="mark c-khac done" />Đã xong</span><span><i className="mark c-khac late" />Trễ</span></p>}
-      {view === 'trips' && <TripCalendar span={span} find={q} />}
-      {view === 'list' && <TripList find={q} />}
-      {view === 'person' && !heat && <ByPerson span={span} find={q} open={setDraft} />}
-      {view === 'project' && <ByProject span={jump && spanOf(jump)} find={q} open={setDraft} tools={<PeriodPicker compact none="Mọi thời gian" units={UNITS.project} value={jump} onChange={setJump} />} />}
-      {heat && <Load span={span} by={period.unit === 'nam' ? 'month' : 'week'} find={q} onPick={at => show({ unit: period.unit === 'nam' ? 'thang' : 'haituan', at })} />}
+      {view === 'trips' && <TripCalendar span={span} find={find} />}
+      {view === 'list' && <TripList find={find} />}
+      {view === 'person' && !heat && <ByPerson span={span} find={find} open={setDraft} />}
+      {view === 'project' && <ByProject span={jump && spanOf(jump)} find={find} open={setDraft} tools={<PeriodPicker compact none="Mọi thời gian" units={UNITS.project} value={jump} onChange={setJump} />} />}
+      {heat && <Load span={span} by={period.unit === 'nam' ? 'month' : 'week'} find={find} onPick={at => show({ unit: period.unit === 'nam' ? 'thang' : 'haituan', at })} />}
       {draft && <AssignForm draft={draft} onClose={() => setDraft(null)} />}
     </>
   );

@@ -7,6 +7,7 @@ import { backend, useStore } from '../store';
 import type { User } from '../access';
 import { Modal } from '../ui';
 import { ProjectForm } from './ProjectForm';
+import { personal } from '../personal';
 import { DueItem, DuePopup, useReminders } from './Reminder';
 
 const NONE: Notices = { seen: 0, list: [] };
@@ -32,7 +33,8 @@ export function Bell({ user, onSettings }: { user: User; onSettings: () => void 
     const list = dueNow();
     if (!list.length) return;
     try { localStorage.setItem(reminded, day); } catch { return; } // không nhớ được thì thôi, kẻo phút nào cũng báo
-    setPopup(list);
+    // Tổng quan đã có sẵn danh sách này.
+    if ((location.hash.slice(1).split('/')[0] || personal().start) !== 'tong-quan') setPopup(list);
     void notifyDesktop(message(list, day)).catch(() => {});
   };
   useEffect(() => {

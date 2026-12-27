@@ -125,7 +125,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
         ['-', 'Chưa phân công', rows.filter(r => !db.people.some(p => p.id === r.tech))]];
 
   /** Vẽ một dòng: thanh từ ngày ký đến hạn, và các mốc xếp làn bên dưới. */
-  const track = (id: string, r: Row, list: L.Step[], due: L.Step | undefined, end: string | undefined) => {
+  const track = (id: string, r: Row, list: readonly L.Step[], due: L.Step | undefined, end: string | undefined) => {
     const paused = r.stage === 'tamdung', closed = r.stage === 'xong';
     const first = list.filter(s => s.done || s.plan).map(s => L.extent(s).from).sort()[0], start = r.signed || first;
     const bar = (a: number, b: number, cls: string) => {

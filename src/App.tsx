@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { APP, DESKTOP } from './backend';
 import { openByDefault } from './desktop';
+import { useDraft } from './draft';
 import { HAS_DOCS, startDocs } from './docs';
 import { browse, projectPage } from './external';
 import { personMenu, projectMenu } from './actions';
@@ -48,7 +49,7 @@ const current = () => TABS.find(t => t[0] === (location.hash.slice(1).split('/')
 
 export function App() {
   const { db, history, persistent, user, online, unsaved, safe, notice, said, asleep } = useStore();
-  const access = useAccess();
+  const access = useAccess(), draft = useDraft();
   useEffect(() => { if (user && user.role !== 'admin') void openByDefault().catch(() => {}); }, [user?.id]);
   // Bản chung cho cả hai (bản xem thử) thì màu theo tài khoản.
   const admin = __EDITION__ === 'all' && access.admin;
@@ -129,7 +130,7 @@ export function App() {
           <h1><svg viewBox="0 0 22 18" aria-hidden="true"><rect width="14" height="4" rx="2" fill="#fff" /><rect x="6" y="7" width="16" height="4" rx="2" fill="#9db4ff" /><rect x="3" y="14" width="14" height="4" rx="2" fill="#fff" /></svg>{__EDITION__ === 'all' && access.admin ? 'Gantto Admin' : APP}</h1>
           <nav aria-label="Các phần">
             {bar.map(([id, label], i) => (
-              <a key={id} title={`Alt+${i + 1}`} href={'#' + id} aria-current={id === shown[0] ? 'page' : undefined}>{label}</a>
+              <a key={id} title={`Alt+${i + 1}`} href={'#' + id} aria-current={id === shown[0] ? 'page' : undefined}>{label}{id === 'cai-dat' && draft && id !== shown[0] && <i className="unsaved" title="Chưa lưu" aria-label="chưa lưu" />}</a>
             ))}
           </nav>
           <div className="actions">

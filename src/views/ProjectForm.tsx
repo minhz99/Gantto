@@ -4,7 +4,7 @@ import { CLOUD } from '../backend';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { findClient, retitle } from '../customers';
-import { asStage, HELPERS, hasPart, inText, isOver, joinTypes, roleName, roleOr, setStage, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
+import { asStage, HELPERS, hasPart, isOver, joinTypes, roleName, setStage, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
 import type { Milestone, OwnField, Product, Project } from '../types';
 import { dmy, DateInput, Field, Modal } from '../ui';
 import { canOf, leadsIn, leadsOf, unitRows } from '../units';
@@ -79,7 +79,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
     <DateInput value={p[k]} disabled={k === 'waitingSince' ? !canInfo : !canDue} onChange={d => set(k, d)} />;
   const holders = [...unitRows(s, p).map(u => u.key), ...(hasPart(s, 'hotro') || p.helpers.length ? [HELPERS] : [])], own = Object.keys(p.rights).length > 0;
   const load = Math.max(0, ...leadsIn(s, p, 'KT').map(id => db.projects.filter(x => x.id !== p.id && L.isWorking(x, s) && leadsIn(s, x, 'KT').includes(id)).length + (L.isWorking(p, s) ? 1 : 0)));
-  const lateSign = p.signed && p.deadline && p.deadline < p.signed || p.products.some(x => x.deadline && x.deadline < p.signed);
+  const lateDue = !!p.signed && !!p.deadline && p.deadline < p.signed, lateProduct = p.products.some(x => x.deadline && x.deadline < p.signed);
   const free = (chosen: string[]) => db.people.filter(x => (x.active || chosen.includes(x.id)) && !leadsOf(p).includes(x.id));
   const days = db.people
     .map(x => ({ name: x.name, n: new Set(L.withTrips(db).assignments.filter(a => a.project === p.id && a.person === x.id).map(a => a.date)).size }))
@@ -88,7 +88,8 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
     e.preventDefault();
     const next = { ...p, company: access.edit ? p.company.trim() : p.company, milestones: p.milestones.map(cleanStep), helpers: canHelp ? p.helpers.filter(x => !leadsOf(p).includes(x)) : p.helpers };
     if (!next.company) { setTab('chung'); return setAsked(true); }
-    if (next.products.some(x => !x.name.trim()) || lateSign || p.milestones.some(L.badRange)) return setTab('moc');
+    if (lateDue) return setTab('chung');
+    if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(L.badRange)) return setTab('moc');
     update(d => ({
       ...d,
       projects: next.id ? d.projects.map(x => (x.id === next.id ? next : x)) : [...d.projects, { ...next, id: newId('p') }],
@@ -162,6 +163,9 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
             <Picker label="Loại hình" none="Chưa chọn" disabled={!canInfo} value={kinds} onChange={v => setP({ ...p, type: joinTypes(s, v), ...(p.id ? {} : { milestones: stepsFor(p.milestones, s, v) }) })}
               options={[...s.types.filter(t => !t.off || kinds.includes(t.name)).map(t => t.name), ...kinds.filter(k => !s.types.some(t => t.name === k))].map(name => ({ id: name, name }))} />
             <Field label="Giai đoạn"><select disabled={!canInfo} value={setStage(s, p)} onChange={e => setP({ ...p, ...asStage(s, e.target.value) })}>{[['auto', L.STATUS.auto], ...stagesOf(s, setStage(s, p))].map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label="Ngày ký hợp đồng">{date('signed')}</Field>
+            {many ? <span className="gap" /> : <div className="due-pair"><Field label="Thời hạn">{date('deadline')}</Field><AfterSigned signed={p.signed} off={!canDue} value={p.deadline} onChange={v => set('deadline', v)} /></div>}
+            {lateDue && <p className="warn wide">Thời hạn đang sớm hơn ngày ký.</p>}
             <LeadUnits value={p} off={!access.edit} onChange={setP} />
             {(hasPart(s, 'hotro') || first.helpers.length > 0) && <fieldset className="locked wide" disabled={!canHelp}><PeoplePicker label={roleName(s, 'helpers')} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></fieldset>}
             {isOver(s, load) && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {s.max}.</p>}
@@ -182,10 +186,8 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
             </div></details>}
           </div>
           <div {...panel('moc')}>
-            <Field label="Ngày ký hợp đồng">{date('signed')}</Field>
-            {many ? <span className="gap" /> : <div className="due-pair"><Field label="Thời hạn">{date('deadline')}</Field><AfterSigned signed={p.signed} off={!canDue} value={p.deadline} onChange={v => set('deadline', v)} /></div>}
-            {lateSign && <p className="warn wide">Thời hạn đang sớm hơn ngày ký.</p>}
             <div className="wide product-list">{steps()}</div>
+            {lateProduct && <p className="warn wide">Thời hạn của sản phẩm đang sớm hơn ngày ký.</p>}
             {((canDate && hasPart(s, 'sanpham')) || first.products.length > 0) && <><h3 className="wide">Sản phẩm bàn giao</h3>
             <div className="wide product-list">
               {p.products.map(x => (
@@ -214,7 +216,6 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
             <fieldset className="locked wide product-list" disabled={!canInfo}><DataList value={p.data} onChange={v => set('data', v)} /></fieldset></>}
           </div>}
           {CLOUD && access.edit && <div {...panel('xem')}>
-              <p className="wide hint">{roleOr(s, 'KT', 'Người phụ trách')} và {inText(roleName(s, 'helpers'))} luôn xem được dự án.</p>
               <label className="check wide"><input type="checkbox" checked={!!p.shared} onChange={e => set('shared', e.target.checked)} />Mọi nhân viên đều xem được</label>
               {!p.shared && <>
                 <PeoplePicker label="Thêm người xem" people={free(p.viewers).filter(x => !p.helpers.includes(x.id))} value={p.viewers} onChange={v => set('viewers', v)} />

@@ -273,21 +273,39 @@ export function withTrips(db: Db): Db {
   }
   return out;
 }
+const indexed = new WeakMap<object, Map<string, unknown[]>>();
+/** Việc hoặc chuyến đi của một dự án. Danh sách trong Db không bao giờ bị sửa tại chỗ nên gom một lần là dùng được mãi. */
+function ofProject<T extends { project: string }>(list: T[], project: string): T[] {
+  let by = indexed.get(list);
+  if (!by) indexed.set(list, (by = groupBy(list, x => x.project)));
+  return (by.get(project) ?? []) as T[];
+}
 /** Những ngày đã đi thật của các chuyến chính thức. Chuyến đang đi thì chưa tính là xong. */
-const tripDays = (db: Db, project: string, now: string) => db.trips.filter(t => t.project === project && t.firm).map(t => tripAt(t, db.projects)).filter(t => t.from)
+const tripDays = (db: Db, project: string, now: string) => ofProject(db.trips, project).filter(t => t.firm).map(t => tripAt(t, db.projects)).filter(t => t.from)
   .flatMap(t => tripWork([{ ...t, people: [{ person: '', role: '' }] }], settingsOf(db))).filter((a, _, all) => a.date >= now || all.every(b => b.id.split(':')[2] !== a.id.split(':')[2] || b.date < now));
 
 /** Ngày ký và thời hạn không phải là mốc công việc. */
 export const isEdge = (s: { key: string }) => s.key === 'ky' || kindOf(s) === 'han';
 /** Các mốc theo thứ tự: ngày ký, mốc giữa chừng, thời hạn. Ngày khảo sát lấy từ lịch nếu chưa nhập. */
-export function steps(db: Db, p: Project, now: string): Step[] {
+export function steps(db: Db, p: Project, now: string): readonly Step[] {
+  let days = known.get(db);
+  if (!days) known.set(db, (days = new Map()));
+  let list = days.get(now);
+  if (!list) days.set(now, (list = new WeakMap()));
+  let out = list.get(p);
+  if (!out) list.set(p, (out = findSteps(db, p, now)));
+  return out;
+}
+/** Một trang hỏi các mốc của cùng dự án nhiều lần, nên giữ lại tới khi dữ liệu đổi. */
+const known = new WeakMap<Db, Map<string, WeakMap<Project, readonly Step[]>>>();
+function findSteps(db: Db, p: Project, now: string): Step[] {
   const step = (key: string, name: string, plan: string, done: string, from = '', product = ''): Step =>
     ({ key, name, product, from, plan, done, state: done ? 'done' : plan && plan < now ? 'late' : 'todo' });
-  const surveys = [...db.assignments, ...tripDays(db, p.id, now)].filter(a => a.project === p.id && a.kind === 'khaosat').map(a => a.date).sort();
+  const surveys = [...ofProject(db.assignments, p.id), ...tripDays(db, p.id, now)].filter(a => a.kind === 'khaosat').map(a => a.date).sort();
   const label = (name: string, id = '') => (id ? `${name} ${p.products.find(x => x.id === id)?.name ?? ''}`.trim() : name);
   const printed = (id = '') => { const hard = p.milestones.filter(m => kindOf(m) === 'cung' && (!id || m.product === id)); return hard.length > 0 && hard.every(m => m.done); };
   /** Chuyến chính thức gắn với mốc này đã đi xong ngày nào. */
-  const went = (m: Milestone) => (m.done || kindOf(m) === 'khaosat' ? '' : db.trips.filter(t => t.project === p.id && t.firm && t.step === m.key).map(t => tripAt(t, [p]).to).find(d => d && d < now) ?? '');
+  const went = (m: Milestone) => (m.done || kindOf(m) === 'khaosat' ? '' : ofProject(db.trips, p.id).filter(t => t.firm && t.step === m.key).map(t => tripAt(t, [p]).to).find(d => d && d < now) ?? '');
   const middle = p.milestones.map((m): Step => {
     const s = step(m.key, label(m.name, m.product), m.plan, m.done || went(m), m.from, m.product);
     // Đã giao bản cứng thì những việc phụ trước đó coi như đã qua, không báo trễ nữa.
@@ -309,7 +327,7 @@ export const datesOf = (db: Db, p: Project): string[] => [
 export const dueSteps = (db: Db, p: Project, now: string, days: number) => (!isOpen(p) || p.status === 'tamdung' ? []
   : steps(db, p, now).filter(s => s.key !== 'ky' && s.state !== 'done' && s.plan && diffDays(now, s.plan) <= days).sort((a, b) => a.plan.localeCompare(b.plan)));
 /** Mốc cần làm kế tiếp: chưa xong và có ngày dự kiến sớm nhất. */
-export function nextStep(list: Step[]): Step | undefined {
+export function nextStep(list: readonly Step[]): Step | undefined {
   const left = list.filter(s => s.state !== 'done');
   return left.filter(s => s.plan).sort((a, b) => a.plan.localeCompare(b.plan))[0] ?? left[0];
 }
@@ -325,7 +343,7 @@ function autoStage(db: Db, p: Project, now: string): string {
   if (delivered(p, set)) return 'duyet';
   const list = steps(db, p, now);
   const done = (kind: string) => list.some(s => kindOf(s) === kind && s.state === 'done');
-  const visits = [...db.assignments, ...tripDays(db, p.id, now)].filter(a => a.project === p.id && a.kind === 'hientruong').map(a => a.date);
+  const visits = [...ofProject(db.assignments, p.id), ...tripDays(db, p.id, now)].filter(a => a.kind === 'hientruong').map(a => a.date);
   const visited = visits.some(d => d < now);
   if (at === '') return visited || list.some(s => !isEdge(s) && s.state === 'done') ? 'lam' : 'sap';
   if (done('mem')) return 'viet';

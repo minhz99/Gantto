@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import '../track.css';
 import { CLOUD } from '../backend';
 import { calledOf, clientOf, clientsOf, plain } from '../customers';
@@ -25,7 +25,7 @@ const VIEWS: [View, string][] = [['gantt', 'Tiến độ dự án'], ['board', '
 /** Việc từng người là để người quản lý chia việc, nhân viên không cần. */
 export const viewsOf = (me: string) => VIEWS.filter(v => !me || v[0] !== 'board');
 /** Dự án kèm những gì suy ra từ mốc và lịch, để các góc nhìn không phải tính lại. */
-export interface Row extends Project { stage: string; steps: L.Step[]; next?: L.Step }
+export interface Row extends Project { stage: string; steps: readonly L.Step[]; next?: L.Step }
 
 /** Gấp nhất ở trên: xếp theo mốc kế tiếp, dự án tạm dừng và đã xong xuống cuối. */
 export function rowsOf(db: Db, now: string): Row[] {
@@ -67,7 +67,7 @@ export function Projects() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const order = useMemo(() => new Map(rowsOf(db, now).map((r, i) => [r.id, i])), [fresh, view]);
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
-  const words = plain(q.trim()), found = words ? clientsOf(db).filter(c => matches(c, words)) : [], span = period && spanOf(period);
+  const words = plain(useDeferredValue(q).trim()), found = words ? clientsOf(db).filter(c => matches(c, words)) : [], span = period && spanOf(period);
   const fits = (p: Row, f: Filter) => {
     switch (f) {
       case '': return true;

@@ -14,3 +14,10 @@
 .machine p { overflow-wrap: anywhere }
 .machine .row { align-items: center }
 .tag.on { background: var(--greenbg); color: var(--green) }
+@media (max-width: 700px) {
+  .docs-table thead { display: none }
+  .docs-table :is(tbody, tr, td) { display: block }
+  .docs-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line) }
+  .docs-table td { padding: 0; border: 0 }
+  .docs-table td:nth-child(2) { grid-area: 2/1/3/-1 } .docs-table td:nth-child(2):has(> .docs:empty) { display: none }
+}

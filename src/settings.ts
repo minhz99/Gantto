@@ -35,7 +35,12 @@ const joined = (s: Settings, w: Work): Work => {
   const mark = w.mark ?? job.mark;
   return { ...w, name: w.name === own.name ? job.name : w.name, ...(mark ? { mark } : {}) };
 };
-export const worksOf = (s: Settings) => (s.works?.length ? s.works : WORKS).map(w => joined(s, w));
+const joinedAll = new WeakMap<Settings, Work[]>();
+export function worksOf(s: Settings): Work[] {
+  let all = joinedAll.get(s);
+  if (!all) joinedAll.set(s, (all = (s.works?.length ? s.works : WORKS).map(w => joined(s, w))));
+  return all;
+}
 const forTrip = (w: Work) => w.use !== 'ngay' && w.use !== '';
 /** Các việc chọn được cho chuyến đi. */
 export const tripWorks = (s: Settings) => worksOf(s).filter(forTrip);

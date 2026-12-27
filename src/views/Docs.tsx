@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import '../docs.css';
 import { bytes } from '../disk';
 import { docs, hubHere, pick, reveal, useDocs, useThisMachine } from '../docs';
 import { clientOf, kindYear, plain } from '../customers';
 import { useKept } from '../kept';
 import { today } from '../logic';
-import { openDialog } from '../menu';
+import { dropMenu, openDialog } from '../menu';
 import { useStored } from '../personal';
 import { useAccess, useStore } from '../store';
 import type { Doc, Job, Live } from '../transfer';
@@ -29,7 +29,7 @@ export function Docs() {
   const { db } = useStore(), { admin, me, can } = useAccess();
   const { docs: d, error, jobs, live } = useDocs();
   const [q, setQ] = useKept('ho-so/tim', '');
-  const words = plain(q.trim());
+  const words = plain(useDeferredValue(q).trim());
   const of = (id: string) => d?.list.filter(x => x.project === id) ?? [];
   const known = new Set(db.projects.map(p => p.id));
   const latest = (id: string) => of(id)[0]?.at ?? '';
@@ -134,7 +134,7 @@ export function Add({ project: p }: { project: Project }) {
   };
   if (!d?.hub || (!here && (access.admin || !access.can(p, 'hoso')))) return null;
   const verb = here ? 'Gắn' : 'Nộp';
-  return <div className="row docs-add"><button type="button" onClick={() => void go(true)}>{verb} thư mục</button><button type="button" onClick={() => void go(false)}>{verb} file</button>{run.error}</div>;
+  return <div className="row docs-add"><button type="button" aria-haspopup="menu" aria-label={`${verb} hồ sơ ${p.company}`} onClick={e => dropMenu(e, '', [{ label: `${verb} thư mục`, run: () => void go(true) }, { label: `${verb} file`, run: () => void go(false) }])}>{verb} hồ sơ</button>{run.error}</div>;
 }
 
 export function DocList({ list, company }: { list: Doc[]; company: string }) {

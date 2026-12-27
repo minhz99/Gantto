@@ -31,7 +31,7 @@ export function jobsByTime(db: Db, projects: Project[], now: string, who = ''): 
 }
 
 /** Số mốc đã xong trên tổng số mốc, không tính ngày ký và thời hạn. */
-export const progress = (steps: Step[]) => {
+export const progress = (steps: readonly Step[]) => {
   const own = steps.filter(s => !isEdge(s));
   return { done: own.filter(s => s.state === 'done').length, total: own.length };
 };
