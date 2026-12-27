@@ -1,6 +1,6 @@
 // Lịch công tác: mỗi chuyến đi là một dòng, có thể kéo dài nhiều ngày và gồm nhiều người.
 import * as L from './logic';
-import { hueOf, markOfStep, workName, settingsOf, stepLook, worksOf } from './settings';
+import { goersOf, hueOf, markOfStep, workName, settingsOf, stepLook, worksOf } from './settings';
 import type { Assignment, Db, Gear, Milestone, Project, Settings, Site, Trip } from './types';
 
 /** Một chuyến trên lịch. `trip` là chuyến đã nhập, `step` suy ra từ mốc được gán loại chấm công, `days` gộp từ lịch xếp theo ngày. */
@@ -28,7 +28,7 @@ export function visitsOf(db: Db, others: Site[] = []): Visit[] {
     const { from, to } = L.extent(m);
     if (survey && surveyed.get(p.id)?.some(a => a.date >= from && a.date <= to)) continue;
     taken.add(`${p.id} ${step}`);
-    const people = [...new Set([p.tech, ...p.helpers])].filter(Boolean).map(person => ({ person, role: '' }));
+    const people = goersOf(s, p, m).map(person => ({ person, role: '' }));
     out.push({ id: `moc-${p.id}${survey ? '' : `-${step}`}`, project: p.id, survey, step: survey ? '' : step, title: p.company, place: 'address' in p ? placeOf(p.address) : '', from, to, month: '', firm: !!m.done, people, works: survey ? ['khaosat'] : [], gear: [], source: 'step', rows: [] });
   }
   const title = new Map(sites.map(p => [p.id, p]));
@@ -61,7 +61,7 @@ const isOut = (s: Settings, v: Trip) => L.markOfTrip(s, v).base === 'di';
 /** Người này bận gì trong những ngày của chuyến. Rỗng là rảnh. */
 export function busyWith(db: Db, all: Visit[], person: string, v: Trip): string {
   if (!v.from) return '';
-  const s = settingsOf(db), other = isOut(s, v) && all.find(x => isOut(s, x) && x.id !== v.id && x.from && x.from <= v.to && x.to >= v.from && !(v.project && x.project === v.project) && x.people.some(c => c.person === person));
+  const s = settingsOf(db), other = isOut(s, v) && all.find(x => x.from && x.from <= v.to && x.to >= v.from && x.id !== v.id && !(v.project && x.project === v.project) && x.people.some(c => c.person === person) && isOut(s, x));
   if (other) return other.title;
   const off = db.assignments.find(a => a.person === person && a.date >= v.from && a.date <= v.to && (a.kind === 'nghi' || a.kind === 'dihoc'));
   return off ? workName(s, off) : '';

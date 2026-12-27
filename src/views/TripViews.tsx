@@ -109,7 +109,7 @@ export function TripList({ find }: { find: string }) {
           <tr key={v.id} data-trip={v.id} className={isMine(v, access.me) ? 'mine' : undefined}>
             <td>{whenOf(v)}</td><td><button type="button" className="link" onClick={() => openTrip(v)}>{v.title}</button></td><td>{v.place}</td><td>{crew(v, names, bad.get(v.id))}</td>
             <td>{v.works.length > 0 && <span className={`trip-tag ${toneOf(v, s)}`}>{workNames(v, s)}</span>}</td>
-            <td>{g.k === 'plan' && v.from && access.edit && <button type="button" onClick={() => settle(v)}>Chốt</button>}</td>
+            <td>{g.k === 'plan' && v.from && access.edit && <button type="button" className="icon no-shot" title="Chốt" aria-label={`Chốt ${v.title}`} onClick={() => settle(v)}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="m3.5 9.5 3.5 3.5 7.5-8" /></svg></button>}</td>
           </tr>))}</tbody></table>
     </section>
   ))}</>;

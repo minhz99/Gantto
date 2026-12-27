@@ -3,7 +3,7 @@
 // - Trình duyệt: bản xem thử và "npm run dev", lưu trong localStorage.
 // Giao diện chỉ gọi update/undo/replaceAll và useStore, không cần biết đang ở chế độ nào.
 import { useSyncExternalStore } from 'react';
-import { leads, mayChange, type User } from './access';
+import { mayChange, type User } from './access';
 import { ApiError, CLOUD, type Backend } from './backend';
 import { apply, chunks, ConflictError, diff, invert, ordered, type Change, type Item } from './changes';
 import { today, validate } from './logic';
@@ -12,7 +12,9 @@ import { keep, kept } from './outbox';
 import { phoneDays } from './attendance';
 import { forget, recall, remember } from './offline';
 import { makeSeed } from './seed';
-import type { Db, Project, Site } from './types';
+import { dutyOpen, openDuties, settingsOf, staffMay } from './settings';
+import type { Db, Project, Right, Site } from './types';
+import { canWrite, rightsOf } from './units';
 
 const KEY = 'quan-ly-du-an/v1';
 export const REMOTE = !!CLOUD;
@@ -241,7 +243,7 @@ function commit(changes: Change[], history: Change[][]): boolean {
   if (!changes.length) return true;
   if (VIEW_ONLY && !phoneOk(changes)) { set({ notice: PHONE_ONLY }); return false; }
   const find = (c: Change) => (state.db[c.table] as unknown as Item[]).find(x => x.id === c.id) ?? null;
-  if (REMOTE && !(state.user && changes.every(c => mayChange(state.user as User, c, find(c))))) {
+  if (REMOTE && !(state.user && changes.every(c => mayChange(state.user as User, c, find(c), settingsOf(state.db))))) {
     set({ notice: 'Bạn không có quyền sửa mục này.' });
     return false;
   }
@@ -292,9 +294,11 @@ export const useStore = () => useSyncExternalStore(f => {
 
 /** Quyền của người đang dùng. Ở chế độ trình duyệt thì được làm mọi thứ. */
 export function useAccess() {
-  const { user } = useStore();
+  const { user, db } = useStore();
   const edit = !REMOTE || (user?.role === 'dieuphoi' && !VIEW_ONLY);
-  const admin = !REMOTE || user?.role === 'admin';
+  const admin = !REMOTE || user?.role === 'admin', s = settingsOf(db);
+  const own = (p: Project) => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && canWrite(s, p, user.person));
+  const can = (p: Project, right: Right) => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && rightsOf(s, p, user.person).includes(right));
   return {
     edit,
     admin,
@@ -302,12 +306,16 @@ export function useAccess() {
     me: user?.role === 'nhanvien' ? user.person : '',
     /** Quản trị chỉ lo tài khoản và database, không có phần dự án. */
     projects: edit || !admin,
-    /** Sửa được dự án này. Không có `edit` thì trừ tên, người phụ trách và quyền xem. */
-    own: (p: Project) => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && leads(user, p)),
-    /** Chấm công được cho người này không: nhân viên chỉ tự chấm công của mình. */
-    duty: (person: string) => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && !!user.person && person === user.person),
+    /** Sửa được ít nhất một phần của dự án này, phần nào thì xem `can`. */
+    own,
+    /** Làm được việc này với dự án. */
+    can,
+    /** Chấm công được cho người này không: nhân viên chỉ tự chấm công của mình. Có `date` thì xét cả ngày đó đã khoá chưa. */
+    duty: (person: string, date = '') => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && !!user.person && person === user.person && staffMay(s, 'cong') && (!date || date >= dutyOpen(s, today()))),
     /** Có đủ dữ liệu của người này không. Trên Supabase, nhân viên chỉ tải được lịch của mình,
         nên không hiện dòng trống của người khác để khỏi tưởng họ rảnh. */
     sees: (person: string) => !CLOUD || user?.role !== 'nhanvien' || person === user.person,
+    /** Có chấm công của người này không: nhân viên chỉ có của mình, trừ khi quản trị cho xem của nhau. */
+    seesDuty: (person: string) => !CLOUD || user?.role !== 'nhanvien' || person === user.person || openDuties(s),
   };
 }

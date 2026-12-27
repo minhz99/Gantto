@@ -3,6 +3,8 @@ import * as L from './logic';
 import { DEFAULTS, type Prefs } from './reminders';
 import type { Db, Milestone, Project } from './types';
 import { dmy } from './dates';
+import { isMine, settingsOf } from './settings';
+import { isTask } from './units';
 
 export type Dates = Pick<Project, 'deadline' | 'milestones' | 'products'>;
 export interface Notice {
@@ -69,11 +71,12 @@ export function entries(list: Notice[]): Entry[] {
 }
 
 export interface Due { project: Project; step: L.Step }
-/** Mốc và thời hạn đã trễ hoặc sắp tới của dự án người này phụ trách hoặc hỗ trợ, hoặc của mọi dự án nếu họ chọn vậy. */
+/** Mốc và thời hạn đã trễ hoặc sắp tới của các dự án tính là của người này, hoặc của mọi dự án nếu họ chọn vậy. */
 export function dueFor(db: Db, person: string, now: string, { days, late, all }: Pick<Prefs, 'days' | 'late' | 'all'> = DEFAULTS): Due[] {
   if (!person) return [];
+  const s = settingsOf(db);
   return db.projects
-    .filter(p => all || p.tech === person || p.sales === person || p.helpers.includes(person))
-    .flatMap(p => L.dueSteps(db, p, now, days).filter(s => late || s.plan >= now).map(step => ({ project: p, step })))
+    .filter(p => all || isMine(s, p, person))
+    .flatMap(p => L.dueSteps(db, p, now, days).filter(x => (late || x.plan >= now) && (all || isTask(s, p, x, person))).map(step => ({ project: p, step })))
     .sort((a, b) => a.step.plan.localeCompare(b.step.plan));
 }

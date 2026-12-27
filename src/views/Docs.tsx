@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import '../docs.css';
 import { bytes } from '../disk';
 import { docs, hubHere, pick, reveal, useDocs, useThisMachine } from '../docs';
 import { clientOf, kindYear, plain } from '../customers';
 import { useKept } from '../kept';
 import { today } from '../logic';
-import { openDialog } from '../menu';
+import { dropMenu, openDialog } from '../menu';
 import { useStored } from '../personal';
 import { useAccess, useStore } from '../store';
 import type { Doc, Job, Live } from '../transfer';
@@ -26,15 +26,15 @@ export function useHere() {
 }
 
 export function Docs() {
-  const { db } = useStore(), { admin, me, own } = useAccess();
+  const { db } = useStore(), { admin, me, can } = useAccess();
   const { docs: d, error, jobs, live } = useDocs();
   const [q, setQ] = useKept('ho-so/tim', '');
-  const words = plain(q.trim());
+  const words = plain(useDeferredValue(q).trim());
   const of = (id: string) => d?.list.filter(x => x.project === id) ?? [];
   const known = new Set(db.projects.map(p => p.id));
   const latest = (id: string) => of(id)[0]?.at ?? '';
   /** Nhân viên thấy trước dự án mình còn phải nộp, rồi tới dự án mình đã nộp. */
-  const rank = (p: Project) => (!me || !own(p) ? 2 : of(p.id).some(x => x.kind === 'nop') ? 1 : 0);
+  const rank = (p: Project) => (!me || !can(p, 'hoso') ? 2 : of(p.id).some(x => x.kind === 'nop') ? 1 : 0);
   const rows = db.projects.filter(p => !words || plain(`${p.company} ${clientOf(db, p.id)?.name ?? ''} ${kindYear(p)}`).includes(words) || of(p.id).some(x => plain(x.name).includes(words)))
     .sort((a, b) => rank(a) - rank(b) || latest(b.id).localeCompare(latest(a.id)) || a.company.localeCompare(b.company, 'vi'));
   const orphans = d?.list.filter(x => !known.has(x.project) && (!words || plain(x.name).includes(words))) ?? [];
@@ -132,9 +132,9 @@ export function Add({ project: p }: { project: Project }) {
       for (const from of await pick(folder, here ? `Gắn vào ${p.company}` : `Nộp hồ sơ ${p.company}`)) await (here ? docs()?.attach : docs()?.submit)?.(p.id, p.company, from, folder);
     } catch (e) { run.setError(e instanceof Error ? e.message : String(e)); }
   };
-  if (!d?.hub || (!here && (access.admin || !access.own(p)))) return null;
+  if (!d?.hub || (!here && (access.admin || !access.can(p, 'hoso')))) return null;
   const verb = here ? 'Gắn' : 'Nộp';
-  return <div className="row docs-add"><button type="button" onClick={() => void go(true)}>{verb} thư mục</button><button type="button" onClick={() => void go(false)}>{verb} file</button>{run.error}</div>;
+  return <div className="row docs-add"><button type="button" aria-haspopup="menu" aria-label={`${verb} hồ sơ ${p.company}`} onClick={e => dropMenu(e, '', [{ label: `${verb} thư mục`, run: () => void go(true) }, { label: `${verb} file`, run: () => void go(false) }])}>{verb} hồ sơ</button>{run.error}</div>;
 }
 
 export function DocList({ list, company }: { list: Doc[]; company: string }) {

@@ -4,10 +4,10 @@ import { useKept } from '../kept';
 import * as L from '../logic';
 import { during, labelOf, spanOf, type Period } from '../period';
 import { useAccess, useStore } from '../store';
-import { hueOf, isOver, jobName, nearOf, ownWork, settingsOf, stageName, waitName, worksOf } from '../settings';
+import { allStages, hueOf, inText, isMine, isOver, jobName, nearOf, ownWork, roleOr, settingsOf, stageName, stageTone, waitName, worksOf } from '../settings';
+import { isTask, leadsIn } from '../units';
 import type { Kind, Stage } from '../types';
 import { dm, wd } from '../ui';
-import { takesPart } from '../track';
 import { Ahead } from './Ahead';
 import { PeriodPicker } from './PeriodPicker';
 import { Team } from './Team';
@@ -19,7 +19,6 @@ const REASON = {
   shift: 'Ghi hai nơi trong cùng một buổi',
 };
 
-const STAGE_ORDER: Stage[] = ['sap', 'lam', 'viet', 'duyet', 'tamdung', 'xong'];
 const STAGE_COLOR: Record<Stage, string> = {
   sap: '#8fa3e8',
   lam: '#2f5ef0',
@@ -46,9 +45,9 @@ export function Overview() {
   const show = (id: string) => { const p = db.projects.find(x => x.id === id); if (p) editProject(p); };
   const plan = (person: string, date: string) => assign({ people: [person], from: date, to: date });
 
-  const set = settingsOf(db), open = db.projects.filter(p => L.isOpen(p) && (!me || takesPart(p, me)));
+  const set = settingsOf(db), open = db.projects.filter(p => L.isOpen(p) && (!me || isMine(set, p, me)));
   const due = open.filter(p => L.deadlineState(p, now, set));
-  const behind = open.filter(p => L.dueSteps(db, p, now, -1).length).length;
+  const behind = open.filter(p => L.dueSteps(db, p, now, -1).some(x => !me || isTask(set, p, x, me))).length;
   const late = due.filter(p => L.dueOf(p, set) < now).length;
   const dueSoon = due.length - late;
   const waiting = open.flatMap(p => { const days = L.waited(p, now); return days === null || !p.waiting ? [] : [{ ...p, who: waitName(set, p.waiting), days }]; }).sort((a, b) => b.days - a.days);
@@ -56,7 +55,7 @@ export function Overview() {
 
   const inPeriod = span ? db.projects.filter(p => during(db, p, span, now)) : db.projects;
   const load = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id))
-    .map(p => ({ ...p, n: span ? inPeriod.filter(x => x.tech === p.id).length : L.openCount(db, p.id) })).sort((a, b) => b.n - a.n);
+    .map(p => ({ ...p, n: span ? inPeriod.filter(x => leadsIn(set, x, 'KT').includes(p.id)).length : L.openCount(db, p.id) })).sort((a, b) => b.n - a.n);
   // Mức tối đa là số dự án cùng lúc, nên không so với tổng của cả tháng hay cả năm.
   const s = span ? { ...set, max: 0 } : set;
   const max = Math.max(s.max + 2, ...load.map(p => p.n));
@@ -67,7 +66,7 @@ export function Overview() {
   ticks.sort((x, y) => x - y);
 
   // Số dự án theo giai đoạn
-  const stageCounts = STAGE_ORDER.map(s => ({
+  const stageCounts = allStages(set).map(s => ({
     stage: s,
     label: stageName(set, s),
     count: inPeriod.filter(p => L.stageOf(db, p, now) === s).length,
@@ -146,7 +145,7 @@ export function Overview() {
       <div className="charts">
         <section className="panel">
           <div className="panel-head">
-            <h2>{period ? 'Số dự án mỗi người phụ trách' : 'Số dự án mỗi người đang phụ trách'}</h2>
+            <h2>{roleOr(set, 'KT', '') ? `Số dự án mỗi ${inText(roleOr(set, 'KT', ''))}` : period ? 'Số dự án mỗi người phụ trách' : 'Số dự án mỗi người đang phụ trách'}</h2>
             {overCount > 0 && <span className="count-pill bad">{overCount} vượt mức</span>}
           </div>
           <div className="chart-axis" aria-hidden="true">
@@ -192,7 +191,7 @@ export function Overview() {
             {stageCounts.map(x => (
               <li key={x.stage}>
                 <a className="load-name" href={`#du-an/${x.stage}`}>{x.label}</a>
-                <span className="track" role="img" aria-label={`${x.label}: ${x.count} trên ${totalProjects} dự án`}><i style={{ width: `${(x.count / mostStage) * 100}%`, background: STAGE_COLOR[x.stage] }} /></span>
+                <span className="track" role="img" aria-label={`${x.label}: ${x.count} trên ${totalProjects} dự án`}><i style={{ width: `${(x.count / mostStage) * 100}%`, background: STAGE_COLOR[stageTone(x.stage)] }} /></span>
                 <span className="load-val"><small>{Math.round((x.count / totalProjects) * 100)}%</small><b>{x.count}</b></span>
               </li>
             ))}

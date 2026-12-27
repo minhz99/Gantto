@@ -30,15 +30,15 @@ export function AfterSigned({ signed, value, off, onChange }: { signed: string; 
 }
 
 /** Đến ngày đi theo Từ ngày cho tới khi người dùng sửa nó khác đi. Mốc đã xong thì ngày xong theo ngày cuối, trừ khi đã ghi là xong trễ. */
-export function StepDates({ value: m, onChange }: { value: Milestone; onChange: (m: Milestone) => void }) {
+export function StepDates({ value: m, off, onChange }: { value: Milestone; off?: boolean; onChange: (m: Milestone) => void }) {
   const [many, setMany] = useState(() => !!m.from && m.from !== m.plan);
   const start = m.from || m.plan;
   const put = (part: { from?: string; plan: string }) => onChange({ ...m, ...part, ...(m.done && part.plan && !(m.plan && m.done > m.plan) ? { done: L.doneDay({ plan: part.plan }, L.today()) } : {}) });
   const setStart = (from: string) => put({ from, plan: !many || (m.plan && from && m.plan < from) ? from : m.plan });
   return (
     <>
-      <Field label="Từ ngày"><DateInput value={start} onChange={setStart} /></Field>
-      <Field label="Đến ngày"><DateInput value={m.plan} onChange={plan => { setMany(true); put({ plan }); }} /></Field>
+      <Field label="Từ ngày"><DateInput value={start} disabled={off} onChange={setStart} /></Field>
+      <Field label="Đến ngày"><DateInput value={m.plan} disabled={off} onChange={plan => { setMany(true); put({ plan }); }} /></Field>
       {L.badRange(m) && <p className="warn wide">Ngày cuối phải từ ngày đầu trở đi.</p>}
     </>
   );
@@ -58,18 +58,18 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
     }));
     onClose();
   };
-  const can = !!p && access.own(p);
+  const dates = !!p && access.can(p, 'moc'), tick = !!p && access.can(p, 'xong'), can = dates || tick;
   return (
     <Modal guard title={step.name} onClose={onClose}>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); save(m); }}>
         <fieldset className="locked" disabled={!can}><div className="body grid">
           <p className="wide">{p?.company}</p>
-          <StepDates value={m} onChange={setM} />
-          <label className="check wide"><input type="checkbox" checked={!!m.done} onChange={e => setM({ ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />Đã xong</label>
-          {m.done && <Field label="Ngày xong"><DateInput required value={m.done} onChange={done => done && setM({ ...m, done })} /></Field>}
+          <StepDates value={m} off={!dates} onChange={setM} />
+          <label className="check wide"><input type="checkbox" checked={!!m.done} disabled={!tick} onChange={e => setM({ ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />Đã xong</label>
+          {m.done && <Field label="Ngày xong"><DateInput required disabled={!tick} value={m.done} onChange={done => done && setM({ ...m, done })} /></Field>}
         </div></fieldset>
         {can && <footer>
-          {!m.done && <button type="button" onClick={() => save({ ...m, done: L.doneDay(m, L.today()) })}>Đã xong ngày {dm(L.doneDay(m, L.today()))}</button>}
+          {tick && !m.done && <button type="button" onClick={() => save({ ...m, done: L.doneDay(m, L.today()) })}>Đã xong ngày {dm(L.doneDay(m, L.today()))}</button>}
           <button className="primary">Lưu</button>
         </footer>}
       </form>
@@ -79,7 +79,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
 
 /** Các loại mốc trong Cài đặt mà dự án, hoặc sản phẩm này của dự án, chưa có. */
 export const missingSteps = (p: Pick<Project, 'milestones'> | undefined, s: Settings, product = '') =>
-  s.steps.filter(x => !p?.milestones.some(m => (m.product ?? '') === product && L.kindOf(m) === x.key));
+  s.steps.filter(x => !x.off && !p?.milestones.some(m => (m.product ?? '') === product && L.kindOf(m) === x.key));
 
 /** Thêm một mốc có sẵn trong Cài đặt hoặc tự đặt tên, `day` là ngày dự kiến điền sẵn. */
 export function AddStep({ project, day, onClose }: { project: string; day: string; onClose: () => void }) {

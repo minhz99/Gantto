@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Update } from '@tauri-apps/plugin-updater';
 import { rememberWindow } from '../desktop';
+import { hasDraft } from '../draft';
 import { browse, RELEASES } from '../external';
 import { personal, store, stored } from '../personal';
 import { EVENTS, holding, quietClock } from '../quiet';
@@ -15,7 +16,7 @@ const MAIN = __EDITION__ === 'admin' ? { target: 'admin' } : {}, SPARE = { targe
 /** Người dùng đang gõ hoặc đang mở biểu mẫu thì không chen ngang. */
 const working = () => !!document.querySelector('dialog[open]') || (document.activeElement?.matches('input, textarea, select') ?? false);
 /** Đã lâu không ai dùng thì con trỏ nằm trong ô tìm kiếm không sao, chỉ giữ lại những gì đang nhập dở. Màn hình khoá không phải biểu mẫu. */
-const drafting = () => !!document.querySelector('dialog[open]:not(.lock), [data-unsaved]') || !!(document.activeElement?.closest('form:not(.lock form)') && (document.activeElement as HTMLInputElement).value);
+const drafting = () => hasDraft() || !!document.querySelector('dialog[open]:not(.lock), [data-unsaved]') || !!(document.activeElement?.closest('form:not(.lock form)') && (document.activeElement as HTMLInputElement).value);
 
 /** Đã vào phần mềm thì nút chỉ hiện khi có bản mới; `ask` tăng là người dùng bấm kiểm tra trong Cài đặt. `signedIn` sai ở các màn hình trước khi vào phần mềm: chưa hỏi được database nên ai cũng được mời cập nhật. */
 export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { admin: boolean; unsaved: boolean; signedIn?: boolean; ask?: number }) {

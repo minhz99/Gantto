@@ -3,7 +3,8 @@ import { dm } from '../dates';
 import * as L from '../logic';
 import { entries, type Notice } from '../notices';
 import { DEFAULTS } from '../reminders';
-import { isOff, settingsOf } from '../settings';
+import { isMine, isOff, settingsOf, staffMay, tabOn } from '../settings';
+import { isTask } from '../units';
 import type { Db, Project, Trip } from '../types';
 
 export interface Sub {
@@ -35,10 +36,10 @@ const tripName = (db: Db, t: Trip) => t.title || nameOf(db.projects.find(p => p.
 const span = (t: Trip) => (t.from && t.to && t.to !== t.from ? `${dm(t.from)} đến ${dm(t.to)}` : dm(t.from));
 const list = (lines: string[]) => [...lines.slice(0, LINES), ...(lines.length > LINES ? [`và ${lines.length - LINES} mục khác`] : [])].join('\n');
 
-/** Mốc đã trễ và sắp tới của dự án người này phụ trách hoặc hỗ trợ, như phần Thông báo trên máy tính. */
+/** Mốc đã trễ và sắp tới của các dự án tính là của người này, như phần Thông báo trên máy tính. */
 function due(db: Db, person: string, today: string): string[] {
-  return db.projects.filter(p => p.tech === person || p.sales === person || p.helpers.includes(person))
-    .flatMap(p => L.dueSteps(db, p, today, DEFAULTS.days).map(s => ({ p, s })))
+  return db.projects.filter(p => isMine(settingsOf(db), p, person))
+    .flatMap(p => L.dueSteps(db, p, today, DEFAULTS.days).filter(s => isTask(settingsOf(db), p, s, person)).map(s => ({ p, s })))
     .sort((a, b) => a.s.plan.localeCompare(b.s.plan))
     .map(({ p, s }) => `${nameOf(p)}: ${s.name}, ${s.plan < today ? `trễ từ ${dm(s.plan)}` : s.plan === today ? 'hôm nay' : dm(s.plan)}`);
 }
@@ -74,7 +75,7 @@ export function plan(s: Sub, w: Pick<Work, 'db' | 'seq'>, now: Date): { messages
     const going = db.trips.filter(t => t.firm && t.from === tomorrow && t.people.some(c => c.person === s.person)).map(t => `${tripName(db, t)}${t.place ? `, ${t.place}` : ''}, ${span(t)}`);
     if (going.length) send({ title: 'Ngày mai đi công tác', body: list(going), tag: 'chuyen', url: '#dieu-phoi' });
   }
-  if (awake && s.remind && hour >= 17.5 && s.remind_on !== day && !isOff(set, day)) {
+  if (awake && s.remind && hour >= 17.5 && s.remind_on !== day && !isOff(set, day) && tabOn(set, 'cham-cong') && staffMay(set, 'cong')) {
     next.remind_on = day;
     if (!db.duties.some(d => d.person === s.person && d.date === day)) send({ title: 'Bạn chưa chấm công hôm nay', body: 'Bấm để chấm công.', tag: 'cham-cong', url: '#cham-cong' });
   }

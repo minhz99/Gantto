@@ -3,14 +3,15 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
-import { DEFAULTS, EARLIER, oldExtra, settingsError } from '../src/settings';
-import { chunks, diff, type Change } from '../src/changes';
+import { DEFAULTS, dutyOpen, EARLIER, oldExtra, settingsError } from '../src/settings';
+import { chunks, diff, same, type Change, type Item } from '../src/changes';
 import { ACCOUNTS, demoData, noticesFor, surveysOf, visible } from '../src/demo';
 import { mayChange } from '../src/access';
 import { makeSeed } from '../src/seed';
+import { rightsOf } from '../src/units';
 import { revive } from '../src/revive';
 import { newKey } from '../src/vault';
-import type { Db, Settings } from '../src/types';
+import type { Db, Project, Right, Settings } from '../src/types';
 import { STUBS } from './stubs';
 
 const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [], customers: [] };
@@ -214,6 +215,158 @@ test('nhân viên tự chấm công của mình, không đụng được công c
   assert.lengthOf(await as('nhanvien', "update public.duties set place = 'CT' where id = 'd-khac' returning id"), 0);
   assert.lengthOf(await as('nhanvien', "delete from public.duties where id = 'd-khac' returning id"), 0);
   assert.lengthOf(await as('nhanvien', "delete from public.duties where id = 'd-moi' returning id"), 1);
+});
+
+test('quản trị cho nhân viên xem chấm công của nhau: chỉ thêm quyền đọc, tắt là mất ngay', async () => {
+  const other = seed.people.find(p => p.id !== me)!.id, base = seed.settings[0], open = { ...base, rules: { ...base.rules, openDuties: true } };
+  const theirs = { id: 'd-ho', person: other, date: '2027-03-01', place: 'VP' as const, shift: 'S' as const }, own = byId(seed.duties.filter(d => d.person === me));
+  const set = (who: Who, before: object, after: object) => save(who, [{ table: 'settings', id: base.id, before, after } as Change]);
+  for (const who of ['nhanvien', 'dieuphoi'] as const) assert.equal(await code(set(who, base, open)), '42501', `${who} không tự bật được`);
+  let at = (await pull('nhanvien')).seq;
+  await set('admin', base, open);
+  const on = await pull('nhanvien', at);
+  assert.isTrue(on.whole);
+  assert.deepEqual(on.rows.duties, byId(seed.duties));
+  await save('dieuphoi', diff(seed, { ...seed, duties: [...seed.duties, theirs] }));
+  const next = await pull('nhanvien', on.seq);
+  assert.isFalse(next.whole, 'chấm thêm một buổi thì chỉ tải buổi đó');
+  assert.deepEqual([next.rows.duties, next.touched], [[theirs], [['duties', 'd-ho']]]);
+  assert.lengthOf(await as('nhanvien', "update public.duties set place = 'CT' where id = 'd-ho' returning id"), 0, 'xem được nhưng không sửa được');
+  assert.equal(await code(save('nhanvien', [{ table: 'duties', id: 'd-ho', before: theirs, after: null }])), '42501');
+  assert.lengthOf((await pull('nhanvien')).rows.projects, (await as('nhanvien', 'select from public.projects')).length);
+  const phone = { session_id: SESSION, amr: [{ method: 'otp' }] };
+  assert.isEmpty((await as('nhanvien', 'select person from public.duties', [], phone)).filter(d => d.person !== me), 'điện thoại không tải công của người khác');
+  for (const who of ['anon', 'khoa', 'la'] as const) assert.isEmpty(await as(who, 'select * from public.duties').catch(() => []), who);
+  at = next.seq;
+  await set('admin', open, base);
+  const off = await pull('nhanvien', at);
+  assert.isTrue(off.whole);
+  assert.deepEqual(off.rows.duties, own);
+  assert.deepEqual(byId(await as('nhanvien', 'select * from public.duties')), own, 'đọc thẳng bảng cũng vậy');
+});
+
+test('quyền của nhân viên do quản trị đặt: ứng dụng và database xét như nhau, người quản lý không bị ảnh hưởng', async () => {
+  const base = seed.settings[0], own = seed.projects.find(p => p.tech === me && p.milestones.length > 1)!, user = { role: 'nhanvien' as const, person: me };
+  const rules = async (r: Settings['rules']) => { await pg.query("update public.settings set rules = $1", [JSON.stringify(r)]); return { ...base, rules: r }; };
+  // Dự án có sản phẩm, ngày ký, mốc đã xong, người hỗ trợ, để mỗi phần đều có thứ để sửa.
+  const third = seed.people.find(p => p.id !== me && p.id !== own.tech)!.id;
+  const base0 = { ...own, id: 'q1', company: 'Quyền', sales: '', units: [], rights: {}, shared: false, viewers: [], signed: '2026-01-05', deadline: '2027-03-01', products: [{ id: 's1', name: 'A', deadline: '2027-02-01', copies: 0 }],
+    milestones: [{ key: 'm1', name: 'Một', plan: '2026-12-01', done: '2026-12-02' }, { key: 'm2', name: 'Hai', plan: '2027-01-05', done: '' }] };
+  const RIGHT = ['thongtin', 'moc', 'xong', 'han', 'khach', 'hotro', 'hoso'] as Right[], [m1, m2] = base0.milestones, [s1] = base0.products;
+  const cases: [string, object, Right[]][] = [
+    ['ngày của mốc', { milestones: [m1, { ...m2, plan: '2027-01-09' }] }, ['moc']], ['tên mốc', { milestones: [m1, { ...m2, name: 'Khác' }] }, ['moc']], ['bớt mốc đã xong', { milestones: [m2] }, ['moc']],
+    ['thêm mốc', { milestones: [m1, m2, { key: 'm3', name: 'Ba', plan: '', done: '' }] }, ['moc']], ['thêm mốc đã xong', { milestones: [m1, m2, { key: 'm3', name: 'Ba', plan: '', done: '2026-12-01' }] }, ['moc', 'xong']],
+    ['đánh dấu xong', { milestones: [m1, { ...m2, done: '2026-12-20' }] }, ['xong']], ['bỏ đánh dấu xong', { milestones: [{ ...m1, done: '' }, m2] }, ['xong']],
+    ['ghi lại ngày đầu trùng ngày cuối', { milestones: [m1, { ...m2, from: m2.plan }] }, []], ['thêm sản phẩm', { products: [s1, { id: 's2', name: 'B', deadline: '', copies: 0 }] }, ['moc']],
+    ['hạn của sản phẩm', { products: [{ ...s1, deadline: '2027-02-09' }] }, ['han']], ['bỏ sản phẩm có hạn', { products: [] }, ['moc', 'han']], ['ngày ký', { signed: '2026-01-06' }, ['han']], ['thời hạn', { deadline: '2027-04-01' }, ['han']],
+    ['địa chỉ', { address: 'Nơi khác' }, ['khach']], ['điện thoại', { phone: '0900' }, ['khach']], ['người hỗ trợ', { helpers: [...base0.helpers.filter(x => x !== me), third] }, ['hotro']],
+    ['ghi chú', { note: 'khác' }, ['thongtin']], ['giai đoạn', { status: 'viet' }, ['thongtin']], ['giai đoạn tự đặt', { status: 'lam', phase: 'g1' }, ['thongtin']], ['thông tin thêm', { extra: { a: 'b' } }, ['thongtin']], ['số liệu', { data: [{ name: 'x', state: 'co' }] }, ['thongtin']],
+    ['tên khách hàng', { company: 'Khác' }, ['không ai']] as never, ['tự nới quyền', { rights: { KT: RIGHT } }, ['không ai']] as never, ['cho mọi người xem', { shared: true }, ['không ai']] as never,
+  ];
+  const KT = (can?: Right[]) => ({ roles: [{ key: 'KT', n: 1, ...(can ? { can } : {}) }] }), usual = RIGHT.filter(k => k !== 'han');
+  const lead = { tech: me, helpers: [] as string[] }, help = { tech: third, helpers: [me] };
+  // [cài đặt của công ty, dự án, những việc được làm]
+  const setups: [string, Settings['rules'], object, Right[]][] = [
+    ['chưa đặt gì', {}, lead, usual], ['công ty cho hết', KT(RIGHT), lead, RIGHT], ['công ty chỉ cho xem', KT([]), lead, []],
+    ...RIGHT.map((k): [string, Settings['rules'], object, Right[]] => [`chỉ ${k}`, KT([k]), lead, [k]]), ...RIGHT.map((k): [string, Settings['rules'], object, Right[]] => [`trừ ${k}`, KT(RIGHT.filter(x => x !== k)), lead, RIGHT.filter(x => x !== k)]),
+    ['dự án nới hơn công ty', KT([]), { ...lead, rights: { KT: ['moc', 'xong'] } }, ['moc', 'xong']], ['dự án chặt hơn công ty', KT(RIGHT), { ...lead, rights: { KT: [] } }, []], ['quyền riêng của vai trò khác', KT(['khach']), { ...lead, rights: { KD: RIGHT } }, ['khach']],
+    ['người hỗ trợ', {}, help, []], ['người hỗ trợ được dự án cho tích xong', {}, { ...help, rights: { helpers: ['xong'] } }, ['xong']],
+    ['phụ trách bị chặn thì không lấy quyền người hỗ trợ', KT([]), { tech: me, helpers: [me], rights: { helpers: RIGHT } }, []],
+    ['giữ hai vai trò thì gộp', KT(['moc']), { ...lead, units: [{ key: 'KT', n: 1, people: [] }, { key: 'tk', n: 1, people: [me] }], rights: { tk: ['khach'] } }, ['moc', 'khach']],
+    ['người ngoài', {}, { tech: third, helpers: [], shared: true }, []],
+  ];
+  for (const [who, r, over, can] of setups) {
+    const s = await rules(r), p = { ...base0, ...over } as unknown as Item;
+    await save('dieuphoi', [{ table: 'projects', id: p.id, before: null, after: p }]);
+    assert.sameMembers(rightsOf(s, p as unknown as Project, me), can, who);
+    for (const [name, part, needs] of cases) {
+      const c: Change = { table: 'projects', id: p.id, before: p, after: { ...p, ...part } }, ok = can.some(k => k !== 'hoso') && needs.every(k => can.includes(k));
+      if (same(c.before, c.after)) continue;
+      assert.equal(mayChange(user, c, p, s), ok, `ứng dụng: ${who}, ${name}`);
+      const got = await code(save('nhanvien', [c]));
+      assert.equal(!got, ok, `database: ${who}, ${name}: ${got}`);
+      if (ok) await save('dieuphoi', [{ ...c, before: c.after, after: c.before }]);
+    }
+    assert.equal(!(await code(as('nhanvien', "select public.offer_file('q1', 'a.pdf', 5)"))), can.includes('hoso'), `nộp hồ sơ: ${who}`);
+    await pg.query("delete from private.files where project = 'q1'");
+    await pg.query("delete from public.projects where id = 'q1'");
+  }
+  await rules(base.rules);
+}, 60_000);
+
+test('vai trò phụ trách: người thêm vào xem và sửa được, quản trị chọn được vai trò chỉ xem, máy bản cũ vẫn ghi được', async () => {
+  const base = seed.settings[0], user = { role: 'nhanvien' as const, person: me }, other = seed.people.find(p => p.id !== me)!.id;
+  const rules = async (r: Settings['rules']) => { await pg.query("update public.settings set rules = $1", [JSON.stringify(r)]); return { ...base, rules: r }; };
+  const teams = [{ key: 'tk', name: 'Thiết kế', base: 'KT' as const }, { key: 'bl', name: 'Bán lẻ', base: 'KD' as const }];
+  const blank = { ...seed.projects[0], tech: '', sales: '', helpers: [], viewers: [], shared: false, milestones: [], products: [] };
+  const u = (key: string, ...people: string[]) => ({ key, n: 1, people });
+  const cases: [string, object, string][] = [
+    ['kỹ thuật, dự án cũ', { tech: me, units: [] }, 'KT'], ['kinh doanh, dự án cũ', { sales: me, units: [] }, 'KD'],
+    ['người thứ hai của kỹ thuật', { tech: other, units: [u('KT', me)] }, 'KT'], ['đứng đầu Thiết kế', { tech: me, units: [u('KD'), u('tk')] }, 'tk'],
+    ['thêm vào Thiết kế', { tech: other, units: [u('KT'), u('tk', me)] }, 'tk'], ['đứng đầu Bán lẻ', { sales: me, units: [u('KT'), u('bl')] }, 'bl'],
+    ['giám sát của mọi bộ phận', { tech: other, units: [u('gs', me), u('KT')] }, 'gs'], ['kỹ thuật đứng sau giám sát', { tech: me, units: [u('gs', other), u('KT')] }, 'KT'],
+    ['vai trò thứ hai của kinh doanh', { sales: other, units: [u('KD'), u('kt2', me)] }, 'kt2'], ['đứng đầu vai trò tự đặt của kinh doanh', { sales: me, units: [u('kt2'), u('KT')] }, 'kt2'],
+  ];
+  const roles = (readers: string[]) => [...['KT', 'KD', 'tk', 'bl'].map(key => ({ key, n: 1 })), { key: 'gs', name: 'Giám sát', unit: '', n: 1 }, { key: 'kt2', name: 'Kế toán', unit: 'KD', n: 1 }].map(r => (readers.includes(r.key) ? { ...r, can: [] as Right[] } : r));
+  for (const [i, [name, over, unit]] of cases.entries()) {
+    const p = { ...blank, ...over, id: `bp${i}`, company: `Bộ phận ${i}` } as unknown as Item, add: Change = { table: 'projects', id: p.id, before: null, after: p };
+    await rules({ teams, roles: roles([]) });
+    await save('dieuphoi', [add]);
+    for (const readers of [undefined, [unit], ['KT', 'KD', 'tk', 'bl', 'gs', 'kt2'].filter(k => k !== unit)]) {
+      const s = await rules({ teams, ...(readers ? { roles: roles(readers) } : {}) }), ok = !readers?.includes(unit), c: Change = { table: 'projects', id: p.id, before: p, after: { ...p, note: 'mới' } };
+      assert.isTrue((await as('nhanvien', 'select id from public.projects')).some(x => x.id === p.id), `xem được: ${name}`);
+      assert.equal(mayChange(user, c, p, s), ok, `ứng dụng: ${name} ${readers}`);
+      assert.equal(!(await code(save('nhanvien', [c]))), ok, `database: ${name} ${readers}`);
+      if (ok) await save('dieuphoi', [{ ...c, before: c.after, after: c.before }]);
+    }
+    const s = await rules({ teams }), grab: Change = { table: 'projects', id: p.id, before: p, after: { ...p, units: [u('KT', me, other)] } };
+    assert.isFalse(mayChange(user, grab, p, s));
+    assert.equal(await code(save('nhanvien', [grab])), '42501', `không tự đổi người phụ trách: ${name}`);
+    const { units: _, ...old } = p;
+    await save('dieuphoi', [{ table: 'projects', id: p.id, before: old as Item, after: { ...old, note: 'máy cũ' } as Item }]);
+    assert.deepEqual((await pg.query<any>('select note, units from public.projects where id = $1', [p.id])).rows[0], { note: 'máy cũ', units: p.units });
+    await pg.query('delete from public.projects where id = $1', [p.id]);
+  }
+  const { units: _, ...old } = { ...blank, id: 'bpc', units: [] };
+  await save('dieuphoi', [{ table: 'projects', id: 'bpc', before: null, after: old as unknown as Item }]);
+  assert.deepEqual((await pg.query<any>("select units from public.projects where id = 'bpc'")).rows[0].units, []);
+  assert.equal(await code(save('dieuphoi', [{ table: 'projects', id: 'bpd', before: null, after: { ...blank, id: 'bpd', units: [u('KT', 'không-có')] } as unknown as Item }])), '23503');
+  await pg.query("delete from public.projects where id = 'bpc'");
+  await rules(base.rules);
+});
+
+test('khoá công: nhân viên không thêm, sửa, xoá được công đã khoá, người quản lý vẫn sửa được', async () => {
+  const user = { role: 'nhanvien' as const, person: me }, was = (await pg.query<{ d: string }>("select pg_get_functiondef('private.vn_today()'::regprocedure) as d")).rows[0].d;
+  const rules = async (r: Settings['rules']) => { await pg.query("update public.settings set rules = $1", [JSON.stringify(r)]); return { ...seed.settings[0], rules: r }; };
+  const locks = [undefined, { by: 'ngay', n: 1 }, { by: 'ngay', n: 45 }, { by: 'thang', n: 1 }, { by: 'thang', n: 5 }, { by: 'thang', n: 28 }] as const;
+  try {
+    for (const now of ['2027-01-01', '2027-01-04', '2027-01-05', '2027-02-28', '2028-03-31']) {
+      await pg.exec(`create or replace function private.vn_today() returns date language sql stable set search_path = '' as $$ select date '${now}' $$`);
+      for (const lock of locks) {
+        const s = await rules(lock ? { lock } : {}), open = dutyOpen(s, now);
+        assert.equal((await pg.query<{ r: string | null }>('select private.duty_open()::text as r')).rows[0].r ?? '', open, `${now} ${JSON.stringify(lock)}`);
+      }
+    }
+    const now = '2027-01-05', s = await rules({ lock: { by: 'thang', n: 5 } });
+    await pg.exec(`create or replace function private.vn_today() returns date language sql stable set search_path = '' as $$ select date '${now}' $$`);
+    const duty = (date: string, place = 'VP') => ({ id: `d-${date}`, person: me, date, place, shift: 'S' as const });
+    for (const [date, ok] of [['2026-01-02', false], ['2027-01-01', true]] as const) {
+      const a = duty(date), b = duty(date, 'CT'), add: Change = { table: 'duties', id: a.id, before: null, after: a }, turn: Change = { ...add, before: a, after: b }, drop: Change = { ...add, before: b, after: null };
+      for (const c of [add, turn, drop]) {
+        assert.equal(mayChange(user, c, c.before, s, now), ok, `ứng dụng ${date}`);
+        assert.equal(await code(save('nhanvien', [c])), ok ? '' : '42501', `database ${date}`);
+        if (!ok) await save('dieuphoi', [c]);
+      }
+    }
+    const move: Change = { table: 'duties', id: 'd-doi', before: { ...duty('2027-01-03'), id: 'd-doi' }, after: { ...duty('2026-01-03'), id: 'd-doi' } };
+    await save('nhanvien', [{ ...move, before: null, after: move.before }]);
+    assert.isFalse(mayChange(user, move, move.before, s, now));
+    assert.equal(await code(save('nhanvien', [move])), '42501', 'dời công sang ngày đã khoá');
+    const none = await rules({ deny: ['cong'] }), add: Change = { table: 'duties', id: 'd-x', before: null, after: { ...duty('2027-01-05'), id: 'd-x' } };
+    assert.isFalse(mayChange(user, add, null, none, now));
+    assert.equal(await code(save('nhanvien', [add])), '42501', 'không cho tự chấm');
+    await save('dieuphoi', [add]);
+  } finally { await pg.exec(was); }
 });
 
 test('có tên trong lịch thì xem được dự án nhưng không sửa được', async () => {
@@ -461,7 +614,7 @@ test('ngày khảo sát ai cũng thấy, nhưng không lộ gì khác của dự
   const surveys = async (who: Who) => (await as(who, 'select public.surveys() as r'))[0].r as { id: string; milestones: object[] }[];
   const mine = await surveys('nhanvien'), one = mine.find(x => x.id === p.id)!;
   assert.notInclude((await pull('nhanvien')).rows.projects.map((x: { id: string }) => x.id), p.id, 'vẫn không xem được dự án');
-  assert.sameMembers(Object.keys(one), ['id', 'company', 'tech', 'helpers', 'milestones']);
+  assert.sameMembers(Object.keys(one), ['id', 'company', 'tech', 'helpers', 'units', 'milestones']);
   for (const x of mine) for (const m of x.milestones) assert.sameMembers(Object.keys(m), ['key', 'from', 'plan', 'done']);
   assert.notInclude(JSON.stringify(mine), 'BÍ MẬT');
   assert.deepEqual(byId(mine), byId(surveysOf((await pull('dieuphoi')).rows as Db)), 'bản xem thử giống database');

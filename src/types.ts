@@ -10,7 +10,7 @@ export type Base = 'lam' | 'di' | 'nghi';
 export interface Mark { key: string; name: string; short: string; base: Base; day: number; sat: number; off?: boolean }
 export type Shift = 'S' | 'C';
 
-export interface Person { id: string; name: string; short: string; dept: Dept; active: boolean; /** `key` của bộ phận trong Settings.rules.teams, rỗng là chỉ thuộc khối. */ team?: string }
+export interface Person { id: string; name: string; short: string; dept: Dept; active: boolean; /** `key` của bộ phận trong Settings.rules.teams, rỗng là bộ phận có sẵn theo `dept`. */ team?: string }
 
 /** Một mục số liệu xin khách hàng. `khong` là không áp dụng cho dự án này. */
 export interface DataItem { name: string; state: 'thieu' | 'co' | 'khong' }
@@ -37,6 +37,10 @@ export interface Project {
   products: Product[];
   /** Người hỗ trợ xem được dự án, không sửa được. */
   helpers: string[];
+  /** Giai đoạn công ty tự thêm (`key` trong Settings.rules.phases). Chỉ có nghĩa khi `status` là 'lam', để máy bản cũ coi là đang làm. */
+  phase: string;
+  /** Những người phụ trách theo từng vai trò, rỗng là dự án theo cách cũ. Đọc bằng unitRows trong units.ts. */
+  units: Unit[];
   industry: string; address: string; contact: string; phone: string;
   /** Từ đây đến `copies` không còn hiện trên giao diện, đã chép sang `extra`. */
   auditYear: string; auditBy: string; firstAudit: boolean;
@@ -52,9 +56,13 @@ export interface Project {
   toe: number; proposed: string; applied: string;
   /** Mọi nhân viên xem được. Sai thì chỉ người phụ trách, người hỗ trợ, người có trong lịch và `viewers` (id trong Nhân sự). */
   shared: boolean; viewers: string[];
+  /** Quyền riêng của dự án: `key` của vai trò và những việc vai trò đó được làm. Vai trò không có ở đây thì theo quyền chung của công ty. */
+  rights: Record<string, Right[]>;
 }
+/** Một vai trò phụ trách dự án: `key` trong Settings.rules.roles hoặc `key` của bộ phận, số người cần, và những người ngoài `tech`, `sales`. */
+export interface Unit { key: string; n: number; people: string[] }
 /** Phần của dự án mà ai cũng thấy trên trang Điều phối: tên, người đi và mốc khảo sát. */
-export interface Site { id: string; company: string; tech: string; helpers: string[]; status?: Status; milestones: Pick<Milestone, 'key' | 'from' | 'plan' | 'done'>[] }
+export interface Site { id: string; company: string; tech: string; /** Dự án bị hạn chế người xem thì không có. */ sales?: string; helpers: string[]; /** Không có bộ phận kinh doanh. Database chưa nâng cấp thì không có mục này. */ units?: Unit[]; status?: Status; milestones: Pick<Milestone, 'key' | 'from' | 'plan' | 'done'>[] }
 /** Một người làm một việc trong một ngày. */
 export interface Assignment {
   id: string; person: string; date: string; kind: Kind; project: string;
@@ -94,32 +102,83 @@ export interface Duty { id: string; person: string; date: string; /** `key` củ
 export interface Group { id: string; name: string; members: string[] }
 /** Cài đặt của công ty, nhiều nhất một dòng. `max` bằng 0 là không giới hạn. Công tính cho một ngày, riêng thứ 7 tính cho một buổi. */
 /** Một mục thông tin thêm: chữ, số, ngày, hoặc có/không ('1' là có). */
-export interface OwnField { key: string; name: string; kind: 'chu' | 'so' | 'ngay' | 'co'; /** Có thì là danh sách chọn, `kind` là 'chu'. */ options?: string[] }
+export interface OwnField { key: string; name: string; kind: 'chu' | 'so' | 'ngay' | 'co'; /** Có thì là danh sách chọn, `kind` là 'chu'. */ options?: string[]; /** Không hiện ở dự án chưa ghi mục này. */ off?: boolean }
 /** Loại mốc. `mark` là loại chấm công của những ngày thuộc mốc, rỗng là mốc chỉ để theo dõi, không lên lịch. Không có thì xem markOfStep. `color` như của Work. */
 export interface StepType { key: string; name: string; range: boolean; mark?: string; color?: number; tint?: number;
   /** Chỉ có sẵn ở dự án mới thuộc các loại hình này (`key` trong Settings.types), không có là mọi dự án. */
   types?: string[];
   /** Xong mốc này thì dự án sang giai đoạn này. */
   stage?: Stage;
+  /** Như `stage` với giai đoạn công ty tự thêm, `stage` khi đó là 'lam'. */
+  phase?: string;
+  /** Những vai trò lo mốc này, rỗng là mọi vai trò, không có thì xem stepUnits. */
+  units?: string[];
+  /** Những vai trò có lịch vào các ngày của mốc, không có thì xem usualGoers. */
+  who?: string[];
+  /** Không có sẵn ở dự án mới nữa, dự án cũ vẫn giữ. */
+  off?: boolean;
 }
 /** Loại hình dự án. Dự án ghi tên chứ không ghi `key`, `key` để biết khi nào đổi tên. `off` là không cho chọn thêm. */
 export interface ProjectType { key: string; name: string; off?: boolean }
-export interface Holiday { key: string; name: string; from: string; to: string; /** Năm nào cũng nghỉ đúng ngày đó. */ yearly: boolean }
+export interface Holiday { key: string; name: string; from: string; to: string; /** Năm nào cũng nghỉ đúng ngày đó. */ yearly: boolean; /** Năm nào cũng nghỉ, theo ngày âm lịch của `from`. Máy bản cũ coi là nghỉ một lần. */ lunar?: boolean }
+/** Bộ phận. `base` là nhóm để máy bản cũ vẫn hiểu, xem baseOf trong units.ts. */
 export interface Team { key: string; name: string; base: Dept }
 export interface Wait { key: string; name: string; off?: boolean }
 /** Phần của dự án mà công ty có thể không dùng. */
 export type Part = 'banhang' | 'hotro' | 'sanpham' | 'cho' | 'solieu' | 'lienhe';
+/** Vai trò trong dự án. `key` 'helpers' là người hỗ trợ, `key` trùng với bộ phận là vai trò phụ trách của bộ phận đó. */
+export interface Role {
+  key: string;
+  /** Không có thì xem roleName. */
+  name?: string;
+  /** Người của bộ phận nào, rỗng là mọi bộ phận, không có thì theo `key`. */
+  unit?: string;
+  /** Số người ở dự án mới. */
+  n: number;
+  /** Những việc được làm với dự án, không có thì xem usualCan. Database chặn theo mục này, xem 20261227110000_bo_phan_phu_trach.sql. */
+  can?: Right[];
+  /** Không coi dự án là của mình, nên không được nhắc việc. */
+  quiet?: boolean;
+  off?: boolean;
+}
+/** Một việc được làm với dự án, xem RIGHTS trong settings.ts. */
+export type Right = 'thongtin' | 'moc' | 'xong' | 'han' | 'khach' | 'hotro' | 'hoso';
+/** Việc nhân viên tự làm: chấm công của mình. */
+export type StaffJob = 'cong';
+/** 'ngay': công cũ hơn `n` ngày thì khoá. 'thang': từ ngày `n` hằng tháng thì khoá công các tháng trước. */
+export interface DutyLock { by: 'ngay' | 'thang'; n: number }
+export type OwnTab = 'cham-cong' | 'ho-so';
 /** Quy tắc riêng của công ty. Mục nào không có thì theo mặc định, nên thêm mục mới không phải đổi database. */
 export interface Rules {
   /** Các ngày làm việc trong tuần, 0 là Chủ nhật. */
   week?: number[];
+  /** Không có thì dùng HOLIDAYS, rỗng là không nghỉ lễ nào. */
   holidays?: Holiday[];
+  /** Nhân viên xem được chấm công của nhau, không có là mỗi người chỉ xem của mình. Database đọc mục này, xem 20261227090000_xem_cham_cong.sql. */
+  openDuties?: boolean;
   stages?: Partial<Record<Stage, { name?: string; off?: boolean }>>;
+  /** Các giai đoạn công ty thêm, ngoài những giai đoạn có sẵn. */
+  phases?: Wait[];
+  /** Thứ tự các giai đoạn, không có thì xem allStages. */
+  stageOrder?: string[];
   waits?: Wait[];
   /** Báo sắp đến hạn trước bao nhiêu ngày. */
   near?: number;
+  /** Các bộ phận công ty thêm, ngoài hai bộ phận có sẵn mang tên `tech` và `sales`. */
   teams?: Team[];
+  /** Bộ phận có sẵn đã xoá. */
+  gone?: Dept[];
+  /** Không có thì xem usualRoles. */
+  roles?: Role[];
   hide?: Part[];
+  /** Những việc nhân viên không được tự làm. Database chặn theo `deny` và `lock`, xem 20261227100000_quyen_nhan_vien.sql. */
+  deny?: StaffJob[];
+  /** Khoá công cũ với nhân viên, không có là không khoá. */
+  lock?: DutyLock;
+  /** Những thẻ công ty không dùng. */
+  tabsOff?: OwnTab[];
+  /** Dự án mới chỉ người liên quan xem được, không có là mọi nhân viên đều xem được. */
+  closed?: boolean;
 }
 export interface Settings {
   id: string; tech: string; sales: string; max: number;

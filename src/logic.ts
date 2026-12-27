@@ -1,5 +1,6 @@
 // Quy tắc nghiệp vụ. Không đụng tới giao diện hay nơi lưu dữ liệu, nên kiểm thử được bằng máy.
-import { DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, settingsError, settingsOf, stepLook, usedStage, worksOf } from './settings';
+import { goersOf, rightsOk, DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, allStages, setStage, settingsError, settingsOf, stageAfter, stepLook, tabOn, usedStage, worksOf } from './settings';
+import { leadsIn, leadsOf, newUnits } from './units';
 import type { Assignment, Conflict, Db, Duty, Kind, Mark, Milestone, Project, Settings, Site, Stage, Status, Trip } from './types';
 
 export const STAGE: Record<Stage, string> = {
@@ -35,13 +36,13 @@ function insertStep(list: Milestone[], m: Milestone): Milestone[] {
 }
 
 export const blankProject = (): Project => ({
-  id: '', code: '', company: '', type: '', status: 'auto', tech: '', sales: '', helpers: [], signed: '', deadline: '',
+  id: '', code: '', company: '', type: '', status: 'auto', phase: '', tech: '', sales: '', helpers: [], units: [], rights: {}, signed: '', deadline: '',
   milestones: defaultMilestones(), products: [], industry: '', address: '', contact: '', phone: '', auditYear: '', auditBy: '', firstAudit: false,
   copies: 0, note: '', extra: {}, toe: 0, proposed: '', applied: '', shared: false, viewers: [],
   waiting: '', waitingSince: '', data: [],
 });
 /** Dự án thêm mới thì mọi nhân viên xem được, dự án đặc biệt mới hạn chế. Dữ liệu cũ thiếu quyền xem vẫn coi là hạn chế, xem blankProject. */
-export const newProject = (s: Settings, signed: string): Project => ({ ...blankProject(), shared: true, milestones: newSteps(s), signed });
+export const newProject = (s: Settings, signed: string): Project => ({ ...blankProject(), shared: !s.rules.closed, units: newUnits(s), milestones: newSteps(s), signed });
 /** Khoảng thời gian thiếu ngày cuối, hoặc ngày cuối sớm hơn ngày đầu. */
 export const badRange = (m: Milestone) => !!m.from && m.from > m.plan;
 export const KINDS: Record<Kind, { label: string; short: string; away?: boolean; project?: boolean }> = {
@@ -115,13 +116,12 @@ const allDone = (p: Project) => {
   return p.milestones.length > 0 && p.milestones.every(m => m.done || standard(m)?.optional);
 };
 export const isOpen = (p: Project) => p.status !== 'xong' && !(p.status === 'auto' && allDone(p));
-const RANK: Stage[] = ['sap', 'lam', 'viet', 'duyet'];
 /** Giai đoạn xa nhất mà các mốc đã xong đưa tới, theo Cài đặt. Rỗng là chưa xong mốc nào như vậy, null là dự án không có mốc nào được gán. */
-function reached(p: Project, s: Settings): Stage | '' | null {
-  const to = new Map(s.steps.flatMap(x => (x.stage ? [[x.key, x.stage] as const] : [])));
+function reached(p: Project, s: Settings): string | null {
+  const to = new Map(s.steps.flatMap(x => (x.stage ? [[x.key, stageAfter(s, x)] as const] : []))), order = allStages(s);
   const own = p.milestones.filter(m => to.has(kindOf(m)));
   if (!own.length) return null;
-  return own.filter(m => own.every(o => kindOf(o) !== kindOf(m) || o.done)).map(m => to.get(kindOf(m))!).sort((a, b) => RANK.indexOf(b) - RANK.indexOf(a))[0] ?? '';
+  return own.filter(m => own.every(o => kindOf(o) !== kindOf(m) || o.done)).map(m => to.get(kindOf(m))!).sort((a, b) => order.indexOf(b) - order.indexOf(a))[0] ?? '';
 }
 /** Đã giao xong, chỉ còn chờ. Công ty gán giai đoạn cho mốc thì theo đó. Không thì là đã in hết báo cáo, chỉ còn các mốc sau đó: mốc thêm tay chưa xong, hoặc nộp, thẩm định, nghiệm thu. */
 const delivered = (p: Project, s: Settings) => {
@@ -133,7 +133,7 @@ const delivered = (p: Project, s: Settings) => {
 };
 /** Còn phải làm báo cáo. Mức dự án tối đa mỗi người và thời hạn hợp đồng chỉ tính tới lúc giao bản cứng. */
 export const isWorking = (p: Project, s: Settings) => isOpen(p) && !delivered(p, s);
-export const openCount = (db: Db, person: string) => { const s = settingsOf(db); return db.projects.filter(p => p.tech === person && isWorking(p, s)).length; };
+export const openCount = (db: Db, person: string) => { const s = settingsOf(db); return db.projects.filter(p => leadsIn(s, p, 'KT').includes(person) && isWorking(p, s)).length; };
 
 export const productDone = (p: Project, id: string, s: Settings) => {
   const own = p.milestones.filter(m => m.product === id), hard = own.filter(m => kindOf(m) === 'cung');
@@ -220,7 +220,7 @@ const kindFor = (mark: Mark): Kind => (mark.base === 'di' ? 'hientruong' : 'baoc
 const SURVEY = 'moc:';
 /** Ô suy ra từ mốc của dự án, không phải lịch người dùng đã xếp. */
 export const isSurvey = (a: { id: string }) => a.id.startsWith(SURVEY);
-/** Mốc được gán loại chấm công thành lịch của người phụ trách và người hỗ trợ. Chỉ để hiện và tính, không lưu. Ngày nào đã xếp tay khảo sát cho đúng dự án đó thì thôi. */
+/** Mốc được gán loại chấm công thành lịch của những vai được chọn cho mốc đó trong Cài đặt. Chỉ để hiện và tính, không lưu. Ngày nào đã xếp tay khảo sát cho đúng dự án đó thì thôi. */
 export function surveyWork(sites: Site[], assigned: Assignment[], start: string, end: string, s: Settings): Assignment[] {
   const planned = new Set(assigned.filter(a => isTrip(a) && a.step).map(a => `${a.project} ${a.step}`)); // đã có chuyến thay cho mốc
   const have = new Set(assigned.filter(a => a.kind === 'khaosat').map(a => `${a.person} ${a.project} khaosat ${a.date}`)), out: Assignment[] = [];
@@ -229,9 +229,9 @@ export function surveyWork(sites: Site[], assigned: Assignment[], start: string,
     if (planned.has(`${p.id} ${step}`)) continue;
     const { from, to } = extent(m), a = from > start ? from : start, b = to < end ? to : end;
     if (a > b) continue;
-    for (const date of range(a, b)) for (const person of new Set([p.tech, ...p.helpers])) {
+    for (const date of range(a, b)) for (const person of goersOf(s, p, m)) {
       const key = `${person} ${p.id} ${step} ${date}`;
-      if (!person || have.has(key)) continue;
+      if (have.has(key)) continue;
       have.add(key);
       out.push({ id: `${SURVEY}${p.id}:${person}:${date}${survey ? '' : `:${step}`}`, person, date, kind: survey ? 'khaosat' : kindFor(mark), project: p.id, mark: mark.key, step, label: stepLook(s, m).name || jobName(s, 'khaosat') });
     }
@@ -273,21 +273,39 @@ export function withTrips(db: Db): Db {
   }
   return out;
 }
+const indexed = new WeakMap<object, Map<string, unknown[]>>();
+/** Việc hoặc chuyến đi của một dự án. Danh sách trong Db không bao giờ bị sửa tại chỗ nên gom một lần là dùng được mãi. */
+function ofProject<T extends { project: string }>(list: T[], project: string): T[] {
+  let by = indexed.get(list);
+  if (!by) indexed.set(list, (by = groupBy(list, x => x.project)));
+  return (by.get(project) ?? []) as T[];
+}
 /** Những ngày đã đi thật của các chuyến chính thức. Chuyến đang đi thì chưa tính là xong. */
-const tripDays = (db: Db, project: string, now: string) => db.trips.filter(t => t.project === project && t.firm).map(t => tripAt(t, db.projects)).filter(t => t.from)
+const tripDays = (db: Db, project: string, now: string) => ofProject(db.trips, project).filter(t => t.firm).map(t => tripAt(t, db.projects)).filter(t => t.from)
   .flatMap(t => tripWork([{ ...t, people: [{ person: '', role: '' }] }], settingsOf(db))).filter((a, _, all) => a.date >= now || all.every(b => b.id.split(':')[2] !== a.id.split(':')[2] || b.date < now));
 
 /** Ngày ký và thời hạn không phải là mốc công việc. */
 export const isEdge = (s: { key: string }) => s.key === 'ky' || kindOf(s) === 'han';
 /** Các mốc theo thứ tự: ngày ký, mốc giữa chừng, thời hạn. Ngày khảo sát lấy từ lịch nếu chưa nhập. */
-export function steps(db: Db, p: Project, now: string): Step[] {
+export function steps(db: Db, p: Project, now: string): readonly Step[] {
+  let days = known.get(db);
+  if (!days) known.set(db, (days = new Map()));
+  let list = days.get(now);
+  if (!list) days.set(now, (list = new WeakMap()));
+  let out = list.get(p);
+  if (!out) list.set(p, (out = findSteps(db, p, now)));
+  return out;
+}
+/** Một trang hỏi các mốc của cùng dự án nhiều lần, nên giữ lại tới khi dữ liệu đổi. */
+const known = new WeakMap<Db, Map<string, WeakMap<Project, readonly Step[]>>>();
+function findSteps(db: Db, p: Project, now: string): Step[] {
   const step = (key: string, name: string, plan: string, done: string, from = '', product = ''): Step =>
     ({ key, name, product, from, plan, done, state: done ? 'done' : plan && plan < now ? 'late' : 'todo' });
-  const surveys = [...db.assignments, ...tripDays(db, p.id, now)].filter(a => a.project === p.id && a.kind === 'khaosat').map(a => a.date).sort();
+  const surveys = [...ofProject(db.assignments, p.id), ...tripDays(db, p.id, now)].filter(a => a.kind === 'khaosat').map(a => a.date).sort();
   const label = (name: string, id = '') => (id ? `${name} ${p.products.find(x => x.id === id)?.name ?? ''}`.trim() : name);
   const printed = (id = '') => { const hard = p.milestones.filter(m => kindOf(m) === 'cung' && (!id || m.product === id)); return hard.length > 0 && hard.every(m => m.done); };
   /** Chuyến chính thức gắn với mốc này đã đi xong ngày nào. */
-  const went = (m: Milestone) => (m.done || kindOf(m) === 'khaosat' ? '' : db.trips.filter(t => t.project === p.id && t.firm && t.step === m.key).map(t => tripAt(t, [p]).to).find(d => d && d < now) ?? '');
+  const went = (m: Milestone) => (m.done || kindOf(m) === 'khaosat' ? '' : ofProject(db.trips, p.id).filter(t => t.firm && t.step === m.key).map(t => tripAt(t, [p]).to).find(d => d && d < now) ?? '');
   const middle = p.milestones.map((m): Step => {
     const s = step(m.key, label(m.name, m.product), m.plan, m.done || went(m), m.from, m.product);
     // Đã giao bản cứng thì những việc phụ trước đó coi như đã qua, không báo trễ nữa.
@@ -309,22 +327,23 @@ export const datesOf = (db: Db, p: Project): string[] => [
 export const dueSteps = (db: Db, p: Project, now: string, days: number) => (!isOpen(p) || p.status === 'tamdung' ? []
   : steps(db, p, now).filter(s => s.key !== 'ky' && s.state !== 'done' && s.plan && diffDays(now, s.plan) <= days).sort((a, b) => a.plan.localeCompare(b.plan)));
 /** Mốc cần làm kế tiếp: chưa xong và có ngày dự kiến sớm nhất. */
-export function nextStep(list: Step[]): Step | undefined {
+export function nextStep(list: readonly Step[]): Step | undefined {
   const left = list.filter(s => s.state !== 'done');
   return left.filter(s => s.plan).sort((a, b) => a.plan.localeCompare(b.plan))[0] ?? left[0];
 }
 
-export function stageOf(db: Db, p: Project, now: string): Stage {
-  return p.status === 'auto' ? usedStage(settingsOf(db), autoStage(db, p, now)) : p.status;
+export function stageOf(db: Db, p: Project, now: string): string {
+  const s = settingsOf(db);
+  return p.status === 'auto' ? usedStage(s, autoStage(db, p, now)) : setStage(s, p);
 }
-function autoStage(db: Db, p: Project, now: string): Stage {
+function autoStage(db: Db, p: Project, now: string): string {
   if (!isOpen(p)) return 'xong';
   const set = settingsOf(db), at = reached(p, set);
   if (at) return at;
   if (delivered(p, set)) return 'duyet';
   const list = steps(db, p, now);
   const done = (kind: string) => list.some(s => kindOf(s) === kind && s.state === 'done');
-  const visits = [...db.assignments, ...tripDays(db, p.id, now)].filter(a => a.project === p.id && a.kind === 'hientruong').map(a => a.date);
+  const visits = [...ofProject(db.assignments, p.id), ...tripDays(db, p.id, now)].filter(a => a.kind === 'hientruong').map(a => a.date);
   const visited = visits.some(d => d < now);
   if (at === '') return visited || list.some(s => !isEdge(s) && s.state === 'done') ? 'lam' : 'sap';
   if (done('mem')) return 'viet';
@@ -360,7 +379,7 @@ export function conflicts(db: Db): Conflict[] {
     return s;
   };
   withTrips(db).assignments.forEach(a => slot(a.person, a.date).work.push(a));
-  db.duties.forEach(d => slot(d.person, d.date).duty.push(d));
+  if (tabOn(set, 'cham-cong')) db.duties.forEach(d => slot(d.person, d.date).duty.push(d));
   const out: Conflict[] = [];
   for (const s of by.values()) {
     const work = s.work.some((a, i) => s.work.slice(i + 1).some(b => clash(set, a, b)));
@@ -393,6 +412,9 @@ export function loadIn(db: Db, person: string, start: string, end: string) {
   return { used, capacity: workdays.length, free: workdays.length - used, weekend };
 }
 
+/** Như private.units_ok() trong database. */
+const unitsOk = (v: unknown) => Array.isArray(v) && v.length <= 50 && new Set(v.map(u => u?.key)).size === v.length
+  && v.every(u => u && typeof u.key === 'string' && u.key && u.key.length <= 60 && Number.isInteger(u.n) && u.n >= 1 && u.n <= 20 && Array.isArray(u.people) && u.people.every((x: unknown) => typeof x === 'string'));
 /** Như private.gear_ok() trong database. */
 const gearOk = (v: unknown) => Array.isArray(v) && v.length <= 100 && v.every(g => g && typeof g.name === 'string' && g.name.trim().length >= 1 && g.name.trim().length <= 100
   && Number.isInteger(g.count) && g.count >= 1 && g.count <= 999);
@@ -411,9 +433,10 @@ export function validate(input: unknown): string {
   const people = new Set(db.people.map(p => p && p.id));
   const projects = new Set(db.projects.map(p => p && p.id));
   if (!db.people.every(p => p && str(p.id) && str(p.name) && str(p.short) && typeof p.active === 'boolean' && (p.team === undefined || str(p.team)) && ['KT', 'KD'].includes(p.dept))) return 'Danh sách nhân sự không hợp lệ.';
-  if (!db.projects.every(p => p && typeof p.toe === 'number' && TEXT.every(k => str(p[k])) && Object.hasOwn(STATUS, p.status)
+  if (!db.projects.every(p => p && typeof p.toe === 'number' && TEXT.every(k => str(p[k])) && Object.hasOwn(STATUS, p.status) && str(p.phase) && p.phase.length <= 60
     && optDay(p.signed) && optDay(p.deadline)
-    && typeof p.shared === 'boolean' && ids(p.viewers) && ids(p.helpers)
+    && typeof p.shared === 'boolean' && ids(p.viewers) && ids(p.helpers) && unitsOk(p.units)
+    && !!p.rights && typeof p.rights === 'object' && !Array.isArray(p.rights) && Object.entries(p.rights).every(([k, v]) => k && k.length <= 60 && rightsOk(v))
     && typeof p.firstAudit === 'boolean' && Number.isInteger(p.copies) && p.copies >= 0 && /^(\d{4})?$/.test(p.auditYear)
     && !!p.extra && typeof p.extra === 'object' && !Array.isArray(p.extra) && Object.entries(p.extra).every(([k, v]) => k && k.length <= 60 && str(v) && v.length <= 2000)
     && Array.isArray(p.milestones) && new Set(p.milestones.map(m => m?.key)).size === p.milestones.length
@@ -423,7 +446,7 @@ export function validate(input: unknown): string {
     && str(p.waiting) && p.waiting.length <= 60 && optDay(p.waitingSince)
     && Array.isArray(p.data) && p.data.every(x => x && str(x.name) && ['thieu', 'co', 'khong'].includes(x.state))
     && p.milestones.every(m => m.product === undefined || p.products.some(x => x.id === m.product))
-    && [p.tech, p.sales].every(x => !x || people.has(x)))) return 'Danh sách dự án không hợp lệ.';
+    && leadsOf(p).every(x => people.has(x)))) return 'Danh sách dự án không hợp lệ.';
   if (!db.assignments.every(a => a && str(a.id) && str(a.project) && day(a.date) && Object.hasOwn(KINDS, a.kind) && (a.work === undefined || str(a.work))
     && people.has(a.person) && (!a.project || projects.has(a.project)))) return 'Lịch phân công không hợp lệ.';
   if (!db.duties.every(d => d && str(d.id) && day(d.date) && people.has(d.person)

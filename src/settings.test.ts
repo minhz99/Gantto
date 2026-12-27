@@ -39,7 +39,7 @@ test('cài đặt sai thì không nhận', () => {
   for (const over of [{ tech: ' ' }, { max: -1 }, { max: 1.5 }, { trip: 11 }, { trip: NaN }, { audit: 'x'.repeat(61) }, { fields: [{ key: 'a', name: ' ', kind: 'chu' }] }, { fields: [{ key: 'a', name: 'x', kind: 'khác' }] }, { fields: [EARLIER.fields[0], EARLIER.fields[0]] }, { steps: [{ key: 'a@b', name: 'x', range: false }] },
     { steps: [{ key: 'a', name: ' ', range: false }] }, { steps: [DEFAULTS.steps[0], DEFAULTS.steps[0]] },
     { marks: [DEFAULTS.marks[0]] }, { marks: [{ ...DEFAULTS.marks[0], off: true }, DEFAULTS.marks[2]] }, { marks: DEFAULTS.marks.map(m => ({ ...m, short: '' })) }, { marks: DEFAULTS.marks.map(m => ({ ...m, day: 11 })) }, { marks: DEFAULTS.marks.map(m => ({ ...m, base: 'x' })) },
-    { jobs: [{ key: 'la', name: 'x' }] }, { jobs: [{ key: 'nghi', name: ' ' }] }, { steps: [{ ...DEFAULTS.steps[0], color: 9 }] }]) {
+    { jobs: [{ key: 'la', name: 'x' }] }, { jobs: [{ key: 'nghi', name: ' ' }] }, { steps: [{ ...DEFAULTS.steps[0], color: 9 }] }, { steps: [{ ...DEFAULTS.steps[0], who: [] }] }, { steps: [{ ...DEFAULTS.steps[0], who: [1] }] }, { rules: { roles: [] } }, { rules: { roles: [{ key: 'KT', n: 1 }, { key: 'KT', n: 1 }] } }]) {
     assert.notEqual(settingsError({ ...DEFAULTS, ...over } as Settings), '', JSON.stringify(over));
     assert.notEqual(validate({ ...seed, settings: [{ ...DEFAULTS, ...over }] }), '');
   }

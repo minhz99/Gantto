@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { labelOf } from '../customers';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
-import { dayJobs, settingsOf, skipped, workName } from '../settings';
+import { dayJobs, holidaysOf, settingsOf, skipped, workName } from '../settings';
 import { blankTrip, visitsOf } from '../trips';
 import type { Assignment } from '../types';
 import { openTrip } from './TripForm';
@@ -62,7 +62,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
           </select></Field>}
           <Field label="Từ ngày"><DateInput required value={from} onChange={d => { setFrom(d); if (to < d) setTo(d); }} /></Field>
           <Field label="Đến ngày"><DateInput required min={from} value={to} onChange={setTo} /></Field>
-          <label className="check wide"><input type="checkbox" checked={rest} onChange={e => setRest(e.target.checked)} />{s.rules.week || s.rules.holidays?.length ? 'Tính cả ngày nghỉ' : 'Tính cả Chủ nhật'}</label>
+          <label className="check wide"><input type="checkbox" checked={rest} onChange={e => setRest(e.target.checked)} />{s.rules.week || holidaysOf(s).length ? 'Tính cả ngày nghỉ' : 'Tính cả Chủ nhật'}</label>
           <fieldset className="wide"><legend>Người tham gia</legend>
             {db.people.filter(p => p.dept === 'KT' && p.active).map(p => (
               <label key={p.id} className="check"><input type="checkbox" checked={people.includes(p.id)}

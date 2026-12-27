@@ -89,17 +89,17 @@ jobs:
       # Quyền đọc ghi file và đường nối giữa hai máy, thử ngay trong ứng dụng.
       # Máy của GitHub chạy bằng quyền quản trị nên WebView2 bỏ qua biến môi trường, cổng điều khiển phải nằm trong cấu hình.
       # Vì vậy dựng riêng một bản để thử, không đóng gói, không tải lên. Bản phát hành không đi qua bước này.
-      - if: github.event_name == 'pull_request'
+      - if: github.event_name != 'push'
         run: |
           node scripts/try-files.mjs --config thu.json
           npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config thu.json
           node scripts/try-files.mjs --config thu-admin.json src-tauri/tauri.admin.conf.json
           npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config src-tauri/tauri.admin.conf.json --config thu-admin.json
-      - if: github.event_name == 'pull_request'
+      - if: github.event_name != 'push'
         run: node scripts/try-files.mjs src-tauri/target/release/quan-ly-du-an.exe
         timeout-minutes: 3
       # Máy quản trị đang dùng Gantto tự cài Gantto Admin bằng đúng bộ cài vừa dựng, không được mất phiên, máy lưu hồ sơ hay quyền vào thư mục.
-      - if: github.event_name == 'pull_request'
+      - if: github.event_name != 'push'
         run: node scripts/try-handover.mjs src-tauri/target/release src-tauri/target/release/bundle/nsis
         timeout-minutes: 5
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

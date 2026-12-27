@@ -1,9 +1,9 @@
 import * as L from '../logic';
 import { extraOf } from '../customers';
 import { useStore } from '../store';
-import { isOver, settingsOf, stageName, stagesOf } from '../settings';
+import { allStages, inText, isOver, roleOr, settingsOf, stageName, stagesOf } from '../settings';
+import { leadsOf } from '../units';
 import type { CSSProperties, ReactNode } from 'react';
-import type { Stage } from '../types';
 import { urgency } from '../track';
 import { leftText } from '../ui';
 import type { Row } from './Projects';
@@ -15,11 +15,11 @@ export function Board({ rows, person, filtered, open }: {
   const s = settingsOf(db);
   const now = L.today();
   /** Dự án tạm dừng nằm ở cột tên. Giai đoạn đã ngừng dùng mà còn dự án thì vẫn hiện. */
-  const cols = (['sap', 'lam', 'viet', 'duyet'] as Stage[]).filter(c => stagesOf(s).some(([k]) => k === c) || rows.some(r => r.stage === c));
+  const cols = allStages(s).filter(c => c !== 'tamdung' && c !== 'xong' && (stagesOf(s).some(([k]) => k === c) || rows.some(r => r.stage === c)));
   const joined = new Set(L.withTrips(db).assignments.map(a => a.person + '|' + a.project));
   const active = rows.filter(r => r.stage !== 'xong');
   const people = db.people.filter(p => (person ? p.id === person : p.dept === 'KT' && p.active)).map(p => {
-    const leads = (r: Row) => r.tech === p.id || r.sales === p.id;
+    const leads = (r: Row) => leadsOf(r).includes(p.id);
     const mine = active.filter(r => leads(r) || r.helpers.includes(p.id) || joined.has(p.id + '|' + r.id)).map(r => ({ ...r, lead: leads(r), helps: r.helpers.includes(p.id) }));
     return { ...p, mine, n: L.openCount(db, p.id) };
   }).filter(p => p.mine.length || !filtered);
@@ -28,7 +28,7 @@ export function Board({ rows, person, filtered, open }: {
     <button type="button" key={r.id} data-project={r.id} className={'card' + (r.next?.state === 'late' ? ' late' : '') + (r.lead ? '' : ' join')} onClick={() => open(r.id)}>
       <b>{r.company}</b>{extraOf(db, r) && <small>{extraOf(db, r)}</small>}
       {r.next && <span>{r.next.name}{r.next.plan && <em className={urgency(r.next.plan, now)}>{leftText(r.next.plan, now)}</em>}</span>}
-      {!r.lead && <small>{r.helps ? 'Hỗ trợ' : 'Tham gia'}</small>}
+      {!r.lead && <small>{r.helps ? roleOr(s, 'helpers', 'Hỗ trợ') : 'Tham gia'}</small>}
     </button>
   );
   const line = (key: string, title: string, sub: ReactNode, mine: (Row & { lead: boolean; helps?: boolean })[]) => {
@@ -48,9 +48,9 @@ export function Board({ rows, person, filtered, open }: {
     <>
       <div className="board" style={{ '--cols': cols.length } as CSSProperties}>
         <div className="brow bhead"><div>Người</div>{cols.map(c => <div key={c}>{stageName(s, c)}</div>)}</div>
-        {orphans.length > 0 && line('', 'Chưa có người phụ trách', null, orphans.map(r => ({ ...r, lead: true })))}
+        {orphans.length > 0 && line('', `Chưa có ${inText(roleOr(s, 'KT', 'người phụ trách'))}`, null, orphans.map(r => ({ ...r, lead: true })))}
         {people.map(p => line(p.id, p.name,
-          p.dept === 'KT' && <small className={isOver(s, p.n) ? 'red' : ''}>Phụ trách {p.n}{s.max > 0 && `/${s.max}`} dự án</small>, p.mine))}
+          p.dept === 'KT' && <small className={isOver(s, p.n) ? 'red' : ''}>{roleOr(s, 'KT', 'Phụ trách')} {p.n}{s.max > 0 && `/${s.max}`} dự án</small>, p.mine))}
       </div>
     </>
   );

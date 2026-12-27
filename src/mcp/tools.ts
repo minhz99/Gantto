@@ -1,12 +1,13 @@
 // Các công cụ Claude gọi được. Đọc bằng pull(), ghi bằng save() như ứng dụng Gantto, nên lịch sử, phát hiện sửa trùng và phân quyền giữ nguyên.
 // Quy tắc nghiệp vụ (giai đoạn, mốc trễ, hạn, chuyến đi) lấy thẳng từ mã của Gantto để Claude thấy đúng như người dùng thấy.
 import { mayChange, type Role } from '../access';
-import { diff, received, type Change, type Received } from '../changes';
+import { diff, received, same, type Change, type Received } from '../changes';
 import { retitle } from '../customers';
 import * as L from '../logic';
-import { joinTypes, nameKey, nearOf, newSteps, settingsOf, stagesOf, stageName, stepsFor, tripWorks, waitName, waitsOf, workName } from '../settings';
+import { allStages, asStage, RIGHTS, joinTypes, leadRoles, nameKey, nearOf, newSteps, roleName, roleOr, setStage, settingsOf, stagesOf, stageName, stepsFor, tripWorks, waitName, waitsOf, workName, unitName } from '../settings';
+import { isTask, leadsOf, rightsOf, setLead, unitRows } from '../units';
 import { bind, blankTrip, freeSteps, placeOf, saveTrip, visitsOf, workNames, type Visit } from '../trips';
-import type { Db, Milestone, Project, Stage, Status, Trip } from '../types';
+import type { Db, Milestone, Project, Settings, Trip } from '../types';
 import type { Api, Me } from './api';
 
 export class ToolError extends Error {}
@@ -23,7 +24,7 @@ const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], dutie
 export async function load(api: Api): Promise<Db> {
   const db = received(EMPTY, await api.pull() as Received);
   for (const k of ['people', 'projects', 'assignments', 'duties', 'trips', 'groups', 'settings', 'customers'] as const) (db as any)[k] ??= [];
-  return { ...db, trips: db.trips.map(t => ({ ...t, gear: t.gear ?? [] })) };
+  return { ...db, trips: db.trips.map(t => ({ ...t, gear: t.gear ?? [] })), projects: db.projects.map(p => ({ ...p, units: p.units ?? [], rights: p.rights ?? {}, phase: p.phase ?? '' })) };
 }
 
 // ---------- Đọc tham số ----------
@@ -42,8 +43,8 @@ const list = (a: Record<string, unknown>, k: string): string[] | undefined => {
   if (!Array.isArray(v) || v.some(x => typeof x !== 'string')) throw new ToolError(`"${k}" phải là danh sách chữ.`);
   return v.map(x => (x as string).trim()).filter(Boolean);
 };
-const STAGES = ['sap', 'lam', 'viet', 'duyet', 'tamdung', 'xong'] as const;
-const STATUSES = ['auto', ...STAGES] as const;
+const STAGES = 'sap: sắp làm, lam: đang làm, viet: đang viết báo cáo, duyet: chờ nghiệm thu, tamdung: tạm dừng, xong: hoàn thành, hoặc khoá hay tên giai đoạn của công ty, xem danh_muc.';
+const stageKey = (s: Settings, q: string) => pickKey(allStages(s).map(key => ({ key, name: stageName(s, key) })), q, 'giai đoạn').key;
 
 /** Tìm người theo mã, tên gọi hoặc họ tên. */
 function person(db: Db, q: string): string {
@@ -91,6 +92,7 @@ function row(db: Db, p: Project, now: string) {
     id: p.id, khach_hang: p.company, loai_hinh: p.type,
     giai_doan: stageName(s, L.stageOf(db, p, now)), giai_doan_dat_tay: p.status !== 'auto' || undefined,
     phu_trach: nameOf(db, p.tech), ban_hang: nameOf(db, p.sales),
+    phu_trach_them: p.units.flatMap(u => u.people.map(x => `${nameOf(db, x)} (${roleName(s, u.key)})`)),
     ngay_ky: p.signed, han: L.dueOf(p, s), tinh_trang_han: DUE[L.deadlineState(p, now, s)],
     moc_tiep_theo: next && { ten: next.name, ngay: next.plan, tre: next.state === 'late' || undefined },
     moc_tre: all.filter(x => x.state === 'late').map(x => `${x.name} (${x.plan})`),
@@ -114,6 +116,12 @@ const overlaps = (v: Trip, from: string, to: string) => (v.from ? v.from <= to &
 const newId = (prefix: string) => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const cleanStep = ({ from, ...m }: Milestone): Milestone => (from && from !== m.plan ? { ...m, from } : m);
 
+/** Người dùng được sửa phần nào của các dự án này. */
+const rightsNote = (c: Context, db: Db, changes: Change[]) => changes.filter(x => x.table === 'projects' && x.before).map(x => {
+  const p = x.before as unknown as Project, can = rightsOf(settingsOf(db), p, c.me.person);
+  return `Ở dự án ${p.company}, bạn sửa được: ${can.map(k => RIGHTS[k]).join('; ') || 'không phần nào'}.`;
+}).join(' ');
+
 /** Kiểm tra trước khi gửi, rồi ghi. Database vẫn kiểm lại toàn bộ bằng RLS. */
 async function write(c: Context, db: Db, next: Db): Promise<Change[]> {
   const changes = diff(db, next);
@@ -121,9 +129,9 @@ async function write(c: Context, db: Db, next: Db): Promise<Change[]> {
   const bad = L.validate({ ...EMPTY, people: db.people, projects: next.projects.filter(p => changes.some(x => x.table === 'projects' && x.id === p.id)), trips: next.trips.filter(t => changes.some(x => x.table === 'trips' && x.id === t.id)) });
   if (bad) throw new ToolError(`Dữ liệu chưa hợp lệ: ${bad}`);
   const current = new Map(changes.map(x => [`${x.table} ${x.id}`, x.before]));
-  if (!changes.every(x => mayChange({ role: c.me.role as Role, person: c.me.person }, x, current.get(`${x.table} ${x.id}`) ?? null))) {
+  if (!changes.every(x => mayChange({ role: c.me.role as Role, person: c.me.person }, x, current.get(`${x.table} ${x.id}`) ?? null, settingsOf(db), c.now))) {
     throw new ToolError(c.me.role === 'nhanvien'
-      ? 'Tài khoản Nhân viên chỉ sửa được dự án mình phụ trách, và không đổi được tên khách hàng, người phụ trách, quyền xem, ngày ký hay hạn đã đặt. Việc tạo dự án, xếp chuyến công tác là của Quản lý dự án.'
+      ? `Bạn không được làm việc này. ${rightsNote(c, db, changes)} Tên khách hàng, người phụ trách, quyền của dự án, việc tạo dự án và xếp chuyến công tác là của Quản lý dự án.`
       : 'Tài khoản của bạn không có quyền làm việc này.');
   }
   await c.api.save(changes);
@@ -168,7 +176,7 @@ export const TOOLS: Tool[] = [
     name: 'danh_sach_du_an', title: 'Danh sách dự án',
     description: 'Liệt kê dự án, lọc theo giai đoạn, người, tình trạng hạn hoặc chữ trong tên khách hàng. Mặc định bỏ dự án đã xong. Mỗi dòng có mã dự án để dùng cho các công cụ khác.',
     inputSchema: obj({
-      giai_doan: { type: 'string', enum: STAGES, description: 'sap: sắp làm, lam: đang làm, viet: đang viết báo cáo, duyet: chờ nghiệm thu, tamdung: tạm dừng, xong: hoàn thành.' },
+      giai_doan: S(STAGES),
       nguoi: S('Người phụ trách, bán hàng hoặc hỗ trợ: họ tên, tên gọi hoặc mã nhân sự.'),
       han: { type: 'string', enum: ['qua', 'sap'], description: 'qua: đã quá hạn, sap: sắp đến hạn.' },
       tim: S('Chữ có trong tên khách hàng hoặc loại hình.'),
@@ -176,10 +184,10 @@ export const TOOLS: Tool[] = [
       gioi_han: { type: 'integer', minimum: 1, maximum: 200, description: 'Số dòng tối đa, mặc định 50.' },
     }), annotations: READ,
     async run(c, a) {
-      const db = await c.db(), s = settingsOf(db), who = person(db, str(a, 'nguoi') ?? ''), q = nameKey(str(a, 'tim') ?? ''), stage = str(a, 'giai_doan') as Stage | undefined, due = str(a, 'han');
+      const db = await c.db(), s = settingsOf(db), who = person(db, str(a, 'nguoi') ?? ''), q = nameKey(str(a, 'tim') ?? ''), stage = str(a, 'giai_doan') ? stageKey(s, str(a, 'giai_doan')!) : '', due = str(a, 'han');
       const hits = db.projects.filter(p => (a.ca_da_xong === true || stage === 'xong' || L.isOpen(p))
         && (!stage || L.stageOf(db, p, c.now) === stage)
-        && (!who || p.tech === who || p.sales === who || p.helpers.includes(who))
+        && (!who || leadsOf(p).includes(who) || p.helpers.includes(who))
         && (!due || L.deadlineState(p, c.now, s) === due)
         && (!q || nameKey(`${p.company} ${p.type}`).includes(q)))
         .sort((x, y) => (L.dueOf(x, s) || '9').localeCompare(L.dueOf(y, s) || '9'));
@@ -194,7 +202,7 @@ export const TOOLS: Tool[] = [
     async run(c, a) {
       const db = await c.db(), s = settingsOf(db), p = project(db, str(a, 'du_an') ?? '');
       return tidy({
-        ...row(db, p, c.now), trang_thai_dat: p.status === 'auto' ? 'tự động theo mốc' : stageName(s, p.status),
+        ...row(db, p, c.now), trang_thai_dat: p.status === 'auto' ? 'tự động theo mốc' : stageName(s, setStage(s, p)),
         nguoi_ho_tro: p.helpers.map(x => nameOf(db, x)), ai_cung_xem_duoc: p.shared, chi_nhung_nguoi_nay_xem: p.shared ? undefined : p.viewers.map(x => nameOf(db, x)),
         nganh: p.industry, dia_chi: p.address, lien_he: p.contact, dien_thoai: p.phone, ghi_chu: p.note,
         moc: L.steps(db, p, c.now).map(x => ({ khoa: L.isEdge(x) ? undefined : x.key, ten: x.name, bat_dau: x.from, du_kien: x.plan, xong: x.done, tinh_trang: STATE[x.state] })),
@@ -212,11 +220,11 @@ export const TOOLS: Tool[] = [
     async run(c, a) {
       const db = await c.db(), s = settingsOf(db), me = c.me.person, days = Number.isInteger(a.so_ngay) ? (a.so_ngay as number) : 14, end = L.addDays(c.now, days);
       if (!me) return { ghi_chu: 'Tài khoản này chưa gắn với ai trong Nhân sự, nên không có việc riêng. Người quản lý gắn ở trang Tài khoản của Gantto Admin.' };
-      const mine = db.projects.filter(p => L.isOpen(p) && (p.tech === me || p.sales === me || p.helpers.includes(me)));
+      const mine = db.projects.filter(p => L.isOpen(p) && (leadsOf(p).includes(me) || p.helpers.includes(me)));
       return tidy({
         hom_nay: c.now, den_ngay: end, ban_la: nameOf(db, me),
-        du_an: mine.map(p => ({ ...row(db, p, c.now), vai_tro: p.tech === me ? 'phụ trách' : p.sales === me ? 'bán hàng' : 'hỗ trợ',
-          can_lo: L.dueSteps(db, p, c.now, days).map(x => `${x.name}: ${x.plan}${x.state === 'late' ? ' (trễ)' : ''}`) })),
+        du_an: mine.map(p => ({ ...row(db, p, c.now), vai_tro: unitRows(s, p).filter(u => u.people.includes(me)).map(u => roleName(s, u.key)).join(', ') || roleOr(s, 'helpers', 'hỗ trợ'),
+          can_lo: L.dueSteps(db, p, c.now, days).filter(x => isTask(s, p, x, me)).map(x => `${x.name}: ${x.plan}${x.state === 'late' ? ' (trễ)' : ''}`) })),
         chuyen_cong_tac: visitsOf(db).filter(v => v.people.some(x => x.person === me) && overlaps(v, c.now, end)).map(v => trip(db, v, c.now)),
         lich_theo_ngay: db.assignments.filter(x => x.person === me && x.date >= c.now && x.date <= end).sort((x, y) => x.date.localeCompare(y.date))
           .map(x => `${x.date}: ${workName(s, x)}${x.project ? ` - ${db.projects.find(p => p.id === x.project)?.company ?? ''}` : ''}`),
@@ -242,10 +250,11 @@ export const TOOLS: Tool[] = [
     async run(c) {
       const db = await c.db(), s = settingsOf(db);
       return tidy({
-        nhan_su: db.people.filter(p => p.active).map(p => ({ ma: p.id, ten: p.name, ten_goi: p.short, khoi: p.dept === 'KT' ? s.tech : s.sales })),
+        nhan_su: db.people.filter(p => p.active).map(p => ({ ma: p.id, ten: p.name, ten_goi: p.short, bo_phan: unitName(s, p) })),
         da_nghi: db.people.filter(p => !p.active).map(p => p.name),
+        vai_trong_du_an: { phu_trach: leadRoles(s).map(r => roleName(s, r.key)), nguoi_ho_tro: roleName(s, 'helpers') },
         loai_hinh: s.types.filter(t => !t.off).map(t => t.name),
-        loai_moc: s.steps.map(x => ({ khoa: x.key, ten: x.name, keo_dai: x.range || undefined, chi_cho_loai_hinh: x.types?.map(k => s.types.find(t => t.key === k)?.name ?? k) })),
+        loai_moc: s.steps.filter(x => !x.off).map(x => ({ khoa: x.key, ten: x.name, keo_dai: x.range || undefined, chi_cho_loai_hinh: x.types?.map(k => s.types.find(t => t.key === k)?.name ?? k) })),
         giai_doan: Object.fromEntries(stagesOf(s)), viec_chuyen_di: tripWorks(s).map(w => ({ khoa: w.key, ten: w.name })),
         ly_do_cho: waitsOf(s).filter(w => !w.off).map(w => ({ khoa: w.key, ten: w.name })),
       });
@@ -283,7 +292,7 @@ export const TOOLS: Tool[] = [
     description: `Sửa thông tin chung của một dự án: giai đoạn, hạn, người phụ trách, ghi chú, đang chờ ai... Chỉ gửi những trường cần đổi. Nhân viên chỉ sửa được dự án mình phụ trách và không đổi được tên khách hàng, người phụ trách, ngày ký, hạn. Sửa mốc thì dùng cap_nhat_moc. ${ASK}`,
     inputSchema: obj({
       du_an: S('Mã dự án hoặc tên khách hàng.'),
-      giai_doan: { type: 'string', enum: STATUSES, description: 'auto: để Gantto tự suy ra từ mốc và lịch. Các giá trị khác xem danh_sach_du_an.' },
+      giai_doan: S(`auto: để Gantto tự suy ra từ mốc và lịch. ${STAGES}`),
       khach_hang: S('Tên gọi mới của khách hàng.'), loai_hinh: A('Loại hình mới, thay cho loại hình cũ.'),
       phu_trach: S('Người phụ trách kỹ thuật, chuỗi rỗng là bỏ trống.'), ban_hang: S('Người phụ trách bán hàng, chuỗi rỗng là bỏ trống.'),
       nguoi_ho_tro: A('Danh sách người hỗ trợ mới, thay cho danh sách cũ.'),
@@ -295,14 +304,14 @@ export const TOOLS: Tool[] = [
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     async run(c, a) {
       const db = await c.db(), s = settingsOf(db), p = project(db, str(a, 'du_an') ?? ''), n: Project = { ...p };
-      if (str(a, 'giai_doan') !== undefined) { if (!STATUSES.includes(str(a, 'giai_doan') as Status)) throw new ToolError('Giai đoạn không hợp lệ.'); n.status = str(a, 'giai_doan') as Status; }
+      if (str(a, 'giai_doan') !== undefined) Object.assign(n, asStage(s, str(a, 'giai_doan') === 'auto' ? 'auto' : stageKey(s, str(a, 'giai_doan')!)));
       if (str(a, 'khach_hang') !== undefined) { if (!str(a, 'khach_hang')) throw new ToolError('Tên khách hàng không được trống.'); n.company = str(a, 'khach_hang')!; }
       const types = list(a, 'loai_hinh');
       if (types) { const names = types.map(t => pickKey(s.types.map(x => ({ ...x, key: x.name })), t, 'loại hình').name); n.type = joinTypes(s, names); n.milestones = stepsFor(p.milestones, s, names).map(cleanStep); }
-      if (str(a, 'phu_trach') !== undefined) n.tech = person(db, str(a, 'phu_trach')!);
-      if (str(a, 'ban_hang') !== undefined) n.sales = person(db, str(a, 'ban_hang')!);
+      if (str(a, 'phu_trach') !== undefined) Object.assign(n, setLead(n, 'tech', person(db, str(a, 'phu_trach')!)));
+      if (str(a, 'ban_hang') !== undefined) Object.assign(n, setLead(n, 'sales', person(db, str(a, 'ban_hang')!)));
       const helpers = list(a, 'nguoi_ho_tro');
-      n.helpers = (helpers ? helpers.map(x => person(db, x)) : p.helpers).filter(x => x !== n.tech && x !== n.sales);
+      if (helpers || !same(leadsOf(n), leadsOf(p))) n.helpers = (helpers ? helpers.map(x => person(db, x)) : n.helpers).filter(x => !leadsOf(n).includes(x));
       if (a.ngay_ky !== undefined) n.signed = day(a, 'ngay_ky') ?? '';
       if (a.han !== undefined) n.deadline = day(a, 'han') ?? '';
       if (n.signed && n.deadline && n.deadline < n.signed) throw new ToolError('Thời hạn không được trước ngày ký.');
@@ -316,7 +325,7 @@ export const TOOLS: Tool[] = [
       for (const [k, f] of [['nganh', 'industry'], ['dia_chi', 'address'], ['lien_he', 'contact'], ['dien_thoai', 'phone']] as const) if (str(a, k) !== undefined) n[f] = str(a, k)!;
       const next = { ...db, projects: db.projects.map(x => (x.id === p.id ? n : x)), trips: n.company !== p.company ? retitle(db.trips, new Set([p.id]), () => p.company, n.company) : db.trips };
       await write(c, db, next);
-      return tidy({ da_luu: true, id: p.id, da_doi: changed(p, n, { status: 'Giai đoạn đặt', company: 'Khách hàng', type: 'Loại hình', tech: 'Phụ trách', sales: 'Bán hàng', helpers: 'Hỗ trợ', signed: 'Ngày ký', deadline: 'Thời hạn', waiting: 'Đang chờ', waitingSince: 'Chờ từ', note: 'Ghi chú', industry: 'Ngành', address: 'Địa chỉ', contact: 'Liên hệ', phone: 'Điện thoại' }),
+      return tidy({ da_luu: true, id: p.id, da_doi: changed(p, n, { status: 'Giai đoạn đặt', phase: 'Giai đoạn riêng', company: 'Khách hàng', type: 'Loại hình', tech: 'Phụ trách', sales: 'Bán hàng', helpers: 'Hỗ trợ', signed: 'Ngày ký', deadline: 'Thời hạn', waiting: 'Đang chờ', waitingSince: 'Chờ từ', note: 'Ghi chú', industry: 'Ngành', address: 'Địa chỉ', contact: 'Liên hệ', phone: 'Điện thoại' }),
         bay_gio: row(next, n, c.now) });
     },
   },

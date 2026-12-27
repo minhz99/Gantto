@@ -4,7 +4,7 @@ import '../attendance.css';
 import '../punch.css';
 import * as A from '../attendance';
 import * as L from '../logic';
-import { isOff, markAt, openMarks, settingsOf } from '../settings';
+import { dutyOpen, isOff, markAt, openMarks, settingsOf, staffMay } from '../settings';
 import { newId, update, useStore, waitingShifts } from '../store';
 import type { Shift } from '../types';
 import { dm, wd } from '../ui';
@@ -19,7 +19,8 @@ export function Punch() {
   const [picked, setPerson] = useState('');
   const person = picked || user?.person || '';
   if (!user || (!user.person && !boss)) return <p className="empty-note">Tài khoản này chưa gắn với ai trong Nhân sự nên chưa chấm công được. Báo người quản lý dự án.</p>;
-  const now = L.today(), pending = waitingShifts();
+  const now = L.today(), pending = waitingShifts(), s = settingsOf(db), from = boss ? '' : dutyOpen(s, now);
+  const days = boss || staffMay(s, 'cong') ? A.phoneDays(now).filter(d => d >= from) : [];
   return (
     <div className="punch">
       {boss && <label className="punch-who">Chấm cho
@@ -28,7 +29,7 @@ export function Punch() {
           {db.people.filter(p => p.active || p.id === person).map(p => <option key={p.id} value={p.id}>{p.name}{p.id === user.person ? ' (bạn)' : ''}</option>)}
         </select>
       </label>}
-      {person && A.phoneDays(now).map((date, i) => <Day key={date} person={person} date={date} label={i ? 'Hôm qua' : 'Hôm nay'} pending={pending} />)}
+      {person && days.map(date => <Day key={date} person={person} date={date} label={date === now ? 'Hôm nay' : 'Hôm qua'} pending={pending} />)}
       {!online && <p className="punch-hint">Đang mất mạng. Công vừa chấm được giữ trên điện thoại này và tự gửi khi có mạng.</p>}
       {person && <Month person={person} month={now.slice(0, 7)} />}
     </div>

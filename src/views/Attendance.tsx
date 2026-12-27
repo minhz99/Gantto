@@ -5,7 +5,7 @@ import { useKept } from '../kept';
 import * as L from '../logic';
 import { openMenu, type Entry } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
-import { holidayOn, inUnit, isOff, markAt, openMarks, settingsOf, teamsOf } from '../settings';
+import { holidayOn, inUnit, isOff, markAt, openMarks, settingsOf, unitsOf } from '../settings';
 import type { Base, Duty, Settings, Shift } from '../types';
 import { dm, Stepper, useSweep, wd } from '../ui';
 
@@ -35,20 +35,20 @@ export function Attendance() {
 function Month({ month, only, others, setOthers, children }: { month: string; only: number | null; others: boolean; setOthers: (on: boolean) => void; children: ReactNode }) {
   const { db, user } = useStore();
   const s = settingsOf(db);
-  const access = useAccess(), { edit, sees } = access, all = edit && others;
-  const duty = (person: string) => access.duty(person) && (all || person === user?.person);
+  const access = useAccess(), { edit, seesDuty, me } = access, all = edit && others;
+  const duty = (person: string, date?: string) => access.duty(person, date) && (all || person === user?.person);
   const marks = openMarks(s);
   const [picked, setMark] = useState<string | null>(null);
   const mark = picked === '' || marks.some(m => m.key === picked) ? picked! : marks.find(m => m.base === 'lam')?.key ?? '';
   const [half, setHalf] = useState<keyof typeof HALVES>('ngay');
-  /** Khối hoặc bộ phận. */
+  /** Bộ phận đang lọc. */
   const [dept, setDept] = useKept('cham-cong/khoi', '');
   const now = L.today();
   const days = L.monthDays(month).filter(d => only === null || L.weekday(d) === only);
   const totals = useMemo(() => A.totals(db, month), [db, month]);
   const cells = useMemo(() => L.groupBy(db.duties.filter(d => d.date.startsWith(month)), d => d.person + d.date), [db.duties, month]);
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
-  const people = db.people.filter(p => (p.active || totals.has(p.id)) && sees(p.id) && inUnit(s, p, dept));
+  const people = db.people.filter(p => (p.active || totals.has(p.id)) && seesDuty(p.id) && inUnit(s, p, dept)).sort((a, b) => Number(b.id === me) - Number(a.id === me));
   /** Nút chọn loại công đã là chú giải. Dưới đó chỉ còn loại đã ngừng nhưng còn trong tháng này, hoặc mọi loại nếu không có nút. */
   const paints = people.some(p => duty(p.id));
   const key = [...(paints ? [] : marks), ...[...new Map([...cells.values()].flat().map(d => markAt(s, d.place)).map(m => [m.key, m])).values()].filter(m => m.off)];
@@ -56,7 +56,7 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
   const put = (c: A.Cell, shifts: Shift[], m: string) => update(d => A.setMarks(d, [c], shifts, m, () => newId('d')));
   const cellMenu = (c: A.Cell, has: boolean): Entry[] => {
     const part = (label: string, shifts: Shift[]): Entry => ({ label, items: [...marks.map((m): Entry => ({ label: m.name, run: () => put(c, shifts, m.key) })), '-', { label: 'Để trống', run: () => put(c, shifts, '') }] });
-    return duty(c.person) ? [...marks.map((m): Entry => ({ label: m.name, run: () => put(c, A.SHIFTS, m.key) })), '-', part('Chỉ buổi sáng', ['S']), part('Chỉ buổi chiều', ['C']), '-',
+    return duty(c.person, c.date) ? [...marks.map((m): Entry => ({ label: m.name, run: () => put(c, A.SHIFTS, m.key) })), '-', part('Chỉ buổi sáng', ['S']), part('Chỉ buổi chiều', ['C']), '-',
       has && { label: 'Xoá công ngày này', danger: true, run: () => put(c, A.SHIFTS, '') }] : [];
   };
   // Quét chuột qua nhiều ô để chấm một lượt cho cả vùng.
@@ -66,7 +66,7 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
   };
   const { span, start, over } = useSweep((a, b) => {
     const { top, bottom, left, right } = area(a, b);
-    paint(people.slice(top, bottom + 1).filter(p => duty(p.id)).flatMap(p => days.slice(left, right + 1).map(date => ({ person: p.id, date }))));
+    paint(people.slice(top, bottom + 1).flatMap(p => days.slice(left, right + 1).filter(date => duty(p.id, date)).map(date => ({ person: p.id, date }))));
   });
   const box = span && area(...span);
   const canFill = `${month}-01` <= now;
@@ -74,8 +74,8 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
     <>
         <div className={all ? 'tools att-tools on' : 'tools att-tools'}>
           {children}
-          {edit && <select aria-label="Lọc khối" value={dept} onChange={e => setDept(e.target.value)}>
-          <option value="">Mọi khối</option>{(['KT', 'KD'] as const).flatMap(d => [<option key={d} value={d}>{d === 'KT' ? s.tech : s.sales}</option>, ...teamsOf(s).filter(t => t.base === d).map(t => <option key={t.key} value={t.key}>{t.name}</option>)])}
+          {edit && <select aria-label="Lọc bộ phận" value={dept} onChange={e => setDept(e.target.value)}>
+          <option value="">Mọi bộ phận</option>{unitsOf(s).map(u => <option key={u.key} value={u.key}>{u.name}</option>)}
         </select>}
           {paints && <><div className="seg" role="group" aria-label="Loại công sẽ ghi">
             {marks.map(m => (
@@ -119,7 +119,7 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
                   const label = `${p.name}, ${wd(date)} ${dm(date)}: ${describe(list, s)}`;
                   return (
                     <td key={date} className={cls} onPointerEnter={() => over(`${row}|${col}`)} onContextMenu={e => openMenu(e, `${p.name}, ${wd(date)} ${dm(date)}`, cellMenu({ person: p.id, date }, list.length > 0))}>
-                      {duty(p.id)
+                      {duty(p.id, date)
                         ? <button type="button" aria-label={label} title={describe(list, s)} onPointerDown={e => start(e, `${row}|${col}`)}
                           onClick={() => paint([{ person: p.id, date }])}><Marks list={list} s={s} /></button>
                         : <span title={describe(list, s)}><Marks list={list} s={s} /></span>}
