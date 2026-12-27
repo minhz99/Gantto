@@ -38,39 +38,25 @@ Ví dụ hỏi Claude: "Dự án nào quá hạn tuần này?", "Đánh dấu xo
 
 ## Cài cho công ty
 
-Người quản trị làm một lần. Cần:
+Gantto Admin tự cài hàm `mcp` lên Supabase, không phải chạy lệnh nào:
 
-- Bản web của công ty đã đưa lên trong **Gantto Admin**, mục **Bản web**. Trang đăng nhập cho Claude nằm ở đó, vì Supabase không cho hàm trả về trang web. Gantto Admin cập nhật thì bản web cũng tự cập nhật theo.
-- Máy có Node.js 22 và mã nguồn Gantto.
-- Mã truy cập Supabase, tạo ở [supabase.com/dashboard/account/tokens](https://supabase.com/dashboard/account/tokens).
+- **Công ty mới, hoặc nâng cấp có dán mã truy cập:** hàm được cài cùng lúc với hàm `accounts`.
+- **Database tự nâng cấp, không dán mã:** database không tự cài được hàm. Mở **Gantto Admin**, mục **Bản web**, phần **Kết nối Claude** cho biết hàm đang chạy bản nào. Chưa cài hoặc còn bản cũ thì bấm **Cài kết nối Claude** (hoặc **Cập nhật**), dán mã truy cập Supabase như lúc nâng cấp, bấm **Cài**.
 
-Các bước:
+Cũng ở phần đó có địa chỉ connector, dạng `https://<mã dự án>.supabase.co/functions/v1/mcp`, bấm **Chép địa chỉ** rồi gửi cho mọi người.
 
-1. Lấy **mã dự án Supabase**: phần đứng trước `.supabase.co` trong địa chỉ của công ty, 20 chữ và số.
-2. Lấy **địa chỉ bản web** trong Gantto Admin, mục **Bản web**, ví dụ `https://gantto.ten.workers.dev/`.
-3. Trong thư mục Gantto, chạy:
+Trang đăng nhập cho Claude nằm ở bản web của công ty, vì Supabase không cho hàm trả về trang web. Nên phải đưa bản web lên trước, ở cùng mục **Bản web**. Hàm tự đọc địa chỉ bản web mà Gantto Admin đã ghi, đổi tên miền thì vài phút sau trang đăng nhập đổi theo. Gantto Admin cập nhật thì bản web cũng tự cập nhật theo.
 
-   Windows (PowerShell):
+Cài không cần chạy SQL bằng tay và không đụng tới dữ liệu. Hàm tự kiểm token của mình, nên bước kiểm JWT của Supabase được tắt cho riêng hàm này.
 
-   ```powershell
-   npm ci
-   $env:SUPABASE_ACCESS_TOKEN = "sbp_..."
-   npm run mcp -- --ref <mã dự án> --web <địa chỉ bản web>
-   ```
+Cài bằng dòng lệnh, khi không mở được Gantto Admin: trong thư mục mã nguồn Gantto, có Node.js 22, chạy
 
-   macOS, Linux:
+```bash
+npm ci
+SUPABASE_ACCESS_TOKEN=sbp_... npm run mcp -- --ref <mã dự án>
+```
 
-   ```bash
-   npm ci
-   SUPABASE_ACCESS_TOKEN=sbp_... npm run mcp -- --ref <mã dự án> --web <địa chỉ bản web>
-   ```
-
-4. Lệnh in ra địa chỉ connector, dạng `https://<mã dự án>.supabase.co/functions/v1/mcp`. Gửi địa chỉ này cho mọi người.
-5. Xoá mã truy cập Supabase vừa tạo.
-
-Có bản Gantto mới thì chạy lại lệnh ở bước 3 để cập nhật hàm. Không đổi bản web thì bỏ `--web` được.
-
-Lệnh này tạo hàm `mcp` trên Supabase, đặt biến `GANTTO_WEB` là địa chỉ bản web, và tắt bước kiểm JWT của Supabase cho hàm này vì hàm tự kiểm token của mình. Không cần chạy SQL, không đụng tới dữ liệu.
+Trên Windows PowerShell thay dòng thứ hai bằng `$env:SUPABASE_ACCESS_TOKEN = "sbp_..."` rồi `npm run mcp -- --ref <mã dự án>`. Mã dự án là phần đứng trước `.supabase.co` trong địa chỉ của công ty. Xong thì xoá mã truy cập vừa tạo.
 
 ## Thêm vào Claude
 
@@ -94,8 +80,8 @@ Ngắt kết nối: vào lại **Connectors**, chọn Gantto, bấm **Disconnect
 
 ## Khi có lỗi
 
-- **Claude báo không kết nối được máy chủ:** mở `<địa chỉ connector>/.well-known/oauth-protected-resource` trên trình duyệt. Thấy một đoạn JSON là hàm đang chạy, khi đó kiểm lại URL đã dán vào Claude. Không thấy thì chạy lại lệnh cài.
-- **Trang báo "chưa có địa chỉ bản web":** chạy lại lệnh cài kèm `--web`.
+- **Claude báo không kết nối được máy chủ:** xem phần **Kết nối Claude** trong Gantto Admin. Đang chạy thì kiểm lại địa chỉ đã dán vào Claude, đúng nguyên văn, không có dấu `/` ở cuối. Chưa cài thì bấm **Cài kết nối Claude**.
+- **Trang báo công ty chưa đưa bản web lên:** đưa bản web lên ở mục **Bản web** của Gantto Admin.
 - **Trang mở ra là màn hình quét mã QR:** bản web còn là bản cũ. Mở Gantto Admin, mục **Bản web**, để đưa bản mới lên.
 - **"Yêu cầu kết nối đã hết hạn":** trang đăng nhập chỉ dùng được 10 phút. Quay lại Claude và bấm **Connect** lại.
 - **Tài khoản bị từ chối:** tài khoản quản trị không có phần dự án, hãy dùng tài khoản quản lý dự án hoặc nhân viên. Tài khoản còn mật khẩu tạm thì đăng nhập Gantto, đặt mật khẩu mới trước.
@@ -103,9 +89,10 @@ Ngắt kết nối: vào lại **Connectors**, chọn Gantto, bấm **Disconnect
 
 ## Cách làm việc
 
-Mã ở `src/mcp/`, trang đăng nhập ở `src/views/ClaudeLogin.tsx`, lệnh dựng và cài ở `scripts/mcp.mjs`.
+Mã ở `src/mcp/`, trang đăng nhập ở `src/views/ClaudeLogin.tsx`, phần cài trong Gantto Admin ở `src/views/ClaudeSetup.tsx` và `deployMcp` trong `src/install.ts`. `scripts/mcp-build.mjs` gói hàm thành một file; bản dựng Gantto Admin mang theo file đó (`virtual:gantto-mcp` trong `vite.config.ts`).
 
 - Hàm `mcp` vừa là máy chủ MCP, vừa là máy chủ OAuth mà Claude cần: khai báo (`/.well-known/...`), đăng ký ứng dụng (`/register`), đăng nhập (`/authorize`, `/approve`), cấp token (`/token`).
+- Địa chỉ bản web đọc bằng `public.claude_web()`, chỉ khoá bí mật gọi được, hoặc lấy từ biến `GANTTO_WEB` nếu có đặt.
 - `/authorize` chỉ nhận địa chỉ trả về của Claude (`https://claude.ai/api/mcp/auth_callback`, `https://claude.com/...`) và của Claude Code trên chính máy người dùng (`http://localhost/callback`, `http://127.0.0.1/callback`), bắt buộc PKCE S256. Rồi chuyển sang trang đăng nhập trên bản web.
 - Trang đăng nhập gửi email, mật khẩu tới hàm `mcp` trên Supabase của chính công ty, không gửi tới Claude. Hàm mở một phiên Supabase mới bằng mật khẩu, nên phiên này có đủ quyền như Gantto trên máy tính, không bị coi là điện thoại.
 - Hàm không lưu gì. Yêu cầu đăng nhập, mã một lần và token đều được mã hoá AES-256-GCM, bên trong là phiên Supabase của người dùng. Khoá mã hoá suy ra từ khoá bí mật của dự án, khoá bí mật không dùng để gọi database.

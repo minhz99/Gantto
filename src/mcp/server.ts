@@ -13,7 +13,7 @@ export interface Env {
   key: string;
   /** Khoá bí mật của dự án, chỉ dùng để tạo khoá mã hoá. */
   secret: string;
-  /** Địa chỉ bản web của công ty, nơi có trang đăng nhập cho Claude. */
+  /** Địa chỉ bản web của công ty, nơi có trang đăng nhập cho Claude. Rỗng là đọc địa chỉ mà Gantto Admin đã ghi khi đưa bản web lên. */
   web: string;
   version: string;
   send?: typeof fetch;
@@ -56,8 +56,19 @@ interface Session { access_token: string; refresh_token: string; expires_in?: nu
 export function handler(env: Env) {
   const base = `${env.url.replace(/\/+$/, '')}/functions/v1/mcp`, send = env.send ?? fetch, today = env.today ?? vietnamToday;
   const api = env.api ?? ((jwt: string) => rest(env.url, env.key, jwt, send));
-  const web = env.web.trim() ? env.web.trim().replace(/\/*$/, '/') : '';
   const key = keyFrom(env.secret);
+  const slash = (u: string) => (u.trim() ? u.trim().replace(/\/*$/, '/') : '');
+  let saved: { url: string; at: number } | null = null;
+  /** Đọc lại sau 5 phút, để quản trị đổi tên miền thì trang đăng nhập đổi theo. Khoá bí mật chỉ gọi được đúng hàm này. */
+  async function webOf(): Promise<string> {
+    if (env.web.trim()) return slash(env.web);
+    if (saved && Date.now() - saved.at < 300_000) return saved.url;
+    const r = await send(`${env.url}/rest/v1/rpc/claude_web`, { method: 'POST', headers: { apikey: env.secret, ...(env.secret.includes('.') ? { Authorization: `Bearer ${env.secret}` } : {}), 'Content-Type': 'application/json' }, body: '{}' }).catch(() => null);
+    const url = r?.ok ? await r.json().catch(() => '') : saved?.url ?? '';
+    const ok = typeof url === 'string' && /^https:\/\/[a-z0-9][a-z0-9.-]{1,250}\/?$/.test(url) ? slash(url) : '';
+    if (r?.ok) saved = { url: ok, at: Date.now() };
+    return ok;
+  }
   const metadata = `${base}/.well-known/oauth-protected-resource`;
   const challenge = (error = '') => ({ 'WWW-Authenticate': `Bearer ${error ? `error="${error}", ` : ''}resource_metadata="${metadata}", scope="gantto"` });
 
@@ -106,7 +117,8 @@ export function handler(env: Env) {
     const back = (error: string) => { const to = new URL(redirect); to.searchParams.set('error', error); if (q('state')) to.searchParams.set('state', q('state')); return Response.redirect(to.href, 302); };
     if (q('response_type') !== 'code' || !q('client_id') || !/^[\w-]{43,128}$/.test(q('code_challenge')) || q('code_challenge_method') !== 'S256') return back('invalid_request');
     if (q('resource') && q('resource').replace(/\/+$/, '') !== base) return back('invalid_target');
-    if (!web) return plain(500, 'Gantto chưa có địa chỉ bản web để đăng nhập. Người quản trị cần đặt GANTTO_WEB khi cài hàm mcp, xem docs/claude.md.');
+    const web = await webOf();
+    if (!web) return plain(503, 'Công ty chưa đưa bản web lên, nên chưa có trang đăng nhập cho Claude. Báo người quản trị mở Gantto Admin, mục Bản web.');
     const ask: Ask = { c: q('client_id'), r: redirect, s: q('state'), p: q('code_challenge') };
     return Response.redirect(`${web}#claude=${await seal(await key, 'hoi', ask, 600)}`, 302);
   }
@@ -220,14 +232,16 @@ export function handler(env: Env) {
 
   return async (req: Request): Promise<Response> => {
     const u = new URL(req.url), path = u.pathname.replace(/^.*?\/mcp(?=\/|$)/, '').replace(/\/+$/, '') || '/';
-    const origin: Record<string, string> = web ? { 'Access-Control-Allow-Origin': new URL(web).origin, Vary: 'Origin' } : {};
-    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...CORS, ...(path === '/approve' ? origin : {}) } });
+    const origin = async (): Promise<Record<string, string>> => { const web = await webOf(); return web ? { 'Access-Control-Allow-Origin': new URL(web).origin, Vary: 'Origin' } : {}; };
     try {
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...CORS, ...(path === '/approve' ? await origin() : {}) } });
+      // Gantto Admin hỏi để biết hàm đang chạy bản nào, có cần cài lại không.
+      if (req.method === 'GET' && path === '/version') return json(200, { version: env.version });
       if (req.method === 'GET' && path.startsWith('/.well-known/oauth-protected-resource')) return resource();
       if (req.method === 'GET' && (path.startsWith('/.well-known/oauth-authorization-server') || path.startsWith('/.well-known/openid-configuration'))) return server();
       if (req.method === 'POST' && path === '/register') return register(req);
       if (req.method === 'GET' && path === '/authorize') return authorize(u);
-      if (req.method === 'POST' && path === '/approve') return approve(req, origin);
+      if (req.method === 'POST' && path === '/approve') return approve(req, await origin());
       if (req.method === 'POST' && path === '/token') return token(req);
       if (path === '/') return req.method === 'POST' ? mcp(req) : new Response(null, { status: 405, headers: { ...CORS, Allow: 'POST' } });
       return plain(404, 'Không có trang này.');

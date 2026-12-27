@@ -198,3 +198,12 @@ describe('Tài khoản không dùng được', () => {
     }
   });
 });
+
+test('chỉ hàm mcp (khoá bí mật) đọc được địa chỉ bản web qua claude_web', async () => {
+  await pg.exec("insert into private.site (url) values ('https://gantto.thu.workers.dev/') on conflict (one) do update set url = excluded.url");
+  let code = '';
+  try { await as('dieuphoi', 'select public.claude_web()'); } catch (e) { code = (e as { code?: string }).code ?? ''; }
+  assert.equal(code, '42501');
+  const r = await pg.transaction(async tx => { await tx.exec('set local role service_role'); return (await tx.query<{ url: string }>('select public.claude_web() as url')).rows; });
+  assert.deepEqual(r, [{ url: 'https://gantto.thu.workers.dev/' }]);
+});

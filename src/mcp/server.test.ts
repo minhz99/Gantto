@@ -155,3 +155,20 @@ test('mã hoá: sai loại hoặc hết hạn thì không mở được', async 
   assert.isNull(await open(k, 'ma', t, Date.now() + 61_000));
   assert.isNull(await open(k, 'ma', 'rac'));
 });
+
+test('không đặt GANTTO_WEB thì đọc địa chỉ bản web mà Gantto Admin đã ghi', async () => {
+  let asked = 0, site = '';
+  const lookup = (async (url: string, init: RequestInit) => {
+    if (url.endsWith('/rest/v1/rpc/claude_web')) { asked++; assert.equal((init.headers as Record<string, string>).apikey, 'sb_secret_z'); return Response.json(site); }
+    return send(url, init);
+  }) as typeof fetch;
+  const own = handler({ url: 'https://abc.supabase.co', key: 'sb_publishable_x', secret: 'sb_secret_z', web: '', version: '9.9.9', send: lookup, api });
+  const go = () => own(new Request(`${BASE}${authorizeUrl()}`));
+  const none = await go();
+  assert.equal(none.status, 503, 'chưa đưa bản web lên');
+  assert.match(await none.text(), /Bản web/);
+  site = 'https://gantto.moi.workers.dev/';
+  assert.equal((await go()).status, 503, 'nhớ trong 5 phút');
+  assert.equal(asked, 1);
+  assert.deepEqual(await (await own(new Request(`${BASE}/version`))).json(), { version: '9.9.9' });
+});

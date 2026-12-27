@@ -1,5 +1,5 @@
-// Điểm vào của hàm mcp khi chạy trên Supabase. `npm run mcp` gói file này cùng các phần nó dùng thành một file, xem scripts/mcp.mjs.
-// Supabase tự đưa địa chỉ và các khoá vào biến môi trường, không ghi ở đâu trong mã nguồn. GANTTO_WEB do người cài đặt đặt.
+// Điểm vào của hàm mcp khi chạy trên Supabase. scripts/mcp-build.mjs gói file này cùng các phần nó dùng thành một file.
+// Supabase tự đưa địa chỉ và các khoá vào biến môi trường, không ghi ở đâu trong mã nguồn. GANTTO_WEB không bắt buộc, xem server.ts.
 import { handler } from './server';
 
 declare const Deno: { env: { get(name: string): string | undefined }; serve(f: (req: Request) => Promise<Response>): void };

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { bundleMcp } from './scripts/mcp-build.mjs';
 
 /** Các bản dựng nối thẳng Supabase: `--mode app` cho Gantto, `--mode admin` cho Gantto Admin, `--mode web` cho bản web chỉ xem. */
 function cloud(mode: string) {
@@ -36,9 +37,16 @@ const carry = {
   },
 };
 
+/** Gantto Admin mang theo hàm mcp đã gói sẵn, để tự cài lên Supabase cùng lúc với hàm accounts. Chỉ gói khi có phần nào cần tới. */
+const mcp = {
+  name: 'ham-mcp',
+  resolveId: (id: string) => (id === 'virtual:gantto-mcp' ? '\0virtual:gantto-mcp' : null),
+  load: async (id: string) => (id === '\0virtual:gantto-mcp' ? `export default ${JSON.stringify(await bundleMcp())};` : null),
+};
+
 const schema = fs.readdirSync(new URL('./supabase/migrations/', import.meta.url)).sort().at(-1)!.replace('.sql', '');
 
 export default defineConfig(({ mode }) => {
   const c = cloud(mode);
-  return { base: './', plugins: [react(), ...(mode === 'web' ? [web] : mode === 'admin' ? [carry] : [])], define: { __EDITION__: JSON.stringify(mode === 'app' || mode === 'web' ? 'staff' : mode === 'admin' ? 'admin' : 'all'), __PREVIEW__: JSON.stringify(mode === 'xemthu'), __WEB__: JSON.stringify(mode === 'web'), __DEMO__: JSON.stringify(mode === 'vai'), __CLOUD__: JSON.stringify(c), __SCHEMA__: JSON.stringify(schema), __VERSION__: JSON.stringify(JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) }, build: { assetsInlineLimit: 0, ...(c || mode === 'xemthu' ? { outDir: `dist-${mode}` } : {}) } };
+  return { base: './', plugins: [react(), mcp, ...(mode === 'web' ? [web] : mode === 'admin' ? [carry] : [])], define: { __EDITION__: JSON.stringify(mode === 'app' || mode === 'web' ? 'staff' : mode === 'admin' ? 'admin' : 'all'), __PREVIEW__: JSON.stringify(mode === 'xemthu'), __WEB__: JSON.stringify(mode === 'web'), __DEMO__: JSON.stringify(mode === 'vai'), __CLOUD__: JSON.stringify(c), __SCHEMA__: JSON.stringify(schema), __VERSION__: JSON.stringify(JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) }, build: { assetsInlineLimit: 0, ...(c || mode === 'xemthu' ? { outDir: `dist-${mode}` } : {}) } };
 });
