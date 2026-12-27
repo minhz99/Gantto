@@ -4,13 +4,14 @@ import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
 import { DEFAULTS, dutyOpen, EARLIER, oldExtra, settingsError } from '../src/settings';
-import { chunks, diff, type Change, type Item } from '../src/changes';
+import { chunks, diff, same, type Change, type Item } from '../src/changes';
 import { ACCOUNTS, demoData, noticesFor, surveysOf, visible } from '../src/demo';
 import { mayChange } from '../src/access';
 import { makeSeed } from '../src/seed';
+import { rightsOf } from '../src/units';
 import { revive } from '../src/revive';
 import { newKey } from '../src/vault';
-import type { Db, Settings } from '../src/types';
+import type { Db, Project, Right, Settings } from '../src/types';
 import { STUBS } from './stubs';
 
 const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [], customers: [] };
@@ -247,25 +248,51 @@ test('quản trị cho nhân viên xem chấm công của nhau: chỉ thêm quy�
 test('quyền của nhân viên do quản trị đặt: ứng dụng và database xét như nhau, người quản lý không bị ảnh hưởng', async () => {
   const base = seed.settings[0], own = seed.projects.find(p => p.tech === me && p.milestones.length > 1)!, user = { role: 'nhanvien' as const, person: me };
   const rules = async (r: Settings['rules']) => { await pg.query("update public.settings set rules = $1", [JSON.stringify(r)]); return { ...base, rules: r }; };
-  const steps = (f: (m: (typeof own.milestones)[number], i: number) => object) => edit(own.id, { milestones: own.milestones.map((m, i) => ({ ...m, ...f(m, i) })) })[0];
-  const cases: [string, Change, string][] = [
-    ['ngày của mốc', steps((_, i) => (i ? {} : { plan: '2027-09-09' })), 'moc'], ['tên mốc', steps((_, i) => (i ? {} : { name: 'Khác' })), 'moc'],
-    ['bớt mốc', edit(own.id, { milestones: own.milestones.slice(1) })[0], 'moc'], ['thêm sản phẩm', edit(own.id, { products: [...own.products, { id: 's9', name: 'x', deadline: '', copies: 0 }] })[0], 'moc'],
-    ['đánh dấu xong', steps(m => ({ done: m.done ? '' : '2026-12-20' })), ''], ['ghi lại ngày đầu trùng ngày cuối', steps(m => (m.from || !m.plan ? {} : { from: m.plan })), ''],
-    ['địa chỉ', edit(own.id, { address: 'Nơi khác' })[0], 'khach'], ['điện thoại', edit(own.id, { phone: '0900' })[0], 'khach'], ['ghi chú', edit(own.id, { note: 'khác' })[0], ''],
+  // Dự án có sản phẩm, ngày ký, mốc đã xong, người hỗ trợ, để mỗi phần đều có thứ để sửa.
+  const third = seed.people.find(p => p.id !== me && p.id !== own.tech)!.id;
+  const base0 = { ...own, id: 'q1', company: 'Quyền', sales: '', units: [], rights: {}, shared: false, viewers: [], signed: '2026-01-05', deadline: '2027-03-01', products: [{ id: 's1', name: 'A', deadline: '2027-02-01', copies: 0 }],
+    milestones: [{ key: 'm1', name: 'Một', plan: '2026-12-01', done: '2026-12-02' }, { key: 'm2', name: 'Hai', plan: '2027-01-05', done: '' }] };
+  const RIGHT = ['thongtin', 'moc', 'xong', 'han', 'khach', 'hotro', 'hoso'] as Right[], [m1, m2] = base0.milestones, [s1] = base0.products;
+  const cases: [string, object, Right[]][] = [
+    ['ngày của mốc', { milestones: [m1, { ...m2, plan: '2027-01-09' }] }, ['moc']], ['tên mốc', { milestones: [m1, { ...m2, name: 'Khác' }] }, ['moc']], ['bớt mốc đã xong', { milestones: [m2] }, ['moc']],
+    ['thêm mốc', { milestones: [m1, m2, { key: 'm3', name: 'Ba', plan: '', done: '' }] }, ['moc']], ['thêm mốc đã xong', { milestones: [m1, m2, { key: 'm3', name: 'Ba', plan: '', done: '2026-12-01' }] }, ['moc', 'xong']],
+    ['đánh dấu xong', { milestones: [m1, { ...m2, done: '2026-12-20' }] }, ['xong']], ['bỏ đánh dấu xong', { milestones: [{ ...m1, done: '' }, m2] }, ['xong']],
+    ['ghi lại ngày đầu trùng ngày cuối', { milestones: [m1, { ...m2, from: m2.plan }] }, []], ['thêm sản phẩm', { products: [s1, { id: 's2', name: 'B', deadline: '', copies: 0 }] }, ['moc']],
+    ['hạn của sản phẩm', { products: [{ ...s1, deadline: '2027-02-09' }] }, ['han']], ['bỏ sản phẩm có hạn', { products: [] }, ['moc', 'han']], ['ngày ký', { signed: '2026-01-06' }, ['han']], ['thời hạn', { deadline: '2027-04-01' }, ['han']],
+    ['địa chỉ', { address: 'Nơi khác' }, ['khach']], ['điện thoại', { phone: '0900' }, ['khach']], ['người hỗ trợ', { helpers: [...base0.helpers.filter(x => x !== me), third] }, ['hotro']],
+    ['ghi chú', { note: 'khác' }, ['thongtin']], ['giai đoạn', { status: 'viet' }, ['thongtin']], ['giai đoạn tự đặt', { status: 'lam', phase: 'g1' }, ['thongtin']], ['thông tin thêm', { extra: { a: 'b' } }, ['thongtin']], ['số liệu', { data: [{ name: 'x', state: 'co' }] }, ['thongtin']],
+    ['tên khách hàng', { company: 'Khác' }, ['không ai']] as never, ['tự nới quyền', { rights: { KT: RIGHT } }, ['không ai']] as never, ['cho mọi người xem', { shared: true }, ['không ai']] as never,
   ];
-  for (const deny of [[], ['moc'], ['khach'], ['moc', 'khach', 'cong']] as const) {
-    const s = await rules({ deny: [...deny] });
-    for (const [name, c, needs] of cases) {
-      const ok = !(deny as readonly string[]).includes(needs);
-      assert.equal(mayChange(user, c, c.before, s), ok, `ứng dụng: ${name} ${deny}`);
-      assert.equal(await code(save('nhanvien', [c])), ok ? '' : '42501', `database: ${name} ${deny}`);
-      if (ok) await save('admin', [{ ...c, before: c.after, after: c.before }]);
-      await save('dieuphoi', [c]);
-      await save('admin', [{ ...c, before: c.after, after: c.before }]);
+  const KT = (can?: Right[]) => ({ roles: [{ key: 'KT', n: 1, ...(can ? { can } : {}) }] }), usual = RIGHT.filter(k => k !== 'han');
+  const lead = { tech: me, helpers: [] as string[] }, help = { tech: third, helpers: [me] };
+  // [cài đặt của công ty, dự án, những việc được làm]
+  const setups: [string, Settings['rules'], object, Right[]][] = [
+    ['chưa đặt gì', {}, lead, usual], ['công ty cho hết', KT(RIGHT), lead, RIGHT], ['công ty chỉ cho xem', KT([]), lead, []],
+    ...RIGHT.map((k): [string, Settings['rules'], object, Right[]] => [`chỉ ${k}`, KT([k]), lead, [k]]), ...RIGHT.map((k): [string, Settings['rules'], object, Right[]] => [`trừ ${k}`, KT(RIGHT.filter(x => x !== k)), lead, RIGHT.filter(x => x !== k)]),
+    ['dự án nới hơn công ty', KT([]), { ...lead, rights: { KT: ['moc', 'xong'] } }, ['moc', 'xong']], ['dự án chặt hơn công ty', KT(RIGHT), { ...lead, rights: { KT: [] } }, []], ['quyền riêng của vai trò khác', KT(['khach']), { ...lead, rights: { KD: RIGHT } }, ['khach']],
+    ['người hỗ trợ', {}, help, []], ['người hỗ trợ được dự án cho tích xong', {}, { ...help, rights: { helpers: ['xong'] } }, ['xong']],
+    ['phụ trách bị chặn thì không lấy quyền người hỗ trợ', KT([]), { tech: me, helpers: [me], rights: { helpers: RIGHT } }, []],
+    ['giữ hai vai trò thì gộp', KT(['moc']), { ...lead, units: [{ key: 'KT', n: 1, people: [] }, { key: 'tk', n: 1, people: [me] }], rights: { tk: ['khach'] } }, ['moc', 'khach']],
+    ['người ngoài', {}, { tech: third, helpers: [], shared: true }, []],
+  ];
+  for (const [who, r, over, can] of setups) {
+    const s = await rules(r), p = { ...base0, ...over } as unknown as Item;
+    await save('dieuphoi', [{ table: 'projects', id: p.id, before: null, after: p }]);
+    assert.sameMembers(rightsOf(s, p as unknown as Project, me), can, who);
+    for (const [name, part, needs] of cases) {
+      const c: Change = { table: 'projects', id: p.id, before: p, after: { ...p, ...part } }, ok = can.some(k => k !== 'hoso') && needs.every(k => can.includes(k));
+      if (same(c.before, c.after)) continue;
+      assert.equal(mayChange(user, c, p, s), ok, `ứng dụng: ${who}, ${name}`);
+      const got = await code(save('nhanvien', [c]));
+      assert.equal(!got, ok, `database: ${who}, ${name}: ${got}`);
+      if (ok) await save('dieuphoi', [{ ...c, before: c.after, after: c.before }]);
     }
+    assert.equal(!(await code(as('nhanvien', "select public.offer_file('q1', 'a.pdf', 5)"))), can.includes('hoso'), `nộp hồ sơ: ${who}`);
+    await pg.query("delete from private.files where project = 'q1'");
+    await pg.query("delete from public.projects where id = 'q1'");
   }
-});
+  await rules(base.rules);
+}, 60_000);
 
 test('vai trò phụ trách: người thêm vào xem và sửa được, quản trị chọn được vai trò chỉ xem, máy bản cũ vẫn ghi được', async () => {
   const base = seed.settings[0], user = { role: 'nhanvien' as const, person: me }, other = seed.people.find(p => p.id !== me)!.id;
@@ -280,7 +307,7 @@ test('vai trò phụ trách: người thêm vào xem và sửa được, quản 
     ['giám sát của mọi bộ phận', { tech: other, units: [u('gs', me), u('KT')] }, 'gs'], ['kỹ thuật đứng sau giám sát', { tech: me, units: [u('gs', other), u('KT')] }, 'KT'],
     ['vai trò thứ hai của kinh doanh', { sales: other, units: [u('KD'), u('kt2', me)] }, 'kt2'], ['đứng đầu vai trò tự đặt của kinh doanh', { sales: me, units: [u('kt2'), u('KT')] }, 'kt2'],
   ];
-  const roles = (readers: string[]) => [...['KT', 'KD', 'tk', 'bl'].map(key => ({ key, n: 1 })), { key: 'gs', name: 'Giám sát', unit: '', n: 1 }, { key: 'kt2', name: 'Kế toán', unit: 'KD', n: 1 }].map(r => (readers.includes(r.key) ? { ...r, read: true } : r));
+  const roles = (readers: string[]) => [...['KT', 'KD', 'tk', 'bl'].map(key => ({ key, n: 1 })), { key: 'gs', name: 'Giám sát', unit: '', n: 1 }, { key: 'kt2', name: 'Kế toán', unit: 'KD', n: 1 }].map(r => (readers.includes(r.key) ? { ...r, can: [] as Right[] } : r));
   for (const [i, [name, over, unit]] of cases.entries()) {
     const p = { ...blank, ...over, id: `bp${i}`, company: `Bộ phận ${i}` } as unknown as Item, add: Change = { table: 'projects', id: p.id, before: null, after: p };
     await rules({ teams, roles: roles([]) });

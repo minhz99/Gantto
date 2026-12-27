@@ -56,6 +56,8 @@ export interface Project {
   toe: number; proposed: string; applied: string;
   /** Mọi nhân viên xem được. Sai thì chỉ người phụ trách, người hỗ trợ, người có trong lịch và `viewers` (id trong Nhân sự). */
   shared: boolean; viewers: string[];
+  /** Quyền riêng của dự án: `key` của vai trò và những việc vai trò đó được làm. Vai trò không có ở đây thì theo quyền chung của công ty. */
+  rights: Record<string, Right[]>;
 }
 /** Một vai trò phụ trách dự án: `key` trong Settings.rules.roles hoặc `key` của bộ phận, số người cần, và những người ngoài `tech`, `sales`. */
 export interface Unit { key: string; n: number; people: string[] }
@@ -133,14 +135,16 @@ export interface Role {
   unit?: string;
   /** Số người ở dự án mới. */
   n: number;
-  /** Chỉ được xem dự án. Database chặn theo mục này, xem 20261227110000_bo_phan_phu_trach.sql. */
-  read?: boolean;
+  /** Những việc được làm với dự án, không có thì xem usualCan. Database chặn theo mục này, xem 20261227110000_bo_phan_phu_trach.sql. */
+  can?: Right[];
   /** Không coi dự án là của mình, nên không được nhắc việc. */
   quiet?: boolean;
   off?: boolean;
 }
-/** Việc nhân viên tự làm: chấm công của mình, sửa ngày và mốc, sửa thông tin liên hệ khách hàng ở dự án mình phụ trách. */
-export type StaffJob = 'cong' | 'moc' | 'khach';
+/** Một việc được làm với dự án, xem RIGHTS trong settings.ts. */
+export type Right = 'thongtin' | 'moc' | 'xong' | 'han' | 'khach' | 'hotro' | 'hoso';
+/** Việc nhân viên tự làm: chấm công của mình. */
+export type StaffJob = 'cong';
 /** 'ngay': công cũ hơn `n` ngày thì khoá. 'thang': từ ngày `n` hằng tháng thì khoá công các tháng trước. */
 export interface DutyLock { by: 'ngay' | 'thang'; n: number }
 export type OwnTab = 'cham-cong' | 'ho-so';

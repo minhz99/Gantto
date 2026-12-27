@@ -44,12 +44,12 @@ const setDue = (p: Project, product: string, day: string) => setProject(p.id, x 
 
 /** Mốc đã xong thì ngày là sự thật, còn ngày khảo sát lấy từ lịch thì phải sửa ở lịch, nên đều không dời được. */
 export const movable = (access: Access, p: Project, s: L.Step) => s.state !== 'done' && !!s.plan
-  && access.dates(p) && (L.kindOf(s) === 'han' ? access.edit : !!p.milestones.find(m => m.key === s.key)?.plan);
+  && (L.kindOf(s) === 'han' ? access.can(p, 'han') : access.can(p, 'moc') && !!p.milestones.find(m => m.key === s.key)?.plan);
 
 const stepName = (p: Project, m: Milestone) => [m.name, p.products.find(x => x.id === m.product)?.name].filter(Boolean).join(', ');
 
 /** Mốc đánh dấu xong được ngay từ danh sách: thời hạn và ngày ký thì không. */
-export const finishable = (access: Access, p: Project, s: L.Step) => access.own(p) && p.milestones.some(m => m.key === s.key && !m.done);
+export const finishable = (access: Access, p: Project, s: L.Step) => access.can(p, 'xong') && p.milestones.some(m => m.key === s.key && !m.done);
 /** Đánh dấu xong thì danh sách dồn lên, nên cú bấm thứ hai của bấm đúp sẽ trúng mốc kế tiếp. */
 const TWICE = 600;
 let finishedAt = 0;
@@ -61,7 +61,7 @@ export function finish(p: Project, s: L.Step) {
 
 /** `day` là ngày đang trỏ trên dòng thời gian, `go` đưa dòng thời gian tới dự án. */
 export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { day?: string; go?: () => void } = {}): Entry[] {
-  const own = access.own(p), dates = access.dates(p), left = p.milestones.filter(m => !m.done), when = day ? dmy(day) : '';
+  const own = access.own(p), info = access.can(p, 'thongtin'), dates = access.can(p, 'moc'), due = access.can(p, 'han'), left = p.milestones.filter(m => !m.done), when = day ? dmy(day) : '';
   const staff = (dept: Person['dept'], k: 'tech' | 'sales'): Entry[] => [
     ...db.people.filter(x => x.dept === dept && (x.active || x.id === p[k])).map((x): Entry => ({ label: x.name, checked: p[k] === x.id, run: () => setProject(p.id, y => setLead(y, k, x.id)) })),
     { label: 'Chưa phân công', checked: !p[k], run: () => setProject(p.id, y => setLead(y, k, '')) },
@@ -76,18 +76,18 @@ export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { d
     ...(day && own ? [
       dates && { label: `Thêm mốc ngày ${when}`, run: () => openDialog(close => <AddStep project={p.id} day={day} onClose={close} />) },
       dates && { label: `Đặt ngày ${when} cho mốc`, items: left.map((m): Entry => ({ label: stepName(p, m), run: () => setStep(p.id, m.key, x => placeAt(x, day)) })) },
-      day <= L.today() && { label: `Đã xong ngày ${when}`, items: left.map((m): Entry => ({ label: stepName(p, m), run: () => setStep(p.id, m.key, x => ({ ...x, done: day })) })) },
-      access.edit && !p.products.length && !(p.signed && day < p.signed) && { label: `Đặt thời hạn ${when}`, run: () => setDue(p, '', day) },
-      access.edit && p.products.length > 0 && !(p.signed && day < p.signed) && { label: `Đặt thời hạn ${when} cho`, items: p.products.map((x): Entry => ({ label: x.name, run: () => setDue(p, x.id, day) })) },
+      access.can(p, 'xong') && day <= L.today() && { label: `Đã xong ngày ${when}`, items: left.map((m): Entry => ({ label: stepName(p, m), run: () => setStep(p.id, m.key, x => ({ ...x, done: day })) })) },
+      due && !p.products.length && !(p.signed && day < p.signed) && { label: `Đặt thời hạn ${when}`, run: () => setDue(p, '', day) },
+      due && p.products.length > 0 && !(p.signed && day < p.signed) && { label: `Đặt thời hạn ${when} cho`, items: p.products.map((x): Entry => ({ label: x.name, run: () => setDue(p, x.id, day) })) },
     ] : [dates && { label: 'Thêm mốc', run: () => openDialog(close => <AddStep project={p.id} day="" onClose={close} />) }]),
     access.edit && { label: day ? `Phân công ngày ${when}` : 'Phân công', run: () => assign({ people: [], from: day ?? L.today(), to: day ?? L.today(), project: p.id }) },
     '-',
-    own && { label: 'Giai đoạn', items: ([['auto', L.STATUS.auto], ...stagesOf(s, setStage(s, p))]).map(([k, label]) => ({ label, checked: setStage(s, p) === k, run: () => setProject(p.id, x => ({ ...x, ...asStage(s, k) })) })) },
-    own && (hasPart(s, 'cho') || p.waiting) && { label: 'Đang chờ', items: [
+    info && { label: 'Giai đoạn', items: ([['auto', L.STATUS.auto], ...stagesOf(s, setStage(s, p))]).map(([k, label]) => ({ label, checked: setStage(s, p) === k, run: () => setProject(p.id, x => ({ ...x, ...asStage(s, k) })) })) },
+    info && (hasPart(s, 'cho') || p.waiting) && { label: 'Đang chờ', items: [
       ...waitsOf(s).filter(w => !w.off || w.key === p.waiting).map(({ key: k, name: label }) => ({ label, checked: p.waiting === k, run: () => setProject(p.id, x => ({ ...x, waiting: k, waitingSince: x.waiting === k ? x.waitingSince : L.today() })) })),
       { label: 'Không chờ ai', checked: !p.waiting, run: () => setProject(p.id, x => ({ ...x, waiting: '', waitingSince: '' })) }] },
     access.edit && { label: roleOr(s, 'KT', 'Người phụ trách'), items: staff('KT', 'tech') },
-    own && (hasPart(s, 'hotro') || p.helpers.length > 0) && { label: roleName(s, 'helpers'), items: db.people.filter(x => (x.active || p.helpers.includes(x.id)) && !leadsOf(p).includes(x.id)).map((x): Entry => ({
+    access.can(p, 'hotro') && (hasPart(s, 'hotro') || p.helpers.length > 0) && { label: roleName(s, 'helpers'), items: db.people.filter(x => (x.active || p.helpers.includes(x.id)) && !leadsOf(p).includes(x.id)).map((x): Entry => ({
       label: x.name, checked: p.helpers.includes(x.id), run: () => setProject(p.id, y => ({ ...y, helpers: y.helpers.includes(x.id) ? y.helpers.filter(h => h !== x.id) : [...y.helpers, x.id] })) })) },
     '-',
     { label: 'Sao chép', items: [
@@ -108,16 +108,16 @@ const copyOf = (p: Project): Project => ({
 const SHIFTS: [string, number][] = [['Muộn 1 ngày', 1], ['Muộn 1 tuần', 7], ['Muộn 2 tuần', 14], ['Muộn 30 ngày', 30], ['Sớm 1 ngày', -1], ['Sớm 1 tuần', -7]];
 
 export function stepMenu(access: Access, p: Project, s: L.Step): Entry[] {
-  const own = access.own(p), m = p.milestones.find(x => x.key === s.key), due = L.kindOf(s) === 'han', now = L.today();
+  const own = access.own(p), dates = access.can(p, 'moc'), tick = access.can(p, 'xong'), m = p.milestones.find(x => x.key === s.key), due = L.kindOf(s) === 'han', now = L.today();
   return [
-    !due && { label: own ? 'Sửa mốc' : 'Xem mốc', run: () => openDialog(close => <StepForm project={p.id} step={s} onClose={close} />) },
-    own && m && !m.done && { label: `Đã xong ngày ${dm(L.doneDay(m, now))}`, run: () => setStep(p.id, m.key, x => ({ ...x, done: L.doneDay(x, now) })) },
-    own && m && !m.done && m.plan && m.plan < now && { label: 'Xong trễ, hôm nay', run: () => setStep(p.id, m.key, x => ({ ...x, done: now })) },
-    own && m?.done && { label: 'Đánh dấu chưa xong', run: () => setStep(p.id, m.key, x => ({ ...x, done: '' })) },
+    !due && { label: dates || tick ? 'Sửa mốc' : 'Xem mốc', run: () => openDialog(close => <StepForm project={p.id} step={s} onClose={close} />) },
+    tick && m && !m.done && { label: `Đã xong ngày ${dm(L.doneDay(m, now))}`, run: () => setStep(p.id, m.key, x => ({ ...x, done: L.doneDay(x, now) })) },
+    tick && m && !m.done && m.plan && m.plan < now && { label: 'Xong trễ, hôm nay', run: () => setStep(p.id, m.key, x => ({ ...x, done: now })) },
+    tick && m?.done && { label: 'Đánh dấu chưa xong', run: () => setStep(p.id, m.key, x => ({ ...x, done: '' })) },
     movable(access, p, s) && { label: 'Dời ngày', items: SHIFTS.map(([label, n]) => ({ label: `${label}, ${dmy(L.addDays(s.plan, n))}`, off: due && !!p.signed && L.addDays(s.plan, n) < p.signed, run: () => shiftStep(p, s, n) })) },
     '-',
     { label: own ? 'Sửa dự án' : 'Xem dự án', run: () => editProject(p) },
-    access.dates(p) && m && askFirst('Xoá mốc', `Xoá mốc ${m.name}?`, () => setProject(p.id, x => ({ ...x, milestones: x.milestones.filter(y => y.key !== m.key) }))),
+    dates && m && askFirst('Xoá mốc', `Xoá mốc ${m.name}?`, () => setProject(p.id, x => ({ ...x, milestones: x.milestones.filter(y => y.key !== m.key) }))),
   ];
 }
 

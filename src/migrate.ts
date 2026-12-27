@@ -9,10 +9,10 @@ interface ProjectV1 extends Omit<Project, 'milestones' | 'status'> {
 }
 const STATUS: Record<string, Status> = { chuanbi: 'sap', hientruong: 'lam', baocao: 'viet', tamdung: 'tamdung', xong: 'xong' };
 
-const { shared, viewers, helpers, units, phase, phone, auditYear, auditBy, firstAudit, copies, products, waiting, waitingSince, data } = blankProject();
+const { shared, viewers, helpers, units, rights, phase, phone, auditYear, auditBy, firstAudit, copies, products, waiting, waitingSince, data } = blankProject();
 /** Điền các trường thêm về sau mà dữ liệu cũ chưa có. Chưa có quyền xem thì coi là chưa cho ai xem thêm. */
 function upgrade<T extends object>(p: T) {
-  const full = { shared, viewers, helpers, units, phase, phone, auditYear, auditBy, firstAudit, copies, products, waiting, waitingSince, data, ...p };
+  const full = { shared, viewers, helpers, units, rights, phase, phone, auditYear, auditBy, firstAudit, copies, products, waiting, waitingSince, data, ...p };
   return { extra: Array.isArray(full.products) ? oldExtra(full) : {}, ...full };
 }
 const upgradeSettings = <T extends Partial<Settings>>(s: T, projects: ProjectV1[]) => ({ types: typesFrom(projects.filter(p => typeof p?.type === 'string')), works: [], marks: [], jobs: [], rules: {}, fields: oldFields({ copies: s.copies ?? false, audit: s.audit ?? '' }), ...s });

@@ -13,8 +13,8 @@ import { phoneDays } from './attendance';
 import { forget, recall, remember } from './offline';
 import { makeSeed } from './seed';
 import { dutyOpen, openDuties, settingsOf, staffMay } from './settings';
-import type { Db, Project, Site } from './types';
-import { canWrite } from './units';
+import type { Db, Project, Right, Site } from './types';
+import { canWrite, rightsOf } from './units';
 
 const KEY = 'quan-ly-du-an/v1';
 export const REMOTE = !!CLOUD;
@@ -298,6 +298,7 @@ export function useAccess() {
   const edit = !REMOTE || (user?.role === 'dieuphoi' && !VIEW_ONLY);
   const admin = !REMOTE || user?.role === 'admin', s = settingsOf(db);
   const own = (p: Project) => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && canWrite(s, p, user.person));
+  const can = (p: Project, right: Right) => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && rightsOf(s, p, user.person).includes(right));
   return {
     edit,
     admin,
@@ -305,12 +306,10 @@ export function useAccess() {
     me: user?.role === 'nhanvien' ? user.person : '',
     /** Quản trị chỉ lo tài khoản và database, không có phần dự án. */
     projects: edit || !admin,
-    /** Sửa được dự án này. Không có `edit` thì trừ tên, người phụ trách và quyền xem. */
+    /** Sửa được ít nhất một phần của dự án này, phần nào thì xem `can`. */
     own,
-    /** Sửa được ngày và mốc của dự án này. Chỉ có `own` thì vẫn đánh dấu xong được. */
-    dates: (p: Project) => own(p) && (edit || staffMay(s, 'moc')),
-    /** Sửa được thông tin liên hệ khách hàng của dự án này. */
-    contact: (p: Project) => own(p) && (edit || staffMay(s, 'khach')),
+    /** Làm được việc này với dự án. */
+    can,
     /** Chấm công được cho người này không: nhân viên chỉ tự chấm công của mình. Có `date` thì xét cả ngày đó đã khoá chưa. */
     duty: (person: string, date = '') => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && !!user.person && person === user.person && staffMay(s, 'cong') && (!date || date >= dutyOpen(s, today()))),
     /** Có đủ dữ liệu của người này không. Trên Supabase, nhân viên chỉ tải được lịch của mình,

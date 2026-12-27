@@ -3,7 +3,7 @@ import { same, type Change, type Item } from './changes';
 import { today } from './logic';
 import { DEFAULTS, dutyOpen, staffMay } from './settings';
 import type { Milestone, Product, Project, Settings } from './types';
-import { canWrite } from './units';
+import { canWrite, rightsOf } from './units';
 
 export type Role = 'admin' | 'dieuphoi' | 'nhanvien';
 export const ROLES: Record<Role, { name: string }> = {
@@ -21,13 +21,20 @@ export function mayChange(u: Pick<User, 'role' | 'person'>, c: Change, current: 
   if (c.table === 'settings') return u.role === 'admin';
   if (canEdit(u)) return true;
   if (u.role === 'nhanvien' && c.table === 'duties') return !!u.person && staffMay(s, 'cong') && [c.before, c.after, current].every(x => !x || (x.person === u.person && String(x.date) >= dutyOpen(s, now)));
-  if (u.role !== 'nhanvien' || c.table !== 'projects' || !current || !c.before || !c.after || !canWrite(s, current as unknown as Project, u.person)) return false;
-  const { before, after } = c;
-  return ['id', 'company', 'tech', 'sales', 'units', 'shared', 'viewers', 'signed'].every(k => same(before[k], after[k])) && sameDue(before, after)
-    && (staffMay(s, 'moc') || (same(undone(before), undone(after)) && same(before.products, after.products)))
-    && (staffMay(s, 'khach') || CONTACT.every(k => same(before[k], after[k])));
+  if (u.role !== 'nhanvien' || c.table !== 'projects' || !current || !c.before || !c.after) return false;
+  const { before, after } = c, can = rightsOf(s, current as unknown as Project, u.person), kept = (keys: string[]) => keys.every(k => same(before[k], after[k]));
+  if (!canWrite(s, current as unknown as Project, u.person) || !canWrite(s, { ...current, ...after } as unknown as Project, u.person)) return false; // tự bỏ mình khỏi dự án thì database cũng chặn
+  const rest = Object.keys({ ...before, ...after }).filter(k => ![...LOCKED, ...DATES, ...CONTACT, 'helpers'].includes(k));
+  return kept(LOCKED) && (can.includes('han') || (kept(['signed']) && sameDue(before, after)))
+    && (can.includes('moc') || (same(undone(before), undone(after)) && same(...(can.includes('han') ? [undated(before), undated(after)] : [before.products, after.products]) as [unknown, unknown])))
+    && (can.includes('xong') || sameDone(before, after)) && (can.includes('khach') || kept(CONTACT)) && (can.includes('hotro') || kept(['helpers'])) && (can.includes('thongtin') || kept(rest));
 }
-const CONTACT = ['industry', 'address', 'contact', 'phone'];
+/** Chỉ người quản lý dự án đổi được. */
+const LOCKED = ['id', 'company', 'tech', 'sales', 'units', 'shared', 'viewers', 'rights'], DATES = ['signed', 'deadline', 'milestones', 'products'], CONTACT = ['industry', 'address', 'contact', 'phone'];
+/** Các sản phẩm không kể thời hạn. */
+const undated = (p: Item) => ((p.products ?? []) as Product[]).map(({ deadline: _, ...x }) => x);
+/** Không mốc nào đổi ngày xong, mốc mới thì chưa xong. Phải khớp với private.same_done trong supabase/migrations. */
+const sameDone = (a: Item, b: Item) => ((b.milestones ?? []) as Milestone[]).every(m => m.done === (((a.milestones ?? []) as Milestone[]).find(x => x.key === m.key)?.done ?? ''));
 /** Các mốc không kể ngày xong: không được sửa mốc thì vẫn đánh dấu đã xong được. Phải khớp với private.undone trong supabase/migrations. */
 const undone = (p: Item) => ((p.milestones ?? []) as Milestone[]).map(({ done: _, from, ...m }) => (from && from !== m.plan ? { ...m, from } : m));
 /** Nhân viên thêm được sản phẩm và bỏ được sản phẩm chưa có hạn. Hạn đã đặt thì luôn còn nguyên. Phải khớp với private.same_due trong supabase/migrations. */

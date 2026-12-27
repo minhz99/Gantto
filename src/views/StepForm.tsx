@@ -58,18 +58,18 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
     }));
     onClose();
   };
-  const can = !!p && access.own(p);
+  const dates = !!p && access.can(p, 'moc'), tick = !!p && access.can(p, 'xong'), can = dates || tick;
   return (
     <Modal guard title={step.name} onClose={onClose}>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); save(m); }}>
         <fieldset className="locked" disabled={!can}><div className="body grid">
           <p className="wide">{p?.company}</p>
-          <StepDates value={m} off={!!p && !access.dates(p)} onChange={setM} />
-          <label className="check wide"><input type="checkbox" checked={!!m.done} onChange={e => setM({ ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />Đã xong</label>
-          {m.done && <Field label="Ngày xong"><DateInput required value={m.done} onChange={done => done && setM({ ...m, done })} /></Field>}
+          <StepDates value={m} off={!dates} onChange={setM} />
+          <label className="check wide"><input type="checkbox" checked={!!m.done} disabled={!tick} onChange={e => setM({ ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />Đã xong</label>
+          {m.done && <Field label="Ngày xong"><DateInput required disabled={!tick} value={m.done} onChange={done => done && setM({ ...m, done })} /></Field>}
         </div></fieldset>
         {can && <footer>
-          {!m.done && <button type="button" onClick={() => save({ ...m, done: L.doneDay(m, L.today()) })}>Đã xong ngày {dm(L.doneDay(m, L.today()))}</button>}
+          {tick && !m.done && <button type="button" onClick={() => save({ ...m, done: L.doneDay(m, L.today()) })}>Đã xong ngày {dm(L.doneDay(m, L.today()))}</button>}
           <button className="primary">Lưu</button>
         </footer>}
       </form>

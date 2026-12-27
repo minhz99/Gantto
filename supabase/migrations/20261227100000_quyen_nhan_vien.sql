@@ -1,5 +1,5 @@
--- Quản trị chọn nhân viên có được tự chấm công, sửa ngày và mốc, sửa thông tin liên hệ khách hàng không, và công cũ tới đâu thì khoá.
--- Nằm ở rules.deny và rules.lock trong Cài đặt công ty. Chưa đặt thì mọi quyền như trước. Chỉ thêm hàm, một trigger và thay một hàm, không đụng tới dòng nào.
+-- Quản trị chọn nhân viên có được tự chấm công không, và công cũ tới đâu thì khoá.
+-- Nằm ở rules.deny và rules.lock trong Cài đặt công ty. Chưa đặt thì mọi quyền như trước. Chỉ thêm hàm và một trigger, không đụng tới dòng nào.
 
 /* Nhân viên có được tự làm việc này không. Phải khớp với staffMay trong src/settings.ts. */
 create function private.staff_may(job text) returns boolean
@@ -36,32 +36,4 @@ begin
 end $$;
 create trigger staff_duties before insert or update or delete on public.duties for each row execute function private.staff_duties();
 
-/* Các mốc không kể ngày xong: không được sửa mốc thì vẫn đánh dấu đã xong được. Phải khớp với undone trong src/access.ts. */
-create function private.undone(milestones jsonb) returns jsonb
-language sql immutable set search_path = '' as $$
-  select coalesce(jsonb_agg(case when coalesce(m ->> 'from', '') in ('', m ->> 'plan') then m - 'done' - 'from' else m - 'done' end order by i), '[]')
-  from jsonb_array_elements(milestones) with ordinality x (m, i)
-$$;
-
-/* Như trước, thêm hai việc quản trị có thể không cho nhân viên làm. */
-create or replace function private.keep_leads() returns trigger
-language plpgsql security definer set search_path = '' as $$
-begin
-  if private.role() is distinct from 'nhanvien' then return new; end if;
-  if (new.id, new.company, new.tech, new.sales, new.shared, new.viewers)
-    is distinct from (old.id, old.company, old.tech, old.sales, old.shared, old.viewers) then
-    raise exception 'Chỉ người quản lý dự án mới đổi được tên, người phụ trách và quyền xem.' using errcode = '42501';
-  end if;
-  if new.signed is distinct from old.signed or not private.same_due(old.deadline, old.products, new.deadline, new.products) then
-    raise exception 'Chỉ người quản lý dự án mới đổi được ngày ký và thời hạn.' using errcode = '42501';
-  end if;
-  if (private.undone(new.milestones), new.products) is distinct from (private.undone(old.milestones), old.products) and not private.staff_may('moc') then
-    raise exception 'Chỉ người quản lý dự án mới đổi được ngày và mốc.' using errcode = '42501';
-  end if;
-  if (new.industry, new.address, new.contact, new.phone) is distinct from (old.industry, old.address, old.contact, old.phone) and not private.staff_may('khach') then
-    raise exception 'Chỉ người quản lý dự án mới đổi được thông tin liên hệ khách hàng.' using errcode = '42501';
-  end if;
-  return new;
-end $$;
-
-revoke all on function private.staff_may(text), private.duty_open(), private.staff_duties(), private.undone(jsonb) from public, anon, authenticated;
+revoke all on function private.staff_may(text), private.duty_open(), private.staff_duties() from public, anon, authenticated;

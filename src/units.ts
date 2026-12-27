@@ -1,7 +1,7 @@
 // Những người phụ trách một dự án, theo từng vai trò. Người đầu tiên của kỹ thuật và kinh doanh nằm ở `tech`, `sales` để máy bản cũ vẫn hiểu, những người thêm nằm ở `units`.
 import { kindOf } from './logic';
-import { allRoles, hasPart, leadRoles, roleAt, roleUnit, teamsOf } from './settings';
-import type { Dept, Project, Settings, Site, Unit } from './types';
+import { allRoles, HELPERS, hasPart, leadRoles, roleAt, roleUnit, teamsOf, usualCan } from './settings';
+import type { Dept, Project, Right, Settings, Site, Unit } from './types';
 
 /** Mọi người phụ trách, ở bất kỳ vai trò nào. Phải khớp với private.leads trong supabase/migrations. */
 export const leadsOf = (p: { tech?: string; sales?: string; units?: Unit[] }): string[] =>
@@ -39,9 +39,17 @@ export function isTask(s: Settings, p: Project, m: { key: string }, person: stri
   return !team.length || team.includes(person);
 }
 
-/** Người này có sửa được dự án mình phụ trách không: phải giữ ít nhất một vai trò được sửa. Phải khớp với private.edits trong supabase/migrations. */
-export const canWrite = (s: Settings, p: Project, person: string) =>
-  !!person && leadsOf(p).includes(person) && unitRows(s, p).some(u => u.people.includes(person) && !roleAt(s, u.key).read);
+/** Vai trò này được làm gì với dự án: quyền riêng của dự án, rồi tới quyền chung của công ty. */
+export const canOf = (s: Settings, p: Pick<Project, 'rights'> | null, key: string): Right[] => p?.rights?.[key] ?? roleAt(s, key).can ?? usualCan(key);
+/** Người này được làm gì với dự án: gộp quyền của mọi vai trò đang giữ. Đã phụ trách thì không tính quyền của người hỗ trợ, để không ai tự thêm mình vào đó mà có thêm quyền.
+    Phải khớp với private.rights trong supabase/migrations. */
+export function rightsOf(s: Settings, p: Project, person: string): Right[] {
+  if (!person) return [];
+  const keys = leadsOf(p).includes(person) ? unitRows(s, p).filter(u => u.people.includes(person)).map(u => u.key) : p.helpers.includes(person) ? [HELPERS] : [];
+  return [...new Set(keys.flatMap(k => canOf(s, p, k)))];
+}
+/** Có sửa được gì trong dự án không, nộp hồ sơ thì không tính. */
+export const canWrite = (s: Settings, p: Project, person: string) => rightsOf(s, p, person).some(k => k !== 'hoso');
 
 /** Ghi lại những người phụ trách. Một người chỉ giữ một vai trò, và đã phụ trách thì không còn là người hỗ trợ. */
 export function withUnits(s: Settings, p: Project, rows: Unit[]): Project {

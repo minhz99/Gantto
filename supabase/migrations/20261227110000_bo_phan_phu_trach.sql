@@ -1,5 +1,6 @@
 -- Một dự án có nhiều vai trò phụ trách, mỗi vai trò có thể nhiều người. Người đầu tiên của kỹ thuật và kinh doanh vẫn nằm ở cột tech, sales
--- như trước, cột units ghi các vai trò và những người thêm, rỗng là dự án cũ. Cột phase là giai đoạn công ty tự thêm, rỗng là không có. Chỉ thêm cột và thay hàm, không dòng cũ nào đổi, máy chưa cập nhật vẫn chạy.
+-- như trước, cột units ghi các vai trò và những người thêm, rỗng là dự án cũ. Cột phase là giai đoạn công ty tự thêm, rỗng là không có.
+-- Cột rights là quyền riêng của dự án, {} là theo quyền chung của công ty ở rules.roles. Chỉ thêm cột và thay hàm, không dòng cũ nào đổi, máy chưa cập nhật vẫn chạy.
 
 create function private.units_ok(v jsonb) returns boolean
 language sql immutable set search_path = '' as $$
@@ -14,6 +15,15 @@ grant execute on function private.units_ok(jsonb) to authenticated, service_role
 alter table public.projects add column units jsonb not null default '[]' check (private.units_ok(units));
 alter table public.projects add column phase text not null default '' check (length(phase) <= 60); -- chỉ có nghĩa khi status là 'lam'
 
+create function private.rights_ok(v jsonb) returns boolean
+language sql immutable set search_path = '' as $$
+  select case when jsonb_typeof(v) <> 'object' then false else (select count(*) <= 60 and coalesce(bool_and(length(k) between 1 and 60
+    and case when jsonb_typeof(x) = 'array' then jsonb_array_length(x) <= 20 and private.viewers_ok(x) else false end), true) from jsonb_each(v) e (k, x)) end
+$$;
+revoke all on function private.rights_ok(jsonb) from public, anon;
+grant execute on function private.rights_ok(jsonb) to authenticated, service_role;
+alter table public.projects add column rights jsonb not null default '{}' check (private.rights_ok(rights));
+
 /* Người này có phụ trách dự án không, ở bất kỳ vai trò nào. Phải khớp với leadsOf trong src/units.ts. */
 create function private.leads(tech text, sales text, units jsonb, me text) returns boolean
 language sql immutable set search_path = '' as $$
@@ -23,11 +33,11 @@ $$;
 revoke all on function private.leads(text, text, jsonb, text) from public, anon;
 grant execute on function private.leads(text, text, jsonb, text) to authenticated, service_role;
 
-/* Như trước, thêm cột units, phase cho máy chưa cập nhật gửi dự án mới lên. */
+/* Như trước, thêm cột units, phase, rights cho máy chưa cập nhật gửi dự án mới lên. */
 create or replace function private.fill_new_columns() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if tg_table_name = 'projects' then new.extra := coalesce(new.extra, '{}'); new.units := coalesce(new.units, '[]'); new.phase := coalesce(new.phase, '');
+  if tg_table_name = 'projects' then new.extra := coalesce(new.extra, '{}'); new.units := coalesce(new.units, '[]'); new.phase := coalesce(new.phase, ''); new.rights := coalesce(new.rights, '{}');
   elsif tg_table_name = 'trips' then new.step := coalesce(new.step, ''); new.gear := coalesce(new.gear, '[]');
   elsif tg_table_name = 'people' then new.team := coalesce(new.team, '');
   elsif tg_table_name = 'assignments' then new.work := coalesce(new.work, '');
@@ -45,22 +55,30 @@ language sql immutable set search_path = '' as $$
 $$;
 revoke all on function private.base_of(jsonb, text) from public, anon, authenticated;
 
-/* Người này có sửa được dự án mình phụ trách không. Quản trị chọn được vai trò chỉ xem ở rules.roles, chưa đặt thì mọi người phụ trách đều sửa được.
-   Phải khớp với canWrite trong src/units.ts. */
-create function private.edits(tech text, sales text, units jsonb, me text) returns boolean
+/* Người này được làm gì với dự án: gộp quyền của mọi vai trò đang giữ, đã phụ trách thì không tính quyền của người hỗ trợ. Quyền của một vai trò lấy theo dự án,
+   rồi tới rules.roles của công ty, chưa đặt thì người phụ trách làm được mọi việc trừ ngày ký và thời hạn, người hỗ trợ chỉ xem. Phải khớp với rightsOf trong src/units.ts. */
+create function private.rights(tech text, sales text, units jsonb, helpers jsonb, own jsonb, me text) returns text[]
 language plpgsql stable security definer set search_path = '' as $$
-declare r jsonb := (select s.rules from public.settings s limit 1); readers text[]; tech_key text; sales_key text;
+declare r jsonb := (select s.rules from public.settings s limit 1); keys text[];
 begin
-  if not private.leads(tech, sales, units, me) then return false; end if;
-  readers := array(select x ->> 'key' from jsonb_array_elements(coalesce(r -> 'roles', '[]')) x where x -> 'read' = 'true');
-  if cardinality(readers) = 0 then return true; end if;
-  select u.x ->> 'key' into tech_key from jsonb_array_elements(units) with ordinality u (x, i) where private.base_of(r, u.x ->> 'key') = 'KT' order by u.i limit 1;
-  select u.x ->> 'key' into sales_key from jsonb_array_elements(units) with ordinality u (x, i) where private.base_of(r, u.x ->> 'key') = 'KD' order by u.i limit 1;
-  return (me = tech and coalesce(tech_key, 'KT') <> all (readers)) or (me = sales and coalesce(sales_key, 'KD') <> all (readers))
-    or exists (select from jsonb_array_elements(units) u where u -> 'people' ? me and u ->> 'key' <> all (readers));
+  if private.leads(tech, sales, units, me) then
+    keys := array(select u ->> 'key' from jsonb_array_elements(units) u where u -> 'people' ? me);
+    if me = tech then keys := keys || coalesce((select u.x ->> 'key' from jsonb_array_elements(units) with ordinality u (x, i) where private.base_of(r, u.x ->> 'key') = 'KT' order by u.i limit 1), 'KT'); end if;
+    if me = sales then keys := keys || coalesce((select u.x ->> 'key' from jsonb_array_elements(units) with ordinality u (x, i) where private.base_of(r, u.x ->> 'key') = 'KD' order by u.i limit 1), 'KD'); end if;
+  elsif coalesce(helpers ? me, false) then keys := '{helpers}';
+  else return '{}'; end if;
+  return array(select distinct c.job from unnest(keys) k (key)
+    cross join lateral (select coalesce(own -> k.key, (select x -> 'can' from jsonb_array_elements(coalesce(r -> 'roles', '[]')) x where x ->> 'key' = k.key limit 1),
+      case when k.key = 'helpers' then '[]'::jsonb else '["thongtin", "moc", "xong", "khach", "hotro", "hoso"]'::jsonb end) as list) l
+    cross join lateral jsonb_array_elements_text(l.list) c (job));
 end $$;
-revoke all on function private.edits(text, text, jsonb, text) from public, anon;
-grant execute on function private.edits(text, text, jsonb, text) to authenticated, service_role;
+/* Có sửa được gì trong dự án không, nộp hồ sơ thì không tính. */
+create function private.edits(tech text, sales text, units jsonb, helpers jsonb, own jsonb, me text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select private.rights(tech, sales, units, helpers, own, me) && '{thongtin,moc,xong,han,khach,hotro}'
+$$;
+revoke all on function private.rights(text, text, jsonb, jsonb, jsonb, text), private.edits(text, text, jsonb, jsonb, jsonb, text) from public, anon;
+grant execute on function private.edits(text, text, jsonb, jsonb, jsonb, text) to authenticated, service_role;
 
 create or replace function private.my_projects() returns setof text
 language sql stable security definer set search_path = '' as $$
@@ -80,25 +98,57 @@ language sql immutable set search_path = '' as $$
 $$;
 
 alter policy "sửa" on public.projects
-  using ((select private.manages()) or ((select private.role()) = 'nhanvien' and private.edits(tech, sales, units, (select private.person()))))
-  with check ((select private.manages()) or ((select private.role()) = 'nhanvien' and private.edits(tech, sales, units, (select private.person()))));
+  using ((select private.manages()) or ((select private.role()) = 'nhanvien' and private.edits(tech, sales, units, helpers, rights, (select private.person()))))
+  with check ((select private.manages()) or ((select private.role()) = 'nhanvien' and private.edits(tech, sales, units, helpers, rights, (select private.person()))));
 
+/* Các mốc không kể ngày xong: không được sửa mốc thì vẫn đánh dấu đã xong được. Phải khớp với undone trong src/access.ts. */
+create function private.undone(milestones jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select coalesce(jsonb_agg(case when coalesce(m ->> 'from', '') in ('', m ->> 'plan') then m - 'done' - 'from' else m - 'done' end order by i), '[]')
+  from jsonb_array_elements(milestones) with ordinality x (m, i)
+$$;
+
+/* Các sản phẩm không kể thời hạn. */
+create function private.undated(products jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select coalesce(jsonb_agg(x - 'deadline' order by i), '[]') from jsonb_array_elements(products) with ordinality p (x, i)
+$$;
+/* Không mốc nào đổi ngày xong, mốc mới thì chưa xong. Phải khớp với sameDone trong src/access.ts. */
+create function private.same_done(old jsonb, new jsonb) returns boolean
+language sql immutable set search_path = '' as $$
+  select not exists (select from jsonb_array_elements(new) n left join jsonb_array_elements(old) o on o ->> 'key' = n ->> 'key' where coalesce(n ->> 'done', '') <> coalesce(o ->> 'done', ''))
+$$;
+revoke all on function private.undone(jsonb), private.undated(jsonb), private.same_done(jsonb, jsonb) from public, anon, authenticated;
+
+/* Nhân viên chỉ đổi được những phần mà vai trò của mình trong dự án cho phép, xét theo bản đang lưu. Phải khớp với mayChange trong src/access.ts. */
 create or replace function private.keep_leads() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare can text[]; other text[] := '{id,company,tech,sales,units,shared,viewers,rights,signed,deadline,milestones,products,industry,address,contact,phone,helpers}';
 begin
   if private.role() is distinct from 'nhanvien' then return new; end if;
-  if (new.id, new.company, new.tech, new.sales, new.units, new.shared, new.viewers)
-    is distinct from (old.id, old.company, old.tech, old.sales, old.units, old.shared, old.viewers) then
-    raise exception 'Chỉ người quản lý dự án mới đổi được tên, người phụ trách và quyền xem.' using errcode = '42501';
+  can := private.rights(old.tech, old.sales, old.units, old.helpers, old.rights, private.person());
+  if (new.id, new.company, new.tech, new.sales, new.units, new.shared, new.viewers, new.rights)
+    is distinct from (old.id, old.company, old.tech, old.sales, old.units, old.shared, old.viewers, old.rights) then
+    raise exception 'Chỉ người quản lý dự án mới đổi được tên, người phụ trách và quyền của dự án.' using errcode = '42501';
   end if;
-  if new.signed is distinct from old.signed or not private.same_due(old.deadline, old.products, new.deadline, new.products) then
-    raise exception 'Chỉ người quản lý dự án mới đổi được ngày ký và thời hạn.' using errcode = '42501';
+  if not 'han' = any (can) and (new.signed is distinct from old.signed or not private.same_due(old.deadline, old.products, new.deadline, new.products)) then
+    raise exception 'Bạn không được đổi ngày ký và thời hạn của dự án này.' using errcode = '42501';
   end if;
-  if (private.undone(new.milestones), new.products) is distinct from (private.undone(old.milestones), old.products) and not private.staff_may('moc') then
-    raise exception 'Chỉ người quản lý dự án mới đổi được ngày và mốc.' using errcode = '42501';
+  if not 'moc' = any (can) and (private.undone(new.milestones) is distinct from private.undone(old.milestones)
+    or case when 'han' = any (can) then private.undated(new.products) is distinct from private.undated(old.products) else new.products is distinct from old.products end) then
+    raise exception 'Bạn không được đổi mốc và sản phẩm của dự án này.' using errcode = '42501';
   end if;
-  if (new.industry, new.address, new.contact, new.phone) is distinct from (old.industry, old.address, old.contact, old.phone) and not private.staff_may('khach') then
-    raise exception 'Chỉ người quản lý dự án mới đổi được thông tin liên hệ khách hàng.' using errcode = '42501';
+  if not 'xong' = any (can) and not private.same_done(old.milestones, new.milestones) then
+    raise exception 'Bạn không được đánh dấu xong mốc của dự án này.' using errcode = '42501';
+  end if;
+  if not 'khach' = any (can) and (new.industry, new.address, new.contact, new.phone) is distinct from (old.industry, old.address, old.contact, old.phone) then
+    raise exception 'Bạn không được đổi thông tin liên hệ khách hàng của dự án này.' using errcode = '42501';
+  end if;
+  if not 'hotro' = any (can) and new.helpers is distinct from old.helpers then
+    raise exception 'Bạn không được đổi người hỗ trợ của dự án này.' using errcode = '42501';
+  end if;
+  if not 'thongtin' = any (can) and (to_jsonb(new) - other) is distinct from (to_jsonb(old) - other) then
+    raise exception 'Bạn không được đổi thông tin chung của dự án này.' using errcode = '42501';
   end if;
   return new;
 end $$;
@@ -128,8 +178,8 @@ language plpgsql security definer set search_path = '' as $$
 declare made uuid;
 begin
   if not exists (select from public.projects p where p.id = offer_file.project
-    and (private.manages() or (private.role() = 'nhanvien' and private.edits(p.tech, p.sales, p.units, private.person())))) then
-    raise exception 'Chỉ người phụ trách dự án mới nộp được hồ sơ.' using errcode = '42501';
+    and (private.manages() or (private.role() = 'nhanvien' and 'hoso' = any (private.rights(p.tech, p.sales, p.units, p.helpers, p.rights, private.person()))))) then
+    raise exception 'Bạn không được nộp hồ sơ cho dự án này.' using errcode = '42501';
   end if;
   -- Ứng dụng đã làm sạch tên bằng safeName trong src/disk.ts, ở đây chỉ chặn lời gọi không qua ứng dụng.
   if offer_file.name ~ '[\\/:*?"<>|[:cntrl:]]' or btrim(offer_file.name, '. ') = '' then

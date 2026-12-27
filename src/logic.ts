@@ -1,5 +1,5 @@
 // Quy tắc nghiệp vụ. Không đụng tới giao diện hay nơi lưu dữ liệu, nên kiểm thử được bằng máy.
-import { goersOf, DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, allStages, setStage, settingsError, settingsOf, stageAfter, stepLook, tabOn, usedStage, worksOf } from './settings';
+import { goersOf, rightsOk, DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, allStages, setStage, settingsError, settingsOf, stageAfter, stepLook, tabOn, usedStage, worksOf } from './settings';
 import { leadsIn, leadsOf, newUnits } from './units';
 import type { Assignment, Conflict, Db, Duty, Kind, Mark, Milestone, Project, Settings, Site, Stage, Status, Trip } from './types';
 
@@ -36,7 +36,7 @@ function insertStep(list: Milestone[], m: Milestone): Milestone[] {
 }
 
 export const blankProject = (): Project => ({
-  id: '', code: '', company: '', type: '', status: 'auto', phase: '', tech: '', sales: '', helpers: [], units: [], signed: '', deadline: '',
+  id: '', code: '', company: '', type: '', status: 'auto', phase: '', tech: '', sales: '', helpers: [], units: [], rights: {}, signed: '', deadline: '',
   milestones: defaultMilestones(), products: [], industry: '', address: '', contact: '', phone: '', auditYear: '', auditBy: '', firstAudit: false,
   copies: 0, note: '', extra: {}, toe: 0, proposed: '', applied: '', shared: false, viewers: [],
   waiting: '', waitingSince: '', data: [],
@@ -418,6 +418,7 @@ export function validate(input: unknown): string {
   if (!db.projects.every(p => p && typeof p.toe === 'number' && TEXT.every(k => str(p[k])) && Object.hasOwn(STATUS, p.status) && str(p.phase) && p.phase.length <= 60
     && optDay(p.signed) && optDay(p.deadline)
     && typeof p.shared === 'boolean' && ids(p.viewers) && ids(p.helpers) && unitsOk(p.units)
+    && !!p.rights && typeof p.rights === 'object' && !Array.isArray(p.rights) && Object.entries(p.rights).every(([k, v]) => k && k.length <= 60 && rightsOk(v))
     && typeof p.firstAudit === 'boolean' && Number.isInteger(p.copies) && p.copies >= 0 && /^(\d{4})?$/.test(p.auditYear)
     && !!p.extra && typeof p.extra === 'object' && !Array.isArray(p.extra) && Object.entries(p.extra).every(([k, v]) => k && k.length <= 60 && str(v) && v.length <= 2000)
     && Array.isArray(p.milestones) && new Set(p.milestones.map(m => m?.key)).size === p.milestones.length

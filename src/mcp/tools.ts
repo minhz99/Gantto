@@ -1,11 +1,11 @@
 // Các công cụ Claude gọi được. Đọc bằng pull(), ghi bằng save() như ứng dụng Gantto, nên lịch sử, phát hiện sửa trùng và phân quyền giữ nguyên.
 // Quy tắc nghiệp vụ (giai đoạn, mốc trễ, hạn, chuyến đi) lấy thẳng từ mã của Gantto để Claude thấy đúng như người dùng thấy.
 import { mayChange, type Role } from '../access';
-import { diff, received, type Change, type Received } from '../changes';
+import { diff, received, same, type Change, type Received } from '../changes';
 import { retitle } from '../customers';
 import * as L from '../logic';
-import { allStages, asStage, joinTypes, leadRoles, nameKey, nearOf, newSteps, roleName, roleOr, setStage, settingsOf, stagesOf, stageName, stepsFor, tripWorks, waitName, waitsOf, workName, unitName } from '../settings';
-import { isTask, leadsOf, setLead, unitRows } from '../units';
+import { allStages, asStage, RIGHTS, joinTypes, leadRoles, nameKey, nearOf, newSteps, roleName, roleOr, setStage, settingsOf, stagesOf, stageName, stepsFor, tripWorks, waitName, waitsOf, workName, unitName } from '../settings';
+import { isTask, leadsOf, rightsOf, setLead, unitRows } from '../units';
 import { bind, blankTrip, freeSteps, placeOf, saveTrip, visitsOf, workNames, type Visit } from '../trips';
 import type { Db, Milestone, Project, Settings, Trip } from '../types';
 import type { Api, Me } from './api';
@@ -24,7 +24,7 @@ const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], dutie
 export async function load(api: Api): Promise<Db> {
   const db = received(EMPTY, await api.pull() as Received);
   for (const k of ['people', 'projects', 'assignments', 'duties', 'trips', 'groups', 'settings', 'customers'] as const) (db as any)[k] ??= [];
-  return { ...db, trips: db.trips.map(t => ({ ...t, gear: t.gear ?? [] })), projects: db.projects.map(p => ({ ...p, units: p.units ?? [], phase: p.phase ?? '' })) };
+  return { ...db, trips: db.trips.map(t => ({ ...t, gear: t.gear ?? [] })), projects: db.projects.map(p => ({ ...p, units: p.units ?? [], rights: p.rights ?? {}, phase: p.phase ?? '' })) };
 }
 
 // ---------- Đọc tham số ----------
@@ -116,6 +116,12 @@ const overlaps = (v: Trip, from: string, to: string) => (v.from ? v.from <= to &
 const newId = (prefix: string) => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const cleanStep = ({ from, ...m }: Milestone): Milestone => (from && from !== m.plan ? { ...m, from } : m);
 
+/** Người dùng được sửa phần nào của các dự án này. */
+const rightsNote = (c: Context, db: Db, changes: Change[]) => changes.filter(x => x.table === 'projects' && x.before).map(x => {
+  const p = x.before as unknown as Project, can = rightsOf(settingsOf(db), p, c.me.person);
+  return `Ở dự án ${p.company}, bạn sửa được: ${can.map(k => RIGHTS[k]).join('; ') || 'không phần nào'}.`;
+}).join(' ');
+
 /** Kiểm tra trước khi gửi, rồi ghi. Database vẫn kiểm lại toàn bộ bằng RLS. */
 async function write(c: Context, db: Db, next: Db): Promise<Change[]> {
   const changes = diff(db, next);
@@ -125,7 +131,7 @@ async function write(c: Context, db: Db, next: Db): Promise<Change[]> {
   const current = new Map(changes.map(x => [`${x.table} ${x.id}`, x.before]));
   if (!changes.every(x => mayChange({ role: c.me.role as Role, person: c.me.person }, x, current.get(`${x.table} ${x.id}`) ?? null, settingsOf(db), c.now))) {
     throw new ToolError(c.me.role === 'nhanvien'
-      ? 'Tài khoản Nhân viên chỉ sửa được dự án mình phụ trách, và không đổi được tên khách hàng, người phụ trách, quyền xem, ngày ký hay hạn đã đặt. Quản trị cũng có thể không cho nhân viên sửa ngày, mốc hay thông tin liên hệ khách hàng. Việc tạo dự án, xếp chuyến công tác là của Quản lý dự án.'
+      ? `Bạn không được làm việc này. ${rightsNote(c, db, changes)} Tên khách hàng, người phụ trách, quyền của dự án, việc tạo dự án và xếp chuyến công tác là của Quản lý dự án.`
       : 'Tài khoản của bạn không có quyền làm việc này.');
   }
   await c.api.save(changes);
@@ -305,7 +311,7 @@ export const TOOLS: Tool[] = [
       if (str(a, 'phu_trach') !== undefined) Object.assign(n, setLead(n, 'tech', person(db, str(a, 'phu_trach')!)));
       if (str(a, 'ban_hang') !== undefined) Object.assign(n, setLead(n, 'sales', person(db, str(a, 'ban_hang')!)));
       const helpers = list(a, 'nguoi_ho_tro');
-      n.helpers = (helpers ? helpers.map(x => person(db, x)) : n.helpers).filter(x => !leadsOf(n).includes(x));
+      if (helpers || !same(leadsOf(n), leadsOf(p))) n.helpers = (helpers ? helpers.map(x => person(db, x)) : n.helpers).filter(x => !leadsOf(n).includes(x));
       if (a.ngay_ky !== undefined) n.signed = day(a, 'ngay_ky') ?? '';
       if (a.han !== undefined) n.deadline = day(a, 'han') ?? '';
       if (n.signed && n.deadline && n.deadline < n.signed) throw new ToolError('Thời hạn không được trước ngày ký.');

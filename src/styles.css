@@ -416,7 +416,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 .own-steps.marks > li { grid-template-columns: minmax(0, 1fr) 84px 150px 118px 150px 44px 116px }
 .own-steps.types > li { grid-template-columns: minmax(0, 1.4fr) minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.1fr) 56px minmax(0, 1fr) minmax(0, 1fr) 44px 98px }
 .own-steps.fields > li { grid-template-columns: minmax(0, 1fr) 150px 44px 98px }
-.own-steps.roles > li { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 90px 90px 90px 98px; align-items: center } .own-steps.roles .narrow { display: none }
+.own-steps.roles > li { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 90px 90px 98px; align-items: center } .own-steps.roles .narrow { display: none }
 .own-steps.waits > li { grid-template-columns: minmax(0, 1fr) 44px 116px } .own-steps:is(.waits, .roles, .types, .fields) button.danger { width: 44px }
 .own-steps.holidays > li { grid-template-columns: minmax(0, 1fr) 150px 150px 196px 44px }
 .own-steps.teams > li { grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center }
@@ -438,6 +438,13 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 .own-steps .row { grid-column: 1/-1 }
 .own-steps .row button { padding: 0 14px }
 .add-row { display: flex; flex-wrap: wrap; gap: 8px } .add-row select { width: auto }
+.rights { width: 100%; border-collapse: collapse; font-size: var(--fs-md) }
+.rights :is(th, td) { padding: 0 6px; border-bottom: 1px solid var(--line); text-align: center; font-weight: 400 }
+.rights thead th { white-space: normal; padding: 8px 6px; font-size: var(--fs-sm); color: var(--mute); vertical-align: bottom; min-width: 76px }
+.rights th:first-child { position: sticky; left: 0; z-index: 1; background: var(--card); text-align: left; min-width: 110px }
+.rights thead th:first-child { background: inherit }
+.rights thead tr { background: var(--zone) }
+.rights label { display: grid; place-items: center; min-height: 44px } .rights input { width: 18px; height: 18px }
 .save-row { position: sticky; bottom: 0; padding: 10px 0; background: var(--bg) }
 @media (max-width: 620px) {
   .settings .grid { grid-template-columns: 1fr }

@@ -4,10 +4,11 @@ import { CLOUD } from '../backend';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { findClient, retitle } from '../customers';
-import { asStage, hasPart, inText, isOver, joinTypes, roleName, roleOr, setStage, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
+import { asStage, HELPERS, hasPart, inText, isOver, joinTypes, roleName, roleOr, setStage, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
 import type { Milestone, OwnField, Product, Project } from '../types';
 import { dmy, DateInput, Field, Modal } from '../ui';
-import { leadsIn, leadsOf } from '../units';
+import { canOf, leadsIn, leadsOf, unitRows } from '../units';
+import { Rights } from './Rights';
 import { LeadUnits } from './LeadUnits';
 import { GroupsForm } from './GroupsForm';
 import { ClientDialog, CustomerForm } from './Customers';
@@ -18,19 +19,19 @@ import { ProjectFacts } from './ProjectFacts';
 import { AfterSigned, cleanStep, missingSteps, openStep, StepDates } from './StepForm';
 
 /** Ô nhập của một mục công ty tự đặt. Giá trị cũ không hợp với kiểu mới thì vẫn hiện như chữ, để không bị giấu mất. */
-function OwnInput({ field, value, onChange }: { field: OwnField; value: string; onChange: (v: string) => void }) {
-  if (field.kind === 'co' && ['', '1'].includes(value)) return <label className="check"><input type="checkbox" checked={value === '1'} onChange={e => onChange(e.target.checked ? '1' : '')} />{field.name}</label>;
+function OwnInput({ field, value, off, onChange }: { field: OwnField; value: string; off: boolean; onChange: (v: string) => void }) {
+  if (field.kind === 'co' && ['', '1'].includes(value)) return <label className="check"><input type="checkbox" disabled={off} checked={value === '1'} onChange={e => onChange(e.target.checked ? '1' : '')} />{field.name}</label>;
   if (field.options?.length) return (
-    <Field label={field.name}><select value={value} onChange={e => onChange(e.target.value)}>
+    <Field label={field.name}><select disabled={off} value={value} onChange={e => onChange(e.target.value)}>
       <option value="">Chưa chọn</option>{[...field.options, ...(value && !field.options.includes(value) ? [value] : [])].map(o => <option key={o}>{o}</option>)}
     </select></Field>
   );
   const plain = field.kind === 'ngay' ? !/^(\d{4}-\d{2}-\d{2})?$/.test(value) : field.kind !== 'so' || !Number.isFinite(Number(value));
   return (
     <Field label={field.name}>
-      {plain ? <input maxLength={2000} value={value} onChange={e => onChange(e.target.value)} />
-        : field.kind === 'ngay' ? <DateInput value={value} onChange={onChange} />
-          : <input type="number" step="any" value={value} onChange={e => onChange(e.target.value)} />}
+      {plain ? <input disabled={off} maxLength={2000} value={value} onChange={e => onChange(e.target.value)} />
+        : field.kind === 'ngay' ? <DateInput disabled={off} value={value} onChange={onChange} />
+          : <input disabled={off} type="number" step="any" value={value} onChange={e => onChange(e.target.value)} />}
     </Field>
   );
 }
@@ -46,7 +47,7 @@ export function ProjectForm(props: { initial: Project; onClose: () => void }) {
 function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
   const { db } = useStore();
   const access = useAccess();
-  const s = settingsOf(db), canDate = access.dates(initial), canContact = access.contact(initial);
+  const s = settingsOf(db), canDate = access.can(initial, 'moc'), canContact = access.can(initial, 'khach'), canInfo = access.can(initial, 'thongtin'), canDone = access.can(initial, 'xong'), canDue = access.can(initial, 'han'), canHelp = access.can(initial, 'hotro');
   const [p, setP] = useState(() => ({ ...initial, milestones: initial.id ? initial.milestones.map(m => openStep(m, s)) : initial.milestones }));
   const [first] = useState(p);
   /** Tên khách hàng đang thêm, null là không mở biểu mẫu. */
@@ -62,8 +63,8 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
   const setStep = (old: Milestone, v: Milestone) => set('milestones', p.milestones.map(m => (m === old ? v : m)));
   const setProduct = (id: string, v: Partial<Product>) => set('products', p.products.map(x => (x.id === id ? { ...x, ...v } : x)));
   const many = p.products.length > 0;
-  /** Hạn đã đặt chỉ người quản lý dự án bỏ được, xem sameDue trong src/access.ts. */
-  const droppable = (x: Product) => access.edit || !x.deadline || (!initial.products.some(y => y.id === x.id) && x.deadline !== initial.deadline);
+  /** Hạn đã đặt chỉ người sửa được thời hạn mới bỏ được, xem sameDue trong src/access.ts. */
+  const droppable = (x: Product) => canDue || !x.deadline || (!initial.products.some(y => y.id === x.id) && x.deadline !== initial.deadline);
   const fields = s.fields.filter(f => !f.off || first.extra[f.key]);
   const kinds = typesOf(s, p.type), client = findClient(db, p.company);
   /** Dự án mới của khách cũ thì lấy sẵn thông tin liên hệ của dự án gần nhất. */
@@ -75,7 +76,8 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
   const text = (k: 'industry' | 'address' | 'contact' | 'phone') =>
     <input value={p[k].replace(/\n+/g, ', ')} type={k === 'phone' ? 'tel' : 'text'} disabled={!canContact} onChange={e => set(k, e.target.value)} />;
   const date = (k: 'signed' | 'deadline' | 'waitingSince') =>
-    <DateInput value={p[k]} disabled={k !== 'waitingSince' && !access.edit} onChange={d => set(k, d)} />;
+    <DateInput value={p[k]} disabled={k === 'waitingSince' ? !canInfo : !canDue} onChange={d => set(k, d)} />;
+  const holders = [...unitRows(s, p).map(u => u.key), ...(hasPart(s, 'hotro') || p.helpers.length ? [HELPERS] : [])], own = Object.keys(p.rights).length > 0;
   const load = Math.max(0, ...leadsIn(s, p, 'KT').map(id => db.projects.filter(x => x.id !== p.id && L.isWorking(x, s) && leadsIn(s, x, 'KT').includes(id)).length + (L.isWorking(p, s) ? 1 : 0)));
   const lateSign = p.signed && p.deadline && p.deadline < p.signed || p.products.some(x => x.deadline && x.deadline < p.signed);
   const free = (chosen: string[]) => db.people.filter(x => (x.active || chosen.includes(x.id)) && !leadsOf(p).includes(x.id));
@@ -84,7 +86,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
     .filter(x => p.id && x.n);
   const save = (e: FormEvent) => {
     e.preventDefault();
-    const next = { ...p, company: access.edit ? p.company.trim() : p.company, milestones: p.milestones.map(cleanStep), helpers: p.helpers.filter(x => !leadsOf(p).includes(x)) };
+    const next = { ...p, company: access.edit ? p.company.trim() : p.company, milestones: p.milestones.map(cleanStep), helpers: canHelp ? p.helpers.filter(x => !leadsOf(p).includes(x)) : p.helpers };
     if (!next.company) { setTab('chung'); return setAsked(true); }
     if (next.products.some(x => !x.name.trim()) || lateSign || p.milestones.some(L.badRange)) return setTab('moc');
     update(d => ({
@@ -109,7 +111,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
         <ul className="steps">
           {list.map(m => (
             <li key={m.key}>
-              <input type="checkbox" className="tick" checked={!!m.done} aria-label={`Đã xong ${m.name}`} title={m.done ? `Xong ngày ${dmy(m.done)}` : 'Đánh dấu đã xong'} onChange={e => setStep(m, { ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />
+              <input type="checkbox" className="tick" disabled={!canDone} checked={!!m.done} aria-label={`Đã xong ${m.name}`} title={m.done ? `Xong ngày ${dmy(m.done)}` : 'Đánh dấu đã xong'} onChange={e => setStep(m, { ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />
               <Field label="Tên mốc"><input required value={m.name} disabled={!canDate} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
               <StepDates value={m} off={!canDate} onChange={v => setStep(m, v)} />
               {canDate && <button type="button" className="danger" aria-label={`Xoá mốc ${m.name}`} title="Xoá mốc" onClick={() => set('milestones', p.milestones.filter(x => x !== m))}>✕</button>}
@@ -125,7 +127,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
     );
   };
   const contacts = hasPart(s, 'lienhe') || !!(first.industry || first.address || first.contact || first.phone), asks = hasPart(s, 'solieu') || first.data.length > 0;
-  const tabs = ([['chung', 'Chung'], ['moc', 'Mốc'], (contacts || asks) && ['khach', 'Khách hàng'], CLOUD && access.edit && ['xem', 'Quyền xem']] as const).filter(x => !!x) as [Tab, string][];
+  const tabs = ([['chung', 'Chung'], ['moc', 'Mốc'], (contacts || asks) && ['khach', 'Khách hàng'], CLOUD && access.edit && ['xem', 'Quyền']] as const).filter(x => !!x) as [Tab, string][];
   const onTab = (e: KeyboardEvent) => {
     const at = tabs.findIndex(t => t[0] === tab), to = e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowLeft' ? at - 1 : -1;
     if (!tabs[to]) return;
@@ -157,22 +159,22 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
             </div>
             {client?.short && <p className="wide hint">{client.name}</p>}
             {asked && <p className="warn wide" role="alert">Chưa chọn khách hàng.</p>}
-            <Picker label="Loại hình" none="Chưa chọn" value={kinds} onChange={v => setP({ ...p, type: joinTypes(s, v), ...(p.id ? {} : { milestones: stepsFor(p.milestones, s, v) }) })}
+            <Picker label="Loại hình" none="Chưa chọn" disabled={!canInfo} value={kinds} onChange={v => setP({ ...p, type: joinTypes(s, v), ...(p.id ? {} : { milestones: stepsFor(p.milestones, s, v) }) })}
               options={[...s.types.filter(t => !t.off || kinds.includes(t.name)).map(t => t.name), ...kinds.filter(k => !s.types.some(t => t.name === k))].map(name => ({ id: name, name }))} />
-            <Field label="Giai đoạn"><select value={setStage(s, p)} onChange={e => setP({ ...p, ...asStage(s, e.target.value) })}>{[['auto', L.STATUS.auto], ...stagesOf(s, setStage(s, p))].map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label="Giai đoạn"><select disabled={!canInfo} value={setStage(s, p)} onChange={e => setP({ ...p, ...asStage(s, e.target.value) })}>{[['auto', L.STATUS.auto], ...stagesOf(s, setStage(s, p))].map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
             <LeadUnits value={p} off={!access.edit} onChange={setP} />
-            {(hasPart(s, 'hotro') || first.helpers.length > 0) && <div className="wide"><PeoplePicker label={roleName(s, 'helpers')} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></div>}
+            {(hasPart(s, 'hotro') || first.helpers.length > 0) && <fieldset className="locked wide" disabled={!canHelp}><PeoplePicker label={roleName(s, 'helpers')} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></fieldset>}
             {isOver(s, load) && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {s.max}.</p>}
-            {(hasPart(s, 'cho') || first.waiting) && <><Field label="Đang chờ"><select value={p.waiting} onChange={e => { const waiting = e.target.value as Project['waiting']; setP({ ...p, waiting, waitingSince: waiting ? p.waitingSince || L.today() : '' }); }}>
+            {(hasPart(s, 'cho') || first.waiting) && <><Field label="Đang chờ"><select disabled={!canInfo} value={p.waiting} onChange={e => { const waiting = e.target.value as Project['waiting']; setP({ ...p, waiting, waitingSince: waiting ? p.waitingSince || L.today() : '' }); }}>
               <option value="">Không chờ ai</option>{waitsOf(s).filter(w => !w.off || w.key === p.waiting).map(w => <option key={w.key} value={w.key}>{w.name}</option>)}{p.waiting && !waitsOf(s).some(w => w.key === p.waiting) && <option value={p.waiting}>{waitName(s, p.waiting)}</option>}
             </select></Field>
             {p.waiting ? <Field label="Chờ từ ngày">{date('waitingSince')}</Field> : <span className="gap" />}</>}
             {fields.length > 0 && <h3 className="wide">Thông tin thêm</h3>}
-            {fields.map(f => <OwnInput key={f.key} field={f} value={p.extra[f.key] ?? ''} onChange={v => {
+            {fields.map(f => <OwnInput key={f.key} field={f} off={!canInfo} value={p.extra[f.key] ?? ''} onChange={v => {
               const { [f.key]: _, ...rest } = p.extra;
               set('extra', v ? { ...rest, [f.key]: v } : rest);
             }} />)}
-            <Field label="Ghi chú" wide><textarea rows={3} value={p.note} onChange={e => set('note', e.target.value)} /></Field>
+            <Field label="Ghi chú" wide><textarea rows={3} disabled={!canInfo} value={p.note} onChange={e => set('note', e.target.value)} /></Field>
             {access.edit && initial.id && <details className="wide danger-zone"><summary>Xoá dự án</summary><div className="danger-body">
               <p className="hint">Xoá hẳn dự án này{work > 0 && ` cùng ${work} lượt lịch`}. Gõ đúng tên dự án “{initial.company}” để xác nhận.</p>
               <Field label="Tên dự án"><input value={typedName} autoComplete="off" spellCheck={false} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} onChange={e => setTypedName(e.target.value)} /></Field>
@@ -181,7 +183,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
           </div>
           <div {...panel('moc')}>
             <Field label="Ngày ký hợp đồng">{date('signed')}</Field>
-            {many ? <span className="gap" /> : <div className="due-pair"><Field label="Thời hạn">{date('deadline')}</Field><AfterSigned signed={p.signed} off={!access.edit} value={p.deadline} onChange={v => set('deadline', v)} /></div>}
+            {many ? <span className="gap" /> : <div className="due-pair"><Field label="Thời hạn">{date('deadline')}</Field><AfterSigned signed={p.signed} off={!canDue} value={p.deadline} onChange={v => set('deadline', v)} /></div>}
             {lateSign && <p className="warn wide">Thời hạn đang sớm hơn ngày ký.</p>}
             <div className="wide product-list">{steps()}</div>
             {((canDate && hasPart(s, 'sanpham')) || first.products.length > 0) && <><h3 className="wide">Sản phẩm bàn giao</h3>
@@ -190,8 +192,8 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
                 <section key={x.id} className="product" aria-label={x.name || 'Sản phẩm mới'}>
                   <div className="product-head">
                     <Field label="Tên sản phẩm"><input required value={x.name} disabled={!canDate} onChange={e => setProduct(x.id, { name: e.target.value })} /></Field>
-                    <Field label="Thời hạn"><DateInput value={x.deadline} disabled={!access.edit} onChange={deadline => setProduct(x.id, { deadline })} /></Field>
-                    <AfterSigned signed={p.signed} off={!access.edit} value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} />
+                    <Field label="Thời hạn"><DateInput value={x.deadline} disabled={!canDue} onChange={deadline => setProduct(x.id, { deadline })} /></Field>
+                    <AfterSigned signed={p.signed} off={!canDue} value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} />
                     {canDate && droppable(x) && <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>}
                   </div>
                   <details open={p.products.length <= 3 || !x.name}><summary>Các mốc</summary>{steps(x.id)}</details>
@@ -209,7 +211,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
             <Field label="Người liên hệ">{text('contact')}</Field>
             <Field label="Số điện thoại">{text('phone')}</Field></>}
             {asks && <><h3 className="wide">Số liệu cần xin{p.data.length > 0 && ` (có ${p.data.filter(x => x.state === 'co').length}/${p.data.filter(x => x.state !== 'khong').length})`}</h3>
-            <div className="wide product-list"><DataList value={p.data} onChange={v => set('data', v)} /></div></>}
+            <fieldset className="locked wide product-list" disabled={!canInfo}><DataList value={p.data} onChange={v => set('data', v)} /></fieldset></>}
           </div>}
           {CLOUD && access.edit && <div {...panel('xem')}>
               <p className="wide hint">{roleOr(s, 'KT', 'Người phụ trách')} và {inText(roleName(s, 'helpers'))} luôn xem được dự án.</p>
@@ -224,6 +226,9 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
                   <button type="button" onClick={() => setGroups(true)}>Sửa nhóm</button>
                 </div></div>
               </>}
+              <h3 className="wide">Quyền sửa</h3>
+              <label className="check wide"><input type="checkbox" checked={own} onChange={e => set('rights', e.target.checked ? Object.fromEntries(holders.map(k => [k, canOf(s, null, k)])) : {})} />Quyền riêng cho dự án này</label>
+              <div className="wide"><Rights rows={holders.map(key => ({ key, name: roleName(s, key), can: canOf(s, p, key) }))} off={!own} onChange={(key, can) => set('rights', { ...p.rights, [key]: can })} /></div>
           </div>}
           <footer><button className="primary">Lưu</button></footer>
         </form>

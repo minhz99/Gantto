@@ -2,12 +2,13 @@ import '../trips.css';
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { same } from '../changes';
 import { newId, update, useAccess, useStore } from '../store';
-import { BASES, canDrop, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, openMarks, paint, retype, settingsError, settingsOf, setTask, settle, setUse, stepLook, tasksOf, typesOf, useOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, PARTS, stagesOf, teamsOf, HELPERS, HOLIDAYS, holidayIn, holidaysOf, LOCK_MAX, OWN_TABS, allRoles, allStages, leadRoles, roleAt, roleName, roleUnit, setStage, STAFF_JOBS, stageAfter, stageName, usualGoers, usualRoles, staffMay, tabOn, unitOf, unitsOf } from '../settings';
-import { baseOf, stepUnits, unitRows, usualUnits } from '../units';
+import { BASES, canDrop, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, openMarks, paint, retype, settingsError, settingsOf, setTask, settle, setUse, stepLook, tasksOf, typesOf, useOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, PARTS, stagesOf, teamsOf, HELPERS, HOLIDAYS, holidayIn, holidaysOf, LOCK_MAX, OWN_TABS, allRoles, allStages, leadRoles, roleAt, roleName, roleUnit, setStage, STAFF_JOBS, stageAfter, stageName, usualCan, usualGoers, usualRoles, staffMay, tabOn, unitOf, unitsOf } from '../settings';
+import { baseOf, canOf, stepUnits, unitRows, usualUnits } from '../units';
 import { kindOf, STAGE, today } from '../logic';
 import type { Base, DutyLock, Holiday, Mark, OwnField, OwnTab, Part as ProjectPart, ProjectType, Role, Rules, Settings as Values, Stage, StaffJob, Use, Wait, Work } from '../types';
 import { ColorPick, DateInput, Field } from '../ui';
 import { Picker } from './PeoplePicker';
+import { Rights } from './Rights';
 
 /** Mở lại biểu mẫu mỗi khi cài đặt đổi, để không ghi đè lên bản người khác vừa lưu. */
 export function Settings() {
@@ -43,7 +44,7 @@ const DAYS = [1, 2, 3, 4, 5, 6, 0];
 /** Chỉ ghi những gì khác mặc định. */
 function tidy(v: Values): Rules {
   const r = v.rules;
-  const roles = r.roles?.map(({ name, read, quiet, off, ...x }): Role => ({ ...x, ...(name?.trim() ? { name: name.replace(/\s+/g, ' ').trim() } : {}), ...(read ? { read } : {}), ...(quiet ? { quiet } : {}), ...(off ? { off } : {}) }));
+  const roles = r.roles?.map(({ name, can, quiet, off, ...x }): Role => ({ ...x, ...(name?.trim() ? { name: name.replace(/\s+/g, ' ').trim() } : {}), ...(can && !same([...can].sort(), usualCan(x.key).sort()) ? { can } : {}), ...(quiet ? { quiet } : {}), ...(off ? { off } : {}) }));
   const stages = Object.fromEntries((Object.entries(r.stages ?? {}) as [Stage, { name?: string; off?: boolean }][]).flatMap(([k, x]) => {
     const name = x.name?.trim(), own = { ...(name !== undefined && name !== STAGE[k] ? { name } : {}), ...(x.off ? { off: true } : {}) };
     return Object.keys(own).length ? [[k, own]] : [];
@@ -140,14 +141,13 @@ function Form({ now, used, typed, places, worked, waiting, staffed, inUse, part,
       <div className="settings-part" data-part="du-an" hidden={part !== 'du-an'}>
       <section className="panel wide">
         <h2>Vai trò trong dự án</h2>
-        <List className="roles" heads={['Tên', 'Bộ phận', 'Số người', 'Sửa dự án', 'Nhắc việc']}>{roles.map(x => {
+        <List className="roles" heads={['Tên', 'Bộ phận', 'Số người', 'Nhắc việc']}>{roles.map(x => {
           const name = roleName(v, x.key), help = x.key === HELPERS, unit = roleUnit(v, x.key), used = inUse.has(`vai ${x.key}`), last = !help && !x.off && leads.length < 2;
           return (
             <li key={x.key} className={x.off ? 'off' : ''}>
               <input required={unit === '' && !help} maxLength={40} aria-label="Tên vai trò" placeholder={roleName({ ...v, rules: { ...r, roles: roles.map(y => (y === x ? { ...x, name: undefined } : y)) } }, x.key)} value={x.name ?? name} onChange={e => setRole(x, { name: e.target.value })} />
               <select aria-label={`Bộ phận của ${name}`} value={unit} disabled={help || used || x.off} onChange={e => moveRole(x, e.target.value)}><option value="">Mọi bộ phận</option>{units.map(u => <option key={u.key} value={u.key}>{u.name || '…'}</option>)}{unit && !units.some(u => u.key === unit) && <option value={unit}>Bộ phận đã bỏ</option>}</select>
               {help ? <span className="blank" /> : <input required type="number" min={1} max={20} step={1} aria-label={`Số người của ${name}`} value={x.n || ''} onChange={e => setRole(x, { n: Math.trunc(Number(e.target.value)) })} />}
-              <label className="check"><input type="checkbox" aria-label={`${name} được sửa dự án`} checked={!help && !x.read} disabled={help} onChange={e => setRole(x, { read: !e.target.checked })} /><span className="narrow">Sửa dự án</span></label>
               <label className="check"><input type="checkbox" aria-label={`${name} được nhắc việc`} checked={!x.quiet} onChange={e => setRole(x, { quiet: !e.target.checked })} /><span className="narrow">Nhắc việc</span></label>
               <Drop name={name} what="vai trò" off={x.off} keep={used || help} disabled={last} onOff={off => setRole(x, { off })} onDrop={() => dropRole(x)} />
             </li>
@@ -164,9 +164,7 @@ function Form({ now, used, typed, places, worked, waiting, staffed, inUse, part,
             {v.max > 0 && <Field label="Số dự án tối đa"><input required type="number" min={1} max={999} step={1} value={v.max} onChange={e => set({ max: Math.max(1, Math.trunc(Number(e.target.value)) || 1) })} /></Field>}
           </div>
         </div>
-        <div className="stack">{(['moc', 'khach'] as const).map(k => (
-          <label key={k} className="check"><input type="checkbox" checked={staffMay(v, k)} onChange={e => allow(k, e.target.checked)} />{STAFF_JOBS[k]}</label>
-        ))}</div>
+        <Rights rows={roles.filter(x => !x.off).map(x => ({ key: x.key, name: roleName(v, x.key), can: canOf(v, null, x.key) }))} onChange={(key, can) => setRoles(roles.map(y => (y.key === key ? { ...y, can } : y)))} />
       </section>
       <section className="panel wide">
         <h2>Loại mốc của dự án</h2>

@@ -2,7 +2,7 @@
 import { addDays, diffDays, KINDS, kindOf, partsOf, STAGE, WAITING, weekday } from './logic';
 import { fromLunar, tet, toLunar } from './lunar';
 import { baseOf, leadsIn, unitRows } from './units';
-import type { Assignment, Base, Db, Dept, DutyLock, Holiday, Job, Kind, Mark, Milestone, OwnField, OwnTab, Part, Person, Project, ProjectType, Role, Settings, Stage, StaffJob, Status, StepType, Team, Use, Site, Wait, Work } from './types';
+import type { Assignment, Base, Db, Dept, DutyLock, Holiday, Job, Kind, Mark, Milestone, OwnField, OwnTab, Part, Person, Project, ProjectType, Right, Role, Settings, Stage, StaffJob, Status, StepType, Team, Use, Site, Wait, Work } from './types';
 
 const SETTINGS_ID = 'company';
 export const DEFAULTS: Settings = {
@@ -179,7 +179,7 @@ export const skipped = (s: Settings, d: string) => (s.rules.week ? isOff(s, d) :
 
 export const openDuties = (s: Settings) => s.rules.openDuties === true;
 
-export const STAFF_JOBS: Record<StaffJob, string> = { cong: 'Tự chấm công của mình', moc: 'Sửa ngày và mốc dự án mình phụ trách', khach: 'Sửa thông tin liên hệ khách hàng' };
+export const STAFF_JOBS: Record<StaffJob, string> = { cong: 'Tự chấm công của mình' };
 export const staffMay = (s: Settings, job: StaffJob) => !s.rules.deny?.includes(job);
 /** Nhân viên sửa được công từ ngày này trở đi, rỗng là không khoá. Phải khớp với private.duty_open trong supabase/migrations. */
 export function dutyOpen(s: Settings, now: string): string {
@@ -242,6 +242,13 @@ export const hasPart = (s: Settings, k: Part) => !s.rules.hide?.includes(k);
 
 // ---------- Vai trò trong dự án ----------
 export const HELPERS = 'helpers';
+/** Những việc quản trị cho từng vai trò làm hay không. Phải khớp với private.keep_leads trong supabase/migrations. */
+export const RIGHTS: Record<Right, string> = {
+  thongtin: 'Thông tin chung', moc: 'Mốc, sản phẩm', xong: 'Đánh dấu xong', han: 'Ngày ký, thời hạn', khach: 'Liên hệ khách hàng', hotro: 'Người hỗ trợ', hoso: 'Nộp hồ sơ',
+};
+/** Quyền khi công ty chưa đặt gì: người phụ trách làm được mọi việc trừ ngày ký và thời hạn, người hỗ trợ chỉ xem. Phải khớp với private.rights. */
+export const usualCan = (key: string): Right[] => (key === HELPERS ? [] : ['thongtin', 'moc', 'xong', 'khach', 'hotro', 'hoso']);
+export const rightsOk = (v: unknown) => Array.isArray(v) && new Set(v).size === v.length && v.every(k => Object.hasOwn(RIGHTS, k));
 /** Các vai trò khi công ty chưa đặt gì. Người hỗ trợ thường chỉ đi khảo sát cùng, nên dự án đó không tính là của họ. */
 export const usualRoles = (s: Settings): Role[] => [
   { key: 'KT', n: 1 }, ...(hasPart(s, 'banhang') ? [{ key: 'KD', n: 1 }] : []), { key: HELPERS, n: 1, quiet: true, ...(hasPart(s, 'hotro') ? {} : { off: true }) },
@@ -367,7 +374,7 @@ function rolesError(s: Settings): string {
   if (r === undefined) return '';
   if (!Array.isArray(r) || r.length > 50 || !keysOk(r.map(x => x?.key))
     || !r.every(x => (x.name === undefined || (typeof x.name === 'string' && !!x.name.trim() && x.name.length <= 40)) && (x.unit === undefined || (typeof x.unit === 'string' && x.unit.length <= 60))
-      && (x.unit !== '' || x.name) && Number.isInteger(x.n) && x.n >= 1 && x.n <= 20 && [x.read, x.quiet, x.off].every(flag))) return 'Vai trò cần có tên, số người từ 1 đến 20.';
+      && (x.unit !== '' || x.name) && Number.isInteger(x.n) && x.n >= 1 && x.n <= 20 && (x.can === undefined || rightsOk(x.can)) && [x.quiet, x.off].every(flag))) return 'Vai trò cần có tên, số người từ 1 đến 20.';
   if (!leadRoles(s).length) return 'Cần ít nhất một vai trò phụ trách dự án.';
   return r.some(x => !x.off && !x.quiet) ? '' : 'Cần ít nhất một vai trò được nhắc việc.';
 }
