@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CLOUD, DESKTOP, type Snapshot } from '../backend';
-import { checked, FILE_TYPES, openBackup, type Restored, type Staff } from '../backup';
+import { checked, companyOf, FILE_TYPES, openBackup, type Restored, type Staff } from '../backup';
 import { download } from '../download';
 import { fileName, folder, forgetFolder, pickFolder, saveToFolder, sealNow } from '../folder';
 import { today } from '../logic';
@@ -13,7 +13,7 @@ import { RecoveryKey } from './RecoveryKey';
 
 const KINDS: Record<Snapshot['kind'], string> = { auto: 'Tự động', manual: 'Tự bấm', before: 'Trước khi khôi phục' };
 /** Dữ liệu đang chờ xác nhận để thay cho dữ liệu hiện tại. */
-interface Ready { db: Db; from: string; /** Có khi mở từ file, để chuyển file đó sang bản đọc được. */ staff?: Staff[] }
+interface Ready { db: Db; from: string; /** Có khi mở từ file, để chuyển file đó sang bản đọc được. */ staff?: Staff[]; /** Công ty và lúc tạo ghi trong file. */ company?: string; at?: string }
 
 export function Backup({ onClose }: { onClose: () => void }) {
   const { db, unsaved, notice } = useStore();
@@ -50,7 +50,7 @@ export function Backup({ onClose }: { onClose: () => void }) {
           {first.error}{take.error}{open.error}
         </section>}
         {CLOUD && <Outside db={db} onDone={setMsg} />}
-        <section><h3>Khôi phục từ file</h3><OpenFile settings={db.settings} onOpen={(r, name) => setReady({ db: r.db, from: name, staff: r.staff })} /></section>
+        <section><h3>Khôi phục từ file</h3><OpenFile settings={db.settings} onOpen={(r, name) => setReady({ db: r.db, from: name, staff: r.staff, company: r.company, at: r.at })} /></section>
       </div>
     </Modal>
   );
@@ -78,7 +78,7 @@ function Outside({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
   });
   const readable = useSubmit(async () => {
     const { readableBackup, readableName } = await import('../sheets');
-    download(await readableBackup(db, await (await backend).backupStaff()), readableName(today()));
+    download(await readableBackup(db, await (await backend).backupStaff(), new Date(), companyOf(CLOUD?.url)), readableName(today()));
     onDone(`Đã lưu ${readableName(today())}.`);
   });
   const toFolder = async () => { setAuto(await saveToFolder(await backend, db)); };
@@ -131,8 +131,11 @@ function Confirm({ ready, onBack, onDone }: { ready: Ready; onBack: () => void; 
   const { db } = useStore();
   const zipped = useSubmit(async () => {
     const { readableBackup, readableName } = await import('../sheets');
-    download(await readableBackup(ready.db, ready.staff ?? []), readableName(today()));
+    download(await readableBackup(ready.db, ready.staff ?? [], new Date(), ready.company ?? ''), readableName(today()));
   });
+  // File của công ty khác thì phải đánh dấu đã biết mới thay được. File cũ không ghi công ty thì chỉ nhắc.
+  const other = !!CLOUD && !!ready.company && ready.company !== companyOf(CLOUD.url), unknown = !!ready.staff && !ready.company;
+  const [sure, setSure] = useState(false);
   const { submit, busy, error } = useSubmit(async () => {
     if (CLOUD) await (await backend).takeSnapshot(true);
     replaceAll(ready.db);
@@ -142,13 +145,16 @@ function Confirm({ ready, onBack, onDone }: { ready: Ready; onBack: () => void; 
   return (
     <Modal title="Thay toàn bộ dữ liệu?" onClose={onBack}>
       <div className="body">
-        <p><b>{ready.from}</b></p>
+        <p><b>{ready.from}</b>{ready.at && <>, tạo lúc {when(ready.at)}</>}</p>
+        {other && <div className="warn" role="alert"><p>File này là dữ liệu của một công ty khác (mã <b>{ready.company}</b>), không phải công ty đang dùng (mã <b>{companyOf(CLOUD?.url)}</b>).</p>
+          <label className="check"><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} />Tôi biết đây là dữ liệu của công ty khác và vẫn muốn thay</label></div>}
+        {unknown && <p className="hint">File này không ghi là của công ty nào. Hãy xem kỹ số dòng dưới đây trước khi thay.</p>}
         <table><thead><tr><th /><th>Hiện tại</th><th>Sau khi thay</th></tr></thead>
           <tbody>{rows.map(([label, n]) => <tr key={label}><td>{label}</td><td>{n(db)}</td><td>{n(ready.db)}</td></tr>)}</tbody></table>
         {ready.staff && <div className="row"><p className="hint">Chỉ muốn xem nội dung file này bằng Excel thì tải bản đọc được, dữ liệu hiện tại giữ nguyên.</p><button type="button" disabled={zipped.busy} onClick={() => void zipped.submit()}>Tải bản đọc được (.zip)</button></div>}
         {error}{zipped.error}
       </div>
-      <footer><button type="button" onClick={onBack}>Huỷ</button><button type="button" className="danger" disabled={busy} onClick={() => void submit()}>Thay toàn bộ dữ liệu</button></footer>
+      <footer><button type="button" onClick={onBack}>Huỷ</button><button type="button" className="danger" disabled={busy || (other && !sure)} onClick={() => void submit()}>Thay toàn bộ dữ liệu</button></footer>
     </Modal>
   );
 }

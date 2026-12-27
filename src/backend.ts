@@ -113,5 +113,11 @@ export interface Backend extends DocsApi, HistoryApi {
 /** status 0 nghĩa là không tới được nơi lưu. */
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) { super(message); this.status = status; }
+  /** Mã lỗi của Postgres khi cần phân biệt: 57014 là câu lệnh chạy quá lâu, 25006 là database đang chỉ cho đọc. */
+  code: string;
+  constructor(status: number, message: string, code = '') { super(message); this.status = status; this.code = code; }
 }
+/** Database đầy gần hết chỗ thì Supabase chỉ cho đọc. */
+export const FULL = 'Database của công ty gần đầy nên Supabase chỉ cho xem, chưa lưu được thay đổi. Thay đổi vẫn giữ trên máy này và tự gửi khi có chỗ. Báo quản trị mở trang Lưu trữ trong Gantto Admin để dọn chỗ hoặc nâng gói Supabase.';
+/** Một lần lưu chạy quá giới hạn thời gian của Supabase. */
+export const SLOW = 'Supabase dừng lần lưu này vì chạy quá lâu, thay đổi này chưa được lưu. Hãy thử lại sau ít phút.';

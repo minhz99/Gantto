@@ -1,5 +1,5 @@
 import { assert, test } from 'vitest';
-import { openBackup } from './backup';
+import { companyOf, openBackup } from './backup';
 import { isZip, unzip, zip } from './plainzip';
 import { makeSeed } from './seed';
 import { csv, readableBackup, sheetsOf, xlsx } from './sheets';
@@ -46,4 +46,16 @@ test('file Excel có đủ các trang, tên trang và chữ có dấu', async ()
   assert.include(people, `<t xml:space="preserve">${db.people[0].name}</t>`);
   assert.include(text(await unzip(book, `xl/worksheets/sheet${sheets.findIndex(s => s.name === 'Thiết bị') + 1}.xml`)), '<v>1</v>');
   assert.equal(sheets.find(s => s.name === 'Dự án')!.rows.length, db.projects.length);
+});
+
+test('file sao lưu ghi công ty và lúc tạo, file cũ không có thì để trống', async () => {
+  const at = new Date('2026-12-27T03:00:00Z');
+  const back = await openBackup((await readableBackup(db, staff, at, 'abcdefghijklmnopqrst')).buffer, '');
+  assert.equal(back.company, 'abcdefghijklmnopqrst');
+  assert.equal(back.at, at.toISOString());
+  assert.match(text(await unzip((await readableBackup(db, staff, at, 'abcdefghijklmnopqrst')).buffer, 'DOC-TRUOC.txt')), /mã abcdefghijklmnopqrst/);
+  const old = await openBackup((await readableBackup(db, staff, at)).buffer, '');
+  assert.isUndefined(old.company);
+  assert.equal(companyOf('https://abcdefghijklmnopqrst.supabase.co'), 'abcdefghijklmnopqrst');
+  assert.equal(companyOf('http://localhost:54321/'), 'http://localhost:54321');
 });

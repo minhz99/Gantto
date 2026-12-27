@@ -38,7 +38,8 @@ test('file cũ có mật khẩu vẫn mở được', async () => {
 });
 test('file sao lưu mang theo dữ liệu và danh sách tài khoản, bản cũ thì chỉ có dữ liệu', async () => {
   const { key, stored } = await newKey(), staff = [{ username: 'a@vi-du.test', name: 'A', role: 'nhanvien' as const, person: 'kt1' }];
-  assert.deepEqual(await openBackup((await seal(packed(db, staff), stored)).buffer, key), { db, staff, key: stored });
+  const at = new Date('2026-12-27T01:00:00Z');
+  assert.deepEqual(await openBackup((await seal(packed(db, staff, at, 'abcdefghijklmnopqrst'), stored)).buffer, key), { db, staff, key: stored, company: 'abcdefghijklmnopqrst', at: at.toISOString() });
   assert.deepEqual(await openBackup((await seal(db, stored)).buffer, key), { db, staff: [], key: stored });
   assert.deepEqual((await openBackup(new TextEncoder().encode(JSON.stringify(db)).buffer as ArrayBuffer, '')).db, db);
 });
