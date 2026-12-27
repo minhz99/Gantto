@@ -9,7 +9,8 @@ import { during, spanOf, type Period } from '../period';
 import { store, useStored } from '../personal';
 import { useAccess, useStore } from '../store';
 import { hasPart, isMine, settingsOf, stageName, stagesOf } from '../settings';
-import type { Db, Project, Stage } from '../types';
+import { leadsIn } from '../units';
+import type { Db, Project, Stage, Dept } from '../types';
 import { progress, takesPart, urgency } from '../track';
 import { dmy, leftText } from '../ui';
 import { Board } from './Board';
@@ -86,11 +87,12 @@ export function Projects() {
       && (!person || (person === me ? isMine(set, p, me) : takesPart(p, person) || L.withTrips(db).assignments.some(a => a.project === p.id && a.person === person)))
       && (!words || plain(`${p.company} ${clientOf(db, p.id)?.name ?? ''} ${p.industry} ${p.type}`).includes(words)));
   const rows = matched.filter(p => fits(p, stage));
+  const names = (r: Project, base: Dept) => leadsIn(set, r, base).map(name).join(', ');
   const sales = hasPart(set, 'banhang') || db.projects.some(p => p.sales);
   // Bảng: bấm tên cột để xếp, bấm lần nữa để đảo chiều. Ô trống luôn nằm cuối.
   const cols: [string, (r: Row) => string][] = [['Công ty', r => r.company], ['Giai đoạn', r => String(Object.keys(L.STAGE).indexOf(r.stage))],
     ['Việc kế tiếp', r => (r.stage === 'xong' || r.stage === 'tamdung' ? '' : r.next?.plan ?? '')], ['Tiến độ', r => { const { done, total } = progress(r.steps); return total ? (done / total).toFixed(3) : ''; }],
-    [set.tech, r => name(r.tech)], ...(sales ? [[set.sales, (r: Row) => name(r.sales)] as [string, (r: Row) => string]] : []), ['Ngày ký hợp đồng', r => r.signed], ['Thời hạn', r => L.dueOf(r, set)], ['Loại hình', r => r.type]];
+    [set.tech, r => names(r, 'KT')], ...(sales ? [[set.sales, (r: Row) => names(r, 'KD')] as [string, (r: Row) => string]] : []), ['Ngày ký hợp đồng', r => r.signed], ['Thời hạn', r => L.dueOf(r, set)], ['Loại hình', r => r.type]];
   const sorted = !sort ? rows : [...rows].sort((a, b) => {
     const x = cols[sort.by][1](a), y = cols[sort.by][1](b);
     return !x || !y ? Number(!x) - Number(!y) : x.localeCompare(y, 'vi') * (sort.down ? -1 : 1);
@@ -144,7 +146,7 @@ export function Projects() {
                   <td><span className={'tag s-' + p.stage}>{stageName(set, p.stage)}</span></td>
                   <td>{next && <span className="next-cell">{next.name}{next.plan && <span className={`tag ${urgency(next.plan, now)}`}>{leftText(next.plan, now)}</span>}</span>}</td>
                   <td>{total > 0 && <span className="meter" role="img" aria-label={`${done} trên ${total} mốc đã xong`}><i><b style={{ width: `${(done / total) * 100}%` }} /></i>{done}/{total}</span>}</td>
-                  <td>{name(p.tech)}</td>{sales && <td>{name(p.sales)}</td>}
+                  <td>{names(p, 'KT')}</td>{sales && <td>{names(p, 'KD')}</td>}
                   <td>{dmy(p.signed)}</td>
                   <td><span className="next-cell">{dmy(due)}{s && <span className={`tag ${urgency(due, now)}`}>{leftText(due, now)}</span>}</span></td>
                   <td>{p.type}</td>

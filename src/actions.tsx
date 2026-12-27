@@ -5,6 +5,7 @@ import * as L from './logic';
 import { askFirst, openDialog, type Entry } from './menu';
 import { newId, update, updateSaying, type useAccess } from './store';
 import { dayJobs, hasPart, roleName, roleOr, settingsOf, stagesOf, tabOn, waitsOf, workName } from './settings';
+import { leadsOf, setLead } from './units';
 import { blankTrip, type Visit } from './trips';
 import type { Assignment, Db, Milestone, Person, Project, Status } from './types';
 import { dm, dmy } from './ui';
@@ -62,8 +63,8 @@ export function finish(p: Project, s: L.Step) {
 export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { day?: string; go?: () => void } = {}): Entry[] {
   const own = access.own(p), dates = access.dates(p), left = p.milestones.filter(m => !m.done), when = day ? dmy(day) : '';
   const staff = (dept: Person['dept'], k: 'tech' | 'sales'): Entry[] => [
-    ...db.people.filter(x => x.dept === dept && (x.active || x.id === p[k])).map((x): Entry => ({ label: x.name, checked: p[k] === x.id, run: () => setProject(p.id, y => ({ ...y, [k]: x.id, helpers: y.helpers.filter(h => h !== x.id) })) })),
-    { label: 'Chưa phân công', checked: !p[k], run: () => setProject(p.id, y => ({ ...y, [k]: '' })) },
+    ...db.people.filter(x => x.dept === dept && (x.active || x.id === p[k])).map((x): Entry => ({ label: x.name, checked: p[k] === x.id, run: () => setProject(p.id, y => setLead(y, k, x.id)) })),
+    { label: 'Chưa phân công', checked: !p[k], run: () => setProject(p.id, y => setLead(y, k, '')) },
   ];
   const client = clientOf(db, p.id), s = settingsOf(db);
   return [
@@ -86,7 +87,7 @@ export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { d
       ...waitsOf(s).filter(w => !w.off || w.key === p.waiting).map(({ key: k, name: label }) => ({ label, checked: p.waiting === k, run: () => setProject(p.id, x => ({ ...x, waiting: k, waitingSince: x.waiting === k ? x.waitingSince : L.today() })) })),
       { label: 'Không chờ ai', checked: !p.waiting, run: () => setProject(p.id, x => ({ ...x, waiting: '', waitingSince: '' })) }] },
     access.edit && { label: roleOr(s, 'tech', 'Người phụ trách'), items: staff('KT', 'tech') },
-    own && (hasPart(s, 'hotro') || p.helpers.length > 0) && { label: roleName(s, 'helpers'), items: db.people.filter(x => (x.active || p.helpers.includes(x.id)) && x.id !== p.tech && x.id !== p.sales).map((x): Entry => ({
+    own && (hasPart(s, 'hotro') || p.helpers.length > 0) && { label: roleName(s, 'helpers'), items: db.people.filter(x => (x.active || p.helpers.includes(x.id)) && !leadsOf(p).includes(x.id)).map((x): Entry => ({
       label: x.name, checked: p.helpers.includes(x.id), run: () => setProject(p.id, y => ({ ...y, helpers: y.helpers.includes(x.id) ? y.helpers.filter(h => h !== x.id) : [...y.helpers, x.id] })) })) },
     '-',
     { label: 'Sao chép', items: [
@@ -164,7 +165,7 @@ export function workMenu(db: Db, access: Access, p: Project, date: string, list:
 }
 
 export function personMenu(db: Db, access: Access, p: Person): Entry[] {
-  const now = L.today(), leads = db.projects.filter(x => L.isOpen(x) && (x.tech === p.id || x.sales === p.id));
+  const now = L.today(), leads = db.projects.filter(x => L.isOpen(x) && leadsOf(x).includes(p.id));
   return [
     access.admin && { label: 'Sửa thông tin', run: () => editPerson(p) },
     access.edit && p.dept === 'KT' && p.active && { label: 'Phân công', run: () => assign({ people: [p.id], from: now, to: now }) },

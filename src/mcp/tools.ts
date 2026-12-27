@@ -4,7 +4,8 @@ import { mayChange, type Role } from '../access';
 import { diff, received, type Change, type Received } from '../changes';
 import { retitle } from '../customers';
 import * as L from '../logic';
-import { joinTypes, nameKey, nearOf, newSteps, roleName, roleOr, settingsOf, stagesOf, stageName, stepsFor, tripWorks, waitName, waitsOf, workName } from '../settings';
+import { joinTypes, nameKey, nearOf, newSteps, roleName, roleOr, settingsOf, stagesOf, stageName, stepsFor, tripWorks, waitName, waitsOf, workName, unitLabel, unitName } from '../settings';
+import { isTask, leadsIn, leadsOf, setLead } from '../units';
 import { bind, blankTrip, freeSteps, placeOf, saveTrip, visitsOf, workNames, type Visit } from '../trips';
 import type { Db, Milestone, Project, Stage, Status, Trip } from '../types';
 import type { Api, Me } from './api';
@@ -23,7 +24,7 @@ const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], dutie
 export async function load(api: Api): Promise<Db> {
   const db = received(EMPTY, await api.pull() as Received);
   for (const k of ['people', 'projects', 'assignments', 'duties', 'trips', 'groups', 'settings', 'customers'] as const) (db as any)[k] ??= [];
-  return { ...db, trips: db.trips.map(t => ({ ...t, gear: t.gear ?? [] })) };
+  return { ...db, trips: db.trips.map(t => ({ ...t, gear: t.gear ?? [] })), projects: db.projects.map(p => ({ ...p, units: p.units ?? [] })) };
 }
 
 // ---------- Đọc tham số ----------
@@ -91,6 +92,7 @@ function row(db: Db, p: Project, now: string) {
     id: p.id, khach_hang: p.company, loai_hinh: p.type,
     giai_doan: stageName(s, L.stageOf(db, p, now)), giai_doan_dat_tay: p.status !== 'auto' || undefined,
     phu_trach: nameOf(db, p.tech), ban_hang: nameOf(db, p.sales),
+    phu_trach_them: p.units.flatMap(u => u.people.map(x => `${nameOf(db, x)} (${unitLabel(settingsOf(db), u.key)})`)),
     ngay_ky: p.signed, han: L.dueOf(p, s), tinh_trang_han: DUE[L.deadlineState(p, now, s)],
     moc_tiep_theo: next && { ten: next.name, ngay: next.plan, tre: next.state === 'late' || undefined },
     moc_tre: all.filter(x => x.state === 'late').map(x => `${x.name} (${x.plan})`),
@@ -179,7 +181,7 @@ export const TOOLS: Tool[] = [
       const db = await c.db(), s = settingsOf(db), who = person(db, str(a, 'nguoi') ?? ''), q = nameKey(str(a, 'tim') ?? ''), stage = str(a, 'giai_doan') as Stage | undefined, due = str(a, 'han');
       const hits = db.projects.filter(p => (a.ca_da_xong === true || stage === 'xong' || L.isOpen(p))
         && (!stage || L.stageOf(db, p, c.now) === stage)
-        && (!who || p.tech === who || p.sales === who || p.helpers.includes(who))
+        && (!who || leadsOf(p).includes(who) || p.helpers.includes(who))
         && (!due || L.deadlineState(p, c.now, s) === due)
         && (!q || nameKey(`${p.company} ${p.type}`).includes(q)))
         .sort((x, y) => (L.dueOf(x, s) || '9').localeCompare(L.dueOf(y, s) || '9'));
@@ -212,11 +214,11 @@ export const TOOLS: Tool[] = [
     async run(c, a) {
       const db = await c.db(), s = settingsOf(db), me = c.me.person, days = Number.isInteger(a.so_ngay) ? (a.so_ngay as number) : 14, end = L.addDays(c.now, days);
       if (!me) return { ghi_chu: 'Tài khoản này chưa gắn với ai trong Nhân sự, nên không có việc riêng. Người quản lý gắn ở trang Tài khoản của Gantto Admin.' };
-      const mine = db.projects.filter(p => L.isOpen(p) && (p.tech === me || p.sales === me || p.helpers.includes(me)));
+      const mine = db.projects.filter(p => L.isOpen(p) && (leadsOf(p).includes(me) || p.helpers.includes(me)));
       return tidy({
         hom_nay: c.now, den_ngay: end, ban_la: nameOf(db, me),
-        du_an: mine.map(p => ({ ...row(db, p, c.now), vai_tro: p.tech === me ? roleOr(s, 'tech', 'phụ trách') : p.sales === me ? roleOr(s, 'sales', 'bán hàng') : roleOr(s, 'helpers', 'hỗ trợ'),
-          can_lo: L.dueSteps(db, p, c.now, days).map(x => `${x.name}: ${x.plan}${x.state === 'late' ? ' (trễ)' : ''}`) })),
+        du_an: mine.map(p => ({ ...row(db, p, c.now), vai_tro: leadsIn(s, p, 'KT').includes(me) ? roleOr(s, 'tech', 'phụ trách') : leadsOf(p).includes(me) ? roleOr(s, 'sales', 'bán hàng') : roleOr(s, 'helpers', 'hỗ trợ'),
+          can_lo: L.dueSteps(db, p, c.now, days).filter(x => isTask(s, p, x, me)).map(x => `${x.name}: ${x.plan}${x.state === 'late' ? ' (trễ)' : ''}`) })),
         chuyen_cong_tac: visitsOf(db).filter(v => v.people.some(x => x.person === me) && overlaps(v, c.now, end)).map(v => trip(db, v, c.now)),
         lich_theo_ngay: db.assignments.filter(x => x.person === me && x.date >= c.now && x.date <= end).sort((x, y) => x.date.localeCompare(y.date))
           .map(x => `${x.date}: ${workName(s, x)}${x.project ? ` - ${db.projects.find(p => p.id === x.project)?.company ?? ''}` : ''}`),
@@ -242,7 +244,7 @@ export const TOOLS: Tool[] = [
     async run(c) {
       const db = await c.db(), s = settingsOf(db);
       return tidy({
-        nhan_su: db.people.filter(p => p.active).map(p => ({ ma: p.id, ten: p.name, ten_goi: p.short, khoi: p.dept === 'KT' ? s.tech : s.sales })),
+        nhan_su: db.people.filter(p => p.active).map(p => ({ ma: p.id, ten: p.name, ten_goi: p.short, bo_phan: unitName(s, p) })),
         da_nghi: db.people.filter(p => !p.active).map(p => p.name),
         vai_trong_du_an: { phu_trach: roleName(s, 'tech'), ban_hang: roleName(s, 'sales'), nguoi_ho_tro: roleName(s, 'helpers') },
         loai_hinh: s.types.filter(t => !t.off).map(t => t.name),
@@ -300,10 +302,10 @@ export const TOOLS: Tool[] = [
       if (str(a, 'khach_hang') !== undefined) { if (!str(a, 'khach_hang')) throw new ToolError('Tên khách hàng không được trống.'); n.company = str(a, 'khach_hang')!; }
       const types = list(a, 'loai_hinh');
       if (types) { const names = types.map(t => pickKey(s.types.map(x => ({ ...x, key: x.name })), t, 'loại hình').name); n.type = joinTypes(s, names); n.milestones = stepsFor(p.milestones, s, names).map(cleanStep); }
-      if (str(a, 'phu_trach') !== undefined) n.tech = person(db, str(a, 'phu_trach')!);
-      if (str(a, 'ban_hang') !== undefined) n.sales = person(db, str(a, 'ban_hang')!);
+      if (str(a, 'phu_trach') !== undefined) Object.assign(n, setLead(n, 'tech', person(db, str(a, 'phu_trach')!)));
+      if (str(a, 'ban_hang') !== undefined) Object.assign(n, setLead(n, 'sales', person(db, str(a, 'ban_hang')!)));
       const helpers = list(a, 'nguoi_ho_tro');
-      n.helpers = (helpers ? helpers.map(x => person(db, x)) : p.helpers).filter(x => x !== n.tech && x !== n.sales);
+      n.helpers = (helpers ? helpers.map(x => person(db, x)) : n.helpers).filter(x => !leadsOf(n).includes(x));
       if (a.ngay_ky !== undefined) n.signed = day(a, 'ngay_ky') ?? '';
       if (a.han !== undefined) n.deadline = day(a, 'han') ?? '';
       if (n.signed && n.deadline && n.deadline < n.signed) throw new ToolError('Thời hạn không được trước ngày ký.');

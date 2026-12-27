@@ -414,12 +414,13 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 .own-steps { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0 }
 .own-steps > li { display: grid; grid-template-columns: minmax(0, 1fr) 150px 44px 44px; gap: 8px }
 .own-steps.marks > li { grid-template-columns: minmax(0, 1fr) 84px 150px 118px 150px 44px 116px }
-.own-steps.types > li { grid-template-columns: minmax(0, 1.4fr) minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1.3fr) 56px minmax(0, 1fr) minmax(0, 1.1fr) 44px 44px }
+.own-steps.types > li { grid-template-columns: minmax(0, 1.4fr) minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) 56px minmax(0, 1fr) minmax(0, 1.1fr) 44px 44px }
 .own-steps.names > li { grid-template-columns: minmax(0, 1fr) 116px }
 .own-steps.roles > li { grid-template-columns: minmax(0, 420px) 190px; align-items: center } .own-steps.roles .narrow { display: none }
 .own-steps.waits > li { grid-template-columns: minmax(0, 1fr) 44px 116px } .own-steps.waits button.danger { width: 44px }
-.own-steps.holidays > li { grid-template-columns: minmax(0, 1fr) 150px 150px 130px 44px }
-.own-steps.teams > li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto 44px 44px; align-items: center }
+.own-steps.holidays > li { grid-template-columns: minmax(0, 1fr) 150px 150px 196px 44px }
+.own-steps.leads > li { grid-template-columns: minmax(0, 1fr) 90px 44px }
+.own-steps.teams > li { grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center }
 .own-steps .pick > span { display: none } .own-steps .pick-open { padding: 0 10px }
 .stack { display: grid }
 .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 16px }
@@ -447,7 +448,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .own-steps.marks > li > input:not(:first-child) { grid-column: auto }
   .own-steps.names > li { grid-template-columns: minmax(0, 1fr) 116px } .own-steps.waits > li { grid-template-columns: minmax(0, 1fr) 44px 116px }
   .own-steps:is(.names, .waits) > li > input { grid-column: auto }
-  .own-steps.teams > li { grid-template-columns: minmax(0, 1fr) auto 44px 44px }
+  .own-steps.teams > li { grid-template-columns: minmax(0, 1fr) auto 44px } .own-steps:is(.teams, .leads) > li > input { grid-column: auto } .own-steps.leads > li { grid-template-columns: minmax(0, 1fr) 90px 44px }
   .settings-part .seg { flex-wrap: wrap }
   .own-steps.roles > li { grid-template-columns: minmax(0, 1fr) } .own-steps.roles .narrow { display: inline }
   .own-steps > li.heads { display: none }

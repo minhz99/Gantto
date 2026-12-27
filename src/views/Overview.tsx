@@ -5,6 +5,7 @@ import * as L from '../logic';
 import { during, labelOf, spanOf, type Period } from '../period';
 import { useAccess, useStore } from '../store';
 import { hueOf, inText, isMine, isOver, jobName, nearOf, ownWork, settingsOf, stageName, waitName, worksOf } from '../settings';
+import { isTask, leadsIn } from '../units';
 import type { Kind, Stage } from '../types';
 import { dm, wd } from '../ui';
 import { Ahead } from './Ahead';
@@ -47,7 +48,7 @@ export function Overview() {
 
   const set = settingsOf(db), open = db.projects.filter(p => L.isOpen(p) && (!me || isMine(set, p, me)));
   const due = open.filter(p => L.deadlineState(p, now, set));
-  const behind = open.filter(p => L.dueSteps(db, p, now, -1).length).length;
+  const behind = open.filter(p => L.dueSteps(db, p, now, -1).some(x => !me || isTask(set, p, x, me))).length;
   const late = due.filter(p => L.dueOf(p, set) < now).length;
   const dueSoon = due.length - late;
   const waiting = open.flatMap(p => { const days = L.waited(p, now); return days === null || !p.waiting ? [] : [{ ...p, who: waitName(set, p.waiting), days }]; }).sort((a, b) => b.days - a.days);
@@ -55,7 +56,7 @@ export function Overview() {
 
   const inPeriod = span ? db.projects.filter(p => during(db, p, span, now)) : db.projects;
   const load = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id))
-    .map(p => ({ ...p, n: span ? inPeriod.filter(x => x.tech === p.id).length : L.openCount(db, p.id) })).sort((a, b) => b.n - a.n);
+    .map(p => ({ ...p, n: span ? inPeriod.filter(x => leadsIn(set, x, 'KT').includes(p.id)).length : L.openCount(db, p.id) })).sort((a, b) => b.n - a.n);
   // Mức tối đa là số dự án cùng lúc, nên không so với tổng của cả tháng hay cả năm.
   const s = span ? { ...set, max: 0 } : set;
   const max = Math.max(s.max + 2, ...load.map(p => p.n));

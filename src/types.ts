@@ -10,7 +10,7 @@ export type Base = 'lam' | 'di' | 'nghi';
 export interface Mark { key: string; name: string; short: string; base: Base; day: number; sat: number; off?: boolean }
 export type Shift = 'S' | 'C';
 
-export interface Person { id: string; name: string; short: string; dept: Dept; active: boolean; /** `key` của bộ phận trong Settings.rules.teams, rỗng là chỉ thuộc khối. */ team?: string }
+export interface Person { id: string; name: string; short: string; dept: Dept; active: boolean; /** `key` của bộ phận trong Settings.rules.teams, rỗng là bộ phận có sẵn theo `dept`. */ team?: string }
 
 /** Một mục số liệu xin khách hàng. `khong` là không áp dụng cho dự án này. */
 export interface DataItem { name: string; state: 'thieu' | 'co' | 'khong' }
@@ -37,6 +37,8 @@ export interface Project {
   products: Product[];
   /** Người hỗ trợ xem được dự án, không sửa được. */
   helpers: string[];
+  /** Các bộ phận phụ trách, rỗng là dự án theo cách cũ. Đọc bằng unitRows trong units.ts. */
+  units: Unit[];
   industry: string; address: string; contact: string; phone: string;
   /** Từ đây đến `copies` không còn hiện trên giao diện, đã chép sang `extra`. */
   auditYear: string; auditBy: string; firstAudit: boolean;
@@ -53,8 +55,10 @@ export interface Project {
   /** Mọi nhân viên xem được. Sai thì chỉ người phụ trách, người hỗ trợ, người có trong lịch và `viewers` (id trong Nhân sự). */
   shared: boolean; viewers: string[];
 }
+/** Một bộ phận phụ trách dự án: `key` của bộ phận ('KT', 'KD' hoặc trong Settings.rules.teams), số người cần, và những người ngoài `tech`, `sales`. */
+export interface Unit { key: string; n: number; people: string[] }
 /** Phần của dự án mà ai cũng thấy trên trang Điều phối: tên, người đi và mốc khảo sát. */
-export interface Site { id: string; company: string; tech: string; /** Dự án bị hạn chế người xem thì không có. */ sales?: string; helpers: string[]; status?: Status; milestones: Pick<Milestone, 'key' | 'from' | 'plan' | 'done'>[] }
+export interface Site { id: string; company: string; tech: string; /** Dự án bị hạn chế người xem thì không có. */ sales?: string; helpers: string[]; /** Không có bộ phận kinh doanh. Database chưa nâng cấp thì không có mục này. */ units?: Unit[]; status?: Status; milestones: Pick<Milestone, 'key' | 'from' | 'plan' | 'done'>[] }
 /** Một người làm một việc trong một ngày. */
 export interface Assignment {
   id: string; person: string; date: string; kind: Kind; project: string;
@@ -101,12 +105,15 @@ export interface StepType { key: string; name: string; range: boolean; mark?: st
   types?: string[];
   /** Xong mốc này thì dự án sang giai đoạn này. */
   stage?: Stage;
+  /** Những bộ phận lo mốc này, rỗng là mọi bộ phận, không có thì xem stepUnits. */
+  units?: string[];
   /** Những vai có lịch vào các ngày của mốc, không có thì xem GOERS. */
   who?: Role[];
 }
 /** Loại hình dự án. Dự án ghi tên chứ không ghi `key`, `key` để biết khi nào đổi tên. `off` là không cho chọn thêm. */
 export interface ProjectType { key: string; name: string; off?: boolean }
-export interface Holiday { key: string; name: string; from: string; to: string; /** Năm nào cũng nghỉ đúng ngày đó. */ yearly: boolean }
+export interface Holiday { key: string; name: string; from: string; to: string; /** Năm nào cũng nghỉ đúng ngày đó. */ yearly: boolean; /** Năm nào cũng nghỉ, theo ngày âm lịch của `from`. Máy bản cũ coi là nghỉ một lần. */ lunar?: boolean }
+/** Bộ phận. `base` là nhóm để máy bản cũ vẫn hiểu, xem baseOf trong units.ts. */
 export interface Team { key: string; name: string; base: Dept }
 export interface Wait { key: string; name: string; off?: boolean }
 /** Phần của dự án mà công ty có thể không dùng. */
@@ -122,6 +129,7 @@ export type OwnTab = 'cham-cong' | 'ho-so';
 export interface Rules {
   /** Các ngày làm việc trong tuần, 0 là Chủ nhật. */
   week?: number[];
+  /** Không có thì dùng HOLIDAYS, rỗng là không nghỉ lễ nào. */
   holidays?: Holiday[];
   /** Nhân viên xem được chấm công của nhau, không có là mỗi người chỉ xem của mình. Database đọc mục này, xem 20261227090000_xem_cham_cong.sql. */
   openDuties?: boolean;
@@ -129,7 +137,14 @@ export interface Rules {
   waits?: Wait[];
   /** Báo sắp đến hạn trước bao nhiêu ngày. */
   near?: number;
+  /** Các bộ phận công ty thêm, ngoài hai bộ phận có sẵn mang tên `tech` và `sales`. */
   teams?: Team[];
+  /** Bộ phận có sẵn đã xoá. */
+  gone?: Dept[];
+  /** Các bộ phận phụ trách dự án mới và số người, không có thì xem leadUnits. */
+  leads?: Pick<Unit, 'key' | 'n'>[];
+  /** Những bộ phận phụ trách mà chỉ được xem dự án, không có là đều sửa được. Database chặn theo mục này, xem 20261227110000_bo_phan_phu_trach.sql. */
+  readers?: string[];
   hide?: Part[];
   /** Những vai coi dự án là của mình, không có thì xem MINE. */
   mine?: Role[];

@@ -3,8 +3,10 @@ import { assert, test } from 'vitest';
 import * as L from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
+import { fromLunar, tet, toLunar } from './lunar';
 import * as S from './settings';
 import type { Db, Rules, Settings } from './types';
+import * as U from './units';
 
 const with_ = (rules: Rules, more: Partial<Settings> = {}): Settings => ({ ...S.DEFAULTS, ...more, rules });
 const NOW = '2026-12-24', db = migrate(makeSeed(NOW)) as Db, project = db.projects[0];
@@ -75,7 +77,7 @@ test('bộ phận, lý do chờ, danh sách chọn: kiểm tra khi lưu, dữ li
   const s = with_({ teams: [{ key: 'b1', name: 'Đội 1', base: 'KT' }], waits: [{ key: 'w1', name: 'Chờ vật tư' }], near: 7 });
   assert.equal(S.settingsError(s), '');
   assert.deepEqual([S.unitName(s, { dept: 'KT', team: 'b1' }), S.unitName(s, { dept: 'KT' }), S.unitName(s, { dept: 'KD', team: 'b1' })], ['Đội 1', s.tech, s.sales]);
-  assert.isTrue(S.inUnit(s, { dept: 'KT', team: 'b1' }, 'b1') && S.inUnit(s, { dept: 'KT', team: 'b1' }, 'KT') && !S.inUnit(s, { dept: 'KT' }, 'b1'));
+  assert.isTrue(S.inUnit(s, { dept: 'KT', team: 'b1' }, 'b1') && !S.inUnit(s, { dept: 'KT', team: 'b1' }, 'KT') && S.inUnit(s, { dept: 'KT' }, 'KT') && !S.inUnit(s, { dept: 'KT' }, 'b1'));
   assert.deepEqual([S.waitName(s, 'w1'), S.waitName(s, 'khach')], ['Chờ vật tư', L.WAITING.khach]);
   assert.equal(L.validate({ ...db, settings: [s], projects: db.projects.map(p => (p === project ? { ...p, waiting: 'w1' } : p)) }), '');
   assert.equal(S.settingsError({ ...s, fields: [{ key: 'f', name: 'Khu vực', kind: 'chu', options: ['Bắc', 'Nam'] }] }), '');
@@ -96,4 +98,49 @@ test('tên vai, thẻ và quyền xem của dự án mới: chưa đặt thì nh
   assert.deepEqual(S.ROLES.map(r => S.roleName(own, r)), ['Kỹ sư chính', `${none.sales} phụ trách`, 'PM']);
   assert.deepEqual(['Kỹ sư chính', 'PM', 'Đội trưởng'].map(S.inText), ['kỹ sư chính', 'PM', 'đội trưởng']);
   assert.deepEqual([none, own].map(s => [S.tabOn(s, 'cham-cong'), S.tabOn(s, 'ho-so'), L.newProject(s, '2027-01-01').shared]), [[true, true, true], [false, true, false]]);
+});
+
+test('âm lịch: mùng 1 Tết và Giỗ Tổ đúng ngày dương của Việt Nam', () => {
+  const years = { 2007: '2007-02-17', 2023: '2023-01-22', 2024: '2024-02-10', 2025: '2025-01-29', 2026: '2026-02-17', 2027: '2027-02-06', 2028: '2028-01-26', 2029: '2029-02-13', 2030: '2030-02-02' };
+  for (const [y, d] of Object.entries(years)) assert.equal(tet(Number(y)), d);
+  assert.deepEqual([2023, 2024, 2025, 2026, 2027].map(y => fromLunar(y, 3, 10)), ['2023-04-29', '2024-04-18', '2025-04-07', '2026-04-26', '2027-04-16']);
+  for (let d = '2019-12-01'; d < '2034-01-01'; d = L.addDays(d, 1)) { // đổi đi rồi đổi lại, tháng nhuận thì về tháng cùng số
+    const { month, day } = toLunar(d), y = Number(d.slice(0, 4)), back = [y - 1, y].map(n => fromLunar(n, month, day));
+    assert.isTrue(day >= 1 && day <= 30 && (back.includes(d) || back.some(b => { const n = L.diffDays(b, d); return n === 29 || n === 30; })), d);
+  }
+});
+
+test('ngày lễ mặc định, và công ty đã đặt thì giữ nguyên của họ', () => {
+  const s = with_({}), on = (d: string) => S.holidayOn(s, d);
+  assert.deepEqual(['2027-02-02', '2027-02-03', '2027-02-06', '2027-02-09', '2027-02-10'].map(on), ['', 'Tết Âm lịch', 'Tết Âm lịch', 'Tết Âm lịch', '']);
+  assert.deepEqual(['2028-01-23', '2028-01-29', '2027-04-16', '2027-01-01', '2027-04-30', '2027-05-01', '2027-09-02', '2027-11-24'].map(on),
+    ['Tết Âm lịch', 'Tết Âm lịch', 'Giỗ Tổ Hùng Vương', 'Tết Dương lịch', 'Ngày Giải phóng', 'Quốc tế Lao động', 'Quốc khánh', 'Ngày Văn hóa Việt Nam']);
+  assert.deepEqual(S.holidayIn(S.HOLIDAYS[1], 2027), { from: '2027-02-03', to: '2027-02-09' });
+  assert.equal(S.settingsError(with_({ holidays: S.HOLIDAYS })), '');
+  assert.equal(S.holidayOn(with_({ holidays: [] }), '2027-01-01'), '');
+});
+
+test('bộ phận phụ trách: dự án cũ giữ nguyên, thêm bộ phận và người, máy cũ đổi người vẫn đúng', () => {
+  const s = with_({ teams: [{ key: 'tk', name: 'Thiết kế', base: 'KT' }], leads: [{ key: 'KT', n: 2 }, { key: 'tk', n: 1 }] }), old = { ...L.blankProject(), id: 'p', tech: 'a', sales: 'k', helpers: ['c'] };
+  assert.deepEqual(U.unitRows(s, old), [{ key: 'KT', n: 1, people: ['a'] }, { key: 'KD', n: 1, people: ['k'] }]);
+  const p = U.withUnits(s, old, [{ key: 'KT', n: 2, people: ['a', 'b'] }, { key: 'KD', n: 1, people: ['k'] }, { key: 'tk', n: 1, people: ['c', 'a'] }]);
+  assert.deepEqual([p.tech, p.sales, p.helpers, p.units.map(u => u.people)], ['a', 'k', [], [['b'], [], ['c']]]);
+  assert.deepEqual(U.leadsOf(p).sort(), ['a', 'b', 'c', 'k']);
+  assert.deepEqual([U.leadsIn(s, p, 'KT'), U.leadsIn(s, p, 'KD')], [['a', 'b', 'c'], ['k']]);
+  assert.deepEqual(U.unitRows(s, { ...p, tech: 'z' })[0].people, ['z', 'b'], 'máy cũ đổi người phụ trách');
+  assert.deepEqual(L.newProject(s, '').units, [{ key: 'KT', n: 2, people: [] }, { key: 'tk', n: 1, people: [] }]);
+  assert.deepEqual(L.newProject(with_({}), '').units, []);
+  assert.deepEqual([U.setLead(p, 'tech', 'c').units.map(u => u.people), U.setLead(p, 'tech', 'k').sales], [[['b'], [], []], '']);
+  assert.deepEqual(S.unitsOf(with_({ gone: ['KD'] })).map(u => u.key), ['KT']);
+  for (const bad of [{ leads: [] }, { leads: [{ key: 'KT', n: 0 }] }, { gone: ['KT', 'KD'] as ('KT' | 'KD')[] }]) assert.notEqual(S.settingsError(with_(bad)), '');
+});
+
+test('mốc giao cho bộ phận: chỉ người của bộ phận đó thấy là việc của mình', () => {
+  const s = with_({}), p = { ...L.blankProject(), id: 'p', tech: 'a', sales: 'k', helpers: ['h'] };
+  const who = (set: typeof s, key: string, q = p) => ['a', 'k', 'h'].filter(x => U.isTask(set, q, { key }, x)).join('');
+  assert.deepEqual(['khaosat', 'mem', 'cung@s1', 'khac', 'han'].map(k => who(s, k)), ['ah', 'ah', 'ah', 'akh', 'akh']);
+  assert.equal(who(s, 'cung', { ...p, tech: '' }), 'akh', 'bộ phận được giao chưa có ai thì mọi người vẫn thấy');
+  const own = { ...s, steps: s.steps.map(x => (x.key === 'cung' ? { ...x, units: ['KD'] } : x.key === 'mem' ? { ...x, units: [] } : x)) };
+  assert.equal(S.settingsError(own), '');
+  assert.deepEqual([who(own, 'cung'), who(own, 'mem')], ['kh', 'akh']);
 });

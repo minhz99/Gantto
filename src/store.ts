@@ -3,7 +3,7 @@
 // - Trình duyệt: bản xem thử và "npm run dev", lưu trong localStorage.
 // Giao diện chỉ gọi update/undo/replaceAll và useStore, không cần biết đang ở chế độ nào.
 import { useSyncExternalStore } from 'react';
-import { leads, mayChange, type User } from './access';
+import { mayChange, type User } from './access';
 import { ApiError, CLOUD, type Backend } from './backend';
 import { apply, chunks, ConflictError, diff, invert, ordered, type Change, type Item } from './changes';
 import { today, validate } from './logic';
@@ -14,6 +14,7 @@ import { forget, recall, remember } from './offline';
 import { makeSeed } from './seed';
 import { dutyOpen, openDuties, settingsOf, staffMay } from './settings';
 import type { Db, Project, Site } from './types';
+import { canWrite } from './units';
 
 const KEY = 'quan-ly-du-an/v1';
 export const REMOTE = !!CLOUD;
@@ -296,7 +297,7 @@ export function useAccess() {
   const { user, db } = useStore();
   const edit = !REMOTE || (user?.role === 'dieuphoi' && !VIEW_ONLY);
   const admin = !REMOTE || user?.role === 'admin', s = settingsOf(db);
-  const own = (p: Project) => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && leads(user, p));
+  const own = (p: Project) => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && canWrite(s, p, user.person));
   return {
     edit,
     admin,

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
 import { DEFAULTS, dutyOpen, EARLIER, oldExtra, settingsError } from '../src/settings';
-import { chunks, diff, type Change } from '../src/changes';
+import { chunks, diff, type Change, type Item } from '../src/changes';
 import { ACCOUNTS, demoData, noticesFor, surveysOf, visible } from '../src/demo';
 import { mayChange } from '../src/access';
 import { makeSeed } from '../src/seed';
@@ -265,6 +265,44 @@ test('quyền của nhân viên do quản trị đặt: ứng dụng và databas
       await save('admin', [{ ...c, before: c.after, after: c.before }]);
     }
   }
+});
+
+test('bộ phận phụ trách: người thêm vào xem và sửa được, quản trị chọn được bộ phận chỉ xem, máy bản cũ vẫn ghi được', async () => {
+  const base = seed.settings[0], user = { role: 'nhanvien' as const, person: me }, other = seed.people.find(p => p.id !== me)!.id;
+  const rules = async (r: Settings['rules']) => { await pg.query("update public.settings set rules = $1", [JSON.stringify(r)]); return { ...base, rules: r }; };
+  const teams = [{ key: 'tk', name: 'Thiết kế', base: 'KT' as const }, { key: 'bl', name: 'Bán lẻ', base: 'KD' as const }];
+  const blank = { ...seed.projects[0], tech: '', sales: '', helpers: [], viewers: [], shared: false, milestones: [], products: [] };
+  const u = (key: string, ...people: string[]) => ({ key, n: 1, people });
+  const cases: [string, object, string][] = [
+    ['kỹ thuật, dự án cũ', { tech: me, units: [] }, 'KT'], ['kinh doanh, dự án cũ', { sales: me, units: [] }, 'KD'],
+    ['người thứ hai của kỹ thuật', { tech: other, units: [u('KT', me)] }, 'KT'], ['đứng đầu Thiết kế', { tech: me, units: [u('KD'), u('tk')] }, 'tk'],
+    ['thêm vào Thiết kế', { tech: other, units: [u('KT'), u('tk', me)] }, 'tk'], ['đứng đầu Bán lẻ', { sales: me, units: [u('KT'), u('bl')] }, 'bl'],
+  ];
+  for (const [i, [name, over, unit]] of cases.entries()) {
+    const p = { ...blank, ...over, id: `bp${i}`, company: `Bộ phận ${i}` } as unknown as Item, add: Change = { table: 'projects', id: p.id, before: null, after: p };
+    await rules({ teams });
+    await save('dieuphoi', [add]);
+    for (const readers of [undefined, [unit], ['KT', 'KD', 'tk', 'bl'].filter(k => k !== unit)]) {
+      const s = await rules({ teams, ...(readers ? { readers } : {}) }), ok = !readers?.includes(unit), c: Change = { table: 'projects', id: p.id, before: p, after: { ...p, note: 'mới' } };
+      assert.isTrue((await as('nhanvien', 'select id from public.projects')).some(x => x.id === p.id), `xem được: ${name}`);
+      assert.equal(mayChange(user, c, p, s), ok, `ứng dụng: ${name} ${readers}`);
+      assert.equal(!(await code(save('nhanvien', [c]))), ok, `database: ${name} ${readers}`);
+      if (ok) await save('dieuphoi', [{ ...c, before: c.after, after: c.before }]);
+    }
+    const s = await rules({ teams }), grab: Change = { table: 'projects', id: p.id, before: p, after: { ...p, units: [u('KT', me, other)] } };
+    assert.isFalse(mayChange(user, grab, p, s));
+    assert.equal(await code(save('nhanvien', [grab])), '42501', `không tự đổi người phụ trách: ${name}`);
+    const { units: _, ...old } = p;
+    await save('dieuphoi', [{ table: 'projects', id: p.id, before: old as Item, after: { ...old, note: 'máy cũ' } as Item }]);
+    assert.deepEqual((await pg.query<any>('select note, units from public.projects where id = $1', [p.id])).rows[0], { note: 'máy cũ', units: p.units });
+    await pg.query('delete from public.projects where id = $1', [p.id]);
+  }
+  const { units: _, ...old } = { ...blank, id: 'bpc', units: [] };
+  await save('dieuphoi', [{ table: 'projects', id: 'bpc', before: null, after: old as unknown as Item }]);
+  assert.deepEqual((await pg.query<any>("select units from public.projects where id = 'bpc'")).rows[0].units, []);
+  assert.equal(await code(save('dieuphoi', [{ table: 'projects', id: 'bpd', before: null, after: { ...blank, id: 'bpd', units: [u('KT', 'không-có')] } as unknown as Item }])), '23503');
+  await pg.query("delete from public.projects where id = 'bpc'");
+  await rules(base.rules);
 });
 
 test('khoá công: nhân viên không thêm, sửa, xoá được công đã khoá, người quản lý vẫn sửa được', async () => {
@@ -546,7 +584,7 @@ test('ngày khảo sát ai cũng thấy, nhưng không lộ gì khác của dự
   const surveys = async (who: Who) => (await as(who, 'select public.surveys() as r'))[0].r as { id: string; milestones: object[] }[];
   const mine = await surveys('nhanvien'), one = mine.find(x => x.id === p.id)!;
   assert.notInclude((await pull('nhanvien')).rows.projects.map((x: { id: string }) => x.id), p.id, 'vẫn không xem được dự án');
-  assert.sameMembers(Object.keys(one), ['id', 'company', 'tech', 'helpers', 'milestones']);
+  assert.sameMembers(Object.keys(one), ['id', 'company', 'tech', 'helpers', 'units', 'milestones']);
   for (const x of mine) for (const m of x.milestones) assert.sameMembers(Object.keys(m), ['key', 'from', 'plan', 'done']);
   assert.notInclude(JSON.stringify(mine), 'BÍ MẬT');
   assert.deepEqual(byId(mine), byId(surveysOf((await pull('dieuphoi')).rows as Db)), 'bản xem thử giống database');

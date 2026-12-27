@@ -1,5 +1,6 @@
 // Quy tắc nghiệp vụ. Không đụng tới giao diện hay nơi lưu dữ liệu, nên kiểm thử được bằng máy.
 import { goersOf, DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, settingsError, settingsOf, stepLook, tabOn, usedStage, worksOf } from './settings';
+import { leadsIn, leadsOf, newUnits } from './units';
 import type { Assignment, Conflict, Db, Duty, Kind, Mark, Milestone, Project, Settings, Site, Stage, Status, Trip } from './types';
 
 export const STAGE: Record<Stage, string> = {
@@ -35,13 +36,13 @@ function insertStep(list: Milestone[], m: Milestone): Milestone[] {
 }
 
 export const blankProject = (): Project => ({
-  id: '', code: '', company: '', type: '', status: 'auto', tech: '', sales: '', helpers: [], signed: '', deadline: '',
+  id: '', code: '', company: '', type: '', status: 'auto', tech: '', sales: '', helpers: [], units: [], signed: '', deadline: '',
   milestones: defaultMilestones(), products: [], industry: '', address: '', contact: '', phone: '', auditYear: '', auditBy: '', firstAudit: false,
   copies: 0, note: '', extra: {}, toe: 0, proposed: '', applied: '', shared: false, viewers: [],
   waiting: '', waitingSince: '', data: [],
 });
 /** Dự án thêm mới thì mọi nhân viên xem được, dự án đặc biệt mới hạn chế. Dữ liệu cũ thiếu quyền xem vẫn coi là hạn chế, xem blankProject. */
-export const newProject = (s: Settings, signed: string): Project => ({ ...blankProject(), shared: !s.rules.closed, milestones: newSteps(s), signed });
+export const newProject = (s: Settings, signed: string): Project => ({ ...blankProject(), shared: !s.rules.closed, units: newUnits(s), milestones: newSteps(s), signed });
 /** Khoảng thời gian thiếu ngày cuối, hoặc ngày cuối sớm hơn ngày đầu. */
 export const badRange = (m: Milestone) => !!m.from && m.from > m.plan;
 export const KINDS: Record<Kind, { label: string; short: string; away?: boolean; project?: boolean }> = {
@@ -133,7 +134,7 @@ const delivered = (p: Project, s: Settings) => {
 };
 /** Còn phải làm báo cáo. Mức dự án tối đa mỗi người và thời hạn hợp đồng chỉ tính tới lúc giao bản cứng. */
 export const isWorking = (p: Project, s: Settings) => isOpen(p) && !delivered(p, s);
-export const openCount = (db: Db, person: string) => { const s = settingsOf(db); return db.projects.filter(p => p.tech === person && isWorking(p, s)).length; };
+export const openCount = (db: Db, person: string) => { const s = settingsOf(db); return db.projects.filter(p => leadsIn(s, p, 'KT').includes(person) && isWorking(p, s)).length; };
 
 export const productDone = (p: Project, id: string, s: Settings) => {
   const own = p.milestones.filter(m => m.product === id), hard = own.filter(m => kindOf(m) === 'cung');
@@ -393,6 +394,9 @@ export function loadIn(db: Db, person: string, start: string, end: string) {
   return { used, capacity: workdays.length, free: workdays.length - used, weekend };
 }
 
+/** Như private.units_ok() trong database. */
+const unitsOk = (v: unknown) => Array.isArray(v) && v.length <= 50 && new Set(v.map(u => u?.key)).size === v.length
+  && v.every(u => u && typeof u.key === 'string' && u.key && u.key.length <= 60 && Number.isInteger(u.n) && u.n >= 1 && u.n <= 20 && Array.isArray(u.people) && u.people.every((x: unknown) => typeof x === 'string'));
 /** Như private.gear_ok() trong database. */
 const gearOk = (v: unknown) => Array.isArray(v) && v.length <= 100 && v.every(g => g && typeof g.name === 'string' && g.name.trim().length >= 1 && g.name.trim().length <= 100
   && Number.isInteger(g.count) && g.count >= 1 && g.count <= 999);
@@ -413,7 +417,7 @@ export function validate(input: unknown): string {
   if (!db.people.every(p => p && str(p.id) && str(p.name) && str(p.short) && typeof p.active === 'boolean' && (p.team === undefined || str(p.team)) && ['KT', 'KD'].includes(p.dept))) return 'Danh sách nhân sự không hợp lệ.';
   if (!db.projects.every(p => p && typeof p.toe === 'number' && TEXT.every(k => str(p[k])) && Object.hasOwn(STATUS, p.status)
     && optDay(p.signed) && optDay(p.deadline)
-    && typeof p.shared === 'boolean' && ids(p.viewers) && ids(p.helpers)
+    && typeof p.shared === 'boolean' && ids(p.viewers) && ids(p.helpers) && unitsOk(p.units)
     && typeof p.firstAudit === 'boolean' && Number.isInteger(p.copies) && p.copies >= 0 && /^(\d{4})?$/.test(p.auditYear)
     && !!p.extra && typeof p.extra === 'object' && !Array.isArray(p.extra) && Object.entries(p.extra).every(([k, v]) => k && k.length <= 60 && str(v) && v.length <= 2000)
     && Array.isArray(p.milestones) && new Set(p.milestones.map(m => m?.key)).size === p.milestones.length
@@ -423,7 +427,7 @@ export function validate(input: unknown): string {
     && str(p.waiting) && p.waiting.length <= 60 && optDay(p.waitingSince)
     && Array.isArray(p.data) && p.data.every(x => x && str(x.name) && ['thieu', 'co', 'khong'].includes(x.state))
     && p.milestones.every(m => m.product === undefined || p.products.some(x => x.id === m.product))
-    && [p.tech, p.sales].every(x => !x || people.has(x)))) return 'Danh sách dự án không hợp lệ.';
+    && leadsOf(p).every(x => people.has(x)))) return 'Danh sách dự án không hợp lệ.';
   if (!db.assignments.every(a => a && str(a.id) && str(a.project) && day(a.date) && Object.hasOwn(KINDS, a.kind) && (a.work === undefined || str(a.work))
     && people.has(a.person) && (!a.project || projects.has(a.project)))) return 'Lịch phân công không hợp lệ.';
   if (!db.duties.every(d => d && str(d.id) && day(d.date) && people.has(d.person)

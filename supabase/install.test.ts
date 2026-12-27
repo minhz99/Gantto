@@ -132,9 +132,9 @@ test('nâng cấp nơi đã chạy SQL bằng tay ở bất kỳ bản nào', as
 /** Cột mới ở bảng tài khoản: không ai tự thành người chờ nhận quyền. Bỏ cột đó ra để so phần cũ. */
 const oldAccounts = (rows: unknown) => (rows as Record<string, unknown>[]).map(({ heir, ...old }) => { assert.isFalse(heir); return old; });
 
-/** Cột mới ở nhân sự và lịch theo ngày: mọi dòng cũ để trống. Bỏ hai cột đó ra để so phần cũ. */
-const without = (rows: unknown, col: string) => (rows as Record<string, unknown>[]).map(({ [col]: added, ...old }) => { assert.equal(added, ''); return old; });
-const filled = (after: Record<string, unknown>) => ({ 'public.people': without(after['public.people'], 'team'), 'public.assignments': without(after['public.assignments'], 'work') });
+/** Cột mới ở nhân sự, dự án và lịch theo ngày: mọi dòng cũ để trống. Bỏ các cột đó ra để so phần cũ. */
+const without = (rows: unknown, col: string, empty: unknown = '') => (rows as Record<string, unknown>[]).map(({ [col]: added, ...old }) => { assert.deepEqual(added, empty); return old; });
+const filled = (after: Record<string, unknown>) => ({ 'public.people': without(after['public.people'], 'team'), 'public.assignments': without(after['public.assignments'], 'work'), 'public.projects': without(after['public.projects'], 'units', []) });
 
 /** Công ty đang dùng bản 0.16.0, bản đầu tiên có người dùng thật: đủ dữ liệu, đủ loại tài khoản. */
 const company016 = () => companyAt('20261225100000_tu_cham_cong');

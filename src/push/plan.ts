@@ -4,6 +4,7 @@ import * as L from '../logic';
 import { entries, type Notice } from '../notices';
 import { DEFAULTS } from '../reminders';
 import { isMine, isOff, settingsOf, staffMay, tabOn } from '../settings';
+import { isTask } from '../units';
 import type { Db, Project, Trip } from '../types';
 
 export interface Sub {
@@ -38,7 +39,7 @@ const list = (lines: string[]) => [...lines.slice(0, LINES), ...(lines.length > 
 /** Mốc đã trễ và sắp tới của các dự án tính là của người này, như phần Thông báo trên máy tính. */
 function due(db: Db, person: string, today: string): string[] {
   return db.projects.filter(p => isMine(settingsOf(db), p, person))
-    .flatMap(p => L.dueSteps(db, p, today, DEFAULTS.days).map(s => ({ p, s })))
+    .flatMap(p => L.dueSteps(db, p, today, DEFAULTS.days).filter(s => isTask(settingsOf(db), p, s, person)).map(s => ({ p, s })))
     .sort((a, b) => a.s.plan.localeCompare(b.s.plan))
     .map(({ p, s }) => `${nameOf(p)}: ${s.name}, ${s.plan < today ? `trễ từ ${dm(s.plan)}` : s.plan === today ? 'hôm nay' : dm(s.plan)}`);
 }

@@ -7,6 +7,8 @@ import { findClient, retitle } from '../customers';
 import { hasPart, inText, isOver, joinTypes, roleName, roleOr, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
 import type { Milestone, OwnField, Product, Project, Status } from '../types';
 import { dmy, DateInput, Field, Modal } from '../ui';
+import { leadsIn, leadsOf } from '../units';
+import { LeadUnits } from './LeadUnits';
 import { GroupsForm } from './GroupsForm';
 import { ClientDialog, CustomerForm } from './Customers';
 import { CustomerPicker } from './CustomerPicker';
@@ -73,21 +75,15 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
     <input value={p[k].replace(/\n+/g, ', ')} type={k === 'phone' ? 'tel' : 'text'} disabled={!canContact} onChange={e => set(k, e.target.value)} />;
   const date = (k: 'signed' | 'deadline' | 'waitingSince') =>
     <DateInput value={p[k]} disabled={k !== 'waitingSince' && !access.edit} onChange={d => set(k, d)} />;
-  const who = (k: 'tech' | 'sales', dept: 'KT' | 'KD') => (
-    <select disabled={!access.edit} value={p[k]} onChange={e => set(k, e.target.value)}>
-      <option value="">Chưa phân công</option>
-      {db.people.filter(x => x.dept === dept && (x.active || x.id === p[k])).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
-    </select>
-  );
-  const load = p.tech ? db.projects.filter(x => x.id !== p.id && L.isWorking(x, s) && x.tech === p.tech).length + (L.isWorking(p, s) ? 1 : 0) : 0;
+  const load = Math.max(0, ...leadsIn(s, p, 'KT').map(id => db.projects.filter(x => x.id !== p.id && L.isWorking(x, s) && leadsIn(s, x, 'KT').includes(id)).length + (L.isWorking(p, s) ? 1 : 0)));
   const lateSign = p.signed && p.deadline && p.deadline < p.signed || p.products.some(x => x.deadline && x.deadline < p.signed);
-  const free = (chosen: string[]) => db.people.filter(x => (x.active || chosen.includes(x.id)) && x.id !== p.tech && x.id !== p.sales);
+  const free = (chosen: string[]) => db.people.filter(x => (x.active || chosen.includes(x.id)) && !leadsOf(p).includes(x.id));
   const days = db.people
     .map(x => ({ name: x.name, n: new Set(L.withTrips(db).assignments.filter(a => a.project === p.id && a.person === x.id).map(a => a.date)).size }))
     .filter(x => p.id && x.n);
   const save = (e: FormEvent) => {
     e.preventDefault();
-    const next = { ...p, company: access.edit ? p.company.trim() : p.company, milestones: p.milestones.map(cleanStep), helpers: p.helpers.filter(x => x !== p.tech && x !== p.sales) };
+    const next = { ...p, company: access.edit ? p.company.trim() : p.company, milestones: p.milestones.map(cleanStep), helpers: p.helpers.filter(x => !leadsOf(p).includes(x)) };
     if (!next.company) { setTab('chung'); return setAsked(true); }
     if (next.products.some(x => !x.name.trim()) || lateSign || p.milestones.some(L.badRange)) return setTab('moc');
     update(d => ({
@@ -163,8 +159,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
             <Picker label="Loại hình" none="Chưa chọn" value={kinds} onChange={v => setP({ ...p, type: joinTypes(s, v), ...(p.id ? {} : { milestones: stepsFor(p.milestones, s, v) }) })}
               options={[...s.types.filter(t => !t.off || kinds.includes(t.name)).map(t => t.name), ...kinds.filter(k => !s.types.some(t => t.name === k))].map(name => ({ id: name, name }))} />
             <Field label="Giai đoạn"><select value={p.status} onChange={e => set('status', e.target.value as Status)}>{([['auto', L.STATUS.auto], ...stagesOf(s, p.status)] as [Status, string][]).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-            <Field label={roleName(s, 'tech')}>{who('tech', 'KT')}</Field>
-            {(hasPart(s, 'banhang') || first.sales) && <Field label={roleName(s, 'sales')}>{who('sales', 'KD')}</Field>}
+            <LeadUnits value={p} off={!access.edit} onChange={setP} />
             {(hasPart(s, 'hotro') || first.helpers.length > 0) && <div className="wide"><PeoplePicker label={roleName(s, 'helpers')} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></div>}
             {isOver(s, load) && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {s.max}.</p>}
             {(hasPart(s, 'cho') || first.waiting) && <><Field label="Đang chờ"><select value={p.waiting} onChange={e => { const waiting = e.target.value as Project['waiting']; setP({ ...p, waiting, waitingSince: waiting ? p.waitingSince || L.today() : '' }); }}>

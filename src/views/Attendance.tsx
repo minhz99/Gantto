@@ -5,7 +5,7 @@ import { useKept } from '../kept';
 import * as L from '../logic';
 import { openMenu, type Entry } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
-import { holidayOn, inUnit, isOff, markAt, openMarks, settingsOf, teamsOf } from '../settings';
+import { holidayOn, inUnit, isOff, markAt, openMarks, settingsOf, unitsOf } from '../settings';
 import type { Base, Duty, Settings, Shift } from '../types';
 import { dm, Stepper, useSweep, wd } from '../ui';
 
@@ -41,7 +41,7 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
   const [picked, setMark] = useState<string | null>(null);
   const mark = picked === '' || marks.some(m => m.key === picked) ? picked! : marks.find(m => m.base === 'lam')?.key ?? '';
   const [half, setHalf] = useState<keyof typeof HALVES>('ngay');
-  /** Khối hoặc bộ phận. */
+  /** Bộ phận đang lọc. */
   const [dept, setDept] = useKept('cham-cong/khoi', '');
   const now = L.today();
   const days = L.monthDays(month).filter(d => only === null || L.weekday(d) === only);
@@ -74,8 +74,8 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
     <>
         <div className={all ? 'tools att-tools on' : 'tools att-tools'}>
           {children}
-          {edit && <select aria-label="Lọc khối" value={dept} onChange={e => setDept(e.target.value)}>
-          <option value="">Mọi khối</option>{(['KT', 'KD'] as const).flatMap(d => [<option key={d} value={d}>{d === 'KT' ? s.tech : s.sales}</option>, ...teamsOf(s).filter(t => t.base === d).map(t => <option key={t.key} value={t.key}>{t.name}</option>)])}
+          {edit && <select aria-label="Lọc bộ phận" value={dept} onChange={e => setDept(e.target.value)}>
+          <option value="">Mọi bộ phận</option>{unitsOf(s).map(u => <option key={u.key} value={u.key}>{u.name}</option>)}
         </select>}
           {paints && <><div className="seg" role="group" aria-label="Loại công sẽ ghi">
             {marks.map(m => (

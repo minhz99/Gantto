@@ -2,6 +2,7 @@ import * as L from '../logic';
 import { extraOf } from '../customers';
 import { useStore } from '../store';
 import { inText, isOver, roleOr, settingsOf, stageName, stagesOf } from '../settings';
+import { leadsOf } from '../units';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Stage } from '../types';
 import { urgency } from '../track';
@@ -19,7 +20,7 @@ export function Board({ rows, person, filtered, open }: {
   const joined = new Set(L.withTrips(db).assignments.map(a => a.person + '|' + a.project));
   const active = rows.filter(r => r.stage !== 'xong');
   const people = db.people.filter(p => (person ? p.id === person : p.dept === 'KT' && p.active)).map(p => {
-    const leads = (r: Row) => r.tech === p.id || r.sales === p.id;
+    const leads = (r: Row) => leadsOf(r).includes(p.id);
     const mine = active.filter(r => leads(r) || r.helpers.includes(p.id) || joined.has(p.id + '|' + r.id)).map(r => ({ ...r, lead: leads(r), helps: r.helpers.includes(p.id) }));
     return { ...p, mine, n: L.openCount(db, p.id) };
   }).filter(p => p.mine.length || !filtered);

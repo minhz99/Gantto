@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
-import { isOver, settingsOf, teamsOf, unitName } from '../settings';
-import type { Person } from '../types';
+import { isOver, settingsOf, unitName, unitOf, unitsOf } from '../settings';
+import { leadsOf } from '../units';
+import type { Person, Settings } from '../types';
 import { Field, Modal } from '../ui';
 
 export function People() {
@@ -16,13 +17,13 @@ export function People() {
   return (
     <>
       {access.admin && <div className="tools">
-        <button type="button" className="primary" onClick={() => setEdit({ id: '', name: '', short: '', dept: 'KT', team: '', active: true })}>Thêm người</button>
+        <button type="button" className="primary" onClick={() => setEdit({ id: '', name: '', short: '', ...place(s, unitsOf(s)[0].key), active: true })}>Thêm người</button>
       </div>}
       <div className="scroll" tabIndex={0} role="region" aria-label="Danh sách nhân sự">
         <table>
-          <thead><tr><th>Họ tên</th><th>{teamsOf(s).length ? 'Bộ phận' : 'Khối'}</th>{access.projects && <><th>Dự án đang phụ trách</th><th>Ngày đi trong tháng</th></>}<th>Tình trạng</th></tr></thead>
+          <thead><tr><th>Họ tên</th><th>Bộ phận</th>{access.projects && <><th>Dự án đang phụ trách</th><th>Ngày đi trong tháng</th></>}<th>Tình trạng</th></tr></thead>
           <tbody>{db.people.map(p => {
-            const n = db.projects.filter(x => L.isOpen(x) && (x.tech === p.id || x.sales === p.id)).length;
+            const n = db.projects.filter(x => L.isOpen(x) && leadsOf(x).includes(p.id)).length;
             const away = new Set(trips.filter(a => a.person === p.id).map(a => a.date)).size;
             return (
               <tr key={p.id} data-person={p.id}>
@@ -41,9 +42,12 @@ export function People() {
   );
 }
 
+/** Chỗ ghi bộ phận của một người. */
+const place = (s: Settings, key: string): Pick<Person, 'dept' | 'team'> => { const u = unitsOf(s).find(x => x.key === key); return { dept: u?.base ?? 'KT', team: key === 'KT' || key === 'KD' ? '' : key }; };
+
 export function PersonForm({ initial, onClose }: { initial: Person; onClose: () => void }) {
   const s = settingsOf(useStore().db);
-  const [p, setP] = useState(initial), teams = teamsOf(s);
+  const [p, setP] = useState(initial);
   const save = (e: FormEvent) => {
     e.preventDefault();
     const name = p.name.trim();
@@ -58,9 +62,8 @@ export function PersonForm({ initial, onClose }: { initial: Person; onClose: () 
         <div className="body grid">
           <Field label="Họ tên" wide><input required data-first={p.id ? undefined : true} value={p.name} onChange={e => setP({ ...p, name: e.target.value })} /></Field>
           <Field label="Tên gọi trên lịch"><input value={p.short} onChange={e => setP({ ...p, short: e.target.value })} /></Field>
-          {/* Đổi khối của người đã có việc sẽ làm mất họ khỏi lịch, nên người cũ chỉ đổi được bộ phận trong cùng khối. */}
-          <Field label={teams.length ? 'Bộ phận' : 'Khối'}><select value={`${p.dept}|${teams.some(t => t.key === p.team) ? p.team : ''}`} disabled={!!p.id && !teams.some(t => t.base === p.dept)} onChange={e => { const [dept, team] = e.target.value.split('|'); setP({ ...p, dept: dept === 'KD' ? 'KD' : 'KT', team }); }}>
-            {(['KT', 'KD'] as const).filter(d => !p.id || d === p.dept).flatMap(d => [<option key={d} value={`${d}|`}>{d === 'KT' ? s.tech : s.sales}</option>, ...teams.filter(t => t.base === d).map(t => <option key={t.key} value={`${d}|${t.key}`}>{t.name}</option>)])}
+          <Field label="Bộ phận"><select value={unitOf(s, p)} onChange={e => setP({ ...p, ...place(s, e.target.value) })}>
+            {[...unitsOf(s), ...(unitsOf(s).some(u => u.key === unitOf(s, p)) ? [] : [{ key: unitOf(s, p), name: unitName(s, p) }])].map(u => <option key={u.key} value={u.key}>{u.name}</option>)}
           </select></Field>
           <label className="check wide"><input type="checkbox" checked={p.active} onChange={e => setP({ ...p, active: e.target.checked })} />Đang làm việc</label>
         </div>

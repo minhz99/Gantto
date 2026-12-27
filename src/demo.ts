@@ -1,7 +1,7 @@
 // Nơi lưu giả cho bản xem thử theo tài khoản (npm run build:vai): cùng một bộ dữ liệu, đăng nhập bằng ai thì thấy và sửa
 // đúng như người đó trên Supabase. Dữ liệu nằm trong bộ nhớ, tải lại trang là về như đầu.
 import type { BackupKey } from './vault';
-import { leads, mayChange, type User } from './access';
+import { mayChange, type User } from './access';
 import { ApiError, type Account, type Backend, type Phone, type Snapshot } from './backend';
 import { apply, ConflictError, merge, same, type Change, type Item } from './changes';
 import { addDays, boundKey, placedSteps, today } from './logic';
@@ -11,6 +11,7 @@ import { stored } from './personal';
 import { makeSeed } from './seed';
 import type { Doc } from './transfer';
 import type { Db, Project, Site } from './types';
+import { baseOf, leadsOf } from './units';
 
 const account = (id: string, name: string, role: User['role'], person: string): User => ({ id, name, role, person, username: `${id}@vi-du.vn`, mustChange: false });
 export const ACCOUNTS = [
@@ -31,7 +32,7 @@ export function visible(db: Db, u: User): Db {
   if (u.role !== 'nhanvien') return db;
   const mine = new Set(db.assignments.filter(a => a.person === u.person && a.project).map(a => a.project));
   for (const t of db.trips) if (t.project && t.people.some(x => x.person === u.person)) mine.add(t.project);
-  for (const p of db.projects) if (p.shared || leads(u, p) || p.viewers.includes(u.person) || p.helpers.includes(u.person)) mine.add(p.id);
+  for (const p of db.projects) if (p.shared || leadsOf(p).includes(u.person) || p.viewers.includes(u.person) || p.helpers.includes(u.person)) mine.add(p.id);
   return {
     ...db, groups: [],
     projects: db.projects.filter(p => mine.has(p.id)),
@@ -49,12 +50,12 @@ export function visible(db: Db, u: User): Db {
 
 /** Như hàm surveys() trong database. */
 export const surveysOf = (db: Db): Site[] => db.projects.map(p => ({
-  id: p.id, company: p.company, tech: p.tech, helpers: p.helpers,
+  id: p.id, company: p.company, tech: p.tech, helpers: p.helpers, units: p.units.filter(u => baseOf(settingsOf(db), u.key) !== 'KD'),
   milestones: placedSteps(p, settingsOf(db)).map(({ m: { from = '', plan, done, ...m } }) => ({ key: boundKey(m), from, plan, done })),
 })).filter(p => p.milestones.length);
 
 interface Log { seq: number; at: string; who: string; before: Project | null; after: Project }
-const involved = (p: Project, person: string) => p.tech === person || p.sales === person || p.helpers.includes(person);
+const involved = (p: Project, person: string) => leadsOf(p).includes(person) || p.helpers.includes(person);
 const dates = ({ deadline, milestones, products }: Project): Dates => ({ deadline, milestones, products });
 
 /** Như hàm notices() trong database. */
