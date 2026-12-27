@@ -127,10 +127,13 @@ export function handler(env: Env) {
       Trang tự đăng nhập thẳng với Supabase từ trình duyệt, nên mật khẩu không đi qua hàm này và giới hạn nhập sai tính theo từng máy, không chung cả công ty. */
   async function approve(req: Request, origin: Record<string, string>) {
     const reply = (status: number, body: object) => json(status, body, origin);
-    const body = await req.json().catch(() => null) as { request?: unknown; session?: unknown } | null;
+    const body = await req.json().catch(() => null) as { request?: unknown; session?: unknown; email?: unknown } | null;
     const ask = typeof body?.request === 'string' ? await open<Ask>(await key, 'hoi', body.request) : null;
     if (!ask || !callbackOk(ask.r)) return reply(410, { error: 'Yêu cầu kết nối đã hết hạn. Quay lại Claude và bấm kết nối lại.' });
-    if (body?.session === undefined) return reply(200, { host: new URL(ask.r).host, local: isLocal(ask.r) });
+    // Trang của bản cũ gửi mật khẩu tới đây. Bản web tự lên bản mới sau vài phút, tải lại là được.
+    if (body?.email !== undefined) return reply(409, { error: 'Trang đăng nhập còn bản cũ. Tải lại trang này rồi đăng nhập lại.' });
+    // `login` cho trang biết hàm này nhận phiên mở từ trình duyệt. Hàm bản cũ không có, trang báo quản trị cài lại.
+    if (body?.session === undefined) return reply(200, { host: new URL(ask.r).host, local: isLocal(ask.r), login: 'browser' });
     if (typeof body.session !== 'string' || !body.session || body.session.length > 500) return reply(422, { error: 'Đăng nhập lại rồi thử lại.' });
     // Đổi ngay sang token mới, để token trang vừa nhận không còn dùng được nữa.
     const s = await auth('refresh_token', { refresh_token: body.session });
@@ -216,7 +219,8 @@ export function handler(env: Env) {
           const fail = (text: string) => ok({ content: [{ type: 'text', text }], isError: true });
           if (!TOOLS.some(t => t.name === name)) return { jsonrpc: '2.0', id: msg.id, error: { code: -32602, message: `Không có công cụ "${name}".` } };
           try {
-            const who = await (me ??= db.me());
+            // Phiên kết nối từ trước khi có bảng ghi phiên vẫn dùng tiếp: token này chỉ hàm mcp cấp, nên chắc chắn là của Claude. Phiên đã ngắt thì không còn để ghi lại.
+            const who = await (me ??= db.me().then(async w => w ?? db.begin().then(() => db.me(), () => null)));
             if (!who || !ROLES.includes(who.role)) return fail('Tài khoản Gantto này không còn dùng được: bị khoá, đổi vai hoặc phải đổi mật khẩu. Hãy ngắt kết nối Gantto trong Claude rồi kết nối lại.');
             const result = await callTool(ctx(who), name, args);
             return ok({ content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result });

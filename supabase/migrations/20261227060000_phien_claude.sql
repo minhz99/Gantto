@@ -15,12 +15,12 @@ language sql stable security definer set search_path = '' as $$
   select c.session from private.claude_sessions c join auth.sessions s on s.id = c.session where c.account = (select auth.uid())
 $$;
 
-/* Hàm mcp gọi bằng token của phiên vừa mở. Phiên của điện thoại thì không nhận. */
+/* Hàm mcp gọi bằng token của phiên vừa mở, hoặc của phiên kết nối từ trước khi có bảng này. Phiên của điện thoại hay phiên đã bị ngắt thì không nhận. */
 create function public.claude_begin() returns void
 language plpgsql security definer set search_path = '' as $$
 declare mine text := (select auth.jwt()) ->> 'session_id';
 begin
-  if private.role() is null or private.on_phone() or mine is null then raise exception 'Tài khoản này không kết nối được Claude.' using errcode = '42501'; end if;
+  if private.role() is null or private.on_phone() or not private.signed_in() then raise exception 'Tài khoản này không kết nối được Claude.' using errcode = '42501'; end if;
   delete from private.claude_sessions c where c.account = (select auth.uid()) and not exists (select from auth.sessions s where s.id = c.session);
   insert into private.claude_sessions (session, account) values (mine::uuid, (select auth.uid())) on conflict (session) do nothing;
 end $$;

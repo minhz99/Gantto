@@ -8,6 +8,8 @@ import { Field } from '../ui';
 import { Panel, useSubmit } from './Gate';
 
 const MARK = 'claude=';
+/** Bản web tự lên bản mới, còn hàm mcp chỉ lên bản mới khi quản trị cài lại. */
+const OLD = 'Kết nối Claude của công ty còn bản cũ. Báo người quản trị mở Gantto Admin, mục Bản web, phần Kết nối Claude, bấm Cập nhật.';
 /** Lấy yêu cầu trên thanh địa chỉ rồi xoá đi, để không nằm lại trong lịch sử duyệt web. */
 export function takeRequest(): string | null {
   if (!location.hash.startsWith(`#${MARK}`)) return null;
@@ -19,7 +21,7 @@ export function takeRequest(): string | null {
 const approve = async (body: object) => {
   const r = await fetch(`${CLOUD!.url}/functions/v1/mcp/approve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
   if (!r) throw new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
-  const data = await r.json().catch(() => null) as { error?: string; to?: string; host?: string; local?: boolean } | null;
+  const data = await r.json().catch(() => null) as { error?: string; to?: string; host?: string; local?: boolean; login?: string } | null;
   if (!r.ok || !data) throw new Error(data?.error ?? (r.status === 404 ? 'Công ty chưa cài phần kết nối Claude. Báo người quản trị.' : 'Có lỗi, hãy thử lại.'));
   return data;
 };
@@ -38,11 +40,14 @@ async function signIn(email: string, password: string): Promise<string> {
 export function ClaudeLogin({ request }: { request: string }) {
   const [ask, setAsk] = useState<{ host: string; local: boolean } | null>(null), [gone, setGone] = useState('');
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [leaving, setLeaving] = useState(false);
-  useEffect(() => { approve({ request }).then(d => setAsk({ host: d.host ?? '', local: !!d.local }), (e: Error) => setGone(e.message)); }, [request]);
+  useEffect(() => {
+    approve({ request }).then(d => (d.login === 'browser' ? setAsk({ host: d.host ?? '', local: !!d.local }) : setGone(OLD)), (e: Error) => setGone(e.message));
+  }, [request]);
   const { submit, busy, error } = useSubmit(async () => {
     const { to } = await approve({ request, session: await signIn(email, password) });
+    if (!to) throw new Error(OLD);
     setLeaving(true);
-    location.replace(to!);
+    location.replace(to);
   });
   if (gone) return <Panel title="Không kết nối được Claude"><p className="warn" role="alert">{gone}</p></Panel>;
   if (!ask) return <Panel title="Đang mở..." />;

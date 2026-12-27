@@ -217,11 +217,17 @@ describe('Ngắt kết nối Claude', () => {
     const r = await tool('nhanvien', 'tong_quan');
     assert.isTrue(r.error);
     assert.match(r.text, /không còn dùng được/);
+    assert.deepEqual(await as('nhanvien', 'select public.my_claude() as n'), [{ n: 0 }], 'phiên đã ngắt không được ghi lại');
+    assert.isEmpty((await pg.query('select from private.claude_sessions where session = $1', [session('nhanvien')])).rows);
     assert.isFalse((await tool('dieuphoi', 'tong_quan')).error, 'người khác vẫn dùng được');
   });
-  test('phiên không ghi là của Claude, hay phiên của điện thoại, không dùng được công cụ', async () => {
+  test('kết nối từ bản trước, chưa được ghi phiên, tự được ghi ở lần gọi đầu', async () => {
     await pg.query('delete from private.claude_sessions where session = $1', [session('dieuphoi')]);
-    assert.isTrue((await tool('dieuphoi', 'tong_quan')).error);
+    assert.deepEqual(await as('dieuphoi', 'select public.my_claude() as n'), [{ n: 0 }]);
+    assert.isFalse((await tool('dieuphoi', 'tong_quan')).error);
+    assert.deepEqual(await as('dieuphoi', 'select public.my_claude() as n'), [{ n: 1 }], 'Gantto thấy và ngắt được kết nối này');
+  });
+  test('phiên của điện thoại không ghi được là của Claude', async () => {
     const phone = await pg.transaction(async tx => {
       await tx.query("select set_config('test.uid', $1, true), set_config('test.jwt', $2, true)", [uuid(ids.dieuphoi), JSON.stringify({ session_id: session('dieuphoi'), amr: [{ method: 'otp' }] })]);
       await tx.exec('set local role authenticated');
