@@ -1,4 +1,4 @@
-// Bản web chỉ xem, chủ yếu mở trên điện thoại. Cùng dữ liệu và quyền xem với Gantto trên Windows.
+// Bản web, chủ yếu mở trên điện thoại: xem dự án và lịch, chấm công hôm nay và hôm qua, nhận thông báo. Cùng dữ liệu và quyền với Gantto trên Windows.
 import { useEffect, useState, type ComponentType } from 'react';
 import '../web.css';
 import { CLOUD } from '../backend';
@@ -10,6 +10,7 @@ import { Panel } from './Gate';
 import { Overview } from './Overview';
 import { Pair } from './Pair';
 import { Projects } from './Projects';
+import { Punch } from './Punch';
 import { Schedule } from './Schedule';
 import { MenuHost } from '../menu';
 import { Tv } from './Tv';
@@ -18,6 +19,7 @@ const TABS: (readonly [id: string, label: string, view: ComponentType, icon: str
   ['tong-quan', 'Tổng quan', Overview, 'M4 13h6V4H4zm0 7h6v-5H4zm8 0h8v-9h-8zm0-16v5h8V4z'],
   ['du-an', 'Dự án', Projects, 'M4 5h10v3H4zm5 5.5h11v3H9zM6 16h10v3H6z'],
   ['dieu-phoi', 'Lịch', Schedule, 'M7 3v2H4v15h16V5h-3V3h-2v2H9V3zM6 10h12v8H6z'],
+  ['cham-cong', 'Chấm công', Punch, 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 3v6l5 3 1-1.7-4-2.3V7z'],
 ];
 const at = () => location.hash.slice(1).split('/')[0];
 
