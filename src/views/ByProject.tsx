@@ -1,81 +1,90 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
+import '../gantt.css';
 import { workMenu } from '../actions';
 import * as L from '../logic';
-import { during } from '../period';
+import { during, type Span } from '../period';
 import { openMenu } from '../menu';
+import { usePersonal } from '../personal';
 import { lookOf, settingsOf, workName } from '../settings';
 import { useAccess, useStore } from '../store';
+import { dayOf, fit, num, type View } from '../timeline';
 import type { Assignment, Project } from '../types';
 import { dm, dmy, wd } from '../ui';
 import { ProjectForm } from './ProjectForm';
 import type { ViewProps } from './Schedule';
+import { TimeBar, TimeGrid, TimeHead, usePan, useWheel, useWidth } from './TimeBar';
 
-export function ByProject({ span: { start, end: last }, find = '', open }: ViewProps) {
+/** Kéo và co giãn thời gian như biểu đồ Tiến độ dự án. `span` là tháng, quý, năm đang chọn, null là mọi thời gian. */
+export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'find' | 'open'> & { span: Span | null; tools: ReactNode }) {
   const { db } = useStore();
   const access = useAccess();
   const [shown, setShown] = useState<string[]>([]);
   const [edit, setEdit] = useState<Project | null>(null);
-  const now = L.today(), s = settingsOf(db);
-  const n = L.diffDays(start, last) + 1, words = find.trim().toLowerCase();
-  /** Đến 2 tuần thì chia theo ngày, đến 1 quý thì theo tuần, xa hơn thì theo tháng. */
-  const scale = n <= 14 ? 'day' : n <= 92 ? 'week' : 'month';
-  const pct = (days: number) => `${(days / n) * 100}%`;
+  const now = L.today(), today = num(now), s = settingsOf(db), words = find.trim().toLowerCase();
+  const { span: days } = usePersonal();
+  const home: View = span ? { at: num(span.start), days: num(span.end) + 1 - num(span.start) } : { at: today - days / 4, days };
+  const [chosen, setChosen] = useState<View | null>(null);
+  const spanKey = span ? span.start + span.end : '', [shownSpan, setShownSpan] = useState(spanKey);
+  if (shownSpan !== spanKey) { setShownSpan(spanKey); setChosen(null); }
+  const view = fit(chosen ?? home);
+  const head = useRef<HTMLDivElement>(null), width = useWidth(head, 900);
+  useWheel(head, view, setChosen);
+  const pan = usePan(view, width, setChosen);
+  const day = width / view.days, px = (n: number) => (n - view.at) * day;
+
+  // Không phụ thuộc khung đang xem, để kéo cho mượt.
+  const { bad, work } = useMemo(() => {
+    const assigned = L.withTrips(db).assignments.filter(a => a.project);
+    return { bad: new Set(L.conflicts(db).map(c => c.person + c.date)), work: L.groupBy([...assigned, ...L.surveyWork(db.projects, assigned, '1000-01-01', '9000-01-01', settingsOf(db))], a => a.project) };
+  }, [db]);
+  // Kéo thời gian không làm đổi danh sách dự án, chỉ chọn tháng, quý, năm mới lọc.
+  const rows = useMemo(() => db.projects
+    .filter(p => (span ? during(db, p, span, now) : L.isOpen(p)) && p.company.toLowerCase().includes(words))
+    .map(p => ({ ...p, due: L.dueOf(p, s), steps: L.steps(db, p, now) }))
+    .sort((a, b) => (a.due || '9').localeCompare(b.due || '9')),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [db, spanKey, words, now]);
   const person = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
-  const bad = new Set(L.conflicts(db).map(c => c.person + c.date));
-  const assigned = L.withTrips(db).assignments.filter(a => a.project && a.date >= start && a.date <= last);
-  const inRange = [...assigned, ...L.surveyWork(db.projects, assigned, start, last, s)];
-  const rows = db.projects
-    .filter(p => during(db, p, { start, end: last }, now) && p.company.toLowerCase().includes(words))
-    .map(p => ({ ...p, due: L.dueOf(p, s) }))
-    .sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
-  const ticks = L.range(start, last).filter(d => (scale === 'day' ? true : scale === 'week' ? L.weekday(d) === 1 : d.endsWith('-01')));
+  const datesOf = (p: (typeof rows)[number]) => [p.signed, p.due, ...p.steps.flatMap(x => [x.from, x.plan, x.done]), ...(work.get(p.id) ?? []).map(a => a.date)].filter(Boolean).map(num);
+  const dates = rows.flatMap(datesOf), lo = dates.reduce((a, b) => Math.min(a, b), today - 60) - 14, hi = dates.reduce((a, b) => Math.max(a, b), today + 120) + 30;
+  /** Đưa khung tới giữa thời gian của dự án. */
+  const goTo = (at: number[]) => { const from = Math.min(...at), n = Math.max(...at) - from; setChosen(fit({ at: from - Math.max(7, n * 0.08), days: Math.max(60, n * 1.25) })); };
 
   // Gộp theo ngày: mỗi ngày một ô, ghi số người.
   const blocks = (p: Project, list: Assignment[], click: (date: string, items: Assignment[]) => void) =>
-    [...new Set(list.map(a => a.date))].map(date => {
-      const items = list.filter(a => a.date === date);
+    [...L.groupBy(list.filter(a => px(num(a.date) + 1) > 0 && px(num(a.date)) < width), a => a.date)].map(([date, items]) => {
       const people = new Set(items.map(a => a.person));
       const clash = items.some(a => bad.has(a.person + date));
       const said = `${wd(date)} ${dm(date)}: ${items.map(a => `${person(a.person)} (${workName(s, a).toLowerCase()})`).join(', ')}${clash ? '. Trùng lịch' : ''}`;
       return (
         <button type="button" key={date} className={`block ${lookOf(s, items[0])}${clash ? ' clash' : ''}${items.every(L.isSurvey) ? ' auto' : ''}`} title={said} aria-label={said}
-          style={{ left: pct(L.diffDays(start, date)), width: scale === 'month' ? `max(4px, ${pct(1)})` : pct(1) }} onClick={() => click(date, items)}
+          style={{ left: px(num(date)), width: Math.max(4, day) }} onClick={() => click(date, items)}
           onContextMenu={e => openMenu(e, `${p.company}, ${wd(date)} ${dm(date)}`, workMenu(db, access, p, date, items.filter(a => !L.isSurvey(a) && !L.isTrip(a))))}>
-          {n <= 31 && people.size}
+          {day >= 18 && people.size}
         </button>
       );
     });
-  const nowInRange = now >= start && now <= last;
-  const nowPct = pct(L.diffDays(start, now) + 0.5);
-  const nowLine = nowInRange && <i className="nowline" style={{ left: nowPct }} />;
-  // Bỏ nhãn ngày nằm gần nhãn "Hôm nay" để hai chữ không đè nhau.
-  const underBadge = (d: string) => nowInRange && L.diffDays(d, now) <= n / 13 && L.diffDays(now, d) <= n / 26;
-  /** Vạch dọc nằm đúng ở các nhãn ngày. */
-  const lines = ticks.map(d => <i key={d} className="gline" style={{ left: pct(L.diffDays(start, d)) }} />);
+  const nowLine = today >= view.at && today <= view.at + view.days && <i className="nowline" style={{ left: px(today + 0.5) }} />;
 
   return (
+    <>
+    <TimeBar all={{ at: lo, days: hi - lo }} view={view} home={home} onChange={setChosen}>{tools}</TimeBar>
     <div className="scroll" tabIndex={0} role="region" aria-label="Biểu đồ tiến độ dự án">
-      <div className="gantt" style={{ minWidth: n > 31 ? 1000 : n > 14 ? 860 : 720 }}>
+      <div className="gantt pan" style={{ minWidth: 860 }} {...pan}>
         <div className="grow ghead">
           <div className="gname">Dự án</div>
-          <div className="gtrack">
-            {ticks.filter(d => !underBadge(d)).map(d => <span key={d} style={{ left: pct(L.diffDays(start, d)) }}>{scale === 'day' ? `${wd(d)} ${d.slice(8)}` : scale === 'week' ? dm(d) : `T${Number(d.slice(5, 7))}`}</span>)}
-            {nowInRange && <b className="today-badge" style={{ left: nowPct }}>Hôm nay</b>}
-          </div>
+          <TimeHead at={head} view={view} width={width} />
         </div>
+        <TimeGrid view={view} width={width} />
         {rows.map(p => {
-          const work = inRange.filter(a => a.project === p.id);
-          const isShown = shown.includes(p.id);
-          const from = p.signed && p.signed > start ? p.signed : start;
-          const to = p.due && p.due < last ? p.due : last;
-          const bar = p.signed && p.due && from <= to;
+          const all = work.get(p.id) ?? [], isShown = shown.includes(p.id);
+          const from = Math.max(0, px(num(p.signed || now))), to = Math.min(width, px(num(p.due || now) + 1));
           const state = L.deadlineState(p, now, s);
-          const allSteps = L.steps(db, p, now);
-          const marks = allSteps.filter(s => !L.isEdge(s))
-            .map(s => ({ ...s, at: s.done || s.plan })).filter(s => s.at >= start && s.at <= last);
-          const midSteps = allSteps.filter(s => !L.isEdge(s));
+          const midSteps = p.steps.filter(s => !L.isEdge(s)), marks = midSteps.map(s => ({ ...s, at: s.done || s.plan })).filter(s => s.at);
           const midDone = midSteps.filter(s => s.state === 'done').length;
-          const team = db.people.filter(x => work.some(a => a.person === x.id));
+          const team = db.people.filter(x => all.some(a => a.person === x.id));
+          const at = datesOf(p), first = Math.min(...at), last = Math.max(...at);
+          const out = !at.length ? '' : last + 1 <= view.at ? `‹ Đến ${dmy(dayOf(last))}` : first >= view.at + view.days ? `Từ ${dmy(dayOf(first))} ›` : '';
           return (
             <Fragment key={p.id}>
               <div className="grow" data-project={p.id}>
@@ -89,31 +98,32 @@ export function ByProject({ span: { start, end: last }, find = '', open }: ViewP
                     </div></div>
                 </div>
                 <div className="gtrack">
-                  {lines}
-                  {bar && <i className={'gbar' + (state === 'qua' ? ' late' : '')} style={{ left: pct(L.diffDays(start, from)), width: pct(L.diffDays(from, to) + 1) }} />}
+                  {p.signed && p.due && from < to && <i className={'gbar' + (state === 'qua' ? ' late' : '')} style={{ left: from, width: to - from }} />}
                   {nowLine}
-                  {blocks(p, work, date => open({ people: [], from: date, to: date, project: p.id }))}
-                  {marks.map(s => <i key={s.key} className={'mark ' + s.state} style={{ left: pct(L.diffDays(start, s.at) + 0.5) }}
+                  {blocks(p, all, date => open({ people: [], from: date, to: date, project: p.id }))}
+                  {marks.map(s => <i key={s.key} className={'mark ' + s.state} style={{ left: px(num(s.at) + 0.5) }}
                     role="img" aria-label={`${s.name} ${dmy(s.at)}`} title={`${s.name}: ${s.done ? 'xong' : 'dự kiến'} ${dmy(s.at)}`} />)}
-                  {p.due >= start && p.due <= last && <i className={'due' + (state === 'qua' ? ' late' : '')} title={`Thời hạn ${dmy(p.due)}`} style={{ left: pct(L.diffDays(start, p.due) + 1) }} />}
+                  {p.due && <i className={'due' + (state === 'qua' ? ' late' : '')} title={`Thời hạn ${dmy(p.due)}`} style={{ left: px(num(p.due) + 1) }} />}
+                  {out && <button type="button" className={'pg-out link' + (out.startsWith('‹') ? '' : ' after')} onClick={() => goTo(at)}>{out}</button>}
                 </div>
               </div>
               {isShown && team.map(x => (
                 <div className="grow member" key={x.id} data-person={x.id}>
                   <div className="gname">{x.name}{x.id === p.tech && <small>Phụ trách</small>}</div>
                   <div className="gtrack">
-                    {lines}{nowLine}
-                    {blocks(p, work.filter(a => a.person === x.id), date => open({ people: [x.id], from: date, to: date }))}
+                    {nowLine}
+                    {blocks(p, all.filter(a => a.person === x.id), date => open({ people: [x.id], from: date, to: date }))}
                   </div>
                 </div>
               ))}
-              {isShown && !team.length && <div className="grow member"><div className="gname">Chưa có ai trong khoảng này</div><div className="gtrack">{lines}</div></div>}
+              {isShown && !team.length && <div className="grow member"><div className="gname">Chưa có ai</div><div className="gtrack" /></div>}
             </Fragment>
           );
         })}
         {!rows.length && <p className="empty-note">Không có dự án nào trong khoảng này</p>}
       </div>
-      {edit && <ProjectForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}
     </div>
+    {edit && <ProjectForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}
+    </>
   );
 }

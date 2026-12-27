@@ -28,7 +28,7 @@
 .tight .long { padding-block: 6px }
 @media (max-width: 520px) {
   .plan-tools > input { max-width: none }
-  .plan-add { margin-left: 0; flex: 1 1 150px } .plan-add button { flex: 1 }
+  .plan-add { margin-left: 0; flex: 1 1 auto } .plan-add button { flex: 1; white-space: nowrap }
 }
 .heat td, .heat thead th:not(.name) { min-width: 64px }
 

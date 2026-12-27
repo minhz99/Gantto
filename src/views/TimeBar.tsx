@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { today } from '../logic';
 import { around, dayOf, fit, follow, MIN_DAYS, num, ticks, zoom, type View } from '../timeline';
-import { dmy } from '../ui';
+import { dm, dmy } from '../ui';
 
 /** Bề rộng thật của một phần tử, cập nhật khi cửa sổ đổi cỡ. */
 export function useWidth(ref: RefObject<HTMLElement | null>, fallback: number) {
@@ -41,6 +41,52 @@ export function useWheel(ref: RefObject<HTMLElement | null>, view: View, onChang
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
   }, [ref]);
+}
+
+/** Nắm chỗ trống của biểu đồ để kéo cả dòng thời gian, như kéo lịch. Trên màn cảm ứng thì kéo ở hàng ngày tháng, phần còn lại để cuộn trang. */
+export function usePan(view: View, width: number, onChange: (v: View) => void) {
+  const pan = useRef<{ x: number; at: number; on: boolean } | null>(null);
+  const end = () => { pan.current = null; };
+  return {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      const el = e.target as HTMLElement;
+      if (e.button !== 0 || !el.closest('.gtrack') || el.closest('button') || (e.pointerType !== 'mouse' && !el.closest('.ghead'))) return;
+      pan.current = { x: e.clientX, at: view.at, on: false };
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      const d = pan.current;
+      if (!d) return;
+      if (!d.on) {
+        if (Math.abs(e.clientX - d.x) < 4) return;
+        d.on = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+      onChange(fit({ days: view.days, at: d.at - ((e.clientX - d.x) / width) * view.days }));
+    },
+    onPointerUp: end, onPointerCancel: end,
+  };
+}
+
+/** Hàng ngày tháng trên đầu biểu đồ. */
+export function TimeHead({ at, view, width }: { at: RefObject<HTMLDivElement | null>; view: View; width: number }) {
+  const { major, minor } = ticks(view, width), now = today(), x = ((num(now) + 0.5 - view.at) / view.days) * width, inside = num(now) >= view.at && num(now) <= view.at + view.days;
+  return (
+    <div className="gtrack" ref={at}>
+      {major.map(t => <span key={t.n} className="pg-month" style={{ left: `${t.x}%` }}>{t.label}</span>)}
+      {minor.filter(t => !inside || Math.abs((t.x / 100) * width + 10 - x) > 34).map(t => <span key={t.n} className="pg-week" style={{ left: `${t.x}%` }}>{t.label}</span>)}
+      {inside && <b className="pg-today" style={{ left: x }}>{dm(now)}</b>}
+    </div>
+  );
+}
+/** Vạch dọc chung cho mọi dòng của biểu đồ. */
+export function TimeGrid({ view, width }: { view: View; width: number }) {
+  const { major, minor } = ticks(view, width);
+  return (
+    <div className="pg-grid" aria-hidden="true">
+      {minor.map(t => <i key={t.n} className="week" style={{ left: `${t.x}%` }} />)}
+      {major.map(t => t.x > 0 && <i key={t.n} style={{ left: `${t.x}%` }} />)}
+    </div>
+  );
 }
 
 /** Thanh ngang của dòng thời gian. Khung xanh là phần đang xem: nắm khung để kéo đi, chạm mép thì thời gian tự trôi tiếp, không có điểm cuối.

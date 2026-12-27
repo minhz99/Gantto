@@ -1,6 +1,6 @@
 // Nơi lưu dữ liệu, có hai chế độ:
 // - Dùng chung: Supabase. Sửa thì hiện ngay, rồi gửi lên theo từng nhóm thay đổi.
-// - Trình duyệt: bản bấm thử và "npm run dev", lưu trong localStorage.
+// - Trình duyệt: bản xem thử và "npm run dev", lưu trong localStorage.
 // Giao diện chỉ gọi update/undo/replaceAll và useStore, không cần biết đang ở chế độ nào.
 import { useSyncExternalStore } from 'react';
 import { leads, mayChange, type User } from './access';

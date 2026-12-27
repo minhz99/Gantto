@@ -16,6 +16,7 @@ import './styles.css';
 
 watchErrors();
 if (__WEB__) { watchInstall(); startWorker(); }
+if (__EDITION__ === 'admin') document.documentElement.classList.add('admin');
 look(personal());
 void startDesktop().catch(() => {});
 createRoot(document.getElementById('root')!).render(<StrictMode>{__WEB__ ? <WebGate /> : __DEMO__ ? <Demo /> : <Gate />}</StrictMode>);

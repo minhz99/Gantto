@@ -45,7 +45,6 @@ function Body() {
   const busy = save.busy || stop.busy || test.busy;
   return (
     <div className="body notify">
-      <p>Gantto báo cho bạn, mỗi ngày nhiều nhất ba lần: mốc sắp đến hạn hoặc đã trễ của dự án bạn phụ trách, thay đổi người khác vừa làm ở các dự án đó, và chuyến công tác ngày mai.</p>
       {!user?.person ? <p className="warn">Tài khoản này chưa gắn với ai trong Nhân sự nên không nhận được thông báo.</p>
         : can !== 'ok' ? <p className="warn">{WHY[can]}</p>
         : key === null ? <p>Đang kiểm tra...</p>

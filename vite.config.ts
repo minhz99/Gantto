@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { bundleMcp, bundlePush } from './scripts/mcp-build.mjs';
 
-/** Các bản dựng nối thẳng Supabase: `--mode app` cho Gantto, `--mode admin` cho Gantto Admin, `--mode web` cho bản web chỉ xem. */
+/** Các bản dựng nối thẳng Supabase: `--mode app` cho Gantto, `--mode admin` cho Gantto Admin, `--mode web` cho bản web. */
 function cloud(mode: string) {
   if (mode === 'vai') return { target: 'app', url: 'https://xem-thu.invalid', key: 'xem-thu', fixed: true }; // không bao giờ gọi tới, xem src/demo.ts
   const exe = mode === 'app' || mode === 'admin';
@@ -18,11 +18,10 @@ function cloud(mode: string) {
   return { target: exe ? 'app' : mode, url, key, fixed: !!process.env.QLDA_SUPABASE_URL };
 }
 
-// base tương đối để bản dựng chạy được ở bất kỳ đường dẫn nào.
 /** Bản web không mang địa chỉ của công ty nào: Gantto Admin điền vào lúc đưa lên Cloudflare, xem src/site.ts. */
 const web = {
   name: 'ban-web',
-  transformIndexHtml: (html: string) => html.replace(/<meta name="claude:search"[^>]*>\n/, '').replace('initial-scale=1"', 'initial-scale=1, viewport-fit=cover"'),
+  transformIndexHtml: (html: string) => html.replace('initial-scale=1"', 'initial-scale=1, viewport-fit=cover"'),
   generateBundle(this: { emitFile(f: object): void }) {
     for (const [fileName, from] of [['icon.png', 'web-icon'], ['icon-192.png', 'web-icon-192']]) this.emitFile({ type: 'asset', fileName, source: fs.readFileSync(new URL(`./src/${from}.png`, import.meta.url)) });
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: fs.readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8').replace('__VERSION__', version) });
@@ -53,5 +52,6 @@ const schema = fs.readdirSync(new URL('./supabase/migrations/', import.meta.url)
 
 export default defineConfig(({ mode }) => {
   const c = cloud(mode);
+  // base tương đối để bản dựng chạy được ở bất kỳ đường dẫn nào.
   return { base: './', plugins: [react(), mcp, ...(mode === 'web' ? [web] : mode === 'admin' ? [carry] : [])], define: { __EDITION__: JSON.stringify(mode === 'app' || mode === 'web' ? 'staff' : mode === 'admin' ? 'admin' : 'all'), __PREVIEW__: JSON.stringify(mode === 'xemthu'), __WEB__: JSON.stringify(mode === 'web'), __DEMO__: JSON.stringify(mode === 'vai'), __CLOUD__: JSON.stringify(c), __SCHEMA__: JSON.stringify(schema), __VERSION__: JSON.stringify(version) }, build: { assetsInlineLimit: 0, ...(c || mode === 'xemthu' ? { outDir: `dist-${mode}` } : {}) } };
 });

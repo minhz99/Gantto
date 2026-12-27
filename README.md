@@ -189,8 +189,6 @@ The repository uses the following technologies in its application stack:
 - **Vitest**
 - **PGlite** for local/demo database scenarios
 
-Refer to the source files and project configuration for the exact versions and current implementation details.
-
 ### Deployment model
 
 Each organization uses its own Supabase project. The desktop application is distributed as a common application build and configured to connect to the organization's backend during setup.
@@ -201,7 +199,7 @@ Each organization uses its own Supabase project. The desktop application is dist
         +--------+--------+
         |                 |
    Windows app        Web dashboard
-     (Tauri)       (Cloudflare, read-only)
+     (Tauri)       (Cloudflare)
         |                 |
         +--------+--------+
                  |
@@ -218,7 +216,7 @@ Each organization uses its own Supabase project. The desktop application is dist
 
 ### Repository layout
 
-The following is a high-level guide to important areas of the repository. The implementation may evolve; consult the current tree for the authoritative file list.
+The following is a high-level guide to important areas of the repository.
 
 ```text
 Gantto/
@@ -238,7 +236,7 @@ Gantto/
 └── README.md
 ```
 
-Some important application areas include business logic, state management, access checks, trip scheduling, Supabase integration, database installation/migrations, and project-file transfer. See the source code for their current module boundaries.
+Some important application areas include business logic, state management, access checks, trip scheduling, Supabase integration, database installation/migrations, and project-file transfer.
 
 ## Getting started
 
@@ -301,8 +299,6 @@ The repository defines scripts for development, testing, and multiple build targ
 | `npm run mcp` | Build the Claude connector function; with `--ref`, deploy it (Gantto Admin normally does this, see `docs/claude.md`) |
 | `npm run preview` | Preview a production build |
 | `npm test` | Run the test suite |
-
-Always check `package.json` for the authoritative and up-to-date list of scripts.
 
 ### Run tests
 

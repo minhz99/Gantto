@@ -33,7 +33,6 @@ function ClaudeHelp({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Dùng Gantto trong Claude" onClose={onClose}>
       <div className="body">
-        <p>Claude xem và sửa dự án, mốc, lịch công tác bằng tài khoản Gantto của bạn, đúng quyền như trong Gantto. Claude hỏi bạn trước khi sửa.</p>
         {ready === false ? <p className="warn">Công ty chưa cài kết nối Claude. Báo người quản trị mở Gantto Admin, mục <b>Bản web</b>, phần <b>Kết nối Claude</b>.</p> : <>
           <ol className="how">
             <li><div>Trong Claude, vào <b>Settings</b>, <b>Connectors</b>, bấm <b>Add custom connector</b>.</div></li>

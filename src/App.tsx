@@ -47,6 +47,13 @@ export function App() {
   const { db, history, persistent, user, online, unsaved, safe, notice, asleep } = useStore();
   const access = useAccess();
   useEffect(() => { if (user && user.role !== 'admin') void openByDefault().catch(() => {}); }, [user?.id]);
+  // Bản chung cho cả hai (bản xem thử) thì màu theo tài khoản.
+  const admin = __EDITION__ === 'all' && access.admin;
+  useEffect(() => {
+    if (!admin) return;
+    document.documentElement.classList.add('admin');
+    return () => document.documentElement.classList.remove('admin');
+  }, [admin]);
   const [tab, setTab] = useState(current);
   const [backup, setBackup] = useState(false);
   /** Nhóm đang mở trong cài đặt cá nhân. */
