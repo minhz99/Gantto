@@ -114,8 +114,11 @@ test('quản trị mất mật khẩu: lấy lại bằng tài khoản Supabase'
 }, 60_000);
 
 test('nâng cấp nơi đã chạy SQL bằng tay ở bất kỳ bản nào', async () => {
-  for (const n of [2, 5, 6]) {
+  // Bản 0.22.0 dừng ở 20261226040000_tuy_bien, trước khi database tự nâng cấp được.
+  for (const n of [2, 5, 6, sources.migrations.findIndex(m => m.name === '20261226040000_tuy_bien') + 1]) {
     const s = await supabase(n);
+    // Từ khi có sổ ghi, ứng dụng ghi tên từng file đã chạy.
+    if (n > 6) await s.pg.query('insert into private.migrations (name) select unnest($1::text[]) on conflict do nothing', [sources.migrations.slice(0, n).map(m => m.name)]);
     assert.equal(await upgrade(s.call, REF, sources), sources.migrations.length - n, `đã chạy ${n} file`);
     assert.equal(await upgrade(s.call, REF, sources), 0);
     assert.deepEqual(s.deployed, ['accounts', 'mcp', 'accounts', 'mcp'], 'mỗi lần dán mã đều cài lại hai hàm');
