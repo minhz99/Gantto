@@ -105,7 +105,7 @@ export const demo: Backend = {
     const u = who(), from = seq, saved: Change[] = [];
     for (const c of changes) {
       const current = (db[c.table] as unknown as Item[]).find(x => x.id === c.id) ?? null;
-      if (!mayChange(u, c, current)) throw new ApiError(403, 'Bạn không có quyền sửa mục này.');
+      if (!mayChange(u, c, current, settingsOf(db))) throw new ApiError(403, 'Bạn không có quyền sửa mục này.');
       try { saved.push({ ...c, before: current, after: merge(current, c) }); } catch (e) {
         throw e instanceof ConflictError ? new ApiError(409, 'Người khác vừa sửa mục này.') : e;
       }

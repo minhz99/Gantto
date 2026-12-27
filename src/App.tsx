@@ -6,6 +6,7 @@ import { browse, projectPage } from './external';
 import { personMenu, projectMenu } from './actions';
 import { dropMenu, MenuHost, openDialog, openMenu } from './menu';
 import { personal } from './personal';
+import { settingsOf, tabOn } from './settings';
 import { dismiss, hush, logout, REMOTE, undo, useAccess, useStore } from './store';
 import { remember } from './support';
 import { tabName } from './tabs';
@@ -87,7 +88,7 @@ export function App() {
     return () => removeEventListener('keydown', f);
   }, []);
   const allowed: Partial<Record<string, boolean>> = { 'ho-so': HAS_DOCS, 'tai-khoan': REMOTE && access.admin, 'nhan-su': true, 'luu-tru': REMOTE && access.admin, 'ban-web': REMOTE && access.admin, 'cai-dat': access.admin };
-  const tabs = TABS.filter(t => allowed[t[0]] ?? access.projects).map(([id, label, view]) => [id, tabName(id, label, access.me), view] as const);
+  const tabs = TABS.filter(t => (allowed[t[0]] ?? access.projects) && tabOn(settingsOf(db), t[0])).map(([id, label, view]) => [id, tabName(id, label, access.me), view] as const);
   // Nhân viên chỉ xem được danh sách nhân sự nên trang đó nằm dưới tên người dùng.
   const bar = tabs.filter(t => !access.me || t[0] !== 'nhan-su');
   const shown = tabs.find(t => t[0] === tab[0]) ?? tabs[0];

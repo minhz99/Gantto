@@ -24,3 +24,4 @@
 .peek b { display: block }
 .peek p { color: var(--mute) }
 .peek p.red { color: var(--red) }
+.project-form :is(input:not([type=checkbox]), select):disabled { background: var(--zone) }

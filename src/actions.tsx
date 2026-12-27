@@ -4,7 +4,7 @@ import { HAS_DOCS } from './docs';
 import * as L from './logic';
 import { askFirst, openDialog, type Entry } from './menu';
 import { newId, update, updateSaying, type useAccess } from './store';
-import { dayJobs, hasPart, settingsOf, stagesOf, waitsOf, workName } from './settings';
+import { dayJobs, hasPart, roleName, roleOr, settingsOf, stagesOf, tabOn, waitsOf, workName } from './settings';
 import { blankTrip, type Visit } from './trips';
 import type { Assignment, Db, Milestone, Person, Project, Status } from './types';
 import { dm, dmy } from './ui';
@@ -43,7 +43,7 @@ const setDue = (p: Project, product: string, day: string) => setProject(p.id, x 
 
 /** Mốc đã xong thì ngày là sự thật, còn ngày khảo sát lấy từ lịch thì phải sửa ở lịch, nên đều không dời được. */
 export const movable = (access: Access, p: Project, s: L.Step) => s.state !== 'done' && !!s.plan
-  && access.own(p) && (L.kindOf(s) === 'han' ? access.edit : !!p.milestones.find(m => m.key === s.key)?.plan);
+  && access.dates(p) && (L.kindOf(s) === 'han' ? access.edit : !!p.milestones.find(m => m.key === s.key)?.plan);
 
 const stepName = (p: Project, m: Milestone) => [m.name, p.products.find(x => x.id === m.product)?.name].filter(Boolean).join(', ');
 
@@ -60,7 +60,7 @@ export function finish(p: Project, s: L.Step) {
 
 /** `day` là ngày đang trỏ trên dòng thời gian, `go` đưa dòng thời gian tới dự án. */
 export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { day?: string; go?: () => void } = {}): Entry[] {
-  const own = access.own(p), left = p.milestones.filter(m => !m.done), when = day ? dmy(day) : '';
+  const own = access.own(p), dates = access.dates(p), left = p.milestones.filter(m => !m.done), when = day ? dmy(day) : '';
   const staff = (dept: Person['dept'], k: 'tech' | 'sales'): Entry[] => [
     ...db.people.filter(x => x.dept === dept && (x.active || x.id === p[k])).map((x): Entry => ({ label: x.name, checked: p[k] === x.id, run: () => setProject(p.id, y => ({ ...y, [k]: x.id, helpers: y.helpers.filter(h => h !== x.id) })) })),
     { label: 'Chưa phân công', checked: !p[k], run: () => setProject(p.id, y => ({ ...y, [k]: '' })) },
@@ -69,24 +69,24 @@ export function projectMenu(db: Db, access: Access, p: Project, { day, go }: { d
   return [
     { label: own ? 'Sửa dự án' : 'Xem dự án', run: () => editProject(p) },
     client && { label: 'Khách hàng này', run: () => openClient(client) },
-    HAS_DOCS && { label: 'Hồ sơ', run: () => openDocs(p) },
+    HAS_DOCS && tabOn(s, 'ho-so') && { label: 'Hồ sơ', run: () => openDocs(p) },
     go && { label: 'Đưa timeline tới dự án', run: go },
     '-',
     ...(day && own ? [
-      { label: `Thêm mốc ngày ${when}`, run: () => openDialog(close => <AddStep project={p.id} day={day} onClose={close} />) },
-      { label: `Đặt ngày ${when} cho mốc`, items: left.map((m): Entry => ({ label: stepName(p, m), run: () => setStep(p.id, m.key, x => placeAt(x, day)) })) },
+      dates && { label: `Thêm mốc ngày ${when}`, run: () => openDialog(close => <AddStep project={p.id} day={day} onClose={close} />) },
+      dates && { label: `Đặt ngày ${when} cho mốc`, items: left.map((m): Entry => ({ label: stepName(p, m), run: () => setStep(p.id, m.key, x => placeAt(x, day)) })) },
       day <= L.today() && { label: `Đã xong ngày ${when}`, items: left.map((m): Entry => ({ label: stepName(p, m), run: () => setStep(p.id, m.key, x => ({ ...x, done: day })) })) },
       access.edit && !p.products.length && !(p.signed && day < p.signed) && { label: `Đặt thời hạn ${when}`, run: () => setDue(p, '', day) },
       access.edit && p.products.length > 0 && !(p.signed && day < p.signed) && { label: `Đặt thời hạn ${when} cho`, items: p.products.map((x): Entry => ({ label: x.name, run: () => setDue(p, x.id, day) })) },
-    ] : [own && { label: 'Thêm mốc', run: () => openDialog(close => <AddStep project={p.id} day="" onClose={close} />) }]),
+    ] : [dates && { label: 'Thêm mốc', run: () => openDialog(close => <AddStep project={p.id} day="" onClose={close} />) }]),
     access.edit && { label: day ? `Phân công ngày ${when}` : 'Phân công', run: () => assign({ people: [], from: day ?? L.today(), to: day ?? L.today(), project: p.id }) },
     '-',
     own && { label: 'Giai đoạn', items: ([['auto', L.STATUS.auto], ...stagesOf(s, p.status)] as [Status, string][]).map(([k, label]) => ({ label, checked: p.status === k, run: () => setProject(p.id, x => ({ ...x, status: k })) })) },
     own && (hasPart(s, 'cho') || p.waiting) && { label: 'Đang chờ', items: [
       ...waitsOf(s).filter(w => !w.off || w.key === p.waiting).map(({ key: k, name: label }) => ({ label, checked: p.waiting === k, run: () => setProject(p.id, x => ({ ...x, waiting: k, waitingSince: x.waiting === k ? x.waitingSince : L.today() })) })),
       { label: 'Không chờ ai', checked: !p.waiting, run: () => setProject(p.id, x => ({ ...x, waiting: '', waitingSince: '' })) }] },
-    access.edit && { label: 'Người phụ trách', items: staff('KT', 'tech') },
-    own && (hasPart(s, 'hotro') || p.helpers.length > 0) && { label: 'Người hỗ trợ', items: db.people.filter(x => (x.active || p.helpers.includes(x.id)) && x.id !== p.tech && x.id !== p.sales).map((x): Entry => ({
+    access.edit && { label: roleOr(s, 'tech', 'Người phụ trách'), items: staff('KT', 'tech') },
+    own && (hasPart(s, 'hotro') || p.helpers.length > 0) && { label: roleName(s, 'helpers'), items: db.people.filter(x => (x.active || p.helpers.includes(x.id)) && x.id !== p.tech && x.id !== p.sales).map((x): Entry => ({
       label: x.name, checked: p.helpers.includes(x.id), run: () => setProject(p.id, y => ({ ...y, helpers: y.helpers.includes(x.id) ? y.helpers.filter(h => h !== x.id) : [...y.helpers, x.id] })) })) },
     '-',
     { label: 'Sao chép', items: [
@@ -116,7 +116,7 @@ export function stepMenu(access: Access, p: Project, s: L.Step): Entry[] {
     movable(access, p, s) && { label: 'Dời ngày', items: SHIFTS.map(([label, n]) => ({ label: `${label}, ${dmy(L.addDays(s.plan, n))}`, off: due && !!p.signed && L.addDays(s.plan, n) < p.signed, run: () => shiftStep(p, s, n) })) },
     '-',
     { label: own ? 'Sửa dự án' : 'Xem dự án', run: () => editProject(p) },
-    own && m && askFirst('Xoá mốc', `Xoá mốc ${m.name}?`, () => setProject(p.id, x => ({ ...x, milestones: x.milestones.filter(y => y.key !== m.key) }))),
+    access.dates(p) && m && askFirst('Xoá mốc', `Xoá mốc ${m.name}?`, () => setProject(p.id, x => ({ ...x, milestones: x.milestones.filter(y => y.key !== m.key) }))),
   ];
 }
 

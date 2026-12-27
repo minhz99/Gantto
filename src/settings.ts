@@ -1,6 +1,6 @@
 // Những gì mỗi công ty đặt khác nhau. Chưa đặt gì thì dùng DEFAULTS.
-import { KINDS, kindOf, partsOf, STAGE, WAITING, weekday } from './logic';
-import type { Assignment, Base, Db, Job, Kind, Mark, Milestone, OwnField, Part, Person, Project, ProjectType, Role, Settings, Stage, Team, Use, Site, Wait, Work } from './types';
+import { addDays, KINDS, kindOf, partsOf, STAGE, WAITING, weekday } from './logic';
+import type { Assignment, Base, Db, DutyLock, Job, Kind, Mark, Milestone, OwnField, OwnTab, Part, Person, Project, ProjectType, Role, Settings, Stage, StaffJob, Team, Use, Site, Wait, Work } from './types';
 
 const SETTINGS_ID = 'company';
 export const DEFAULTS: Settings = {
@@ -144,6 +144,21 @@ export const skipped = (s: Settings, d: string) => (s.rules.week ? isOff(s, d) :
 
 export const openDuties = (s: Settings) => s.rules.openDuties === true;
 
+export const STAFF_JOBS: Record<StaffJob, string> = { cong: 'Tự chấm công của mình', moc: 'Sửa ngày và mốc dự án mình phụ trách', khach: 'Sửa thông tin liên hệ khách hàng' };
+export const staffMay = (s: Settings, job: StaffJob) => !s.rules.deny?.includes(job);
+/** Nhân viên sửa được công từ ngày này trở đi, rỗng là không khoá. Phải khớp với private.duty_open trong supabase/migrations. */
+export function dutyOpen(s: Settings, now: string): string {
+  const k = s.rules.lock;
+  if (!k) return '';
+  if (k.by === 'ngay') return addDays(now, -k.n);
+  const first = `${now.slice(0, 7)}-01`;
+  return Number(now.slice(8)) >= k.n ? first : `${addDays(first, -1).slice(0, 7)}-01`;
+}
+export const LOCK_MAX: Record<DutyLock['by'], number> = { ngay: 90, thang: 28 };
+
+export const OWN_TABS: Record<OwnTab, string> = { 'cham-cong': 'Chấm công', 'ho-so': 'Hồ sơ' };
+export const tabOn = (s: Settings, id: string) => !s.rules.tabsOff?.includes(id as OwnTab);
+
 export const NEAR = 14;
 export const nearOf = (s: Settings) => s.rules.near ?? NEAR;
 export const stageName = (s: Settings, k: Stage) => s.rules.stages?.[k]?.name ?? STAGE[k];
@@ -174,7 +189,11 @@ export const ROLES: Role[] = ['tech', 'sales', 'helpers'];
 export const MINE: Role[] = ['tech', 'sales'];
 /** Người có lịch theo mốc khi công ty chưa đặt gì. */
 export const GOERS: Role[] = ['tech', 'helpers'];
-export const roleName = (s: Settings, r: Role) => (r === 'helpers' ? 'Người hỗ trợ' : `${s[r]} phụ trách`);
+export const roleName = (s: Settings, r: Role) => s.rules.roles?.[r] ?? (r === 'helpers' ? 'Người hỗ trợ' : `${s[r]} phụ trách`);
+/** Viết giữa câu thì hạ chữ đầu, trừ tên viết tắt như PM. */
+export const inText = (name: string) => (/^\p{Lu}(?!\p{Lu})/u.test(name) ? name[0].toLowerCase() + name.slice(1) : name);
+/** Tên vai công ty tự đặt, chưa đặt thì dùng chữ `usual` hợp với chỗ đó. */
+export const roleOr = (s: Settings, r: Role, usual: string) => s.rules.roles?.[r] ?? usual;
 /** Các vai công ty đang dùng, vai đã ẩn khỏi biểu mẫu dự án thì không cho chọn. */
 export const rolesOf = (s: Settings) => ROLES.filter(r => r === 'tech' || hasPart(s, r === 'sales' ? 'banhang' : 'hotro'));
 const holders = (p: Project | Site, roles: Role[]) => [...new Set(roles.flatMap(r => (r === 'helpers' ? p.helpers : p[r] ?? '')))].filter(Boolean);
@@ -286,6 +305,10 @@ function rulesError(s: Settings): string {
   if (r.near !== undefined && (!Number.isInteger(r.near) || r.near < 1 || r.near > 90)) return 'Số ngày báo trước phải từ 1 đến 90.';
   if (!list(r.teams, 50) || r.teams?.some(t => t.base !== 'KT' && t.base !== 'KD')) return 'Bộ phận không hợp lệ.';
   if (r.hide !== undefined && (!Array.isArray(r.hide) || !r.hide.every(k => Object.hasOwn(PARTS, k)))) return 'Cài đặt không hợp lệ.';
+  if (r.roles !== undefined && (typeof r.roles !== 'object' || !r.roles || !Object.entries(r.roles).every(([k, v]) => ROLES.includes(k as Role) && text(v, 40)))) return 'Tên vai trò không hợp lệ.';
+  const some = (v: unknown, of: object) => v === undefined || (Array.isArray(v) && new Set(v).size === v.length && v.every(k => Object.hasOwn(of, k)));
+  if (!some(r.deny, STAFF_JOBS) || !some(r.tabsOff, OWN_TABS) || (r.closed !== undefined && typeof r.closed !== 'boolean')) return 'Cài đặt không hợp lệ.';
+  if (r.lock !== undefined && (!r.lock || !Object.hasOwn(LOCK_MAX, r.lock.by) || !Number.isInteger(r.lock.n) || r.lock.n < 1 || r.lock.n > LOCK_MAX[r.lock.by])) return 'Khoá công không hợp lệ.';
   if (r.mine !== undefined && !rolesOk(r.mine)) return 'Cần ít nhất một vai được tính là dự án của mình.';
   return '';
 }

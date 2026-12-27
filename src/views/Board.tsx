@@ -1,7 +1,7 @@
 import * as L from '../logic';
 import { extraOf } from '../customers';
 import { useStore } from '../store';
-import { isOver, settingsOf, stageName, stagesOf } from '../settings';
+import { inText, isOver, roleOr, settingsOf, stageName, stagesOf } from '../settings';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Stage } from '../types';
 import { urgency } from '../track';
@@ -28,7 +28,7 @@ export function Board({ rows, person, filtered, open }: {
     <button type="button" key={r.id} data-project={r.id} className={'card' + (r.next?.state === 'late' ? ' late' : '') + (r.lead ? '' : ' join')} onClick={() => open(r.id)}>
       <b>{r.company}</b>{extraOf(db, r) && <small>{extraOf(db, r)}</small>}
       {r.next && <span>{r.next.name}{r.next.plan && <em className={urgency(r.next.plan, now)}>{leftText(r.next.plan, now)}</em>}</span>}
-      {!r.lead && <small>{r.helps ? 'Hỗ trợ' : 'Tham gia'}</small>}
+      {!r.lead && <small>{r.helps ? roleOr(s, 'helpers', 'Hỗ trợ') : 'Tham gia'}</small>}
     </button>
   );
   const line = (key: string, title: string, sub: ReactNode, mine: (Row & { lead: boolean; helps?: boolean })[]) => {
@@ -48,9 +48,9 @@ export function Board({ rows, person, filtered, open }: {
     <>
       <div className="board" style={{ '--cols': cols.length } as CSSProperties}>
         <div className="brow bhead"><div>Người</div>{cols.map(c => <div key={c}>{stageName(s, c)}</div>)}</div>
-        {orphans.length > 0 && line('', 'Chưa có người phụ trách', null, orphans.map(r => ({ ...r, lead: true })))}
+        {orphans.length > 0 && line('', `Chưa có ${inText(roleOr(s, 'tech', 'người phụ trách'))}`, null, orphans.map(r => ({ ...r, lead: true })))}
         {people.map(p => line(p.id, p.name,
-          p.dept === 'KT' && <small className={isOver(s, p.n) ? 'red' : ''}>Phụ trách {p.n}{s.max > 0 && `/${s.max}`} dự án</small>, p.mine))}
+          p.dept === 'KT' && <small className={isOver(s, p.n) ? 'red' : ''}>{roleOr(s, 'tech', 'Phụ trách')} {p.n}{s.max > 0 && `/${s.max}`} dự án</small>, p.mine))}
       </div>
     </>
   );

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
-import { DEFAULTS, EARLIER, oldExtra, settingsError } from '../src/settings';
+import { DEFAULTS, dutyOpen, EARLIER, oldExtra, settingsError } from '../src/settings';
 import { chunks, diff, type Change } from '../src/changes';
 import { ACCOUNTS, demoData, noticesFor, surveysOf, visible } from '../src/demo';
 import { mayChange } from '../src/access';
@@ -242,6 +242,63 @@ test('quản trị cho nhân viên xem chấm công của nhau: chỉ thêm quy�
   assert.isTrue(off.whole);
   assert.deepEqual(off.rows.duties, own);
   assert.deepEqual(byId(await as('nhanvien', 'select * from public.duties')), own, 'đọc thẳng bảng cũng vậy');
+});
+
+test('quyền của nhân viên do quản trị đặt: ứng dụng và database xét như nhau, người quản lý không bị ảnh hưởng', async () => {
+  const base = seed.settings[0], own = seed.projects.find(p => p.tech === me && p.milestones.length > 1)!, user = { role: 'nhanvien' as const, person: me };
+  const rules = async (r: Settings['rules']) => { await pg.query("update public.settings set rules = $1", [JSON.stringify(r)]); return { ...base, rules: r }; };
+  const steps = (f: (m: (typeof own.milestones)[number], i: number) => object) => edit(own.id, { milestones: own.milestones.map((m, i) => ({ ...m, ...f(m, i) })) })[0];
+  const cases: [string, Change, string][] = [
+    ['ngày của mốc', steps((_, i) => (i ? {} : { plan: '2027-09-09' })), 'moc'], ['tên mốc', steps((_, i) => (i ? {} : { name: 'Khác' })), 'moc'],
+    ['bớt mốc', edit(own.id, { milestones: own.milestones.slice(1) })[0], 'moc'], ['thêm sản phẩm', edit(own.id, { products: [...own.products, { id: 's9', name: 'x', deadline: '', copies: 0 }] })[0], 'moc'],
+    ['đánh dấu xong', steps(m => ({ done: m.done ? '' : '2026-12-20' })), ''], ['ghi lại ngày đầu trùng ngày cuối', steps(m => (m.from || !m.plan ? {} : { from: m.plan })), ''],
+    ['địa chỉ', edit(own.id, { address: 'Nơi khác' })[0], 'khach'], ['điện thoại', edit(own.id, { phone: '0900' })[0], 'khach'], ['ghi chú', edit(own.id, { note: 'khác' })[0], ''],
+  ];
+  for (const deny of [[], ['moc'], ['khach'], ['moc', 'khach', 'cong']] as const) {
+    const s = await rules({ deny: [...deny] });
+    for (const [name, c, needs] of cases) {
+      const ok = !(deny as readonly string[]).includes(needs);
+      assert.equal(mayChange(user, c, c.before, s), ok, `ứng dụng: ${name} ${deny}`);
+      assert.equal(await code(save('nhanvien', [c])), ok ? '' : '42501', `database: ${name} ${deny}`);
+      if (ok) await save('admin', [{ ...c, before: c.after, after: c.before }]);
+      await save('dieuphoi', [c]);
+      await save('admin', [{ ...c, before: c.after, after: c.before }]);
+    }
+  }
+});
+
+test('khoá công: nhân viên không thêm, sửa, xoá được công đã khoá, người quản lý vẫn sửa được', async () => {
+  const user = { role: 'nhanvien' as const, person: me }, was = (await pg.query<{ d: string }>("select pg_get_functiondef('private.vn_today()'::regprocedure) as d")).rows[0].d;
+  const rules = async (r: Settings['rules']) => { await pg.query("update public.settings set rules = $1", [JSON.stringify(r)]); return { ...seed.settings[0], rules: r }; };
+  const locks = [undefined, { by: 'ngay', n: 1 }, { by: 'ngay', n: 45 }, { by: 'thang', n: 1 }, { by: 'thang', n: 5 }, { by: 'thang', n: 28 }] as const;
+  try {
+    for (const now of ['2027-01-01', '2027-01-04', '2027-01-05', '2027-02-28', '2028-03-31']) {
+      await pg.exec(`create or replace function private.vn_today() returns date language sql stable set search_path = '' as $$ select date '${now}' $$`);
+      for (const lock of locks) {
+        const s = await rules(lock ? { lock } : {}), open = dutyOpen(s, now);
+        assert.equal((await pg.query<{ r: string | null }>('select private.duty_open()::text as r')).rows[0].r ?? '', open, `${now} ${JSON.stringify(lock)}`);
+      }
+    }
+    const now = '2027-01-05', s = await rules({ lock: { by: 'thang', n: 5 } });
+    await pg.exec(`create or replace function private.vn_today() returns date language sql stable set search_path = '' as $$ select date '${now}' $$`);
+    const duty = (date: string, place = 'VP') => ({ id: `d-${date}`, person: me, date, place, shift: 'S' as const });
+    for (const [date, ok] of [['2026-01-02', false], ['2027-01-01', true]] as const) {
+      const a = duty(date), b = duty(date, 'CT'), add: Change = { table: 'duties', id: a.id, before: null, after: a }, turn: Change = { ...add, before: a, after: b }, drop: Change = { ...add, before: b, after: null };
+      for (const c of [add, turn, drop]) {
+        assert.equal(mayChange(user, c, c.before, s, now), ok, `ứng dụng ${date}`);
+        assert.equal(await code(save('nhanvien', [c])), ok ? '' : '42501', `database ${date}`);
+        if (!ok) await save('dieuphoi', [c]);
+      }
+    }
+    const move: Change = { table: 'duties', id: 'd-doi', before: { ...duty('2027-01-03'), id: 'd-doi' }, after: { ...duty('2026-01-03'), id: 'd-doi' } };
+    await save('nhanvien', [{ ...move, before: null, after: move.before }]);
+    assert.isFalse(mayChange(user, move, move.before, s, now));
+    assert.equal(await code(save('nhanvien', [move])), '42501', 'dời công sang ngày đã khoá');
+    const none = await rules({ deny: ['cong'] }), add: Change = { table: 'duties', id: 'd-x', before: null, after: { ...duty('2027-01-05'), id: 'd-x' } };
+    assert.isFalse(mayChange(user, add, null, none, now));
+    assert.equal(await code(save('nhanvien', [add])), '42501', 'không cho tự chấm');
+    await save('dieuphoi', [add]);
+  } finally { await pg.exec(was); }
 });
 
 test('có tên trong lịch thì xem được dự án nhưng không sửa được', async () => {

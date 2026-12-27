@@ -5,7 +5,7 @@ import { calledOf, clientsOf, mergeClient, plain, saveClient, twinOf, yearOf, ty
 import { HAS_DOCS, useDocs } from '../docs';
 import * as L from '../logic';
 import { openDialog } from '../menu';
-import { nameKey, settingsOf, stageName } from '../settings';
+import { nameKey, roleOr, settingsOf, stageName, tabOn } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
 import type { Project } from '../types';
 import { DeleteButton, dmy, Field, Modal } from '../ui';
@@ -46,12 +46,12 @@ export function Customers({ words }: { words: string }) {
 /** Các dự án của một khách hàng kèm hồ sơ của từng dự án. Không có `onOpen` thì chỉ xem. */
 function History({ projects, onOpen }: { projects: Project[]; onOpen?: (p: Project) => void }) {
   const { db } = useStore();
-  const { docs: d } = useDocs(), now = L.today();
+  const { docs: d } = useDocs(), now = L.today(), s = settingsOf(db), docs = HAS_DOCS && tabOn(s, 'ho-so');
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
   return (
     <div className="scroll" tabIndex={0} role="region" aria-label="Các dự án đã làm">
       <table className="history">
-        <thead><tr><th>Năm</th><th>Loại hình</th><th>Giai đoạn</th><th>Phụ trách</th><th>Ngày ký hợp đồng</th>{HAS_DOCS && <th>Hồ sơ</th>}</tr></thead>
+        <thead><tr><th>Năm</th><th>Loại hình</th><th>Giai đoạn</th><th>{roleOr(s, 'tech', 'Phụ trách')}</th><th>Ngày ký hợp đồng</th>{docs && <th>Hồ sơ</th>}</tr></thead>
         <tbody>{projects.map(p => {
           const stage = L.stageOf(db, p, now), files = d?.list.filter(x => x.project === p.id) ?? [], what = p.type || 'Dự án', products = p.products.map(x => x.name).filter(Boolean).join(', ');
           return (
@@ -61,7 +61,7 @@ function History({ projects, onOpen }: { projects: Project[]; onOpen?: (p: Proje
               <td><span className={'tag s-' + stage}>{stageName(settingsOf(db), stage)}</span></td>
               <td>{name(p.tech)}</td>
               <td>{dmy(p.signed)}</td>
-              {HAS_DOCS && <td>{files.length ? <DocList list={files} company={p.company} /> : 'Chưa có'}<Add project={p} /></td>}
+              {docs && <td>{files.length ? <DocList list={files} company={p.company} /> : 'Chưa có'}<Add project={p} /></td>}
             </tr>
           );
         })}</tbody>

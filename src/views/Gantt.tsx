@@ -6,7 +6,7 @@ import { editProject, movable, projectMenu, shiftStep, stepMenu } from '../actio
 import { dropMenu, openMenu } from '../menu';
 import type { Span } from '../period';
 import { store, useStored } from '../personal';
-import { nearOf, settingsOf, stageName, stagesOf, waitName } from '../settings';
+import { inText, nearOf, roleOr, settingsOf, stageName, stagesOf, waitName } from '../settings';
 import { stepHue } from '../stepcolor';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, lanes, num, zoom, type View } from '../timeline';
@@ -245,7 +245,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
       <TimeBar all={all} view={view} home={home} onChange={setChosen}>
         {tools}
         <button type="button" className="drop" aria-haspopup="menu" onClick={e => dropMenu(e, '', [
-          ...GROUPS.map(([k, label]) => ({ label, checked: group === k, run: () => store(GROUP, k) })), '-',
+          ...GROUPS.map(([k, label]) => ({ label: k === 'tech' ? `Nhóm theo ${inText(roleOr(settingsOf(db), 'tech', 'người phụ trách'))}` : label, checked: group === k, run: () => store(GROUP, k) })), '-',
           { label: 'Dòng gọn', checked: dense, run: () => store(DENSE, 'gon') }, { label: 'Dòng đầy đủ', checked: !dense, run: () => store(DENSE, 'day-du') }, '-',
           { label: 'Chú giải màu', checked: key, run: () => store(KEY, key ? 'an' : null) },
           innerWidth <= 520 && { label: 'Toàn bộ thời gian', run: () => setChosen(fit(all)) },

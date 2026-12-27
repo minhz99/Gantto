@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { PushPrefs } from '../backend';
 import { canPush, keepUp, turnOff, turnOn, type Can } from '../notify';
+import { settingsOf, staffMay, tabOn } from '../settings';
 import { backend, useStore } from '../store';
 import { Modal } from '../ui';
 import { useSubmit } from './Gate';
@@ -28,7 +29,7 @@ export function Notify() {
 }
 
 function Body() {
-  const { user } = useStore();
+  const { db, user } = useStore(), s = settingsOf(db);
   const [key, setKey] = useState<string | null>(null), [on, setOn] = useState(false), [prefs, setPrefs] = useState<PushPrefs>({ morning: 7, remind: false });
   const [said, setSaid] = useState('');
   const can = canPush();
@@ -53,7 +54,7 @@ function Body() {
           <label>Báo mốc cần lo lúc
             <select value={prefs.morning} onChange={e => setPrefs({ ...prefs, morning: Number(e.target.value) })}>{HOURS.map(h => <option key={h} value={h}>{h} giờ sáng</option>)}</select>
           </label>
-          <label className="check"><input type="checkbox" checked={prefs.remind} onChange={e => setPrefs({ ...prefs, remind: e.target.checked })} />Nhắc lúc 17 giờ 30 nếu hôm nay chưa chấm công</label>
+          {tabOn(s, 'cham-cong') && staffMay(s, 'cong') && <label className="check"><input type="checkbox" checked={prefs.remind} onChange={e => setPrefs({ ...prefs, remind: e.target.checked })} />Nhắc lúc 17 giờ 30 nếu hôm nay chưa chấm công</label>}
           {save.error}{stop.error}{test.error}
           {said && <p role="status">{said}</p>}
           <div className="row">

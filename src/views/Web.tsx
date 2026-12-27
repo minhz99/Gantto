@@ -3,6 +3,7 @@ import { useEffect, useState, type ComponentType } from 'react';
 import '../web.css';
 import { CLOUD } from '../backend';
 import { takeCode } from '../pairing';
+import { settingsOf, tabOn } from '../settings';
 import { dismiss, logout, useAccess, useStore } from '../store';
 import { tabName } from '../tabs';
 import { AddToHome } from './AddToHome';
@@ -46,7 +47,8 @@ export function WebGate() {
 }
 
 function Web() {
-  const { user, online, asleep, notice } = useStore(), { me } = useAccess();
+  const { db, user, online, asleep, notice } = useStore(), { me } = useAccess();
+  const tabs = TABS.filter(t => tabOn(settingsOf(db), t[0]));
   const [hash, setHash] = useState(at), [full, setFull] = useState(location.hash);
   useEffect(() => {
     const f = () => { setHash(at()); setFull(location.hash); scrollTo(0, 0); };
@@ -54,13 +56,13 @@ function Web() {
     return () => removeEventListener('hashchange', f);
   }, []);
   if (hash === 'tv') return <Tv />;
-  const [id, , View] = TABS.find(t => t[0] === hash) ?? TABS[0];
+  const [id, , View] = tabs.find(t => t[0] === hash) ?? tabs[0];
   const project = () => { location.hash = 'tv'; void document.documentElement.requestFullscreen?.().catch(() => {}); };
   return (
     <div className="web">
       <div className="top"><div className="bar">
         <h1>{document.title}</h1>
-        <nav aria-label="Các phần">{TABS.map(([key, label, , icon]) => (
+        <nav aria-label="Các phần">{tabs.map(([key, label, , icon]) => (
           <a key={key} href={`#${key}`} aria-current={key === id ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>{tabName(key, label, me)}</a>
         ))}</nav>
         <div className="actions">

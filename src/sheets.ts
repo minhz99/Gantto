@@ -3,7 +3,7 @@
 import { ROLES } from './access';
 import { DATA, packed, type Staff } from './backup';
 import { zip, type Entry } from './plainzip';
-import { marksOf, settingsOf, stageName, teamsOf, waitsOf, workName, worksOf } from './settings';
+import { marksOf, roleName, roleOr, settingsOf, stageName, teamsOf, waitsOf, workName, worksOf } from './settings';
 import type { Db, Stage } from './types';
 
 type Cell = string | number;
@@ -28,7 +28,7 @@ export function sheetsOf(db: Db, staff: Staff[]): Sheet[] {
     { name: 'Nhân sự', file: 'nhan-su.csv', about: 'Mỗi dòng một người.', head: ['Mã', 'Họ tên', 'Viết tắt', 'Khối', 'Bộ phận', 'Đang làm'],
       rows: db.people.map(p => [p.id, p.name, p.short, p.dept, team.get(p.team ?? '') ?? '', yes(p.active)]) },
     { name: 'Dự án', file: 'du-an.csv', about: 'Mỗi dòng một dự án. Mốc, sản phẩm và số liệu cần xin nằm ở các bảng riêng, nối bằng Mã dự án.',
-      head: ['Mã', 'Khách hàng', 'Loại hình', 'Giai đoạn', 'Phụ trách kỹ thuật', 'Phụ trách kinh doanh', 'Người hỗ trợ', 'Ngày ký', 'Hạn hoàn thành', 'Ngành', 'Địa chỉ', 'Người liên hệ', 'Điện thoại', 'Đang chờ', 'Chờ từ ngày', 'Mọi người xem được', 'Ghi chú', ...fields.map(f => f.name)],
+      head: ['Mã', 'Khách hàng', 'Loại hình', 'Giai đoạn', roleOr(s, 'tech', 'Phụ trách kỹ thuật'), roleOr(s, 'sales', 'Phụ trách kinh doanh'), roleName(s, 'helpers'), 'Ngày ký', 'Hạn hoàn thành', 'Ngành', 'Địa chỉ', 'Người liên hệ', 'Điện thoại', 'Đang chờ', 'Chờ từ ngày', 'Mọi người xem được', 'Ghi chú', ...fields.map(f => f.name)],
       rows: db.projects.map(p => [p.id, p.company, p.type, p.status === 'auto' ? 'Tự động' : stageName(s, p.status as Stage), who(p.tech), who(p.sales), p.helpers.map(who).join(', '),
         p.signed, p.deadline, p.industry, p.address, p.contact, p.phone, p.waiting ? wait.get(p.waiting) ?? p.waiting : '', p.waitingSince, yes(p.shared), p.note,
         ...fields.map(f => extra(f.kind, p.extra?.[f.key] ?? ''))]) },

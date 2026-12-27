@@ -79,5 +79,21 @@ test('bộ phận, lý do chờ, danh sách chọn: kiểm tra khi lưu, dữ li
   assert.deepEqual([S.waitName(s, 'w1'), S.waitName(s, 'khach')], ['Chờ vật tư', L.WAITING.khach]);
   assert.equal(L.validate({ ...db, settings: [s], projects: db.projects.map(p => (p === project ? { ...p, waiting: 'w1' } : p)) }), '');
   assert.equal(S.settingsError({ ...s, fields: [{ key: 'f', name: 'Khu vực', kind: 'chu', options: ['Bắc', 'Nam'] }] }), '');
-  for (const bad of [{ openDuties: 1 }, { week: [] }, { week: [9] }, { near: 0 }, { teams: [{ key: 'b', name: ' ', base: 'KT' }] }, { holidays: [{ key: 'h', name: 'x', from: '2026-02-02', to: '2026-02-01', yearly: false }] }]) assert.notEqual(S.settingsError(with_(bad as Rules)), '');
+  for (const bad of [{ openDuties: 1 }, { deny: ['x'] }, { deny: ['moc', 'moc'] }, { tabsOff: ['du-an'] }, { closed: 1 }, { roles: { tech: ' ' } }, { roles: { x: 'a' } }, { lock: { by: 'ngay', n: 0 } }, { lock: { by: 'thang', n: 29 } }, { lock: { by: 'x', n: 1 } }, { week: [] }, { week: [9] }, { near: 0 }, { teams: [{ key: 'b', name: ' ', base: 'KT' }] }, { holidays: [{ key: 'h', name: 'x', from: '2026-02-02', to: '2026-02-01', yearly: false }] }]) assert.notEqual(S.settingsError(with_(bad as Rules)), '');
+});
+
+test('khoá công: theo số ngày, hoặc theo ngày chốt hằng tháng', () => {
+  const open = (lock: Rules['lock'], now: string) => S.dutyOpen(with_({ lock }), now);
+  assert.equal(open(undefined, '2027-01-04'), '');
+  assert.equal(open({ by: 'ngay', n: 3 }, '2027-01-02'), '2026-12-30');
+  assert.deepEqual(['2027-01-04', '2027-01-05', '2027-03-31'].map(d => open({ by: 'thang', n: 5 }, d)), ['2026-12-01', '2027-01-01', '2027-03-01']);
+});
+
+test('tên vai, thẻ và quyền xem của dự án mới: chưa đặt thì như cũ', () => {
+  const none = with_({}), own = with_({ roles: { tech: 'Kỹ sư chính', helpers: 'PM' }, tabsOff: ['cham-cong'], closed: true });
+  assert.equal(S.settingsError(own), '');
+  assert.deepEqual(S.ROLES.map(r => S.roleName(none, r)), [`${none.tech} phụ trách`, `${none.sales} phụ trách`, 'Người hỗ trợ']);
+  assert.deepEqual(S.ROLES.map(r => S.roleName(own, r)), ['Kỹ sư chính', `${none.sales} phụ trách`, 'PM']);
+  assert.deepEqual(['Kỹ sư chính', 'PM', 'Đội trưởng'].map(S.inText), ['kỹ sư chính', 'PM', 'đội trưởng']);
+  assert.deepEqual([none, own].map(s => [S.tabOn(s, 'cham-cong'), S.tabOn(s, 'ho-so'), L.newProject(s, '2027-01-01').shared]), [[true, true, true], [false, true, false]]);
 });

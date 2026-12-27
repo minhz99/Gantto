@@ -30,15 +30,15 @@ export function AfterSigned({ signed, value, off, onChange }: { signed: string; 
 }
 
 /** Đến ngày đi theo Từ ngày cho tới khi người dùng sửa nó khác đi. Mốc đã xong thì ngày xong theo ngày cuối, trừ khi đã ghi là xong trễ. */
-export function StepDates({ value: m, onChange }: { value: Milestone; onChange: (m: Milestone) => void }) {
+export function StepDates({ value: m, off, onChange }: { value: Milestone; off?: boolean; onChange: (m: Milestone) => void }) {
   const [many, setMany] = useState(() => !!m.from && m.from !== m.plan);
   const start = m.from || m.plan;
   const put = (part: { from?: string; plan: string }) => onChange({ ...m, ...part, ...(m.done && part.plan && !(m.plan && m.done > m.plan) ? { done: L.doneDay({ plan: part.plan }, L.today()) } : {}) });
   const setStart = (from: string) => put({ from, plan: !many || (m.plan && from && m.plan < from) ? from : m.plan });
   return (
     <>
-      <Field label="Từ ngày"><DateInput value={start} onChange={setStart} /></Field>
-      <Field label="Đến ngày"><DateInput value={m.plan} onChange={plan => { setMany(true); put({ plan }); }} /></Field>
+      <Field label="Từ ngày"><DateInput value={start} disabled={off} onChange={setStart} /></Field>
+      <Field label="Đến ngày"><DateInput value={m.plan} disabled={off} onChange={plan => { setMany(true); put({ plan }); }} /></Field>
       {L.badRange(m) && <p className="warn wide">Ngày cuối phải từ ngày đầu trở đi.</p>}
     </>
   );
@@ -64,7 +64,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); save(m); }}>
         <fieldset className="locked" disabled={!can}><div className="body grid">
           <p className="wide">{p?.company}</p>
-          <StepDates value={m} onChange={setM} />
+          <StepDates value={m} off={!!p && !access.dates(p)} onChange={setM} />
           <label className="check wide"><input type="checkbox" checked={!!m.done} onChange={e => setM({ ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />Đã xong</label>
           {m.done && <Field label="Ngày xong"><DateInput required value={m.done} onChange={done => done && setM({ ...m, done })} /></Field>}
         </div></fieldset>

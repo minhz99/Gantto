@@ -4,7 +4,7 @@ import { useKept } from '../kept';
 import * as L from '../logic';
 import { during, labelOf, spanOf, type Period } from '../period';
 import { useAccess, useStore } from '../store';
-import { hueOf, isMine, isOver, jobName, nearOf, ownWork, settingsOf, stageName, waitName, worksOf } from '../settings';
+import { hueOf, inText, isMine, isOver, jobName, nearOf, ownWork, settingsOf, stageName, waitName, worksOf } from '../settings';
 import type { Kind, Stage } from '../types';
 import { dm, wd } from '../ui';
 import { Ahead } from './Ahead';
@@ -145,7 +145,7 @@ export function Overview() {
       <div className="charts">
         <section className="panel">
           <div className="panel-head">
-            <h2>{period ? 'Số dự án mỗi người phụ trách' : 'Số dự án mỗi người đang phụ trách'}</h2>
+            <h2>{set.rules.roles?.tech ? `Số dự án mỗi ${inText(set.rules.roles.tech)}` : period ? 'Số dự án mỗi người phụ trách' : 'Số dự án mỗi người đang phụ trách'}</h2>
             {overCount > 0 && <span className="count-pill bad">{overCount} vượt mức</span>}
           </div>
           <div className="chart-axis" aria-hidden="true">

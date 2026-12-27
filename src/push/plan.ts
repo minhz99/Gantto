@@ -3,7 +3,7 @@ import { dm } from '../dates';
 import * as L from '../logic';
 import { entries, type Notice } from '../notices';
 import { DEFAULTS } from '../reminders';
-import { isMine, isOff, settingsOf } from '../settings';
+import { isMine, isOff, settingsOf, staffMay, tabOn } from '../settings';
 import type { Db, Project, Trip } from '../types';
 
 export interface Sub {
@@ -74,7 +74,7 @@ export function plan(s: Sub, w: Pick<Work, 'db' | 'seq'>, now: Date): { messages
     const going = db.trips.filter(t => t.firm && t.from === tomorrow && t.people.some(c => c.person === s.person)).map(t => `${tripName(db, t)}${t.place ? `, ${t.place}` : ''}, ${span(t)}`);
     if (going.length) send({ title: 'Ngày mai đi công tác', body: list(going), tag: 'chuyen', url: '#dieu-phoi' });
   }
-  if (awake && s.remind && hour >= 17.5 && s.remind_on !== day && !isOff(set, day)) {
+  if (awake && s.remind && hour >= 17.5 && s.remind_on !== day && !isOff(set, day) && tabOn(set, 'cham-cong') && staffMay(set, 'cong')) {
     next.remind_on = day;
     if (!db.duties.some(d => d.person === s.person && d.date === day)) send({ title: 'Bạn chưa chấm công hôm nay', body: 'Bấm để chấm công.', tag: 'cham-cong', url: '#cham-cong' });
   }

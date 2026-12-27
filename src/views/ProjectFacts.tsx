@@ -4,7 +4,7 @@ import '../gantt.css';
 import '../project.css';
 import { dialOf, findClient } from '../customers';
 import * as L from '../logic';
-import { settingsOf, stageName, waitName } from '../settings';
+import { roleName, settingsOf, stageName, waitName } from '../settings';
 import { stepHue } from '../stepcolor';
 import { useStore } from '../store';
 import { urgency } from '../track';
@@ -38,7 +38,7 @@ export function ProjectFacts({ initial, onClose }: { initial: Project; onClose: 
             {p.waiting && <span className="tag wait">{waitName(s, p.waiting)}{waited !== null && ` ${waited} ngày`}</span>}
             {before > 0 && <button type="button" onClick={() => setPast(true)}>Dự án đã làm ({before})</button>}
           </div>
-          {facts([[`${s.tech} phụ trách`, name(p.tech) || 'Chưa phân công'], [`${s.sales} phụ trách`, name(p.sales)], ['Người hỗ trợ', p.helpers.map(name).filter(Boolean).join(', ')], ['Ngày ký hợp đồng', dmy(p.signed)]])}
+          {facts([[roleName(s, 'tech'), name(p.tech) || 'Chưa phân công'], [roleName(s, 'sales'), name(p.sales)], [roleName(s, 'helpers'), p.helpers.map(name).filter(Boolean).join(', ')], ['Ngày ký hợp đồng', dmy(p.signed)]])}
           {steps.length > 0 && <section><h3>Các mốc</h3>
             <ul className="facts-steps">{steps.map(x => {
               const { from, to } = L.extent(x);

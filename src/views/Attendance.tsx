@@ -36,7 +36,7 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
   const { db, user } = useStore();
   const s = settingsOf(db);
   const access = useAccess(), { edit, seesDuty, me } = access, all = edit && others;
-  const duty = (person: string) => access.duty(person) && (all || person === user?.person);
+  const duty = (person: string, date?: string) => access.duty(person, date) && (all || person === user?.person);
   const marks = openMarks(s);
   const [picked, setMark] = useState<string | null>(null);
   const mark = picked === '' || marks.some(m => m.key === picked) ? picked! : marks.find(m => m.base === 'lam')?.key ?? '';
@@ -56,7 +56,7 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
   const put = (c: A.Cell, shifts: Shift[], m: string) => update(d => A.setMarks(d, [c], shifts, m, () => newId('d')));
   const cellMenu = (c: A.Cell, has: boolean): Entry[] => {
     const part = (label: string, shifts: Shift[]): Entry => ({ label, items: [...marks.map((m): Entry => ({ label: m.name, run: () => put(c, shifts, m.key) })), '-', { label: 'Để trống', run: () => put(c, shifts, '') }] });
-    return duty(c.person) ? [...marks.map((m): Entry => ({ label: m.name, run: () => put(c, A.SHIFTS, m.key) })), '-', part('Chỉ buổi sáng', ['S']), part('Chỉ buổi chiều', ['C']), '-',
+    return duty(c.person, c.date) ? [...marks.map((m): Entry => ({ label: m.name, run: () => put(c, A.SHIFTS, m.key) })), '-', part('Chỉ buổi sáng', ['S']), part('Chỉ buổi chiều', ['C']), '-',
       has && { label: 'Xoá công ngày này', danger: true, run: () => put(c, A.SHIFTS, '') }] : [];
   };
   // Quét chuột qua nhiều ô để chấm một lượt cho cả vùng.
@@ -66,7 +66,7 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
   };
   const { span, start, over } = useSweep((a, b) => {
     const { top, bottom, left, right } = area(a, b);
-    paint(people.slice(top, bottom + 1).filter(p => duty(p.id)).flatMap(p => days.slice(left, right + 1).map(date => ({ person: p.id, date }))));
+    paint(people.slice(top, bottom + 1).flatMap(p => days.slice(left, right + 1).filter(date => duty(p.id, date)).map(date => ({ person: p.id, date }))));
   });
   const box = span && area(...span);
   const canFill = `${month}-01` <= now;
@@ -119,7 +119,7 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
                   const label = `${p.name}, ${wd(date)} ${dm(date)}: ${describe(list, s)}`;
                   return (
                     <td key={date} className={cls} onPointerEnter={() => over(`${row}|${col}`)} onContextMenu={e => openMenu(e, `${p.name}, ${wd(date)} ${dm(date)}`, cellMenu({ person: p.id, date }, list.length > 0))}>
-                      {duty(p.id)
+                      {duty(p.id, date)
                         ? <button type="button" aria-label={label} title={describe(list, s)} onPointerDown={e => start(e, `${row}|${col}`)}
                           onClick={() => paint([{ person: p.id, date }])}><Marks list={list} s={s} /></button>
                         : <span title={describe(list, s)}><Marks list={list} s={s} /></span>}

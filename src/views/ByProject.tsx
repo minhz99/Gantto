@@ -4,7 +4,7 @@ import { workMenu } from '../actions';
 import * as L from '../logic';
 import { during, type Span } from '../period';
 import { openMenu } from '../menu';
-import { lookOf, settingsOf, workName } from '../settings';
+import { lookOf, roleOr, settingsOf, workName } from '../settings';
 import { stepHue } from '../stepcolor';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, num } from '../timeline';
@@ -104,7 +104,7 @@ export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'fin
               </div>
               {isShown && team.map(x => (
                 <div className="grow member" key={x.id} data-person={x.id}>
-                  <div className="gname">{x.name}{x.id === p.tech && <small>Phụ trách</small>}</div>
+                  <div className="gname">{x.name}{x.id === p.tech && <small>{roleOr(settingsOf(db), 'tech', 'Phụ trách')}</small>}</div>
                   <div className="gtrack">
                     {nowLine}
                     {blocks(p, all.filter(a => a.person === x.id), date => open({ people: [x.id], from: date, to: date }))}

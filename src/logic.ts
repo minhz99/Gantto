@@ -1,5 +1,5 @@
 // Quy tắc nghiệp vụ. Không đụng tới giao diện hay nơi lưu dữ liệu, nên kiểm thử được bằng máy.
-import { goersOf, DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, settingsError, settingsOf, stepLook, usedStage, worksOf } from './settings';
+import { goersOf, DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, settingsError, settingsOf, stepLook, tabOn, usedStage, worksOf } from './settings';
 import type { Assignment, Conflict, Db, Duty, Kind, Mark, Milestone, Project, Settings, Site, Stage, Status, Trip } from './types';
 
 export const STAGE: Record<Stage, string> = {
@@ -41,7 +41,7 @@ export const blankProject = (): Project => ({
   waiting: '', waitingSince: '', data: [],
 });
 /** Dự án thêm mới thì mọi nhân viên xem được, dự án đặc biệt mới hạn chế. Dữ liệu cũ thiếu quyền xem vẫn coi là hạn chế, xem blankProject. */
-export const newProject = (s: Settings, signed: string): Project => ({ ...blankProject(), shared: true, milestones: newSteps(s), signed });
+export const newProject = (s: Settings, signed: string): Project => ({ ...blankProject(), shared: !s.rules.closed, milestones: newSteps(s), signed });
 /** Khoảng thời gian thiếu ngày cuối, hoặc ngày cuối sớm hơn ngày đầu. */
 export const badRange = (m: Milestone) => !!m.from && m.from > m.plan;
 export const KINDS: Record<Kind, { label: string; short: string; away?: boolean; project?: boolean }> = {
@@ -360,7 +360,7 @@ export function conflicts(db: Db): Conflict[] {
     return s;
   };
   withTrips(db).assignments.forEach(a => slot(a.person, a.date).work.push(a));
-  db.duties.forEach(d => slot(d.person, d.date).duty.push(d));
+  if (tabOn(set, 'cham-cong')) db.duties.forEach(d => slot(d.person, d.date).duty.push(d));
   const out: Conflict[] = [];
   for (const s of by.values()) {
     const work = s.work.some((a, i) => s.work.slice(i + 1).some(b => clash(set, a, b)));

@@ -113,6 +113,11 @@ export interface Wait { key: string; name: string; off?: boolean }
 export type Part = 'banhang' | 'hotro' | 'sanpham' | 'cho' | 'solieu' | 'lienhe';
 /** Vai của một người trong dự án: phụ trách, bán hàng, hỗ trợ. */
 export type Role = 'tech' | 'sales' | 'helpers';
+/** Việc nhân viên tự làm: chấm công của mình, sửa ngày và mốc, sửa thông tin liên hệ khách hàng ở dự án mình phụ trách. */
+export type StaffJob = 'cong' | 'moc' | 'khach';
+/** 'ngay': công cũ hơn `n` ngày thì khoá. 'thang': từ ngày `n` hằng tháng thì khoá công các tháng trước. */
+export interface DutyLock { by: 'ngay' | 'thang'; n: number }
+export type OwnTab = 'cham-cong' | 'ho-so';
 /** Quy tắc riêng của công ty. Mục nào không có thì theo mặc định, nên thêm mục mới không phải đổi database. */
 export interface Rules {
   /** Các ngày làm việc trong tuần, 0 là Chủ nhật. */
@@ -128,6 +133,16 @@ export interface Rules {
   hide?: Part[];
   /** Những vai coi dự án là của mình, không có thì xem MINE. */
   mine?: Role[];
+  /** Tên công ty gọi các vai, không có thì xem roleName. */
+  roles?: Partial<Record<Role, string>>;
+  /** Những việc nhân viên không được tự làm. Database chặn theo `deny` và `lock`, xem 20261227100000_quyen_nhan_vien.sql. */
+  deny?: StaffJob[];
+  /** Khoá công cũ với nhân viên, không có là không khoá. */
+  lock?: DutyLock;
+  /** Những thẻ công ty không dùng. */
+  tabsOff?: OwnTab[];
+  /** Dự án mới chỉ người liên quan xem được, không có là mọi nhân viên đều xem được. */
+  closed?: boolean;
 }
 export interface Settings {
   id: string; tech: string; sales: string; max: number;

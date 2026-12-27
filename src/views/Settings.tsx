@@ -2,9 +2,9 @@ import '../trips.css';
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { same } from '../changes';
 import { newId, update, useAccess, useStore } from '../store';
-import { BASES, canDrop, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, openMarks, paint, retype, settingsError, settingsOf, setTask, settle, setUse, stepLook, tasksOf, typesOf, useOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, PARTS, stagesOf, teamsOf, GOERS, MINE, roleName, rolesOf } from '../settings';
+import { BASES, canDrop, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, openMarks, paint, retype, settingsError, settingsOf, setTask, settle, setUse, stepLook, tasksOf, typesOf, useOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, PARTS, stagesOf, teamsOf, GOERS, LOCK_MAX, MINE, OWN_TABS, roleName, rolesOf, STAFF_JOBS, staffMay, tabOn } from '../settings';
 import { STAGE, today } from '../logic';
-import type { Base, Holiday, Mark, OwnField, Part as ProjectPart, ProjectType, Role, Rules, Settings as Values, Stage, Team, Use, Wait, Work } from '../types';
+import type { Base, DutyLock, Holiday, Mark, OwnField, OwnTab, Part as ProjectPart, ProjectType, Role, Rules, Settings as Values, Stage, StaffJob, Team, Use, Wait, Work } from '../types';
 import { ColorPick, DateInput, DeleteButton, Field } from '../ui';
 import { Picker } from './PeoplePicker';
 
@@ -33,13 +33,15 @@ export function Settings() {
 }
 
 type Part = 'du-an' | 'lich' | 'nhan-su';
-const PARTS_OF: Record<Part, string> = { 'du-an': 'Dự án', lich: 'Lịch và chấm công', 'nhan-su': 'Nhân sự' };
+const PARTS_OF: Record<Part, string> = { 'du-an': 'Dự án', lich: 'Lịch và chấm công', 'nhan-su': 'Nhân sự và quyền' };
 /** Lễ có ngày dương lịch cố định ở Việt Nam. Tết Nguyên đán và Giỗ Tổ theo âm lịch nên nhập từng năm. */
 const VN: [string, string][] = [['Tết Dương lịch', '01-01'], ['Ngày Giải phóng', '04-30'], ['Quốc tế Lao động', '05-01'], ['Quốc khánh', '09-02']];
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
 
 /** Chỉ ghi những gì khác mặc định. */
-function tidy(r: Rules): Rules {
+function tidy(v: Values): Rules {
+  const r = v.rules, plain: Values = { ...v, tech: v.tech.trim(), sales: v.sales.trim(), rules: {} };
+  const roles = Object.fromEntries((Object.entries(r.roles ?? {}) as [Role, string][]).map(([k, name]) => [k, name.replace(/\s+/g, ' ').trim()] as const).filter(([k, name]) => name && name !== roleName(plain, k)));
   const stages = Object.fromEntries((Object.entries(r.stages ?? {}) as [Stage, { name?: string; off?: boolean }][]).flatMap(([k, x]) => {
     const name = x.name?.trim(), own = { ...(name !== undefined && name !== STAGE[k] ? { name } : {}), ...(x.off ? { off: true } : {}) };
     return Object.keys(own).length ? [[k, own]] : [];
@@ -55,6 +57,11 @@ function tidy(r: Rules): Rules {
     ...(r.teams?.length ? { teams: named(r.teams) } : {}),
     ...(r.hide?.length ? { hide: r.hide } : {}),
     ...(r.mine && !same([...r.mine].sort(), [...MINE].sort()) ? { mine: r.mine } : {}),
+    ...(Object.keys(roles).length ? { roles } : {}),
+    ...(r.deny?.length ? { deny: r.deny } : {}),
+    ...(r.lock ? { lock: r.lock } : {}),
+    ...(r.tabsOff?.length ? { tabsOff: r.tabsOff } : {}),
+    ...(r.closed ? { closed: true } : {}),
   };
 }
 
@@ -69,7 +76,7 @@ function Form({ now, used, typed, places, worked, waiting, staffed, part, setPar
   const set = (part: Partial<Values>) => { setV({ ...v, ...part }); setError(''); };
   const step = (i: number, part: Partial<Values['steps'][number]>) => set({ steps: v.steps.map((x, k) => (k === i ? { ...x, ...part } : x)) });
   const r = v.rules, rule = (part: Partial<Rules>) => set({ rules: { ...r, ...part } });
-  const roles = rolesOf(v).map(id => ({ id, name: roleName(v, id) })), mine = r.mine ?? MINE;
+  const roles = rolesOf(v).map(id => ({ id, name: roleName(v, id) })), mine = r.mine ?? MINE, punches = tabOn(v, 'cham-cong');
   const waits = waitsOf(v), teams = teamsOf(v), holidays = r.holidays ?? [], year = today().slice(0, 4);
   const stage = (k: Stage, part: { name?: string; off?: boolean }) => rule({ stages: { ...r.stages, [k]: { ...r.stages?.[k], ...part } } });
   const fixed = VN.filter(([, d]) => !holidays.some(h => h.yearly && h.from.slice(5) <= d && d <= h.to.slice(5)));
@@ -86,7 +93,7 @@ function Form({ now, used, typed, places, worked, waiting, staffed, part, setPar
   };
   const field = (i: number, part: Partial<OwnField>) => set({ fields: v.fields.map((x, k) => (k === i ? { ...x, ...part } : x)) });
   const up = <T,>(list: T[], i: number) => { const out = [...list]; out.splice(i - 1, 0, ...out.splice(i, 1)); return out; };
-  const next: Values = { ...v, rules: tidy(r), types: v.types.map(x => ({ ...x, name: x.name.replace(/\s+/g, ' ').trim() })), marks: v.marks.map(x => ({ ...x, name: x.name.trim(), short: x.short.trim() })), jobs: v.jobs.map(x => ({ ...x, name: x.name.trim() })), tech: v.tech.trim(), sales: v.sales.trim(), works: v.works.map(x => ({ ...x, name: x.name.trim() })), fields: v.fields.map(x => ({ ...x, name: x.name.trim(), ...(x.options ? { options: x.options } : {}) })), steps: v.steps.map(x => ({ ...x, name: x.name.trim() })) };
+  const next: Values = { ...v, rules: tidy(v), types: v.types.map(x => ({ ...x, name: x.name.replace(/\s+/g, ' ').trim() })), marks: v.marks.map(x => ({ ...x, name: x.name.trim(), short: x.short.trim() })), jobs: v.jobs.map(x => ({ ...x, name: x.name.trim() })), tech: v.tech.trim(), sales: v.sales.trim(), works: v.works.map(x => ({ ...x, name: x.name.trim() })), fields: v.fields.map(x => ({ ...x, name: x.name.trim(), ...(x.options ? { options: x.options } : {}) })), steps: v.steps.map(x => ({ ...x, name: x.name.trim() })) };
   const save = (e: FormEvent) => {
     e.preventDefault();
     const wrong = settingsError(next);
@@ -181,18 +188,24 @@ function Form({ now, used, typed, places, worked, waiting, staffed, part, setPar
         <div><button type="button" disabled={waits.length >= 20} onClick={() => rule({ waits: [...waits, { key: newId('w'), name: '' }] })}>Thêm lý do</button></div>
       </section>
       <section className="panel wide">
-        <h2>Tính là dự án của mình</h2>
-        <div className="checks">{roles.map(({ id, name }) => {
-          const on = mine.includes(id);
-          return <label key={id} className="check"><input type="checkbox" checked={on} disabled={on && mine.length === 1} onChange={() => rule({ mine: on ? mine.filter(x => x !== id) : [...mine, id] })} />{name}</label>;
-        })}</div>
+        <h2>Vai trò trong dự án</h2>
+        <List className="roles" heads={['Tên gọi', 'Tính là dự án của mình']}>{roles.map(({ id, name }) => {
+          const on = mine.includes(id), usual = roleName({ ...v, rules: {} }, id);
+          return (
+            <li key={id}>
+              <input maxLength={40} aria-label={`Tên gọi của ${usual}`} placeholder={usual} value={r.roles?.[id] ?? usual} onChange={e => rule({ roles: { ...r.roles, [id]: e.target.value } })} />
+              <label className="check"><input type="checkbox" aria-label={`Dự án có ${name} tính là của mình`} checked={on} disabled={on && mine.length === 1} onChange={() => rule({ mine: on ? mine.filter(x => x !== id) : [...mine, id] })} /><span className="narrow">Tính là dự án của mình</span></label>
+            </li>
+          );
+        })}</List>
       </section>
       <section className="panel wide">
         <h2>Biểu mẫu dự án</h2>
         <div className="checks">{(Object.entries(PARTS) as [ProjectPart, string][]).map(([k, name]) => (
-          <label key={k} className="check"><input type="checkbox" checked={hasPart(v, k)} onChange={e => rule({ hide: e.target.checked ? r.hide?.filter(x => x !== k) : [...(r.hide ?? []), k] })} />{name}</label>
+          <label key={k} className="check"><input type="checkbox" checked={hasPart(v, k)} onChange={e => rule({ hide: e.target.checked ? r.hide?.filter(x => x !== k) : [...(r.hide ?? []), k] })} />{k === 'banhang' ? r.roles?.sales || name : k === 'hotro' ? r.roles?.helpers || name : name}</label>
         ))}</div>
-        <div className="grid"><Field label="Báo sắp đến hạn trước (ngày)"><input required type="number" min={1} max={90} step={1} value={r.near ?? NEAR} onChange={e => rule({ near: Math.trunc(Number(e.target.value)) })} /></Field></div>
+        <div className="grid"><Field label="Quyền xem của dự án mới"><select value={r.closed ? '1' : ''} onChange={e => rule({ closed: !!e.target.value })}><option value="">Mọi nhân viên đều xem được</option><option value="1">Chỉ người liên quan</option></select></Field>
+        <Field label="Báo sắp đến hạn trước (ngày)"><input required type="number" min={1} max={90} step={1} value={r.near ?? NEAR} onChange={e => rule({ near: Math.trunc(Number(e.target.value)) })} /></Field></div>
       </section>
       </div>
       <div className="settings-part" data-part="nhan-su" hidden={part !== 'nhan-su'}>
@@ -220,6 +233,25 @@ function Form({ now, used, typed, places, worked, waiting, staffed, part, setPar
           );
         })}</ul>}
         <div><button type="button" disabled={teams.length >= 50} onClick={() => rule({ teams: [...teams, { key: newId('b'), name: '', base: 'KT' }] })}>Thêm bộ phận</button></div>
+      </section>
+      <section className="panel">
+        <h2>Quyền của nhân viên</h2>
+        <div className="stack">
+          {(Object.entries(STAFF_JOBS) as [StaffJob, string][]).filter(([k]) => k !== 'cong' || punches).map(([k, name]) => (
+            <label key={k} className="check"><input type="checkbox" checked={staffMay(v, k)} onChange={e => rule({ deny: e.target.checked ? r.deny?.filter(x => x !== k) : [...(r.deny ?? []), k] })} />{name}</label>
+          ))}
+          {punches && <label className="check"><input type="checkbox" checked={!!r.openDuties} onChange={e => rule({ openDuties: e.target.checked })} />Xem chấm công của nhau</label>}
+        </div>
+        {punches && staffMay(v, 'cong') && <div className="grid">
+          <Field label="Khoá công của nhân viên"><select value={r.lock?.by ?? ''} onChange={e => { const by = e.target.value as DutyLock['by'] | ''; rule({ lock: by ? { by, n: by === 'ngay' ? 7 : 5 } : undefined }); }}><option value="">Không khoá</option><option value="ngay">Sau một số ngày</option><option value="thang">Chốt theo tháng</option></select></Field>
+          {r.lock && <Field label={r.lock.by === 'ngay' ? 'Khoá công cũ hơn (ngày)' : 'Khoá công tháng trước từ ngày'}><input required type="number" min={1} max={LOCK_MAX[r.lock.by]} step={1} value={r.lock.n || ''} onChange={e => rule({ lock: { ...r.lock!, n: Math.trunc(Number(e.target.value)) } })} /></Field>}
+        </div>}
+      </section>
+      <section className="panel">
+        <h2>Thẻ đang dùng</h2>
+        <div className="checks">{(Object.entries(OWN_TABS) as [OwnTab, string][]).map(([k, name]) => (
+          <label key={k} className="check"><input type="checkbox" checked={tabOn(v, k)} onChange={e => rule({ tabsOff: e.target.checked ? r.tabsOff?.filter(x => x !== k) : [...(r.tabsOff ?? []), k] })} />{name}</label>
+        ))}</div>
       </section>
       </div>
       <div className="settings-part" data-part="lich" hidden={part !== 'lich'}>
@@ -262,7 +294,6 @@ function Form({ now, used, typed, places, worked, waiting, staffed, part, setPar
           </li>
         ))}</List>
         <div><button type="button" disabled={marks.length >= 30} onClick={() => { const like = live.find(m => m.base === 'lam'); set({ marks: [...marks, { key: newId('l'), name: '', short: '', base: 'lam', day: like?.day ?? 1, sat: like?.sat ?? 0.5 }] }); }}>Thêm loại chấm công</button></div>
-        <label className="check"><input type="checkbox" checked={!!r.openDuties} onChange={e => rule({ openDuties: e.target.checked })} />Nhân viên xem được chấm công của nhau</label>
       </section>
       <section className="panel wide">
         <h2>Loại việc</h2>

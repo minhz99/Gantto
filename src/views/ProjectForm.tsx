@@ -4,7 +4,7 @@ import { CLOUD } from '../backend';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { findClient, retitle } from '../customers';
-import { hasPart, isOver, joinTypes, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
+import { hasPart, inText, isOver, joinTypes, roleName, roleOr, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
 import type { Milestone, OwnField, Product, Project, Status } from '../types';
 import { dmy, DateInput, Field, Modal } from '../ui';
 import { GroupsForm } from './GroupsForm';
@@ -44,7 +44,7 @@ export function ProjectForm(props: { initial: Project; onClose: () => void }) {
 function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
   const { db } = useStore();
   const access = useAccess();
-  const s = settingsOf(db);
+  const s = settingsOf(db), canDate = access.dates(initial), canContact = access.contact(initial);
   const [p, setP] = useState(() => ({ ...initial, milestones: initial.id ? initial.milestones.map(m => openStep(m, s)) : initial.milestones }));
   const [first] = useState(p);
   /** Tên khách hàng đang thêm, null là không mở biểu mẫu. */
@@ -70,7 +70,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
     setAsked(false);
   };
   const text = (k: 'industry' | 'address' | 'contact' | 'phone') =>
-    <input value={p[k].replace(/\n+/g, ', ')} type={k === 'phone' ? 'tel' : 'text'} onChange={e => set(k, e.target.value)} />;
+    <input value={p[k].replace(/\n+/g, ', ')} type={k === 'phone' ? 'tel' : 'text'} disabled={!canContact} onChange={e => set(k, e.target.value)} />;
   const date = (k: 'signed' | 'deadline' | 'waitingSince') =>
     <DateInput value={p[k]} disabled={k !== 'waitingSince' && !access.edit} onChange={d => set(k, d)} />;
   const who = (k: 'tech' | 'sales', dept: 'KT' | 'KD') => (
@@ -113,17 +113,17 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
           {list.map(m => (
             <li key={m.key}>
               <input type="checkbox" className="tick" checked={!!m.done} aria-label={`Đã xong ${m.name}`} title={m.done ? `Xong ngày ${dmy(m.done)}` : 'Đánh dấu đã xong'} onChange={e => setStep(m, { ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />
-              <Field label="Tên mốc"><input required value={m.name} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
-              <StepDates value={m} onChange={v => setStep(m, v)} />
-              <button type="button" className="danger" aria-label={`Xoá mốc ${m.name}`} title="Xoá mốc" onClick={() => set('milestones', p.milestones.filter(x => x !== m))}>✕</button>
+              <Field label="Tên mốc"><input required value={m.name} disabled={!canDate} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
+              <StepDates value={m} off={!canDate} onChange={v => setStep(m, v)} />
+              {canDate && <button type="button" className="danger" aria-label={`Xoá mốc ${m.name}`} title="Xoá mốc" onClick={() => set('milestones', p.milestones.filter(x => x !== m))}>✕</button>}
             </li>
           ))}
         </ul>
-        <div className="add-steps"><button type="button" className="add-step" onClick={add}>Thêm mốc</button>
+        {canDate && <div className="add-steps"><button type="button" className="add-step" onClick={add}>Thêm mốc</button>
           {types.length > 0 && <select aria-label="Thêm mốc có sẵn" value="" onChange={e => {
             const t = types.find(x => x.key === e.target.value);
             if (t) set('milestones', [...p.milestones, openStep(L.newStep({ kind: t.key, name: t.name }, product), s)]);
-          }}><option value="">Thêm mốc có sẵn</option>{types.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</select>}</div>
+          }}><option value="">Thêm mốc có sẵn</option>{types.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</select>}</div>}
       </>
     );
   };
@@ -163,9 +163,9 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
             <Picker label="Loại hình" none="Chưa chọn" value={kinds} onChange={v => setP({ ...p, type: joinTypes(s, v), ...(p.id ? {} : { milestones: stepsFor(p.milestones, s, v) }) })}
               options={[...s.types.filter(t => !t.off || kinds.includes(t.name)).map(t => t.name), ...kinds.filter(k => !s.types.some(t => t.name === k))].map(name => ({ id: name, name }))} />
             <Field label="Giai đoạn"><select value={p.status} onChange={e => set('status', e.target.value as Status)}>{([['auto', L.STATUS.auto], ...stagesOf(s, p.status)] as [Status, string][]).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-            <Field label={`${s.tech} phụ trách`}>{who('tech', 'KT')}</Field>
-            {(hasPart(s, 'banhang') || first.sales) && <Field label={`${s.sales} phụ trách`}>{who('sales', 'KD')}</Field>}
-            {(hasPart(s, 'hotro') || first.helpers.length > 0) && <div className="wide"><PeoplePicker label="Người hỗ trợ" people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></div>}
+            <Field label={roleName(s, 'tech')}>{who('tech', 'KT')}</Field>
+            {(hasPart(s, 'banhang') || first.sales) && <Field label={roleName(s, 'sales')}>{who('sales', 'KD')}</Field>}
+            {(hasPart(s, 'hotro') || first.helpers.length > 0) && <div className="wide"><PeoplePicker label={roleName(s, 'helpers')} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></div>}
             {isOver(s, load) && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {s.max}.</p>}
             {(hasPart(s, 'cho') || first.waiting) && <><Field label="Đang chờ"><select value={p.waiting} onChange={e => { const waiting = e.target.value as Project['waiting']; setP({ ...p, waiting, waitingSince: waiting ? p.waitingSince || L.today() : '' }); }}>
               <option value="">Không chờ ai</option>{waitsOf(s).filter(w => !w.off || w.key === p.waiting).map(w => <option key={w.key} value={w.key}>{w.name}</option>)}{p.waiting && !waitsOf(s).some(w => w.key === p.waiting) && <option value={p.waiting}>{waitName(s, p.waiting)}</option>}
@@ -188,21 +188,21 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
             {many ? <span className="gap" /> : <div className="due-pair"><Field label="Thời hạn">{date('deadline')}</Field><AfterSigned signed={p.signed} off={!access.edit} value={p.deadline} onChange={v => set('deadline', v)} /></div>}
             {lateSign && <p className="warn wide">Thời hạn đang sớm hơn ngày ký.</p>}
             <div className="wide product-list">{steps()}</div>
-            {(hasPart(s, 'sanpham') || first.products.length > 0) && <><h3 className="wide">Sản phẩm bàn giao</h3>
+            {((canDate && hasPart(s, 'sanpham')) || first.products.length > 0) && <><h3 className="wide">Sản phẩm bàn giao</h3>
             <div className="wide product-list">
               {p.products.map(x => (
                 <section key={x.id} className="product" aria-label={x.name || 'Sản phẩm mới'}>
                   <div className="product-head">
-                    <Field label="Tên sản phẩm"><input required value={x.name} onChange={e => setProduct(x.id, { name: e.target.value })} /></Field>
+                    <Field label="Tên sản phẩm"><input required value={x.name} disabled={!canDate} onChange={e => setProduct(x.id, { name: e.target.value })} /></Field>
                     <Field label="Thời hạn"><DateInput value={x.deadline} disabled={!access.edit} onChange={deadline => setProduct(x.id, { deadline })} /></Field>
                     <AfterSigned signed={p.signed} off={!access.edit} value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} />
-                    {droppable(x) && <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>}
+                    {canDate && droppable(x) && <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>}
                   </div>
                   <details open={p.products.length <= 3 || !x.name}><summary>Các mốc</summary>{steps(x.id)}</details>
-                  {x.deadline && <div><button type="button" onClick={() => setP(L.repeatProduct(p, x.id, newId('s')))}>Thêm bản năm sau</button></div>}
+                  {canDate && x.deadline && <div><button type="button" onClick={() => setP(L.repeatProduct(p, x.id, newId('s')))}>Thêm bản năm sau</button></div>}
                 </section>
               ))}
-              <div><button type="button" onClick={() => setP(old => { const next = L.addProduct(old, () => newId('s'), s.steps); return { ...next, milestones: next.milestones.map(m => openStep(m, s)) }; })}>Thêm sản phẩm</button></div>
+              {canDate && <div><button type="button" onClick={() => setP(old => { const next = L.addProduct(old, () => newId('s'), s.steps); return { ...next, milestones: next.milestones.map(m => openStep(m, s)) }; })}>Thêm sản phẩm</button></div>}
             </div></>}
             {days.length > 0 && <p className="wide hint">Số ngày trong lịch: {days.map(x => `${x.name} ${x.n}`).join(', ')}</p>}
           </div>
@@ -216,7 +216,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
             <div className="wide product-list"><DataList value={p.data} onChange={v => set('data', v)} /></div></>}
           </div>}
           {CLOUD && access.edit && <div {...panel('xem')}>
-              <p className="wide hint">Người phụ trách và người hỗ trợ luôn xem được dự án.</p>
+              <p className="wide hint">{roleOr(s, 'tech', 'Người phụ trách')} và {inText(roleName(s, 'helpers'))} luôn xem được dự án.</p>
               <label className="check wide"><input type="checkbox" checked={!!p.shared} onChange={e => set('shared', e.target.checked)} />Mọi nhân viên đều xem được</label>
               {!p.shared && <>
                 <PeoplePicker label="Thêm người xem" people={free(p.viewers).filter(x => !p.helpers.includes(x.id))} value={p.viewers} onChange={v => set('viewers', v)} />

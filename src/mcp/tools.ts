@@ -4,7 +4,7 @@ import { mayChange, type Role } from '../access';
 import { diff, received, type Change, type Received } from '../changes';
 import { retitle } from '../customers';
 import * as L from '../logic';
-import { joinTypes, nameKey, nearOf, newSteps, settingsOf, stagesOf, stageName, stepsFor, tripWorks, waitName, waitsOf, workName } from '../settings';
+import { joinTypes, nameKey, nearOf, newSteps, roleName, roleOr, settingsOf, stagesOf, stageName, stepsFor, tripWorks, waitName, waitsOf, workName } from '../settings';
 import { bind, blankTrip, freeSteps, placeOf, saveTrip, visitsOf, workNames, type Visit } from '../trips';
 import type { Db, Milestone, Project, Stage, Status, Trip } from '../types';
 import type { Api, Me } from './api';
@@ -121,9 +121,9 @@ async function write(c: Context, db: Db, next: Db): Promise<Change[]> {
   const bad = L.validate({ ...EMPTY, people: db.people, projects: next.projects.filter(p => changes.some(x => x.table === 'projects' && x.id === p.id)), trips: next.trips.filter(t => changes.some(x => x.table === 'trips' && x.id === t.id)) });
   if (bad) throw new ToolError(`Dữ liệu chưa hợp lệ: ${bad}`);
   const current = new Map(changes.map(x => [`${x.table} ${x.id}`, x.before]));
-  if (!changes.every(x => mayChange({ role: c.me.role as Role, person: c.me.person }, x, current.get(`${x.table} ${x.id}`) ?? null))) {
+  if (!changes.every(x => mayChange({ role: c.me.role as Role, person: c.me.person }, x, current.get(`${x.table} ${x.id}`) ?? null, settingsOf(db), c.now))) {
     throw new ToolError(c.me.role === 'nhanvien'
-      ? 'Tài khoản Nhân viên chỉ sửa được dự án mình phụ trách, và không đổi được tên khách hàng, người phụ trách, quyền xem, ngày ký hay hạn đã đặt. Việc tạo dự án, xếp chuyến công tác là của Quản lý dự án.'
+      ? 'Tài khoản Nhân viên chỉ sửa được dự án mình phụ trách, và không đổi được tên khách hàng, người phụ trách, quyền xem, ngày ký hay hạn đã đặt. Quản trị cũng có thể không cho nhân viên sửa ngày, mốc hay thông tin liên hệ khách hàng. Việc tạo dự án, xếp chuyến công tác là của Quản lý dự án.'
       : 'Tài khoản của bạn không có quyền làm việc này.');
   }
   await c.api.save(changes);
@@ -215,7 +215,7 @@ export const TOOLS: Tool[] = [
       const mine = db.projects.filter(p => L.isOpen(p) && (p.tech === me || p.sales === me || p.helpers.includes(me)));
       return tidy({
         hom_nay: c.now, den_ngay: end, ban_la: nameOf(db, me),
-        du_an: mine.map(p => ({ ...row(db, p, c.now), vai_tro: p.tech === me ? 'phụ trách' : p.sales === me ? 'bán hàng' : 'hỗ trợ',
+        du_an: mine.map(p => ({ ...row(db, p, c.now), vai_tro: p.tech === me ? roleOr(s, 'tech', 'phụ trách') : p.sales === me ? roleOr(s, 'sales', 'bán hàng') : roleOr(s, 'helpers', 'hỗ trợ'),
           can_lo: L.dueSteps(db, p, c.now, days).map(x => `${x.name}: ${x.plan}${x.state === 'late' ? ' (trễ)' : ''}`) })),
         chuyen_cong_tac: visitsOf(db).filter(v => v.people.some(x => x.person === me) && overlaps(v, c.now, end)).map(v => trip(db, v, c.now)),
         lich_theo_ngay: db.assignments.filter(x => x.person === me && x.date >= c.now && x.date <= end).sort((x, y) => x.date.localeCompare(y.date))
@@ -244,6 +244,7 @@ export const TOOLS: Tool[] = [
       return tidy({
         nhan_su: db.people.filter(p => p.active).map(p => ({ ma: p.id, ten: p.name, ten_goi: p.short, khoi: p.dept === 'KT' ? s.tech : s.sales })),
         da_nghi: db.people.filter(p => !p.active).map(p => p.name),
+        vai_trong_du_an: { phu_trach: roleName(s, 'tech'), ban_hang: roleName(s, 'sales'), nguoi_ho_tro: roleName(s, 'helpers') },
         loai_hinh: s.types.filter(t => !t.off).map(t => t.name),
         loai_moc: s.steps.map(x => ({ khoa: x.key, ten: x.name, keo_dai: x.range || undefined, chi_cho_loai_hinh: x.types?.map(k => s.types.find(t => t.key === k)?.name ?? k) })),
         giai_doan: Object.fromEntries(stagesOf(s)), viec_chuyen_di: tripWorks(s).map(w => ({ khoa: w.key, ten: w.name })),
