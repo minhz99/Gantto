@@ -89,7 +89,7 @@ test('trang: điền đúng công ty, tên công ty không chèn được mã, c
   assert.equal(JSON.parse(text(out.find(f => f.path === '/manifest.webmanifest'))).name, name);
   assert.lengthOf(out, files.length + 1);
   const headers = headersFor(link);
-  assert.include(headers, `connect-src ${link.url} wss://abcdefghijklmnopqrst.supabase.co;`);
+  assert.include(headers, `worker-src 'self'; connect-src 'self' ${link.url} wss://abcdefghijklmnopqrst.supabase.co;`);
   for (const x of ["default-src 'none'", "script-src 'self';", "frame-ancestors 'none'", 'noindex']) assert.include(headers, x);
   assert.notInclude(headers, 'unsafe');
   for (const line of headers.split('\n')) assert.isBelow(line.length, 2000, 'giới hạn một dòng của Cloudflare');

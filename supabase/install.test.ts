@@ -7,6 +7,7 @@ import { invite, inviteAdmin } from '../src/invite';
 import { makeSeed } from '../src/seed';
 import { DEFAULTS, typesFrom } from '../src/settings';
 import { apiCall, findCompanies, InstallError, recover, setUp, temporary, upgrade, type Call, type Sources } from '../src/install';
+import { publicOf } from '../src/push/webpush';
 import { STUBS } from './stubs';
 
 const dir = new URL('./migrations/', import.meta.url);
@@ -19,7 +20,7 @@ async function supabase(before = 0) {
   await pg.exec(STUBS);
   await pg.exec('alter table auth.users alter column id set default gen_random_uuid()');
   for (const m of sources.migrations.slice(0, before)) await pg.exec(m.sql);
-  const auth: Record<string, unknown> = { disable_signup: false }, calls: string[] = [], deployed: string[] = [];
+  const auth: Record<string, unknown> = { disable_signup: false }, calls: string[] = [], deployed: string[] = [], secrets: Record<string, string> = {}, cron: string[] = [];
   let sick = 2;
   const send = (async (url: string, init: RequestInit) => {
     const { host, pathname, searchParams } = new URL(url), body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;
@@ -34,10 +35,12 @@ async function supabase(before = 0) {
     if (pathname === '/v1/projects') return init.method === 'POST' ? json(201, { ref: REF }) : json(200, [{ ref: REF, name: 'x', status: 'ACTIVE_HEALTHY' }]);
     const what = pathname.replace(`/v1/projects/${REF}`, '');
     if (what === '/health') return json(200, ['db', 'auth'].map(name => ({ name, status: sick-- > 0 ? 'COMING_UP' : 'ACTIVE_HEALTHY' })));
+    if (what === '/database/query' && body.query.startsWith('create extension if not exists pg_cron')) { cron.push(body.query); return json(201, []); } // PGlite không có pg_cron
+    if (what === '/secrets') { if (init.method === 'POST') for (const x of body) secrets[x.name] = x.value; return json(200, Object.keys(secrets).map(name => ({ name, value: 'đã băm' }))); }
     if (what === '/database/query') try { return json(201, (await pg.transaction(tx => tx.exec(body.query))).at(-1)?.rows ?? []); } catch (e) { return json(400, { message: (e as Error).message }); }
     if (what === '/functions/deploy') {
       const slug = searchParams.get('slug')!, meta = JSON.parse(body.get('metadata'));
-      assert.deepEqual([meta.name, meta.entrypoint_path, meta.verify_jwt, await body.get('file').text()], slug === 'mcp' ? ['mcp', 'index.js', false, 'mcp-code'] : ['accounts', 'index.ts', false, 'code']);
+      assert.deepEqual([meta.name, meta.entrypoint_path, meta.verify_jwt, await body.get('file').text()], slug === 'mcp' ? ['mcp', 'index.js', false, 'mcp-code'] : slug === 'push' ? ['push', 'index.js', false, 'push-code'] : ['accounts', 'index.ts', false, 'code']);
       deployed.push(slug);
       return json(201, {});
     }
@@ -47,7 +50,7 @@ async function supabase(before = 0) {
     return json(404, { message: what });
   }) as typeof fetch;
   const rows = async (sql: string) => (await pg.query<Record<string, unknown>>(sql)).rows;
-  return { pg, send, auth, calls, deployed, rows, call: apiCall('sbp_dung', send) };
+  return { pg, send, auth, calls, deployed, secrets, cron, rows, call: apiCall('sbp_dung', send) };
 }
 const admin = { name: "Người 'Quản' Trị", email: 'Sep@Vi-Du.vn', password: 'mat-khau-dai' };
 const fast = async () => {};
@@ -285,3 +288,26 @@ test('mã công ty và kết nối đã lưu', () => {
   assert.deepEqual(savedLink(link, store(old)), link, 'máy đang dùng bản cũ giữ kết nối');
   assert.deepEqual(savedLink({ url: '', key: '' }, store(old)), link, 'lần sau đọc từ máy');
 });
+
+test('bật thông báo đẩy: khoá riêng chỉ nằm trong biến bí mật, chạy lại giữ khoá cũ, chỉ đổi mã của lịch chạy', async () => {
+  const s = await supabase(), tools = { call: s.call, sources: { ...sources, push: 'push-code' }, send: s.send, on: () => {}, wait: fast };
+  await setUp({ target: { ref: REF }, admin }, tools, () => {});
+  assert.deepEqual(s.deployed, ['accounts', 'mcp', 'push']);
+  const [{ public: key }] = await s.rows('select public from private.push_key');
+  assert.equal(publicOf(s.secrets.GANTTO_PUSH_KEY), key, 'hai nửa của cặp khoá khớp nhau');
+  assert.notInclude(JSON.stringify(await s.rows('select * from private.push_key')), JSON.parse(s.secrets.GANTTO_PUSH_KEY).d, 'khoá riêng không nằm trong database');
+  assert.lengthOf(s.cron, 1);
+  assert.include(s.cron[0], `https://${REF}.supabase.co/functions/v1/push/run`);
+  assert.include(s.cron[0], s.secrets.GANTTO_PUSH_CRON);
+  const first = s.secrets.GANTTO_PUSH_CRON;
+  await upgrade(s.call, REF, tools.sources);
+  assert.equal((await s.rows('select public from private.push_key'))[0].public, key, 'không đổi khoá, điện thoại khỏi phải bật lại');
+  assert.notEqual(s.secrets.GANTTO_PUSH_CRON, first);
+  assert.include(s.cron[1], s.secrets.GANTTO_PUSH_CRON);
+  // Mất biến bí mật thì tạo cặp khoá mới.
+  delete s.secrets.GANTTO_PUSH_KEY;
+  await upgrade(s.call, REF, tools.sources);
+  assert.notEqual((await s.rows('select public from private.push_key'))[0].public, key);
+  assert.equal(publicOf(s.secrets.GANTTO_PUSH_KEY), (await s.rows('select public from private.push_key'))[0].public);
+  await s.pg.close();
+}, 60_000);

@@ -4,6 +4,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, test } from 'vitest';
 import { received, TABLES, type Item, type Received } from '../src/changes';
 import { makeSeed } from '../src/seed';
+import * as L from '../src/logic';
 import type { Db } from '../src/types';
 import { STUBS } from './stubs';
 
@@ -56,7 +57,7 @@ test('hàng nghìn thay đổi ngẫu nhiên: tải phần đổi luôn khớp t
     () => put('projects', one(ids.projects), one([{ shared: !!rnd(2) }, { viewers: some() }, { helpers: some() }, { tech: lead() }, { sales: lead() }, { company: `Đổi tên ${++serial}` }, { company: called() }, { company: called() }])),
     () => add('assignments', id => job(id, { person: one(WHO), project: of() })), () => put('assignments', one(ids.assignments), one([{ person: one(WHO) }, { project: of() }, { date: '2027-01-02' }])), () => drop('assignments'),
     () => add('trips', id => trip(id, { project: of(), people: crew() })), () => put('trips', one(ids.trips), one([{ people: crew() }, { project: of() }, { title: `T${++serial}` }])), () => drop('trips'),
-    () => add('duties', id => ({ ...seed.duties[0], id, person: one(WHO) })), () => put('duties', one(ids.duties), { person: one(WHO) }), () => drop('duties'),
+    () => add('duties', id => ({ ...seed.duties[0], id, person: one(WHO), date: L.addDays('2027-01-01', serial) })) /* mỗi dòng một ngày, vì một buổi chỉ một dòng */, () => put('duties', one(ids.duties), { person: one(WHO) }), () => drop('duties'),
     () => add('customers', client), () => put('customers', one(ids.customers), client('x').short ? { short: called() } : { name: called() }), () => drop('customers'),
     () => add('projects', id => project(id, { company: called(), helpers: some(), shared: !rnd(3) })),
     () => put('people', one(WHO), { short: `s${++serial}` }), () => put('groups', 'g', { name: `g${++serial}` }),

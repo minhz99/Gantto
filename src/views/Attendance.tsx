@@ -10,7 +10,7 @@ import { dm, Stepper, useSweep, wd } from '../ui';
 
 const num = (n: number) => String(n).replace('.', ',');
 /** Màu theo nhóm. */
-const TONE: Record<Base, string> = { lam: 'att-VP', di: 'att-CT', nghi: 'att-NP' };
+export const TONE: Record<Base, string> = { lam: 'att-VP', di: 'att-CT', nghi: 'att-NP' };
 /** Thứ 2 đến Chủ nhật, theo số của `weekday`. */
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const SHIFT_NAME: Record<Shift, string> = { S: 'sáng', C: 'chiều' };
@@ -144,7 +144,7 @@ const describe = (list: Duty[], s: Settings) => A.SHIFTS.flatMap(x => list.filte
   .map(d => `${SHIFT_NAME[x]}: ${markAt(s, d.place).name}`)).join(', ') || 'chưa chấm';
 
 /** Hai buổi giống nhau thì một nhãn, khác nhau thì nửa trên là sáng, nửa dưới là chiều. */
-function Marks({ list, s: set }: { list: Duty[]; s: Settings }) {
+export function Marks({ list, s: set }: { list: Duty[]; s: Settings }) {
   const [s, c] = A.SHIFTS.map(x => list.find(d => d.shift === x)).map(d => d && markAt(set, d.place));
   if (!s && !c) return null;
   if (s && s.key === c?.key) return <i className={TONE[s.base]}>{s.short}</i>;

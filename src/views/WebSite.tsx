@@ -9,6 +9,7 @@ import { useStore } from '../store';
 import { Copy, DeleteButton, Field } from '../ui';
 import { ClaudeSetup } from './ClaudeSetup';
 import { useSubmit } from './Gate';
+import { PushSetup } from './PushSetup';
 
 export function WebSite() {
   const site = useSite();
@@ -16,6 +17,7 @@ export function WebSite() {
   return <>
     {site && !rekey ? <Live site={site} onKey={() => setRekey(true)} /> : <SetUp old={site} onDone={() => setRekey(false)} />}
     <ClaudeSetup site={!!site} />
+    <PushSetup site={!!site} />
   </>;
 }
 

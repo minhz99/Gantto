@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { bundleMcp } from './scripts/mcp-build.mjs';
+import { bundleMcp, bundlePush } from './scripts/mcp-build.mjs';
 
 /** Các bản dựng nối thẳng Supabase: `--mode app` cho Gantto, `--mode admin` cho Gantto Admin, `--mode web` cho bản web chỉ xem. */
 function cloud(mode: string) {
@@ -23,7 +23,10 @@ function cloud(mode: string) {
 const web = {
   name: 'ban-web',
   transformIndexHtml: (html: string) => html.replace(/<meta name="claude:search"[^>]*>\n/, '').replace('initial-scale=1"', 'initial-scale=1, viewport-fit=cover"'),
-  generateBundle(this: { emitFile(f: object): void }) { for (const [fileName, from] of [['icon.png', 'web-icon'], ['icon-192.png', 'web-icon-192']]) this.emitFile({ type: 'asset', fileName, source: fs.readFileSync(new URL(`./src/${from}.png`, import.meta.url)) }); },
+  generateBundle(this: { emitFile(f: object): void }) {
+    for (const [fileName, from] of [['icon.png', 'web-icon'], ['icon-192.png', 'web-icon-192']]) this.emitFile({ type: 'asset', fileName, source: fs.readFileSync(new URL(`./src/${from}.png`, import.meta.url)) });
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source: fs.readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8').replace('__VERSION__', version) });
+  },
 };
 /** Gantto Admin mang theo cả bản web cùng phiên bản, gói trong một file để Tauri không chèn gì vào trang. */
 const carry = {
@@ -37,16 +40,18 @@ const carry = {
   },
 };
 
-/** Gantto Admin mang theo hàm mcp đã gói sẵn, để tự cài lên Supabase cùng lúc với hàm accounts. Chỉ gói khi có phần nào cần tới. */
+/** Gantto Admin mang theo hàm mcp và hàm push đã gói sẵn, để tự cài lên Supabase cùng lúc với hàm accounts. Chỉ gói khi có phần nào cần tới. */
+const BUNDLES: Record<string, () => Promise<string>> = { 'virtual:gantto-mcp': bundleMcp, 'virtual:gantto-push': bundlePush };
 const mcp = {
   name: 'ham-mcp',
-  resolveId: (id: string) => (id === 'virtual:gantto-mcp' ? '\0virtual:gantto-mcp' : null),
-  load: async (id: string) => (id === '\0virtual:gantto-mcp' ? `export default ${JSON.stringify(await bundleMcp())};` : null),
+  resolveId: (id: string) => (id in BUNDLES ? `\0${id}` : null),
+  load: async (id: string) => (id.startsWith('\0') && id.slice(1) in BUNDLES ? `export default ${JSON.stringify(await BUNDLES[id.slice(1)]())};` : null),
 };
 
+const version: string = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 const schema = fs.readdirSync(new URL('./supabase/migrations/', import.meta.url)).sort().at(-1)!.replace('.sql', '');
 
 export default defineConfig(({ mode }) => {
   const c = cloud(mode);
-  return { base: './', plugins: [react(), mcp, ...(mode === 'web' ? [web] : mode === 'admin' ? [carry] : [])], define: { __EDITION__: JSON.stringify(mode === 'app' || mode === 'web' ? 'staff' : mode === 'admin' ? 'admin' : 'all'), __PREVIEW__: JSON.stringify(mode === 'xemthu'), __WEB__: JSON.stringify(mode === 'web'), __DEMO__: JSON.stringify(mode === 'vai'), __CLOUD__: JSON.stringify(c), __SCHEMA__: JSON.stringify(schema), __VERSION__: JSON.stringify(JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) }, build: { assetsInlineLimit: 0, ...(c || mode === 'xemthu' ? { outDir: `dist-${mode}` } : {}) } };
+  return { base: './', plugins: [react(), mcp, ...(mode === 'web' ? [web] : mode === 'admin' ? [carry] : [])], define: { __EDITION__: JSON.stringify(mode === 'app' || mode === 'web' ? 'staff' : mode === 'admin' ? 'admin' : 'all'), __PREVIEW__: JSON.stringify(mode === 'xemthu'), __WEB__: JSON.stringify(mode === 'web'), __DEMO__: JSON.stringify(mode === 'vai'), __CLOUD__: JSON.stringify(c), __SCHEMA__: JSON.stringify(schema), __VERSION__: JSON.stringify(version) }, build: { assetsInlineLimit: 0, ...(c || mode === 'xemthu' ? { outDir: `dist-${mode}` } : {}) } };
 });

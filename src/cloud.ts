@@ -32,8 +32,8 @@ async function manage(body: object, as = db): Promise<string> {
   throw new ApiError((error.context as Response).status, said?.error ?? 'Supabase gặp lỗi.');
 }
 
-async function pair<T>(body: object): Promise<T> {
-  const { data, error } = await db.functions.invoke<T>('accounts', { body });
+async function pair<T>(body: object, fn = 'accounts'): Promise<T> {
+  const { data, error } = await db.functions.invoke<T>(fn, { body });
   if (data) return data;
   if (!(error instanceof FunctionsHttpError)) throw new ApiError(0, 'Mất kết nối. Kiểm tra mạng.');
   const r = error.context as Response, said = await r.json().catch(() => null) as { error?: string } | null;
@@ -192,6 +192,11 @@ export const cloud: Backend = {
       }
     }
   },
+  pushKey: () => run<string>(db.rpc('push_key')),
+  pushMine: () => run(db.rpc('push_mine')),
+  async pushJoin(t, { morning, remind }) { await run(db.rpc('push_join', { endpoint: t.endpoint, p256dh: t.p256dh, auth: t.auth, morning, remind })); },
+  async pushLeave() { await run(db.rpc('push_leave')); },
+  async pushTest() { await pair<{ sent: boolean }>({}, 'push/test'); },
   docs: () => run<Docs>(db.rpc('files')),
   offerFile: (project, name, size) => run<string>(db.rpc('offer_file', { project, name, size })),
   async linkFile(device, project, name, size, path) { await run(db.rpc('link_file', { device, project, name, size, path })); },

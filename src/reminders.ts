@@ -1,5 +1,5 @@
 // Nhắc việc sắp đến hạn: mỗi người tự chọn, lưu trên máy của họ.
-import { leftText } from './ui';
+import { leftText } from './dates';
 import type { Due } from './notices';
 
 export interface Prefs {

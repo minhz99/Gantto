@@ -61,3 +61,11 @@ test('điền cả tháng dữ liệu mẫu không tạo thêm chỗ vướng', 
   const db = makeSeed('2026-12-24');
   assert.equal(conflicts(A.fillFromSchedule(db, '2026-12', '2026-12-24', id)).length, conflicts(db).length);
 });
+
+test('điện thoại gợi ý chấm theo lịch, đúng như nút điền ngày trống, và chỉ chấm hôm nay, hôm qua', () => {
+  const db = base([], [['2026-12-02', 'hientruong'], ['2026-12-03', 'nghi']]);
+  const filled = A.fillFromSchedule(db, '2026-12', '2026-12-04', () => Math.random().toString(36));
+  for (const date of ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'])
+    assert.equal(A.suggest(db, { person: 'a', date }), filled.duties.find(d => d.person === 'a' && d.date === date)!.place, date);
+  assert.deepEqual(A.phoneDays('2027-01-01'), ['2027-01-01', '2026-12-31']);
+});

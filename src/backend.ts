@@ -41,6 +41,8 @@ export interface Snapshot { id: number; at: string; kind: 'auto' | 'manual' | 'b
 /** Mã QR đang hiện: điện thoại nào vừa quét, số để so hai màn hình. */
 export interface Pairing { device: string; number: string; allowed: boolean }
 export interface Phone { id: string; device: string; at: string }
+/** `morning` là giờ báo mốc cần lo, `remind` là nhắc lúc 17:30 nếu chưa chấm công. */
+export interface PushPrefs { morning: number; remind: boolean }
 
 interface Listener {
   version(seq: number): void;
@@ -109,6 +111,13 @@ export interface Backend extends DocsApi, HistoryApi {
   pairScan(code: string, phone: string, device: string): Promise<string>;
   pairEnter(code: string, phone: string): Promise<'wait' | 'gone' | 'in'>;
   setQuota(bytes: number): Promise<void>;
+  /** Thông báo đẩy, chỉ trên điện thoại đã nối. Khoá rỗng là quản trị chưa bật. Xem docs/thong-bao.md. */
+  pushKey(): Promise<string>;
+  pushMine(): Promise<PushPrefs & { endpoint: string } | null>;
+  pushJoin(t: { endpoint: string; p256dh: string; auth: string }, prefs: PushPrefs): Promise<void>;
+  pushLeave(): Promise<void>;
+  /** Gửi thử một thông báo về chính điện thoại này. */
+  pushTest(): Promise<void>;
   /** Người lạ có tự đăng ký được không. */
   openSignup(): Promise<boolean>;
 }

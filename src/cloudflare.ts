@@ -91,9 +91,9 @@ export function pageFor(files: WebFile[], link: Link, name: string): WebFile[] {
   return [...files.filter(f => f !== index), { path: '/index.html', data: base64(bytes(html)) }, { path: '/manifest.webmanifest', data: base64(bytes(JSON.stringify(manifest))) }];
 }
 
-/** Trang chỉ được chạy mã của chính nó và chỉ nối tới Supabase của công ty. */
+/** Trang chỉ được chạy mã của chính nó và chỉ nối tới Supabase của công ty. 'self' là để service worker (src/sw.js) tải lại file của chính trang. */
 export const headersFor = ({ url }: Link) => `/*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src ${url} ${url.replace(/^http/, 'ws')}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' ${url} ${url.replace(/^http/, 'ws')}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer

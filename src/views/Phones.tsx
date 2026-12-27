@@ -33,12 +33,14 @@ function Phones({ site, onClose }: { site: string; onClose: () => void }) {
   /** Đã bấm Cho vào, chờ điện thoại mở xong. */
   const [step, setStep] = useState<'' | 'wait' | 'in' | 'gone'>('');
   const [list, setList] = useState<Phone[]>([]), [error, setError] = useState('');
+  /** Số người dùng gõ lại từ điện thoại. Không hiện số ở đây, để ai chụp được mã QR mà quét trước cũng không lọt vào chỉ vì một cú bấm nhầm. */
+  const [typed, setTyped] = useState('');
   const load = useCallback(() => backend.then(b => b.phones()).then(setList, (e: Error) => setError(e.message)), []);
   useEffect(() => { void load(); }, [load, step]);
 
   useEffect(() => {
     let live = true, timer: ReturnType<typeof setTimeout>, seen = false;
-    setPair(null); setState(null); setStep(''); setError('');
+    setPair(null); setState(null); setStep(''); setError(''); setTyped('');
     void (async () => {
       const b = await backend, code = secret();
       const id = await b.pairStart(code);
@@ -64,8 +66,9 @@ function Phones({ site, onClose }: { site: string; onClose: () => void }) {
   const answer = async (allow: boolean) => {
     if (!pair || !state) return;
     setError('');
+    if (allow && typed.trim() !== state.number) return setError('Số không khớp. Nếu điện thoại của bạn đang báo lỗi thì có máy khác vừa quét mã: bấm Không phải tôi rồi tạo mã mới.');
     try {
-      await (await backend).pairAnswer(pair.id, state.number, allow);
+      await (await backend).pairAnswer(pair.id, typed.trim(), allow);
       if (allow) setStep(__DEMO__ ? 'in' : 'wait'); else setRound(round + 1);
     } catch (e) { setError((e as Error).message); }
   };
@@ -80,9 +83,10 @@ function Phones({ site, onClose }: { site: string; onClose: () => void }) {
             : step === 'wait' ? <p className="pair-title" role="status">Đang mở trên {state?.device}...</p>
             : state?.number ? <>
               <p className="pair-title" role="alert">{state.device} đang xin vào</p>
-              <p className="pair-number">{state.number}</p>
-              <p>Số trên điện thoại có giống số này không?</p>
-              <div className="row"><button type="button" className="primary" onClick={() => void answer(true)}>Cho vào</button><button type="button" className="danger" onClick={() => void answer(false)}>Không phải tôi</button></div>
+              <form className="pair-type" onSubmit={e => { e.preventDefault(); void answer(true); }}>
+                <label>Gõ số đang hiện trên điện thoại của bạn<input inputMode="numeric" autoComplete="off" maxLength={3} value={typed} onChange={e => setTyped(e.target.value.replace(/\D/g, ''))} data-first /></label>
+                <div className="row"><button className="primary" disabled={typed.length !== 3}>Cho vào</button><button type="button" className="danger" onClick={() => void answer(false)}>Không phải tôi</button></div>
+              </form>
             </> : pair ? <>
               <Qr text={pair.url} />
               <p>Mở máy ảnh trên điện thoại và quét mã</p>

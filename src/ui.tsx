@@ -1,19 +1,14 @@
 import './palette.css';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { COLORS, HUES, hueName, TONES } from './settings';
-import { addMonths, diffDays, monthDays, parseDate, today, weekday } from './logic';
+import { addMonths, monthDays, parseDate, today, weekday } from './logic';
+import { dmy } from './dates';
 
-export const dm = (d: string) => (d ? `${d.slice(8)}/${d.slice(5, 7)}` : '');
-export const dmy = (d: string) => (d ? `${dm(d)}/${d.slice(0, 4)}` : '');
-export const wd = (d: string) => ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][weekday(d)];
+export { dm, dmy, wd, leftText } from './dates';
 
 /** Bỏ chữ đầu giống nhau của tên khách hàng, để thanh ngắn vẫn đọc được. */
 export const briefName = (name: string) => name.replace(/^(Nhà máy|Công ty TNHH|Công ty CP|Công ty|Toà nhà|Bệnh viện|Khách sạn|Trung tâm)\s+/i, '');
 
-export const leftText = (d: string, now: string) => {
-  const n = diffDays(now, d);
-  return n < 0 ? `Trễ ${-n} ngày` : n === 0 ? 'Hôm nay' : `Còn ${n} ngày`;
-};
 
 /** `guard` là hộp thoại có gì để mất: đã sửa mà đóng thì hỏi lại. `dirty` báo thêm những thay đổi không qua ô nhập. */
 export function Modal({ title, onClose, children, guard, dirty }: { title: string; onClose: () => void; children: ReactNode; guard?: boolean; dirty?: boolean }) {

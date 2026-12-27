@@ -35,8 +35,8 @@ export function Pair({ code: first, onDone }: { code: string | null; onDone: () 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
   if (code) return (
-    <Panel title={number ? 'Xác nhận trên máy tính' : 'Đang nối...'}>
-      {number && <><p className="pair-number" role="status">{number}</p><p>Bấm <b>Cho vào</b> trong Gantto nếu số ở đó giống số này.</p></>}
+    <Panel title={number ? 'Gõ số này trên máy tính' : 'Đang nối...'}>
+      {number && <><p className="pair-number" role="status">{number}</p><p>Gõ số này vào Gantto trên máy tính rồi bấm <b>Cho vào</b>.</p></>}
     </Panel>
   );
   return (

@@ -9,13 +9,20 @@ import { apply, chunks, ConflictError, diff, invert, ordered, type Change, type 
 import { today, validate } from './logic';
 import { migrate } from './migrate';
 import { keep, kept } from './outbox';
+import { phoneDays } from './attendance';
+import { forget, recall, remember } from './offline';
 import { makeSeed } from './seed';
 import type { Db, Project, Site } from './types';
 
 const KEY = 'quan-ly-du-an/v1';
 export const REMOTE = !!CLOUD;
-/** Bản web chỉ để xem, ai đăng nhập cũng vậy. */
+/** Bản web trên điện thoại chỉ để xem, trừ chấm công hôm nay và hôm qua. Database chặn đúng như vậy, xem 20261227070000_cham_cong_dien_thoai.sql. */
 export const VIEW_ONLY = __WEB__;
+const PHONE_ONLY = 'Trên điện thoại chỉ chấm được công hôm nay và hôm qua. Việc khác làm trong Gantto trên máy tính.';
+const phoneOk = (changes: Change[]) => {
+  const days = phoneDays(today());
+  return changes.every(c => c.table === 'duties' && [c.before, c.after].every(x => !x || days.includes(String(x.date))));
+};
 /** Thư viện Supabase chỉ được tải ở bản dựng cho Supabase. Chế độ trình duyệt không bao giờ gọi tới. */
 export const backend: Promise<Backend> = __DEMO__ ? import('./demo').then(m => m.demo) : __CLOUD__ ? import('./cloud').then(m => m.cloud) : new Promise<never>(() => {});
 const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [], customers: [] };
@@ -102,6 +109,7 @@ async function pull() {
   seq = r.seq;
   const mine = new Set(base.projects.map(p => p.id));
   rebase({ online: true, others: sites.filter(p => !mine.has(p.id)) });
+  if (__WEB__ && state.user) remember({ user: state.user, seq, db: base, others: state.others });
 }
 
 /** Mất mạng thì thử lại thưa dần, tối đa 30 giây. Mỗi việc chỉ một lần hẹn, dù trong lúc mất mạng người dùng sửa bao nhiêu mục. */
@@ -123,7 +131,7 @@ function offline(next: Partial<State> = { online: false }) {
   void backend.then(b => b.asleep()).then(asleep => { if (!state.online || state.phase === 'unreachable') set({ asleep }); }, () => {});
 }
 
-const signedOut = () => { stop?.(); stop = null; set({ phase: 'login', user: null }); };
+const signedOut = () => { stop?.(); stop = null; forget(); set({ phase: 'login', user: null }); };
 
 async function flush() {
   if (sending) return;
@@ -201,7 +209,15 @@ export async function connect() {
     await listen();
     void flush();
   } catch {
-    if (state.phase === 'loading' || state.phase === 'unreachable') offline({ phase: 'unreachable' }); else offline();
+    if (state.phase === 'loading' || state.phase === 'unreachable') {
+      // Điện thoại mở lúc mất mạng: hiện bản lần trước, chấm công vẫn được, có mạng lại thì tự gửi.
+      const last = __WEB__ ? recall() : null;
+      if (last) {
+        owner = last.user.id; partial = last.user.role === 'nhanvien'; base = last.db; seq = last.seq; queue = kept(owner);
+        rebase({ user: last.user, others: last.others, phase: 'ready' });
+        offline();
+      } else offline({ phase: 'unreachable' });
+    } else offline();
     connecting.later();
   }
 }
@@ -221,7 +237,7 @@ if (CLOUD?.url) {
 
 function commit(changes: Change[], history: Change[][]): boolean {
   if (!changes.length) return true;
-  if (VIEW_ONLY) return false;
+  if (VIEW_ONLY && !phoneOk(changes)) { set({ notice: PHONE_ONLY }); return false; }
   const find = (c: Change) => (state.db[c.table] as unknown as Item[]).find(x => x.id === c.id) ?? null;
   if (REMOTE && !(state.user && changes.every(c => mayChange(state.user as User, c, find(c))))) {
     set({ notice: 'Bạn không có quyền sửa mục này.' });
@@ -254,6 +270,8 @@ export function undo() {
   const rest = state.history.slice(0, -1);
   if (!commit(invert(last), rest)) set({ history: rest });
 }
+/** Buổi công đang chờ gửi lên, dạng "người|ngày|buổi", để đánh dấu trên màn hình. Gồm cả buổi vừa xoá. */
+export const waitingShifts = () => new Set(queue.flat().filter(c => c.table === 'duties').flatMap(c => [c.before, c.after]).flatMap(x => (x ? [`${x.person}|${x.date}|${x.shift}`] : [])));
 export const newId = (prefix: string) =>
   prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 

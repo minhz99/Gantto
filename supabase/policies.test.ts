@@ -205,7 +205,7 @@ test('chuyến của dự án bị hạn chế: người ngoài chỉ thấy tê
 
 test('nhân viên tự chấm công của mình, không đụng được công của người khác', async () => {
   const other = seed.people.find(p => p.id !== me)!.id;
-  const duty = (person: string, id = 'd-moi') => ({ id, person, date: '2026-12-26', place: 'VP' as const, shift: 'S' as const });
+  const duty = (person: string, id = 'd-moi') => ({ id, person, date: '2027-03-01', place: 'VP' as const, shift: 'S' as const });
   const add = (d: ReturnType<typeof duty>) => diff(seed, { ...seed, duties: [...seed.duties, d] });
   await save('nhanvien', add(duty(me)));
   assert.equal(await code(save('nhanvien', add(duty(other, 'd-khac')))), '42501');
@@ -1010,4 +1010,118 @@ test('địa chỉ bản web: chỉ quản trị đặt, chỉ nhận https', as
   assert.equal(await code(as('anon', 'select public.site_address()')), '42501');
   await put('admin', '');
   assert.equal((await as('nhanvien', 'select public.site_address() as r'))[0].r, '');
+});
+
+// ---------- Chấm công trên điện thoại ----------
+
+const vnDay = (back: number) => new Date(Date.now() + 7 * 3_600_000 - back * 86_400_000).toISOString().slice(0, 10);
+
+test('điện thoại chấm công được hôm nay và hôm qua, đúng quyền như trên máy tính, không ghi được gì khác', async () => {
+  await clean();
+  const { jwt } = await joined('nhanvien', 4), boss = await joined('dieuphoi', 5);
+  const other = seed.people.find(p => p.id !== me)!.id;
+  const fresh = (await pg.query<{ person: string; date: string }>('select person, date from public.duties')).rows;
+  const free = (person: string, back: number) => !fresh.some(d => d.person === person && d.date === vnDay(back));
+  assert.isTrue(free(me, 0) && free(me, 1) && free(me, 2) && free(other, 0), 'dữ liệu mẫu chưa chấm mấy ngày này');
+  const duty = (person: string, back: number, id: string) => ({ id, person, date: vnDay(back), place: 'VP', shift: 'S' });
+  const put = (who: Who, d: object, token = jwt) => as(who, 'select public.save($1::jsonb)', [JSON.stringify([{ table: 'duties', id: (d as { id: string }).id, before: null, after: d }])], token);
+  assert.equal(await code(put('nhanvien', duty(me, 0, 'd-dt0'))), '');
+  assert.equal(await code(put('nhanvien', duty(me, 1, 'd-dt1'))), '');
+  assert.equal(await code(put('nhanvien', duty(me, 2, 'd-dt2'))), '42501', 'hôm kia thì không');
+  assert.equal(await code(put('nhanvien', duty(other, 0, 'd-dt3'))), '42501', 'công của người khác');
+  assert.equal(await code(as('nhanvien', "update public.duties set date = $1 where id = 'd-dt1'", [vnDay(5)], jwt)), '42501', 'không dời sang ngày cũ');
+  assert.equal(await code(put('dieuphoi', duty(other, 0, 'd-dt4'), boss.jwt)), '', 'quản lý dự án chấm cho người khác');
+  assert.equal(await code(put('dieuphoi', duty(other, 3, 'd-dt5'), boss.jwt)), '42501');
+  // Ngày cũ vẫn sửa được trên máy tính.
+  assert.equal(await code(save('nhanvien', [{ table: 'duties', id: 'd-pc', before: null, after: duty(me, 2, 'd-pc') } as Change])), '');
+  assert.equal(await code(as('nhanvien', "delete from public.duties where id = 'd-pc'", [], jwt)), '42501', 'điện thoại không xoá được ngày cũ');
+  assert.lengthOf(await as('nhanvien', "delete from public.duties where id = 'd-dt1' returning id", [], jwt), 1);
+  const p = seed.projects.find(x => x.tech === me)!;
+  assert.equal(await code(as('nhanvien', 'select public.save($1::jsonb)', [JSON.stringify(edit(p.id, { note: 'từ điện thoại' }))], jwt)), '42501', 'dự án vẫn chỉ xem');
+  for (const t of ['people', 'trips', 'settings']) assert.equal(await code(as('dieuphoi', `delete from public.${t}`, [], boss.jwt)), '42501', t);
+});
+
+test('một buổi chỉ một dòng chấm công: máy gửi sau bị báo như khi người khác vừa sửa, đổi loại công vẫn được', async () => {
+  const d = (id: string, place = 'VP') => ({ id, person: me, date: '2026-12-29', place, shift: 'C' });
+  const add = (who: Who, x: object) => save(who, [{ table: 'duties', id: (x as { id: string }).id, before: null, after: x } as Change]);
+  assert.equal(await code(add('dieuphoi', d('d-a'))), '');
+  assert.equal(await code(add('nhanvien', d('d-b', 'CT'))), 'PT409');
+  assert.equal(await code(as('dieuphoi', "insert into public.duties values ('d-c', $1, '2026-12-29', 'CT', 'C')", [me])), 'PT409', 'kể cả khi ghi thẳng vào bảng');
+  assert.equal(await code(add('nhanvien', { ...d('d-d'), shift: 'S' })), '', 'buổi khác thì được');
+  // Đổi loại công: xoá dòng cũ, thêm dòng mới trong cùng một lần.
+  assert.equal(await code(save('nhanvien', [{ table: 'duties', id: 'd-a', before: d('d-a'), after: null }, { table: 'duties', id: 'd-e', before: null, after: d('d-e', 'CT') }] as Change[])), '');
+  // Dòng trùng có từ trước vẫn giữ, gộp lại thì được.
+  await pg.exec("set session_replication_role = replica; insert into public.duties values ('d-f', 'kt1', '2026-12-30', 'VP', 'S'), ('d-g', 'kt1', '2026-12-30', 'CT', 'S'); set session_replication_role = default");
+  assert.equal(await code(save('dieuphoi', [{ table: 'duties', id: 'd-g', before: { id: 'd-g', person: 'kt1', date: '2026-12-30', place: 'CT', shift: 'S' }, after: null } as Change])), '');
+  assert.lengthOf((await pg.query("select from public.duties where person = 'kt1' and date = '2026-12-30'")).rows, 1);
+});
+
+// ---------- Thông báo đẩy ----------
+
+const KEY = 'B'.repeat(87), sub = (n: number) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, p256dh: 'A'.repeat(87), auth: 'C'.repeat(22) });
+const join = (who: Who, jwt: object, s = sub(1), morning = 7, remind = false) =>
+  as(who, 'select public.push_join($1, $2, $3, $4, $5)', [s.endpoint, s.p256dh, s.auth, morning, remind], jwt);
+const work = async () => (await server('select public.push_work() as r', []))[0].r;
+
+test('thông báo đẩy: chỉ điện thoại đã nối mới đăng ký được, chỉ thấy đăng ký của mình, gỡ điện thoại là mất đăng ký', async () => {
+  await clean();
+  await pg.exec('delete from private.push_key');
+  const a = await joined('nhanvien', 6), b = await joined('dieuphoi', 7);
+  assert.equal((await as('nhanvien', 'select public.push_key() as r', [], a.jwt))[0].r, '');
+  assert.equal(await code(join('nhanvien', a.jwt)), '55000', 'quản trị chưa bật');
+  await pg.query('insert into private.push_key (public) values ($1)', [KEY]);
+  assert.equal((await as('nhanvien', 'select public.push_key() as r', [], a.jwt))[0].r, KEY);
+  for (const [who, jwt] of [['nhanvien', pcJwt], ['admin', pcJwt], ['anon', a.jwt], ['dieuphoi', a.jwt]] as const) assert.equal(await code(join(who, jwt)), '42501', `${who} ${JSON.stringify(jwt).slice(0, 30)}`);
+  for (const bad of [{ ...sub(1), endpoint: 'http://fcm.googleapis.com/x' }, { ...sub(1), p256dh: 'ngắn' }, { ...sub(1), auth: 'A'.repeat(23) }]) assert.equal(await code(join('nhanvien', a.jwt, bad)), '23514');
+  assert.equal(await code(join('nhanvien', a.jwt, sub(1), 12)), '23514', 'giờ báo buổi sáng');
+  await join('nhanvien', a.jwt);
+  await join('nhanvien', a.jwt, sub(2), 8, true); // trình duyệt đổi đăng ký thì thay, không thêm
+  assert.equal(await code(join('dieuphoi', b.jwt, sub(3))), '42501', 'tài khoản không gắn với ai trong Nhân sự');
+  const c = await joined('nhanvien', 9);
+  await join('nhanvien', c.jwt, sub(3));
+  assert.deepEqual((await as('nhanvien', 'select public.push_mine() as r', [], a.jwt))[0].r, { endpoint: sub(2).endpoint, morning: 8, remind: true });
+  for (const who of ['nhanvien', 'dieuphoi', 'admin'] as const) {
+    for (const t of ['push_key', 'push_subs']) assert.equal(await code(as(who, `select * from private.${t}`, [], a.jwt)), '42501', t);
+    for (const f of ['push_work()', "push_done('[]')"]) assert.equal(await code(as(who, `select public.${f}`, [], pcJwt)), '42501', f);
+  }
+  // Gửi thử chỉ trả về đăng ký của chính điện thoại đó, và không gửi dồn dập.
+  assert.deepEqual((await as('nhanvien', 'select public.push_test() as r', [], a.jwt))[0].r, sub(2));
+  assert.equal(await code(as('nhanvien', 'select public.push_test()', [], a.jwt)), '55000');
+  // Hàm push thấy đủ người và dữ liệu.
+  const w = await work();
+  assert.equal(w.key, KEY);
+  assert.sameMembers(w.subs.map((s: { endpoint: string }) => s.endpoint), [sub(2).endpoint, sub(3).endpoint]);
+  assert.equal(w.subs.find((s: { endpoint: string }) => s.endpoint === sub(2).endpoint).person, me);
+  assert.isAbove(w.db.projects.length, 0);
+  // Gỡ điện thoại, hoặc phiên của nó bị đóng, là mất đăng ký.
+  const [phone] = (await pg.query<{ id: string }>('select id from private.phones where session = $1', [a.session])).rows;
+  await as('nhanvien', 'select public.drop_phone($1)', [phone.id], pcJwt);
+  assert.lengthOf((await work()).subs, 1);
+  await pg.query('delete from auth.sessions where id = $1', [c.session]);
+  assert.lengthOf((await work()).subs, 0);
+  assert.lengthOf((await pg.query('select from private.push_subs')).rows, 0);
+});
+
+test('thông báo đẩy: báo thay đổi của người khác ở dự án mình phụ trách và chuyến mình được thêm vào, không báo lại', async () => {
+  await clean();
+  await pg.exec('delete from private.push_key');
+  await pg.query('insert into private.push_key (public) values ($1)', [KEY]);
+  const a = await joined('nhanvien', 8);
+  await join('nhanvien', a.jwt);
+  assert.deepEqual((await work()).subs[0].notices, [], 'thay đổi trước lúc bật không báo');
+  const p = seed.projects.find(x => x.tech === me)!, other = seed.projects.find(x => x.tech !== me && x.sales !== me && !x.helpers.includes(me))!;
+  await save('dieuphoi', edit(p.id, { deadline: '2027-02-02' }));
+  await save('dieuphoi', edit(other.id, { deadline: '2027-02-03' }));
+  await save('nhanvien', edit(p.id, { note: 'tự sửa' }, { ...seed, projects: seed.projects.map(x => (x.id === p.id ? { ...x, deadline: '2027-02-02' } : x)) }));
+  const trip = { ...seed.trips[0], id: 'c-day', people: [{ person: me, role: '' }] };
+  await save('dieuphoi', diff(seed, { ...seed, trips: [...seed.trips, trip] }));
+  const [s] = (await work()).subs;
+  assert.deepEqual(s.notices.map((n: { project: string }) => n.project), [p.id]);
+  assert.deepEqual(s.trips.map((t: { id: string }) => t.id), ['c-day']);
+  const top = Math.max(...s.trips.map((t: { seq: number }) => t.seq));
+  await server('select public.push_done($1::jsonb)', [JSON.stringify([{ id: s.id, seq: top, day: '2026-12-27', count: 1, morning_on: null, evening_on: null, remind_on: null, last_at: new Date().toISOString() }])]);
+  const [again] = (await work()).subs;
+  assert.deepEqual([again.notices, again.trips, again.count], [[], [], 1]);
+  await server('select public.push_done($1::jsonb)', [JSON.stringify([{ id: s.id, gone: true }])]);
+  assert.lengthOf((await work()).subs, 0);
 });

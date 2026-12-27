@@ -1,5 +1,5 @@
 // Quy tắc chấm công. Mức công của từng công ty nằm trong Cài đặt.
-import { groupBy, isPlanned, markOfWork, monthDays, surveyWork, weekday, withTrips } from './logic';
+import { addDays, groupBy, isPlanned, markOfWork, monthDays, surveyWork, weekday, withTrips } from './logic';
 import { isOff, markAt, markOfJob, openMarks, settingsOf } from './settings';
 import type { Db, Duty, Settings, Shift } from './types';
 
@@ -48,21 +48,31 @@ export function setMarks(db: Db, cells: Cell[], shifts: Shift[], mark: string, i
   return { ...db, duties };
 }
 
+/** Lịch của các ngày `from` tới `to`, gom theo người và ngày: việc xếp theo ngày, chuyến đi, mốc. */
+function planned(db: Db, from: string, to: string) {
+  const s = settingsOf(db), all = withTrips(db).assignments, list = [...all, ...surveyWork(db.projects, all, from, to, s)];
+  const work = groupBy(list.filter(a => !isPlanned(a) || a.step), a => a.person + a.date);
+  const usual = openMarks(s).find(m => m.base === 'lam') ?? markOfJob(s, 'baocao');
+  /** Việc phải đi công tác được tính trước, rồi tới nghỉ, rồi tới việc được gán loại khác thường ngày. */
+  return (c: Cell) => {
+    const marks = (work.get(c.person + c.date) ?? []).map(a => markOfWork(s, a));
+    return (marks.find(m => m.base === 'di') ?? marks.find(m => m.base === 'nghi') ?? marks.find(m => m.key !== usual.key) ?? usual).key;
+  };
+}
+/** Loại công gợi ý cho một ngày theo lịch, để chấm trên điện thoại chỉ cần một lần bấm. */
+export const suggest = (db: Db, c: Cell): string => planned(db, c.date, c.date)(c);
+
 /** Điền các ngày làm việc còn trống, tới hết `until`, dựa vào lịch điều phối. Ngày đã chấm thì giữ nguyên.
     Mốc được gán loại chấm công thì tính luôn, chuyến không gắn với mốc nào thì phải là kế hoạch chính thức. */
 export function fillFromSchedule(db: Db, month: string, until: string, id: () => string): Db {
   const s = settingsOf(db), days = monthDays(month);
   const marked = new Set(db.duties.map(d => d.person + d.date));
-  const all = withTrips(db).assignments, planned = [...all, ...surveyWork(db.projects, all, days[0], days.at(-1)!, s)];
-  const work = groupBy(planned.filter(a => !isPlanned(a) || a.step), a => a.person + a.date);
-  const usual = openMarks(s).find(m => m.base === 'lam') ?? markOfJob(s, 'baocao');
-  /** Việc phải đi công tác được tính trước, rồi tới nghỉ, rồi tới việc được gán loại khác thường ngày. */
-  const markFor = (c: Cell) => {
-    const list = (work.get(c.person + c.date) ?? []).map(a => markOfWork(s, a));
-    return (list.find(m => m.base === 'di') ?? list.find(m => m.base === 'nghi') ?? list.find(m => m.key !== usual.key) ?? usual).key;
-  };
+  const markFor = planned(db, days[0], days.at(-1)!);
   const cells = days.filter(d => d <= until && !isOff(s, d)).flatMap(date => db.people.filter(p => p.active && !marked.has(p.id + date)).map(p => ({ person: p.id, date })));
   let out = db;
   for (const [mark, list] of groupBy(cells, markFor)) out = setMarks(out, list, SHIFTS, mark, id);
   return out;
 }
+
+/** Trên điện thoại chỉ chấm được hôm nay và hôm qua. Database cũng chặn đúng như vậy, xem 20261227070000_cham_cong_dien_thoai.sql. */
+export const phoneDays = (now: string) => [now, addDays(now, -1)];
