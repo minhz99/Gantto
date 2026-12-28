@@ -8,9 +8,10 @@ import { newId, update, useAccess, useStore } from '../store';
 import { lanes } from '../timeline';
 import { blankTrip, busyWith, gearText, moveTrip, saveTrip, stateOf, toneOf, visitsOf, workNames, type State, type Visit } from '../trips';
 import { briefName, dm } from '../ui';
+import { leadsOf } from '../units';
 import { openTrip, whenOf } from './TripForm';
 
-const GROUPS: [State, string][] = [['done', 'Đã thực hiện'], ['firm', 'Kế hoạch chính thức'], ['plan', 'Kế hoạch dự kiến']];
+const GROUPS: [State, string][] = [['firm', 'Kế hoạch chính thức'], ['plan', 'Kế hoạch dự kiến'], ['done', 'Đã thực hiện']];
 
 /** Mọi chuyến kèm người bị trùng lịch, lọc theo chữ tìm. */
 function useVisits(find: string) {
@@ -26,6 +27,12 @@ type Names = ReturnType<typeof useVisits>['names'];
 const crew = (v: Visit, names: Names, bad?: Set<string>) => v.people.flatMap(c => {
   const p = names.get(c.person);
   return p ? [<span key={c.person} className={bad?.has(c.person) ? 'red' : ''}>{p.short}{c.role && ` (${c.role})`}</span>] : [];
+}).flatMap((x, i): ReactNode[] => (i ? [', ', x] : [x]));
+
+/** Như `crew` cho danh sách: người phụ trách dự án in đậm, vai trò trong chuyến chỉ hiện khi rê chuột. */
+const party = (v: Visit, names: Names, leads: string[], bad?: Set<string>) => v.people.flatMap(c => {
+  const p = names.get(c.person);
+  return p ? [<span key={c.person} title={c.role || undefined} className={`${leads.includes(c.person) ? 'lead' : ''}${bad?.has(c.person) ? ' red' : ''}`}>{p.short}</span>] : [];
 }).flatMap((x, i): ReactNode[] => (i ? [', ', x] : [x]));
 
 const isMine = (v: Visit, me: string) => !!me && v.people.some(c => c.person === me);
@@ -89,7 +96,8 @@ export function TripCalendar({ span: { start, end }, find }: { span: Span; find:
 
 export function TripList({ find }: { find: string }) {
   const access = useAccess();
-  const { db, shown, bad, names } = useVisits(find);
+  const { db, shown, bad, names } = useVisits(find), { others } = useStore();
+  const leads = useMemo(() => new Map([...db.projects, ...others].map(p => [p.id, leadsOf(p)])), [db.projects, others]);
   const s = settingsOf(db), now = L.today();
   /** Chuyến đã đi chỉ hiện gần đây, bấm để xem xa hơn. */
   const [back, setBack] = useState(31);
@@ -97,6 +105,7 @@ export function TripList({ find }: { find: string }) {
   const settle = (v: Visit) => update(d => saveTrip(d, v, { ...v, firm: true }, () => newId('c')));
   const groups = GROUPS.map(([k, name]) => {
     const list = shown.filter(v => stateOf(v, now) === k).sort((a, b) => (a.from || `${a.month}-99`).localeCompare(b.from || `${b.month}-99`));
+    if (k === 'done') list.reverse(); // vừa đi xong ở trên
     const recent = k === 'done' && !find.trim() ? list.filter(v => v.to >= since) : list;
     return { k, name, list: recent, more: list.length - recent.length };
   }).filter(g => g.list.length || g.more);
@@ -107,7 +116,7 @@ export function TripList({ find }: { find: string }) {
       <table className="trips"><thead><tr><th>Ngày</th><th>Khách hàng</th><th>Nơi đến</th><th>Người đi</th><th>Loại việc</th><th aria-label="Thao tác" /></tr></thead>
         <tbody>{g.list.map(v => (
           <tr key={v.id} data-trip={v.id} className={isMine(v, access.me) ? 'mine' : undefined}>
-            <td>{whenOf(v)}</td><td><button type="button" className="link" onClick={() => openTrip(v)}>{v.title}</button></td><td>{v.place}</td><td>{crew(v, names, bad.get(v.id))}</td>
+            <td>{whenOf(v)}</td><td><button type="button" className="link" onClick={() => openTrip(v)}>{v.title}</button></td><td>{v.place}</td><td>{party(v, names, leads.get(v.project) ?? [], bad.get(v.id))}</td>
             <td>{v.works.length > 0 && <span className={`trip-tag ${toneOf(v, s)}`}>{workNames(v, s)}</span>}</td>
             <td>{g.k === 'plan' && v.from && access.edit && <button type="button" className="icon no-shot" title="Chốt" aria-label={`Chốt ${v.title}`} onClick={() => settle(v)}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="m3.5 9.5 3.5 3.5 7.5-8" /></svg></button>}</td>
           </tr>))}</tbody></table>

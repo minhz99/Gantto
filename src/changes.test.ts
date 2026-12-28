@@ -1,6 +1,6 @@
 import { assert, test } from 'vitest';
 import { mayChange } from './access';
-import { apply, chunks, ConflictError, diff, invert, merge, ordered, type Change, type Item } from './changes';
+import { apply, blend, chunks, ConflictError, diff, invert, merge, ordered, type Change, type Item } from './changes';
 import { makeSeed } from './seed';
 
 const db = makeSeed('2026-12-24');
@@ -60,4 +60,18 @@ test('chia thay đổi lớn: thêm và sửa theo thứ tự bảng, xoá theo 
   const parts = chunks(list, 4);
   assert.deepEqual(parts.map(p => p.length), [4, 2]);
   assert.deepEqual(parts.flat(), ordered(list));
+});
+
+test('biểu mẫu mở từ trước chỉ ghi phần mình sửa, phần người khác vừa sửa thì giữ', () => {
+  const m = (key: string, plan: string, done = '') => ({ key, name: key, plan, done });
+  const was = { id: 'p', note: 'cũ', contact: 'A', helpers: ['x'], milestones: [m('a', '2026-12-01'), m('b', '2026-12-05'), m('c', '2026-12-09')] };
+  const now = { ...was, contact: 'B', helpers: ['x', 'y'], milestones: [m('a', '2026-12-01', '2026-12-01'), was.milestones[1], was.milestones[2], m('d', '')] };
+  const next = { ...was, note: 'mới', helpers: ['x', 'z'], milestones: [was.milestones[0], m('b', '2026-12-06')] };
+  assert.deepEqual(blend(now, was, next), { id: 'p', note: 'mới', contact: 'B', helpers: ['x', 'z', 'y'], milestones: [now.milestones[0], m('b', '2026-12-06'), m('d', '')] });
+  assert.deepEqual(blend(now, was, was), now, 'không sửa gì thì không đổi gì');
+  assert.throws(() => blend(now, was, { ...was, contact: 'C' }), ConflictError); // cùng một ô
+  assert.throws(() => blend(now, was, { ...was, milestones: was.milestones.slice(1) }), ConflictError); // xoá mốc người khác vừa tích xong
+  assert.throws(() => blend(now, was, { ...was, milestones: [m('a', '2026-12-02'), ...was.milestones.slice(1)] }), ConflictError); // cùng một mốc
+  assert.throws(() => blend(undefined, was, next), ConflictError); // đã bị xoá
+  assert.deepEqual(blend<{ key: string; from?: string; plan: string }>({ key: 'a', from: '1', plan: '2' }, { key: 'a', from: '1', plan: '2' }, { key: 'a', plan: '2' }), { key: 'a', plan: '2' });
 });

@@ -22,7 +22,7 @@ export const VIEW = 'quan-ly-du-an/dieu-phoi';
 const VIEWS: [View, string][] = [['trips', 'Lịch'], ['list', 'Danh sách'], ['person', 'Theo người'], ['project', 'Theo dự án'], ['load', 'Tải công việc']];
 /** Theo người và Tải công việc là để người quản lý xếp lịch. Nhân viên chỉ tải được lịch của mình nên hai góc nhìn đó gần như trống. */
 export const viewsOf = (me: string) => VIEWS.filter(v => !me || (v[0] !== 'person' && v[0] !== 'load'));
-const UNITS: Record<View, Unit[]> = { trips: ['sautuan'], list: [], person: ['tuan', 'haituan', 'sautuan', 'thang', 'nam'], project: ['thang', 'quy', 'nam'], load: ['quy', 'nam'] };
+const UNITS: Record<View, Unit[]> = { trips: ['sautuan'], list: [], person: ['tuan', 'haituan', 'sautuan', 'thang', 'nam'], project: ['thang', 'quy', 'nam'], load: ['muoihaituan', 'quy', 'nam'] };
 const FIND: Record<View, string> = { trips: 'Tìm khách, nơi, người', list: 'Tìm khách, nơi, người', person: 'Tìm người', project: 'Tìm dự án', load: 'Tìm người' };
 /** Phần chung mà các góc nhìn nhận vào. */
 export interface ViewProps { span: Span; find?: string; open: (d: Draft) => void }
@@ -33,7 +33,7 @@ export function Schedule() {
   const seen = useStored(VIEW), view = views.find(v => v[0] === seen)?.[0] ?? 'trips', setView = (v: View) => store(VIEW, v);
   const [q, setQ] = useKept('dieu-phoi/tim', ''), find = useDeferredValue(q);
   // Mỗi góc nhìn nhớ khoảng thời gian riêng, vì theo người cần xem gần còn theo dự án cần xem xa.
-  const [periods, setPeriods] = useKept<Record<View, Period>>('dieu-phoi/thoi-gian', { trips: { unit: 'sautuan', at: now }, list: { unit: 'thang', at: now }, person: { unit: 'sautuan', at: now }, project: { unit: 'quy', at: now }, load: { unit: 'quy', at: now } });
+  const [periods, setPeriods] = useKept<Record<View, Period>>('dieu-phoi/thoi-gian', { trips: { unit: 'sautuan', at: now }, list: { unit: 'thang', at: now }, person: { unit: 'sautuan', at: now }, project: { unit: 'quy', at: now }, load: { unit: 'muoihaituan', at: now } });
   /** Theo dự án thì kéo và co giãn tự do như trang Dự án, chọn tháng, quý, năm là nhảy tới đó. */
   const [jump, setJump] = useKept<Period | null>('dieu-phoi/theo-du-an', null);
   const [draft, setDraft] = useState<Draft | null>(null);

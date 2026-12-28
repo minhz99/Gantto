@@ -83,6 +83,39 @@ export function apply(db: Db, changes: Change[]): Db {
   return out;
 }
 
+const idOf = (x: unknown): string => {
+  if (typeof x === 'string') return x;
+  const o = (x ?? {}) as Record<string, unknown>, id = o.id ?? o.key ?? o.person ?? o.name;
+  return typeof id === 'string' ? id : '';
+};
+const keyed = (list: unknown): list is unknown[] => Array.isArray(list) && list.every(idOf) && new Set(list.map(idOf)).size === list.length;
+/** Như blend, cho danh sách mà mỗi mục có mã riêng: hai người sửa hai mục khác nhau thì giữ cả hai. */
+export function blendList<T>(now: T[], was: T[], next: T[]): T[] {
+  const at = (list: T[]) => new Map(list.map(x => [idOf(x), x])), mine = at(next), theirs = at(now), old = at(was);
+  for (const [id, x] of old) if (!mine.has(id) && theirs.has(id) && !same(theirs.get(id), x)) throw new ConflictError(); // xoá mục người khác vừa sửa
+  return [
+    ...next.flatMap(x => {
+      const id = idOf(x), a = old.get(id), b = theirs.get(id);
+      if (same(a, x)) return b === undefined ? [] : [b];
+      if (a === undefined ? b === undefined || same(b, x) : same(a, b) || same(b, x)) return [x];
+      throw new ConflictError();
+    }),
+    ...now.filter(x => !old.has(idOf(x)) && !mine.has(idOf(x))),
+  ];
+}
+/** Lưu biểu mẫu mở từ trước: chỉ đưa những gì người dùng đã sửa từ `was` thành `next` vào bản hiện tại, phần người khác vừa sửa thì giữ. Cùng sửa một chỗ thì báo. */
+export function blend<T extends object>(now: T | undefined, was: T, next: T): T {
+  if (!now) throw new ConflictError();
+  const a = was as Record<string, unknown>, b = next as Record<string, unknown>, out = { ...now } as Record<string, unknown>;
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (same(a[k], b[k]) || same(out[k], b[k])) continue;
+    if (same(out[k], a[k])) { if (b[k] === undefined) delete out[k]; else out[k] = b[k]; }
+    else if ([out[k], a[k], b[k]].every(keyed)) out[k] = blendList(out[k] as unknown[], a[k] as unknown[], b[k] as unknown[]);
+    else throw new ConflictError();
+  }
+  return out as T;
+}
+
 export const invert = (changes: Change[]): Change[] =>
   changes.map(c => ({ ...c, before: c.after, after: c.before })).reverse();
 

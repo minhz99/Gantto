@@ -34,7 +34,7 @@ const str = (a: Record<string, unknown>, k: string) => (typeof a[k] === 'string'
 const day = (a: Record<string, unknown>, k: string) => {
   const v = str(a, k);
   if (v === undefined || v === '') return v;
-  if (!DAY.test(v) || Number.isNaN(Date.parse(v))) throw new ToolError(`"${k}" phải là ngày dạng YYYY-MM-DD.`);
+  if (!DAY.test(v) || Number.isNaN(Date.parse(v)) || L.addDays(v, 0) !== v) throw new ToolError(`"${k}" phải là ngày dạng YYYY-MM-DD.`);
   return v;
 };
 const list = (a: Record<string, unknown>, k: string): string[] | undefined => {

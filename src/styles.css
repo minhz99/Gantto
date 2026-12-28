@@ -325,6 +325,7 @@ dialog:has(.steps) { width: min(900px, calc(100vw - 24px)) }
 
 /* Dialogs */
 dialog { white-space: normal; width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); overflow-y: auto; box-shadow: 0 20px 50px rgba(15, 19, 23, .35) }
+@media (min-width: 701px) { dialog:has(.tabs) { margin-top: 4vh; max-height: 92dvh } } /* đổi thẻ thì khung không nhảy lên xuống */
 dialog::backdrop { background: rgba(15, 19, 23, .5) }
 dialog header, dialog footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 20px; background: var(--card); position: sticky; z-index: 8 }
 dialog header { top: 0; border-bottom: 1px solid var(--line) }
@@ -400,7 +401,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .actions .whoami { display: none }
   .chart-axis, .load li { grid-template-columns: 112px 1fr 56px; gap: 8px }
   .load-name { font-size: var(--fs-md) }
-  .plan .name { min-width: 104px; max-width: 104px; font-size: var(--fs-sm); padding: 6px 8px }
+  .plan .name { min-width: 104px; max-width: 104px; font-size: var(--fs-sm); padding: 6px 8px; white-space: normal }
   td.name { min-width: 180px }
   .tools > select { flex: 1 1 180px }
   .seg { max-width: 100%; flex-wrap: nowrap; overflow-x: auto }

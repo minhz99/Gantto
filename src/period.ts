@@ -3,8 +3,8 @@ import { settingsOf } from './settings';
 import { addDays, addMonths, datesOf, dueOf, isOpen, monday, monthDays, today } from './logic';
 import type { Db, Project } from './types';
 
-export type Unit = 'tuan' | 'haituan' | 'sautuan' | 'thang' | 'quy' | 'nam';
-export const UNITS: Record<Unit, string> = { tuan: 'Tuần', haituan: '2 tuần', sautuan: '6 tuần', thang: 'Tháng', quy: 'Quý', nam: 'Năm' };
+export type Unit = 'tuan' | 'haituan' | 'sautuan' | 'muoihaituan' | 'thang' | 'quy' | 'nam';
+export const UNITS: Record<Unit, string> = { tuan: 'Tuần', haituan: '2 tuần', sautuan: '6 tuần', muoihaituan: '12 tuần', thang: 'Tháng', quy: 'Quý', nam: 'Năm' };
 /** `at` là một ngày bất kỳ trong khoảng. */
 export interface Period { unit: Unit; at: string }
 export interface Span { start: string; end: string }
@@ -15,12 +15,14 @@ const firstMonth = (at: string, n: number) => `${at.slice(0, 4)}-${String(Math.f
 export function spanOf({ unit, at }: Period): Span {
   if (unit === 'tuan' || unit === 'haituan') { const start = monday(at); return { start, end: addDays(start, unit === 'tuan' ? 6 : 13) }; }
   if (unit === 'sautuan') { const start = addDays(monday(at), -7); return { start, end: addDays(start, 41) }; } // thấy cả tuần vừa qua
+  if (unit === 'muoihaituan') { const start = monday(at); return { start, end: addDays(start, 83) }; } // chỉ nhìn về phía trước
   const n = MONTHS[unit], from = firstMonth(at, n);
   return { start: `${from}-01`, end: monthDays(addMonths(from, n - 1)).at(-1)! };
 }
 export function move({ unit, at }: Period, by: number): Period {
   if (unit === 'tuan' || unit === 'haituan') return { unit, at: addDays(monday(at), 7 * by) };
   if (unit === 'sautuan') return { unit, at: addDays(monday(at), 14 * by) };
+  if (unit === 'muoihaituan') return { unit, at: addDays(monday(at), 28 * by) };
   const n = MONTHS[unit];
   return { unit, at: `${addMonths(firstMonth(at, n), n * by)}-01` };
 }

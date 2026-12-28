@@ -4,7 +4,8 @@ import { newId, update, useAccess, useStore } from '../store';
 import { isOver, settingsOf, unitName, unitOf, unitsOf } from '../settings';
 import { leadsOf } from '../units';
 import type { Person, Settings } from '../types';
-import { Field, Modal } from '../ui';
+import { blend } from '../changes';
+import { Clash, Field, Modal, unlessClash } from '../ui';
 
 export function People() {
   const { db } = useStore();
@@ -46,14 +47,16 @@ export function People() {
 const place = (s: Settings, key: string): Pick<Person, 'dept' | 'team'> => { const u = unitsOf(s).find(x => x.key === key); return { dept: u?.base ?? 'KT', team: key === 'KT' || key === 'KD' ? '' : key }; };
 
 export function PersonForm({ initial, onClose }: { initial: Person; onClose: () => void }) {
-  const s = settingsOf(useStore().db);
-  const [p, setP] = useState(initial);
+  const { db } = useStore(), s = settingsOf(db);
+  const [p, setP] = useState(initial), [clash, setClash] = useState(false);
   const save = (e: FormEvent) => {
     e.preventDefault();
     const name = p.name.trim();
     if (!name) return;
     const next = { ...p, name, short: p.short.trim() || (name.split(' ').at(-1) ?? name) };
-    update(d => ({ ...d, people: next.id ? d.people.map(x => (x.id === next.id ? next : x)) : [...d.people, { ...next, id: newId('n') }] }));
+    const saved = next.id ? unlessClash(() => blend(db.people.find(x => x.id === next.id), initial, next)) : next;
+    if (!saved) return setClash(true);
+    update(d => ({ ...d, people: next.id ? d.people.map(x => (x.id === next.id ? saved : x)) : [...d.people, { ...next, id: newId('n') }] }));
     onClose();
   };
   return (
@@ -66,6 +69,7 @@ export function PersonForm({ initial, onClose }: { initial: Person; onClose: () 
             {[...unitsOf(s), ...(unitsOf(s).some(u => u.key === unitOf(s, p)) ? [] : [{ key: unitOf(s, p), name: unitName(s, p) }])].map(u => <option key={u.key} value={u.key}>{u.name}</option>)}
           </select></Field>
           <label className="check wide"><input type="checkbox" checked={p.active} onChange={e => setP({ ...p, active: e.target.checked })} />Đang làm việc</label>
+          <Clash on={clash} />
         </div>
         <footer><button className="primary">Lưu</button></footer>
       </form>

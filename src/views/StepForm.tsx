@@ -3,7 +3,8 @@ import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { isOff, settingsOf } from '../settings';
 import type { Milestone, Project, Settings } from '../types';
-import { DateInput, dm, Field, Modal } from '../ui';
+import { blend } from '../changes';
+import { Clash, DateInput, dm, Field, Modal, unlessClash } from '../ui';
 
 /** Chỉ giữ `from` khi mốc kéo dài nhiều ngày. */
 export const cleanStep = ({ from, ...m }: Milestone): Milestone => (from && from !== m.plan ? { ...m, from } : m);
@@ -30,10 +31,10 @@ export function AfterSigned({ signed, value, off, onChange }: { signed: string; 
 }
 
 /** Đến ngày đi theo Từ ngày cho tới khi người dùng sửa nó khác đi. Mốc đã xong thì ngày xong theo ngày cuối, trừ khi đã ghi là xong trễ. */
-export function StepDates({ value: m, off, onChange }: { value: Milestone; off?: boolean; onChange: (m: Milestone) => void }) {
+export function StepDates({ value: m, off, tick, onChange }: { value: Milestone; off?: boolean; /** Được đổi cả ngày xong. */ tick: boolean; onChange: (m: Milestone) => void }) {
   const [many, setMany] = useState(() => !!m.from && m.from !== m.plan);
   const start = m.from || m.plan;
-  const put = (part: { from?: string; plan: string }) => onChange({ ...m, ...part, ...(m.done && part.plan && !(m.plan && m.done > m.plan) ? { done: L.doneDay({ plan: part.plan }, L.today()) } : {}) });
+  const put = (part: { from?: string; plan: string }) => onChange({ ...m, ...part, ...(tick && m.done && part.plan && !(m.plan && m.done > m.plan) ? { done: L.doneDay({ plan: part.plan }, L.today()) } : {}) });
   const setStart = (from: string) => put({ from, plan: !many || (m.plan && from && m.plan < from) ? from : m.plan });
   return (
     <>
@@ -50,11 +51,14 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
   const p = db.projects.find(x => x.id === project);
   // Chỉ ghi ngày người dùng nhập, không chép ngày suy ra từ lịch vào mốc.
   const [m, setM] = useState<Milestone>(() => openStep(p?.milestones.find(x => x.key === step.key) ?? { key: step.key, name: step.name, plan: '', done: '' }, settingsOf(db)));
+  const [was] = useState(() => cleanStep(m)), [clash, setClash] = useState(false);
   const save = (next: Milestone) => {
     if (L.badRange(next)) return;
+    const done = unlessClash(() => blend(p?.milestones.find(o => o.key === step.key), was, cleanStep(next)));
+    if (!done || L.badRange(done)) return setClash(true);
     update(d => ({
       ...d,
-      projects: d.projects.map(x => (x.id !== project ? x : { ...x, milestones: x.milestones.map(o => (o.key === step.key ? cleanStep(next) : o)) })),
+      projects: d.projects.map(x => (x.id !== project ? x : { ...x, milestones: x.milestones.map(o => (o.key === step.key ? done : o)) })),
     }));
     onClose();
   };
@@ -64,9 +68,10 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); save(m); }}>
         <fieldset className="locked" disabled={!can}><div className="body grid">
           <p className="wide">{p?.company}</p>
-          <StepDates value={m} off={!dates} onChange={setM} />
+          <StepDates value={m} off={!dates} tick={tick} onChange={setM} />
           <label className="check wide"><input type="checkbox" checked={!!m.done} disabled={!tick} onChange={e => setM({ ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />Đã xong</label>
           {m.done && <Field label="Ngày xong"><DateInput required disabled={!tick} value={m.done} onChange={done => done && setM({ ...m, done })} /></Field>}
+          <Clash on={clash} />
         </div></fieldset>
         {can && <footer>
           {tick && !m.done && <button type="button" onClick={() => save({ ...m, done: L.doneDay(m, L.today()) })}>Đã xong ngày {dm(L.doneDay(m, L.today()))}</button>}
@@ -100,7 +105,7 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
           <p className="wide">{p?.company}</p>
           {types.length > 0 && <Field label="Loại mốc" wide><select value={m.key === own ? '' : m.key} onChange={e => { const t = types.find(x => x.key === e.target.value); setM({ ...m, key: t?.key ?? own, name: t?.name ?? '' }); }}><option value="">Mốc khác</option>{types.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</select></Field>}
           <Field label="Tên mốc" wide><input required data-first value={m.name} onChange={e => setM({ ...m, name: e.target.value })} /></Field>
-          <StepDates value={m} onChange={setM} />
+          <StepDates value={m} tick onChange={setM} />
         </div>
         <footer><button className="primary">Lưu</button></footer>
       </form>

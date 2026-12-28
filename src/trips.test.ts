@@ -53,6 +53,14 @@ test('nhập chuyến cho dự án chưa có ngày khảo sát thì mốc có ng
   assert.deepEqual([step(again), visitsOf(again)[0].month], [['', '2027-01-12', ''], '']);
 });
 
+test('dời chuyến của mốc đã xong: sang ngày sau hôm nay thì mốc chưa xong nữa, về ngày trước thì vẫn xong', () => {
+  const now = L.today(), past = L.addDays(now, -5);
+  const db = base([project('p', { milestones: [{ key: 'khaosat', name: 'Khảo sát', plan: past, done: past }] })]);
+  const done = (to: string) => moveTrip(db, visitsOf(db)[0], to, null, id).projects[0].milestones.map(m => [m.plan, m.done]);
+  assert.deepEqual(done(L.addDays(now, 3)), [[L.addDays(now, 3), '']]);
+  assert.deepEqual(done(L.addDays(now, -2)), [[L.addDays(now, -2), L.addDays(now, -2)]]);
+});
+
 test('lịch đã xếp theo ngày gộp thành chuyến, sửa thì thay đúng các dòng đó', () => {
   const rows = ['2026-12-21', '2026-12-22', '2026-12-24'].flatMap(d => ['a', 'b'].map(p => work(p, d))), other = work('c', '2026-12-21', 'baocao');
   const db = base([project('p')], [...rows, other]);
@@ -147,4 +155,21 @@ test('thiết bị mang theo: bỏ dòng trống, gộp dòng trùng tên, gợi
   const { gear: _, ...old } = db.trips[0];
   assert.deepEqual(visitsOf({ ...db, trips: [old as typeof db.trips[0]] }).find(v => v.id === old.id)!.gear, [], 'database chưa nâng cấp');
   assert.deepEqual((migrate({ ...db, trips: [old] }) as Db).trips[0].gear, []);
+});
+
+test('Tổng quan, lịch theo người và lịch công tác báo trùng giống nhau', () => {
+  for (const day of ['2026-12-24', '2026-12-27', '2027-02-28', '2028-02-29']) {
+    const db = makeSeed(day), all = visitsOf(db), found = L.conflicts(db).filter(c => c.reason === 'work');
+    const inTrips = new Set(all.flatMap(v => v.people.filter(c => busyWith(db, all, c.person, v)).map(c => `${c.person} ${v.id}`)));
+    const inDays = new Set(all.flatMap(v => v.people.filter(c => found.some(x => x.person === c.person && x.date >= v.from && x.date <= v.to)).map(c => `${c.person} ${v.id}`)));
+    assert.deepEqual([...inDays].sort(), [...inTrips].sort());
+  }
+});
+test('mốc khảo sát trùng ngày với chuyến khác thì báo, mới là dự kiến nên không so với chấm công', () => {
+  const p = project('p', survey('2026-12-28', '2026-12-29')), q = project('q');
+  const db: Db = { ...base([p, q]), duties: [{ id: 'd', person: 'a', date: '2026-12-29', shift: 'S', place: 'VP' }] };
+  assert.lengthOf(L.conflicts(db), 0);
+  const both = { ...db, assignments: [work('a', '2026-12-28', 'hientruong', 'q')] };
+  assert.deepEqual(L.conflicts(both).map(c => [c.person, c.date, c.reason]), [['a', '2026-12-28', 'work']]);
+  assert.lengthOf(L.conflicts({ ...both, assignments: [work('a', '2026-12-28')] }), 0, 'cùng dự án thì không trùng');
 });

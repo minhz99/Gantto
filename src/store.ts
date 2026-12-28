@@ -106,9 +106,18 @@ function rebase(extra: Partial<State> = {}) {
   set({ db, unsaved: queue.length, safe, ...(lost ? { notice: CONFLICT } : {}), ...extra });
 }
 
+/** Mốc của những dự án không được xem nặng hơn hẳn phần vừa đổi, nên chỉ tải lại khi dự án hoặc cài đặt đổi, còn lại thì cách nhau chừng này. */
+const SITES_MS = 5 * 60_000;
+let sites: Site[] = [], sitesAt = 0, sitesDue: ReturnType<typeof setTimeout> | undefined;
 async function pull() {
-  const b = await backend, [r, sites] = await Promise.all([b.load(seq, base), partial ? b.surveys() : []]);
+  const b = await backend, first = seq < 0, ask = () => (partial ? b.surveys() : []);
+  const [r, early] = await Promise.all([b.load(seq, base), first ? ask() : null]);
   if (r.seq < seq) return;
+  const wait = sitesAt + SITES_MS - Date.now(), late = first || r.db.projects !== base.projects || r.db.settings !== base.settings || wait <= 0;
+  const next = early ?? (late ? await ask() : sites);
+  if (r.seq < seq) return;
+  clearTimeout(sitesDue);
+  if (late) { sites = next; sitesAt = Date.now(); } else if (partial) sitesDue = setTimeout(() => void pull().catch(() => {}), wait);
   base = r.db;
   seq = r.seq;
   const mine = new Set(base.projects.map(p => p.id));
@@ -135,7 +144,7 @@ function offline(next: Partial<State> = { online: false }) {
   void backend.then(b => b.asleep()).then(asleep => { if (!state.online || state.phase === 'unreachable') set({ asleep }); }, () => {});
 }
 
-const signedOut = () => { stop?.(); stop = null; forget(); set({ phase: 'login', user: null }); };
+const signedOut = () => { clearTimeout(sitesDue); stop?.(); stop = null; forget(); set({ phase: 'login', user: null }); };
 
 async function flush() {
   if (sending) return;
@@ -206,6 +215,7 @@ export async function connect() {
     const first = owner !== user.id;
     owner = user.id;
     partial = user.role === 'nhanvien';
+    sitesAt = 0; // quyền có thể vừa đổi
     if (user.mustChange) return set({ user, phase: 'ready' });
     if (first && !__DEMO__) queue = kept(owner); // lần trước đóng phần mềm khi chưa gửi hết
     await pull();

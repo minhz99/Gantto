@@ -1,5 +1,6 @@
 import './palette.css';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { ConflictError } from './changes';
 import { COLORS, HUES, hueName, TONES } from './settings';
 import { addMonths, monthDays, parseDate, today, weekday } from './logic';
 import { dmy } from './dates';
@@ -43,6 +44,13 @@ export function Modal({ title, onClose, children, guard, dirty }: { title: strin
       {children}
     </dialog>
   );
+}
+
+/** Người khác vừa sửa đúng chỗ này trong lúc biểu mẫu đang mở. */
+export const Clash = ({ on }: { on: boolean }) => (on ? <p className="warn wide" role="alert">Người khác vừa sửa đúng phần này. Đóng rồi mở lại để xem bản mới nhất.</p> : null);
+/** Chạy `make`, trả về null nếu hai người cùng sửa một chỗ. */
+export function unlessClash<T>(make: () => T): T | null {
+  try { return make(); } catch (e) { if (e instanceof ConflictError) return null; throw e; }
 }
 
 /** Nút xoá hỏi lại ngay tại chỗ. */
@@ -130,6 +138,16 @@ export function ColorPick({ label, value, onChange }: { label: string; value: nu
       ))}</div>}
     </span>
   );
+}
+
+/** Bảng rộng hơn màn hình thì mở ra là thấy cột hiện tại. `key` đổi thì cuộn lại. */
+export function useNowShown(key: string) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current, at = el?.querySelector<HTMLElement>('thead .now'), name = el?.querySelector<HTMLElement>('thead .name');
+    if (el) el.scrollLeft = at && name ? at.offsetLeft - name.offsetWidth - (el.clientWidth - name.offsetWidth - at.offsetWidth) / 2 : 0;
+  }, [key]);
+  return box;
 }
 
 /** Nhấn giữ chuột rồi quét qua nhiều ô. Bấm một ô thì vẫn là bấm bình thường. */

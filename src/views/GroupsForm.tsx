@@ -1,18 +1,22 @@
 import { useState, type FormEvent } from 'react';
 import { newId, update, useStore } from '../store';
 import type { Group } from '../types';
-import { Field, Modal } from '../ui';
+import { blendList } from '../changes';
+import { Clash, Field, Modal, unlessClash } from '../ui';
 import { PeoplePicker } from './PeoplePicker';
 
 /** Đặt sẵn các nhóm người. `picked` là những người đang chọn, để lưu nhanh thành nhóm mới. */
 export function GroupsForm({ picked, onClose }: { picked: string[]; onClose: () => void }) {
   const { db } = useStore();
   const blank = (members: string[]): Group => ({ id: newId('g'), name: '', members });
+  const [was] = useState(db.groups), [clash, setClash] = useState(false);
   const [list, setList] = useState<Group[]>(() => (picked.length || !db.groups.length ? [...db.groups, blank(picked)] : db.groups));
   const set = (id: string, v: Partial<Group>) => setList(list.map(g => (g.id === id ? { ...g, ...v } : g)));
   const save = (e: FormEvent) => {
     e.preventDefault();
-    update(d => ({ ...d, groups: list.map(g => ({ ...g, name: g.name.trim() })).filter(g => g.name) }));
+    const groups = unlessClash(() => blendList(db.groups, was, list.map(g => ({ ...g, name: g.name.trim() })).filter(g => g.name)));
+    if (!groups) return setClash(true);
+    update(d => ({ ...d, groups }));
     onClose();
   };
   return (
@@ -27,6 +31,7 @@ export function GroupsForm({ picked, onClose }: { picked: string[]; onClose: () 
             </li>
           ))}</ul>
           <div><button type="button" onClick={() => setList([...list, blank([])])}>Thêm nhóm</button></div>
+          <Clash on={clash} />
         </div>
         <footer><button className="primary">Lưu</button></footer>
       </form>
