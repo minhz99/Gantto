@@ -144,8 +144,8 @@ When an administrator account is signed in to Gantto, the application installs G
 
 The web edition is a companion for phones, shared screens, and TV dashboards: it shows projects and the schedule, lets people record attendance for today and yesterday, and delivers push notifications. Each organization hosts its own copy on its own Cloudflare account:
 
-- The administrator pastes a Cloudflare API token once under **Bản web** in Gantto Admin, which publishes the site and keeps it on the same version as the application.
-- Employees do not sign in to the dashboard with a password. An employee clicks their name in Gantto, chooses **Điện thoại**, scans the one-time QR code, and types the number shown on the phone into Gantto. Gantto does not show that number, so someone who photographs the QR code and scans it first cannot be let in by a careless click. The site's only password form is the sign-in page of the Claude connector, which sends the password to the organization's own Supabase project.
+- The administrator pastes a Cloudflare API token once on the **Web edition** page (labelled "Bản web") in Gantto Admin, which publishes the site and keeps it on the same version as the application.
+- Employees do not sign in to the dashboard with a password. An employee clicks their name in Gantto, chooses **Phone** (labelled "Điện thoại"), scans the one-time QR code, and types the number shown on the phone into Gantto. Gantto does not show that number, so someone who photographs the QR code and scans it first cannot be let in by a careless click. The site's only password form is the sign-in page of the Claude connector, which sends the password to the organization's own Supabase project.
 - Phone sessions can write only attendance, only for today and yesterday (Vietnam time), and only what the account's role allows; they cannot change projects, settings, or the account password. This is enforced in the database. Paired phones can be removed from Gantto at any time.
 - Attendance works offline: the site keeps the last data and unsent marks on the phone and sends them when the connection returns. If two devices record the same half-day, the later one is rejected as a conflict.
 - Push notifications: due and overdue milestones each morning at the chosen hour, changes other people make to one's own projects, being added to a trip and the evening before it, and an optional reminder at 17:30 when the day has no attendance. At most three a day, none at night. Android receives them in Chrome; iPhone needs iOS 16.4 or later with the site added to the Home Screen. Gantto Admin sets this up with the Supabase access token; details in [`docs/thong-bao.md`](docs/thong-bao.md).
@@ -247,7 +247,7 @@ Some important application areas include business logic, state management, acces
 3. To create a new organization, install Gantto Admin, follow the in-app setup flow, and connect the organization's Supabase project.
 4. To join an existing organization, paste the invitation from the administrator into Gantto and set a new password.
 
-Gantto checks for a new version when it opens and every hour, and installs it when nobody has used the application for five minutes. When a version needs a database upgrade, the administrator updates Gantto Admin first and follows the **Nâng cấp cơ sở dữ liệu** screen; other computers are offered the version after that.
+Gantto checks for a new version when it opens and every hour, and installs it when nobody has used the application for five minutes. When a version needs a database upgrade, the administrator updates Gantto Admin first and follows the **Database upgrade** screen (labelled "Nâng cấp cơ sở dữ liệu"); other computers are offered the version after that.
 
 For organization setup and backend requirements, see [`docs/supabase.md`](docs/supabase.md).
 
@@ -346,7 +346,7 @@ The Tauri configuration is maintained under `src-tauri/`. Check the current conf
 
 ## Release process
 
-The **Dựng ứng dụng Windows** workflow runs on every push to `main` that changes `src-tauri/tauri.conf.json`. It publishes a release only for a version that has none yet, so a release means raising the version:
+The **Build Windows app** workflow runs on every push to `main` that changes `src-tauri/tauri.conf.json`. It publishes a release only for a version that has none yet, so a release means raising the version:
 
 1. Run `node scripts/version.mjs X.Y.Z`. It changes the version in `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock` at once.
 2. Open a pull request. CI type-checks and builds Gantto, Gantto Admin and the demo, then runs the tests and the multi-user simulation; changes to the Windows shell also build and try the installers on Windows.
