@@ -4,14 +4,14 @@ import { useDrag } from '../drag';
 import * as L from '../logic';
 import type { Span } from '../period';
 import { holidayOn, hueOf, isOff, jobsOf, markOfStep, settingsOf, stepLook, worksOf } from '../settings';
-import { newId, update, useAccess, useStore } from '../store';
+import { newId, update, updateSaying, useAccess, useStore } from '../store';
 import { lanes } from '../timeline';
-import { blankTrip, busyWith, gearText, moveTrip, saveTrip, stateOf, toneOf, visitsOf, workNames, type State, type Visit } from '../trips';
+import { blankTrip, busyWith, gearText, landing, moveTrip, saveTrip, stateOf, toneOf, visitsOf, workNames, type State, type Visit } from '../trips';
 import { briefName, dm } from '../ui';
 import { leadsOf } from '../units';
 import { openTrip, whenOf } from './TripForm';
 
-const GROUPS: [State, string][] = [['firm', 'Kế hoạch chính thức'], ['plan', 'Kế hoạch dự kiến'], ['done', 'Đã thực hiện']];
+const GROUPS: [State, string][] = [['done', 'Đã thực hiện'], ['firm', 'Kế hoạch chính thức'], ['plan', 'Kế hoạch dự kiến']];
 
 /** Mọi chuyến kèm người bị trùng lịch, lọc theo chữ tìm. */
 function useVisits(find: string) {
@@ -102,24 +102,29 @@ export function TripList({ find }: { find: string }) {
   /** Chuyến đã đi chỉ hiện gần đây, bấm để xem xa hơn. */
   const [back, setBack] = useState(31);
   const since = L.addDays(now, -back);
-  const settle = (v: Visit) => update(d => saveTrip(d, v, { ...v, firm: true }, () => newId('c')));
+  /** Kéo một chuyến sang nhóm khác là đổi giữa dự kiến và chính thức. Chưa có ngày thì mở chuyến để điền. */
+  const { live, grab, dragged } = useDrag<Visit>((v, _, { day }) => {
+    const at = landing(v, day as State, now);
+    if (!at) return;
+    if (!v.from) return openTrip(v);
+    updateSaying(`${v.title}: ${GROUPS.find(g => g[0] === at)![1]}`, d => saveTrip(d, v, { ...v, firm: at !== 'plan' }, () => newId('c')));
+  });
+  const target = live?.to && landing(live.item, live.to.day as State, now);
   const groups = GROUPS.map(([k, name]) => {
     const list = shown.filter(v => stateOf(v, now) === k).sort((a, b) => (a.from || `${a.month}-99`).localeCompare(b.from || `${b.month}-99`));
-    if (k === 'done') list.reverse(); // vừa đi xong ở trên
     const recent = k === 'done' && !find.trim() ? list.filter(v => v.to >= since) : list;
     return { k, name, list: recent, more: list.length - recent.length };
-  }).filter(g => g.list.length || g.more);
-  if (!groups.length) return <p className="empty-note">Chưa có chuyến nào</p>;
-  return <>{groups.map(g => (
-    <section key={g.k} className="panel trip-list">
+  }).filter(g => access.edit || g.list.length || g.more);
+  if (!groups.some(g => g.list.length || g.more)) return <p className="empty-note">Chưa có chuyến nào</p>;
+  return <div className={`trip-lists${live ? ' dragging' : ''}`}>{groups.map(g => (
+    <section key={g.k} data-day={g.k} className={`panel trip-list${target === g.k ? ' over' : ''}`}>
       <div className="panel-head"><h2 className={`t-${g.k}`}>{g.name}</h2><span className="count-pill">{g.list.length}</span>{g.more > 0 && <button type="button" onClick={() => setBack(back + 180)}>Xem cũ hơn</button>}</div>
-      <table className="trips"><thead><tr><th>Ngày</th><th>Khách hàng</th><th>Nơi đến</th><th>Người đi</th><th>Loại việc</th><th aria-label="Thao tác" /></tr></thead>
+      {g.list.length > 0 && <table className="trips"><thead><tr><th>Ngày</th><th>Khách hàng</th><th>Nơi đến</th><th>Người đi</th><th>Loại việc</th></tr></thead>
         <tbody>{g.list.map(v => (
-          <tr key={v.id} data-trip={v.id} className={isMine(v, access.me) ? 'mine' : undefined}>
-            <td>{whenOf(v)}</td><td><button type="button" className="link" onClick={() => openTrip(v)}>{v.title}</button></td><td>{v.place}</td><td>{party(v, names, leads.get(v.project) ?? [], bad.get(v.id))}</td>
+          <tr key={v.id} data-trip={v.id} className={`${isMine(v, access.me) ? 'mine' : ''}${access.edit ? ' movable' : ''}${live?.item.id === v.id ? ' held' : ''}`} onPointerDown={e => { if (access.edit) grab(e, v); }}>
+            <td>{whenOf(v)}</td><td><button type="button" className="link" onClick={() => { if (!dragged()) openTrip(v); }}>{v.title}</button></td><td>{v.place}</td><td>{party(v, names, leads.get(v.project) ?? [], bad.get(v.id))}</td>
             <td>{v.works.length > 0 && <span className={`trip-tag ${toneOf(v, s)}`}>{workNames(v, s)}</span>}</td>
-            <td>{g.k === 'plan' && v.from && access.edit && <button type="button" className="icon no-shot" title="Chốt" aria-label={`Chốt ${v.title}`} onClick={() => settle(v)}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="m3.5 9.5 3.5 3.5 7.5-8" /></svg></button>}</td>
-          </tr>))}</tbody></table>
+          </tr>))}</tbody></table>}
     </section>
-  ))}</>;
+  ))}</div>;
 }
