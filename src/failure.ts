@@ -6,7 +6,8 @@ export const OFFLINE = 'Không kết nối được Supabase.';
 export interface Failure { code?: string; message: string }
 export function problem(e: Failure, status: number): ApiError {
   const own = /[à-ỹ]/i.test(e.message); // thông báo do hàm của mình viết thì hiện nguyên văn
-  if (status === 0) return new ApiError(0, OFFLINE);
+  // Database đứt giữa chừng thì PostgREST trả 400 với mã và lời báo đều trống: đó là mất kết nối, không phải bị từ chối.
+  if (status === 0 || (status === 400 && !e.code && !e.message)) return new ApiError(0, OFFLINE);
   if (status === 401) return new ApiError(401, 'Phiên đăng nhập đã hết hạn.');
   if (e.code === '25006') return new ApiError(status, FULL, '25006');
   if (e.code === '57014') return new ApiError(status, SLOW, '57014');
