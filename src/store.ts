@@ -87,6 +87,7 @@ let sending = false;
 let stop: (() => void) | null = null; // ngừng nghe thay đổi
 let partial = false; // tài khoản chỉ thấy một phần dự án
 let owner = ''; // hàng chờ thuộc về ai, để không gửi nhầm dưới tên người khác
+let turn = 0; // tăng mỗi lần đăng xuất hoặc đổi người. Việc bắt đầu từ lượt trước mà về muộn thì bỏ kết quả
 /** Supabase dừng mỗi câu lệnh sau 8 giây, nên thay đổi lớn như khôi phục cả file sao lưu được gửi thành nhiều lần, mỗi lần không quá chừng này. */
 const CHUNK = 500;
 
@@ -110,18 +111,18 @@ function rebase(extra: Partial<State> = {}) {
 const SITES_MS = 5 * 60_000;
 let sites: Site[] = [], sitesAt = 0, sitesDue: ReturnType<typeof setTimeout> | undefined;
 async function pull() {
-  const b = await backend, first = seq < 0, ask = () => (partial ? b.surveys() : []);
+  const mine = turn, b = await backend, first = seq < 0, ask = () => (partial ? b.surveys() : []);
   const [r, early] = await Promise.all([b.load(seq, base), first ? ask() : null]);
-  if (r.seq < seq) return;
+  if (mine !== turn || r.seq < seq) return;
   const wait = sitesAt + SITES_MS - Date.now(), late = first || r.db.projects !== base.projects || r.db.settings !== base.settings || wait <= 0;
   const next = early ?? (late ? await ask() : sites);
-  if (r.seq < seq) return;
+  if (mine !== turn || r.seq < seq) return;
   clearTimeout(sitesDue);
   if (late) { sites = next; sitesAt = Date.now(); } else if (partial) sitesDue = setTimeout(() => void pull().catch(() => {}), wait);
   base = r.db;
   seq = r.seq;
-  const mine = new Set(base.projects.map(p => p.id));
-  rebase({ online: true, others: sites.filter(p => !mine.has(p.id)) });
+  const seen = new Set(base.projects.map(p => p.id));
+  rebase({ online: true, others: sites.filter(p => !seen.has(p.id)) });
   if (__WEB__ && state.user) remember({ user: state.user, seq, db: base, others: state.others });
 }
 
@@ -144,23 +145,26 @@ function offline(next: Partial<State> = { online: false }) {
   void backend.then(b => b.asleep()).then(asleep => { if (!state.online || state.phase === 'unreachable') set({ asleep }); }, () => {});
 }
 
-const signedOut = () => { clearTimeout(sitesDue); stop?.(); stop = null; forget(); set({ phase: 'login', user: null }); };
+const signedOut = () => { turn++; clearTimeout(sitesDue); stop?.(); stop = null; forget(); set({ phase: 'login', user: null }); };
 
 async function flush() {
   if (sending) return;
   sending = true;
-  while (queue.length && state.phase === 'ready') {
-    const batch = queue[0];
+  while (queue.length && state.phase === 'ready' && !state.user?.mustChange) {
+    const batch = queue[0], mine = turn;
     try {
       const r = await (await backend).save(batch);
       flushing.done();
-      line(queue.slice(1));
+      const ours = queue[0] === batch; // người khác đã đăng nhập thì hàng chờ là của họ
+      if (ours) line(queue.slice(1));
+      if (mine !== turn) { if (ours) rebase(); continue; }
       if (r.from === seq) {
         base = apply(base, r.saved);
         seq = r.seq;
         rebase({ online: true });
       } else await pull();
     } catch (e) {
+      if (mine !== turn) continue;
       const status = e instanceof ApiError ? e.status : -1, code = e instanceof ApiError ? e.code : '';
       if (status === 401) { signedOut(); break; }
       // Database đầy chỉ cho đọc: giữ hàng chờ, báo rõ, thử lại sau. Không coi là mất mạng.
@@ -191,7 +195,7 @@ export const filesHeard = new Set<(kind: 'goi' | 'ho-so') => void>();
 async function listen() {
   stop?.();
   stop = null;
-  const refresh = () => void pull().catch(e => { if (e instanceof ApiError && e.status === 401) signedOut(); else offline(); });
+  const mine = turn, refresh = () => void pull().catch(e => { if (mine !== turn) return; if (e instanceof ApiError && e.status === 401) signedOut(); else offline(); });
   stop = (await backend).listen({
     version: n => {
       if (!state.online) { set({ online: true }); void flush(); }
@@ -206,12 +210,14 @@ async function listen() {
 
 /** Hỏi máy chủ xem đang là ai, rồi tải dữ liệu. Gọi lúc mở trang và sau khi đăng nhập. */
 export async function connect() {
+  let mine = turn;
   try {
     const { user, upgrade } = await (await backend).me();
+    if (mine !== turn) return;
     connecting.done();
     if (upgrade) return set({ phase: 'upgrade', user });
     if (!user) return signedOut();
-    if (owner && owner !== user.id) { queue = []; base = EMPTY; seq = -1; set({ db: EMPTY, others: [], history: [], unsaved: 0 }); }
+    if (owner && owner !== user.id) { mine = ++turn; queue = []; base = EMPTY; seq = -1; set({ db: EMPTY, others: [], history: [], unsaved: 0 }); }
     const first = owner !== user.id;
     owner = user.id;
     partial = user.role === 'nhanvien';
@@ -219,10 +225,12 @@ export async function connect() {
     if (first && !__DEMO__) queue = kept(owner); // lần trước đóng phần mềm khi chưa gửi hết. Phải nạp trước khi dừng chờ đổi mật khẩu, kẻo lần nối sau ghi đè mất
     if (user.mustChange) return set({ user, phase: 'ready' });
     await pull();
+    if (mine !== turn) return;
     set({ user, phase: 'ready', online: true });
     await listen();
     void flush();
   } catch {
+    if (mine !== turn) return;
     if (state.phase === 'loading' || state.phase === 'unreachable') {
       // Điện thoại mở lúc mất mạng: hiện bản lần trước, chấm công vẫn được, có mạng lại thì tự gửi.
       const last = __WEB__ ? recall() : null;

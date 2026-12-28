@@ -1,5 +1,6 @@
 import { assert, test } from 'vitest';
 import { makeSeed } from '../seed';
+import { dm } from '../dates';
 import * as L from '../logic';
 import { MAX_A_DAY, plan, vietnam, type Sub } from './plan';
 import { handler } from './server';
@@ -115,4 +116,21 @@ test('hàm push: một đăng ký hỏng không chặn người khác, tin đã 
   const r = await h(new Request('https://abc.supabase.co/functions/v1/push/run', { method: 'POST', headers: { 'x-gantto-cron': 'ma' } }));
   assert.deepEqual(await r.json(), { subs: 3, sent: 3 });
   assert.deepEqual(done.map(x => [x.id, x.evening_on, x.remind_on, x.count]), [['truoc', day, day, 2], ['hong', null, null, 0], ['nua', day, null, 1]]);
+});
+
+test('chuyến gắn với mốc thì báo theo ngày của mốc, như trên lịch', () => {
+  const tomorrow = L.addDays(day, 1), week = L.addDays(day, 7), mine = db.projects.find(p => p.tech === person)!;
+  const work = (step: string, trip: string) => ({ seq: 20, db: { ...db,
+    projects: [{ ...mine, status: 'auto' as const, milestones: [{ key: 'khaosat', name: 'Khảo sát', from: step, plan: step, done: '' }] }],
+    trips: [{ ...db.trips[0], id: 'c-moc', firm: true, survey: true, step: '', project: mine.id, from: trip, to: trip, people: [{ person, role: '' }] }] } });
+  const titles = (w: ReturnType<typeof work>) => plan({ ...blank, morning_on: day }, w, at(18, 10)).messages.map(m => m.title);
+  assert.deepEqual(titles(work(tomorrow, week)), ['Ngày mai đi công tác'], 'mốc dời về ngày mai');
+  assert.deepEqual(titles(work(week, tomorrow)), [], 'mốc dời sang tuần sau');
+  const added = plan({ ...blank, morning_on: day, trips: [{ seq: 12, id: 'c-moc' }] }, work(week, tomorrow), at(13));
+  assert.include(added.messages[0].body, dm(week));
+});
+
+test('chọn báo lúc 5 hoặc 6 giờ thì báo đúng giờ đó', () => {
+  const count = (morning: number, h: number, m: number) => plan({ ...blank, morning }, { db, seq: 20 }, at(h, m)).messages.length;
+  assert.deepEqual([count(5, 4, 50), count(5, 5, 5), count(6, 5, 50), count(6, 6, 5)], [0, 1, 0, 1]);
 });
