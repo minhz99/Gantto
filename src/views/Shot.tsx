@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import '../shot.css';
 import { today } from '../logic';
-import { download } from '../download';
+import { DESKTOP } from '../backend';
+import { reveal } from '../docs';
 import { pageZoom } from '../personal';
+import { pickShots, saveShot, shotsDir } from '../pictures';
 import { between, scrolls, shoot, whole, type Corner, type Shot } from '../shot';
 
 /** Những khung chụp riêng được. Ngoài các khung này thì tính là cả trang. */
@@ -16,12 +18,13 @@ const seen = (el: HTMLElement): Box => {
 };
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 
-interface Done { url: string; blob: Blob; name: string; copied: boolean }
+interface Done { url: string; blob: Blob; name: string; copied: boolean; /** Đường dẫn đã lưu, rỗng là trình duyệt tự tải về. */ saved?: string; /** Thư mục không lưu được. */ failed?: string }
 type Take = (el: HTMLElement, shot: Shot) => void;
 
 export function ShotButton({ label }: { label: string }) {
   const [on, setOn] = useState(false);
   const [done, setDone] = useState<Done | 'busy' | 'bad' | null>(null);
+  const [saving, setSaving] = useState(false);
   const url = done && typeof done === 'object' ? done.url : '';
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   useEffect(() => {
@@ -35,8 +38,16 @@ export function ShotButton({ label }: { label: string }) {
     const at = new Date(), two = (n: number) => String(n).padStart(2, '0');
     const picture = shoot(el, shot);
     // Phải xin chép ngay trong lúc bấm, trình duyệt không cho chép muộn hơn. Ảnh xong thì tự vào bộ nhớ tạm.
-    const copied = copy(picture);
+    const copied = copy(picture).then(async ok => ok || copy(Promise.resolve(await picture)));
+    copied.catch(() => {});
     picture.then(async blob => setDone({ blob, url: URL.createObjectURL(blob), copied: await copied, name: `${label} ${today()} ${two(at.getHours())}${two(at.getMinutes())}${two(at.getSeconds())}.png` }), () => setDone('bad'));
+  };
+  const save = async (d: Done, choose = false) => {
+    setSaving(true);
+    // Trong lúc lưu người dùng có thể đã đóng thông báo hoặc chụp tấm khác.
+    const show = (more: Partial<Done>) => setDone(now => (now && typeof now === 'object' && now.url === d.url ? { ...now, saved: undefined, failed: undefined, ...more } : now));
+    try { if (!choose || await pickShots()) show({ saved: await saveShot(d.blob, d.name) }); } catch { show({ failed: await shotsDir().catch(() => 'thư mục đã chọn') }); }
+    setSaving(false);
   };
   return (
     <>
@@ -44,10 +55,14 @@ export function ShotButton({ label }: { label: string }) {
       {on && <Picker onTake={take} onClose={() => setOn(false)} />}
       {done && <div className="shot-done" role="status">
         {typeof done === 'object' && <img src={done.url} alt="" />}
-        <b>{done === 'busy' ? 'Đang chụp' : done === 'bad' ? 'Không chụp được' : done.copied ? 'Đã chép ảnh' : 'Chưa chép được ảnh'}</b>
+        <b>{done === 'busy' ? 'Đang chụp' : done === 'bad' ? 'Không chụp được' : done.copied ? 'Đã chép ảnh vào clipboard' : 'Chưa chép được ảnh vào clipboard'}</b>
+        {typeof done === 'object' && done.saved !== undefined && <p className="shot-path">{done.saved ? <>Đã lưu vào thư mục <b title={done.saved}>{done.saved.replace(/[\\/][^\\/]*$/, '')}</b></> : 'Đã lưu vào thư mục tải xuống của trình duyệt'}</p>}
+        {typeof done === 'object' && done.failed && <p className="shot-path error" role="alert">Không lưu được vào {done.failed}</p>}
         {done !== 'busy' && <div className="row">
           {typeof done === 'object' && !done.copied && <button type="button" onClick={() => void copy(Promise.resolve(done.blob)).then(copied => setDone({ ...done, copied }))}>Chép lại</button>}
-          {typeof done === 'object' && <button type="button" onClick={() => download(done.blob, done.name)}>Lưu file</button>}
+          {typeof done === 'object' && (done.failed ? <button type="button" disabled={saving} onClick={() => void save(done, true)}>Chọn thư mục khác</button>
+            : done.saved === undefined ? <button type="button" disabled={saving} onClick={() => void save(done)}>Lưu file</button>
+              : DESKTOP && <button type="button" onClick={() => void reveal(done.saved!).catch(() => {})}>Mở thư mục</button>)}
           <button type="button" onClick={() => setDone(null)}>Đóng</button>
         </div>}
       </div>}

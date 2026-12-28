@@ -53,7 +53,7 @@ export function Schedule() {
         {access.edit && <div className="plan-add">{view !== 'trips' && view !== 'list' && <button type="button" onClick={() => setDraft({ people: [], from: now, to: now })}>Phân công nhóm</button>}
           <button type="button" className="primary" onClick={() => openTrip(blankTrip(now))}>Thêm chuyến</button></div>}
       </div>
-      {(view === 'trips' || view === 'list' || (view === 'person' && !heat)) && <Legend others={view === 'person'} />}
+      {(view === 'trips' || (view === 'person' && !heat)) && <Legend others={view === 'person'} />}
       {view === 'project' && <p className="legend">{jobs.map(j => <span key={j.id}><i className={lookOf(s, j)} />{j.name}</span>)}
         <span><i className="k-khaosat auto" />Theo mốc dự án</span>
         {s.steps.filter(x => hue(x) !== 'khac').map(x => <span key={x.key}><i className={`mark c-${hue(x)}`} />Mốc {x.name}</span>)}<span><i className="mark c-khac" />Mốc khác</span>

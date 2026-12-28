@@ -7,5 +7,6 @@
 .shot-bar { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-md); cursor: default }
 .shot-done { position: fixed; z-index: 21; left: 20px; bottom: 20px; width: min(300px, calc(100vw - 28px)); display: grid; gap: 10px; padding: 12px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-md) }
 .shot-done img { width: 100%; max-height: 180px; object-fit: contain; background: var(--zone); border-radius: 6px }
+.shot-path { margin: 0; overflow-wrap: anywhere }
 /* Điện thoại đã có chụp màn hình sẵn, kéo ngón tay thì phải để cuộn trang. */
 @media (pointer: coarse) and (hover: none) { .shot-open { display: none } }
