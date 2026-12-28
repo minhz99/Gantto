@@ -218,6 +218,19 @@ async function flush() {
         flushing.later();
         break;
       }
+      // Phiên vừa bị đóng từ nơi khác thì database cũng trả lời là không có quyền. Khi đó giữ hàng chờ, đăng nhập lại rồi gửi.
+      if (status === 403) {
+        try {
+          const { user } = await (await backend).me();
+          if (mine !== turn) continue;
+          if (!user) { signedOut(); break; }
+        } catch {
+          if (mine !== turn) continue;
+          offline();
+          flushing.later();
+          break;
+        }
+      }
       if (goal && (status === 409 || status === 422) && queue[0] === batch && again-- > 0) {
         redo = true;
         try { await pull(); continue; } catch (e) {
