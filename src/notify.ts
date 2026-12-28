@@ -7,7 +7,9 @@ import { backend } from './store';
 /** Service worker giúp mở trang lúc mất mạng và nhận thông báo, xem src/sw.js. */
 export function startWorker() {
   if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
-  addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  const start = () => void navigator.serviceWorker.register('./sw.js').catch(() => {});
+  // root.tsx được nạp sau main.tsx nên trang thường đã tải xong trước khi tới đây.
+  if (document.readyState === 'complete') start(); else addEventListener('load', start);
 }
 
 /** Vì sao chưa nhận thông báo được trên máy này. `ok` là được. */

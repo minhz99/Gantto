@@ -1,9 +1,13 @@
 // Service worker của bản web: mở được trang lúc mất mạng, và hiện thông báo đẩy. Gantto Admin đưa file này lên cùng bản web.
-// Chỉ giữ file của chính trang, không bao giờ giữ hay chặn dữ liệu đi Supabase. Dòng dưới được điền số phiên bản lúc dựng.
-const CACHE = 'gantto-__VERSION__';
+// Chỉ giữ file của chính trang, không bao giờ giữ hay chặn dữ liệu đi Supabase. Số phiên bản và danh sách file được điền lúc dựng, xem vite.config.ts.
+const CACHE = 'gantto-__VERSION__', FILES = '__FILES__';
 const HOME = new URL('./', self.registration.scope).href;
 
-self.addEventListener('install', () => self.skipWaiting());
+// Giữ đủ file của bản này rồi mới thay bản cũ, nếu không thì lần mở kế tiếp mà mất mạng là trang trắng.
+self.addEventListener('install', e => e.waitUntil((async () => {
+  await (await caches.open(CACHE)).addAll([new Request(HOME, { cache: 'reload' }), ...FILES.split(' ').map(f => new URL(f, HOME).href)]);
+  await self.skipWaiting();
+})()));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
   await self.clients.claim();
