@@ -886,6 +886,51 @@ test('quản trị bị đóng phiên thì token cũ hết quyền ngay, ngườ
   await pg.query('update public.accounts set active = true where id = $1', [uuid(ids.nhanvien)]);
 });
 
+test('quản trị chỉ dùng được trên một máy: máy thứ hai bị chặn, chuyển sang thì máy trước bị đăng xuất', async () => {
+  const s = (n: number) => `00000000-0000-4000-9000-00000000010${n}`, jwt = (n: number) => ({ session_id: s(n), amr: [{ method: 'password', timestamp: Math.round(Date.now() / 1000) }] });
+  const open = (n: number, who: keyof typeof ids = 'admin') => pg.query('insert into auth.sessions values ($1, $2) on conflict do nothing', [s(n), uuid(ids[who])]);
+  const seat = async (n: number, op: string, pc = n) => (await as('admin', 'select public.admin_seat($1, $2, $3) as r', [`ma-rieng-cua-may-so-${pc}`, `MAY-${pc}`, op], jwt(n)))[0].r;
+  const role = async (n: number) => (await as('admin', 'select public.my_role() as r', [], jwt(n)))[0].r;
+  const live = async () => (await pg.query<{ id: string }>('select id from auth.sessions where user_id = $1 order by id', [uuid(ids.admin)])).rows.map(r => r.id);
+  const IN = { state: 'in', name: '' };
+  await pg.exec('delete from auth.sessions');
+  await open(1);
+  assert.deepEqual([await role(1), await seat(1, 'look')], ['admin', IN], 'chưa máy nào nhận chỗ thì như trước');
+  assert.deepEqual([await seat(1, 'claim'), await seat(1, 'claim'), await role(1)], [IN, IN, 'admin']);
+
+  await open(2);
+  assert.deepEqual([await seat(2, 'look'), await seat(2, 'claim'), await role(2)], [{ state: 'busy', name: 'MAY-1' }, { state: 'busy', name: 'MAY-1' }, null]);
+  for (const sql of ['select public.pull(null)', 'select public.snapshots()', 'select public.upgrade($$[]$$::jsonb)', 'select public.storage_use()']) assert.equal(await code(as('admin', sql, [], jwt(2))), '42501', sql);
+  assert.lengthOf(await as('admin', "update public.accounts set name = 'x' where role = 'nhanvien' returning id", [], jwt(2)), 0);
+  assert.equal(await role(1), 'admin', 'máy đang dùng không bị ảnh hưởng');
+
+  // Nhập lại mật khẩu trên chính máy đang giữ thì mở thêm một phiên phụ. Máy khác không nhận phiên phụ được.
+  assert.equal((await seat(2, 'join')).state, 'busy');
+  assert.deepEqual([await seat(2, 'join', 1), await role(2), await role(1)], [IN, 'admin', 'admin']);
+  await pg.query('delete from auth.sessions where id = $1', [s(2)]);
+
+  await open(3);
+  await pg.exec('truncate realtime.messages');
+  assert.deepEqual([await seat(3, 'take'), await role(3), await role(1), await live()], [IN, 'admin', null, [s(3)]]);
+  assert.lengthOf((await pg.query("select from realtime.messages where event = 'db'")).rows, 1, 'máy trước biết ngay');
+  assert.deepEqual(await seat(1, 'claim'), { state: 'gone', name: 'MAY-3' });
+  assert.equal((await seat(1, 'take')).state, 'gone', 'phiên đã đóng không giành lại được');
+
+  // Cùng một máy đăng nhập lại thì vào thẳng, phiên cũ bị đóng. Máy đang giữ đăng xuất rồi thì máy khác vào thẳng.
+  await open(4);
+  assert.deepEqual([await seat(4, 'claim', 3), await live()], [IN, [s(4)]]);
+  await pg.query('delete from auth.sessions where id = $1', [s(4)]);
+  await open(5);
+  assert.deepEqual([await role(5), await seat(5, 'claim'), await role(5)], ['admin', IN, 'admin']);
+
+  await open(6, 'dieuphoi');
+  const ask = "select public.admin_seat('ma-rieng-cua-may-so-6', 'MAY-6', 'take')";
+  for (const who of ['dieuphoi', 'nhanvien', 'anon'] as const) assert.equal(await code(as(who, ask, [], jwt(6))), '42501', who);
+  assert.equal(await code(as('admin', ask.replace('take', 'khac'), [], jwt(5))), '22023');
+  assert.equal((await as('dieuphoi', 'select public.my_role() as r', [], jwt(6)))[0].r, 'dieuphoi', 'tài khoản khác dùng được nhiều máy');
+  await pg.exec('delete from private.admin_machine; delete from auth.sessions');
+});
+
 test('chuyển quyền quản trị: chỉ sang tài khoản mới, và chỉ khi người đó đặt xong mật khẩu', async () => {
   const jwt = (age: number) => ({ session_id: SESSION, amr: [{ method: 'password', timestamp: Math.round(Date.now() / 1000) - age }] });
   const uid = (who: Who) => uuid(ids[who as 'admin']);

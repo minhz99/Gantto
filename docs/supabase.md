@@ -26,6 +26,8 @@ Tài khoản quản trị vào Gantto thì Gantto tải, cài Gantto Admin rồi
 
 Mỗi công ty có đúng một quản trị, database chặn việc thêm người thứ hai. Đổi người bằng **Chuyển quyền quản trị** ở trang **Tài khoản**: nhập lại mật khẩu, họ tên và một email chưa dùng trong Gantto, rồi gửi lời mời cho người mới. Quyền chỉ chuyển khi người đó đặt xong mật khẩu, lúc ấy tài khoản quản trị trước bị khoá. Trước đó huỷ lời mời được. Quên mật khẩu: bấm **Quản trị quên mật khẩu** ở màn hình đăng nhập và dán mã truy cập Supabase.
 
+Tài khoản quản trị chỉ dùng được trên một máy, database chặn máy thứ hai (`20261228010000_quan_tri_mot_may.sql`). Máy thứ hai đăng nhập thì thấy tên máy đang dùng và nút **Chuyển sang máy này**; chuyển xong máy trước bị đăng xuất, thôi nhận hồ sơ và thôi tự sao lưu. Đăng xuất ở máy trước thì máy khác vào thẳng. Tài khoản quản lý dự án và nhân viên không bị giới hạn này.
+
 ## Nâng cấp
 
 Ứng dụng mới cần thêm bảng thì quản trị thấy màn hình **Nâng cấp cơ sở dữ liệu** khi mở: dán mã truy cập rồi bấm **Nâng cấp**. Dữ liệu giữ nguyên. Ứng dụng tự sao lưu trước, chạy các file SQL trong một lượt rồi so từng dòng cũ. Hỏng giữa chừng, mất dòng hoặc đổi giá trị cũ thì cả lượt bị huỷ. File SQL mới vì vậy chỉ được thêm, không sửa dữ liệu đang có. Nơi trước đây chạy SQL bằng tay cũng nâng cấp được theo cách này.

@@ -26,8 +26,8 @@ export class World {
     } catch (e) { await stack.stop(); throw e; }
   }
   /** Mở phần mềm trên một máy mới và đăng nhập. */
-  async join(who: Who, o: { rnd?: () => number; net?: Partial<Net>; name?: string } = {}) {
-    const p = new Player(this.stack, mail(who), { name: o.name ?? who, ...(o.rnd ? { rnd: o.rnd } : {}) });
+  async join(who: Who, o: { rnd?: () => number; net?: Partial<Net>; name?: string; mode?: 'app' | 'admin' } = {}) {
+    const p = new Player(this.stack, mail(who), { name: o.name ?? who, mode: o.mode ?? 'app', ...(o.rnd ? { rnd: o.rnd } : {}) });
     this.players.push(p);
     await p.open();
     await p.login();
@@ -51,7 +51,7 @@ export class World {
   /** Đưa database về dữ liệu mẫu, giữ tài khoản. */
   async reset(seed: Db = makeSeed(today())) {
     this.leave();
-    await this.stack.exec([...TABLES].reverse().map(t => `delete from public.${t} where true;`).join('\n') + '\nupdate public.accounts set active = true where true;');
+    await this.stack.exec([...TABLES].reverse().map(t => `delete from public.${t} where true;`).join('\n') + '\nupdate public.accounts set active = true where true; delete from private.admin_machine where true;');
     this.since = (await this.stack.sql<{ n: number }>('select max(seq)::int as n from private.log'))[0].n;
     await fill(this.stack, seed);
   }

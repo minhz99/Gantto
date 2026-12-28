@@ -121,7 +121,7 @@ function SignIn() {
         {changing ? <PasswordForm onDone={() => { setChanging(false); setDone('Đã đổi mật khẩu'); }} />
           : <div className="row">
             <button type="button" onClick={() => { setDone(''); setChanging(true); }}>Đổi mật khẩu</button>
-            <button type="button" disabled={others.busy} onClick={() => void others.submit()}>Đăng xuất khỏi các máy khác</button>
+            {__EDITION__ !== 'admin' && <button type="button" disabled={others.busy} onClick={() => void others.submit()}>Đăng xuất khỏi các máy khác</button>}
             <button type="button" className="danger" disabled={unsaved > 0} onClick={() => void logout()}>Đăng xuất</button>
           </div>}
         {others.error}

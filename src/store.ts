@@ -36,12 +36,14 @@ interface State {
   /** Chế độ trình duyệt: có lưu được không. */
   persistent: boolean;
   /** Chế độ dùng chung. */
-  phase: 'loading' | 'upgrade' | 'login' | 'ready' | 'unreachable';
+  phase: 'loading' | 'upgrade' | 'login' | 'busy' | 'ready' | 'unreachable';
   user: User | null; online: boolean; unsaved: number; notice: string;
   /** Việc vừa làm xong, hiện kèm nút Hoàn tác khi `batch` còn là thay đổi mới nhất. */
   said: { text: string; batch: Change[] } | null;
   /** Thay đổi chưa gửi đã nằm trên máy, đóng phần mềm không mất. */
   safe: boolean;
+  /** Máy khác đang giữ tài khoản quản trị: đang chặn máy này, hoặc vừa thay máy này. */
+  other: string;
   /** Mất kết nối vì dự án Supabase đang tạm dừng. */
   asleep: boolean;
 }
@@ -58,7 +60,7 @@ function writeLocal(db: Db): boolean {
 }
 
 function start(): State {
-  const common = { history: [], others: [], user: null, online: true, unsaved: 0, notice: '', said: null, safe: true, asleep: false };
+  const common = { history: [], others: [], user: null, online: true, unsaved: 0, notice: '', said: null, safe: true, other: '', asleep: false };
   if (REMOTE) return { ...common, db: EMPTY, persistent: true, phase: 'loading' };
   const saved = readLocal();
   const db = saved ?? makeSeed(today());
@@ -165,7 +167,7 @@ function offline(next: Partial<State> = { online: false }) {
   void backend.then(b => b.asleep()).then(asleep => { if (!state.online || state.phase === 'unreachable') set({ asleep }); }, () => {});
 }
 
-const signedOut = () => { turn++; clearTimeout(sitesDue); stop?.(); stop = null; forget(); set({ phase: 'login', user: null }); };
+const signedOut = (other = '') => { turn++; clearTimeout(sitesDue); stop?.(); stop = null; forget(); set({ phase: 'login', user: null, other }); };
 
 /** Một thay đổi lẻ mà quá giờ là do database đang bận việc khác, nên thử lại chừng này lần rồi mới bỏ. */
 const PATIENCE = 5;
@@ -221,9 +223,9 @@ async function flush() {
       // Phiên vừa bị đóng từ nơi khác thì database cũng trả lời là không có quyền. Khi đó giữ hàng chờ, đăng nhập lại rồi gửi.
       if (status === 403) {
         try {
-          const { user } = await (await backend).me();
+          const { user, other } = await (await backend).me();
           if (mine !== turn) continue;
-          if (!user) { signedOut(); break; }
+          if (!user) { signedOut(other); break; }
         } catch {
           if (mine !== turn) continue;
           offline();
@@ -273,11 +275,12 @@ async function listen() {
 export async function connect() {
   let mine = turn;
   try {
-    const { user, upgrade } = await (await backend).me();
+    const { user, upgrade, other = '' } = await (await backend).me();
     if (mine !== turn) return;
     connecting.done();
     if (upgrade) return set({ phase: 'upgrade', user });
-    if (!user) return signedOut();
+    if (!user) return signedOut(other);
+    if (other) { stop?.(); stop = null; return set({ phase: 'busy', user, other }); }
     if (owner && owner !== user.id) { mine = ++turn; queue = []; landed = []; goal = null; base = EMPTY; seq = -1; set({ db: EMPTY, others: [], history: [], unsaved: 0 }); }
     const first = owner !== user.id;
     owner = user.id;

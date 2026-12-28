@@ -47,6 +47,7 @@ export function Gate() {
   );
   if (__EDITION__ === 'staff' && phase !== 'login' && user?.role === 'admin') return <ToAdmin />;
   if (__EDITION__ === 'admin' && phase !== 'login' && user && user.role !== 'admin' && !user.heir) return <NotAdmin />;
+  if (phase === 'busy') return <Busy />;
   if (phase === 'upgrade') return __EDITION__ !== 'staff' && user?.role === 'admin' && CLOUD.target === 'app' ? <Upgrade /> : <Waiting />;
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
   if (user.mustChange) return (
@@ -57,6 +58,21 @@ export function Gate() {
       : <Panel title="Chưa có dữ liệu" />;
   }
   return <App />;
+}
+
+/** Tài khoản quản trị đang mở ở máy khác. */
+function Busy() {
+  const { other } = useStore();
+  const { submit, busy, error } = useSubmit(async () => { await (await backend).takeSeat(); await connect(); });
+  return (
+    <Panel title="Tài khoản quản trị đang mở ở máy khác">
+      <p>Máy đang dùng: <b>{other}</b></p>
+      <p>Chuyển sang máy này thì máy kia bị đăng xuất, thôi nhận hồ sơ và thôi tự sao lưu.</p>
+      {error}
+      <button type="button" className="primary" disabled={busy} onClick={() => void submit()}>Chuyển sang máy này</button>
+      <button type="button" className="link" disabled={busy} onClick={() => void logout()}>Đăng xuất</button>
+    </Panel>
+  );
 }
 
 /** Nhân viên mở nhầm Gantto Admin. */
@@ -93,6 +109,7 @@ export function useSubmit(send: () => Promise<void>) {
 }
 
 function Login({ unsaved }: { unsaved: number }) {
+  const { other } = useStore();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [lost, setLost] = useState(false);
@@ -114,6 +131,7 @@ function Login({ unsaved }: { unsaved: number }) {
   if (__EDITION__ !== 'staff' && lost) return <Recover onBack={() => setLost(false)} />;
   return (
     <Panel title={APP}>
+      {other && <p className="warn">Tài khoản quản trị đã chuyển sang máy {other}.</p>}
       {unsaved > 0 && <p className="warn">Còn {unsaved} thay đổi chưa lưu. Đăng nhập lại đúng tài khoản cũ để lưu tiếp.</p>}
       <form onSubmit={submit} onPaste={e => {
         const found = inviteIn(e.clipboardData.getData('text'));

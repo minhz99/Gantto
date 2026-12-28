@@ -53,7 +53,10 @@ interface Listener {
   down(): void;
 }
 export interface Backend extends DocsApi, HistoryApi {
-  me(): Promise<{ user: User | null; upgrade: boolean }>;
+  /** `other`: tên máy khác đang giữ tài khoản quản trị. Kèm `user` là máy này đang bị chặn, không kèm là vừa bị máy đó thay. */
+  me(): Promise<{ user: User | null; upgrade: boolean; other?: string }>;
+  /** Chuyển tài khoản quản trị sang máy này, mọi máy khác bị đăng xuất. */
+  takeSeat(): Promise<void>;
   /** `since` và `base` là bản đang có, để chỉ phải tải phần mới. */
   load(since: number, base: Db): Promise<{ seq: number; db: Db }>;
   /** Mốc khảo sát của mọi dự án, kể cả dự án tài khoản này không được xem. */
