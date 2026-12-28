@@ -39,7 +39,8 @@ const trail = (p: Player, { table, id }: Change) => p.book.flatMap((e, i) => {
 
 /** Trả về số nhóm thay đổi đã lưu, và số nhóm bị từ chối có báo. */
 export async function audit(world: World, players: Player[] = world.players) {
-  for (const p of players) await p.settled();
+  // Lượt đầu để mọi máy gửi hết. Máy xong trước chưa chắc đã thấy phần máy sau vừa gửi, nên phải chờ thêm một lượt khi không ai còn gì để gửi.
+  for (let i = 0; i < 2; i++) for (const p of players) await p.settled();
   const log = new Map<string, Log[]>();
   for (const r of await world.stack.sql<Log>(`select tbl, id, before, after from private.log where seq > ${world.since} order by seq`)) log.set(`${r.tbl} ${r.id}`, [...(log.get(`${r.tbl} ${r.id}`) ?? []), r]);
   const count = { saved: 0, refused: 0 }, lost: string[] = [], silent: string[] = [], wrong: string[] = [];
