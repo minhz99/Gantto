@@ -6,7 +6,7 @@ import { retitle } from '../customers';
 import * as L from '../logic';
 import { allStages, asStage, RIGHTS, joinTypes, leadRoles, nameKey, nearOf, newSteps, roleName, roleOr, setStage, settingsOf, stagesOf, stageName, stepsFor, tripWorks, waitName, waitsOf, workName, unitName } from '../settings';
 import { isTask, leadsOf, rightsOf, setLead, unitRows } from '../units';
-import { bind, blankTrip, freeSteps, placeOf, saveTrip, visitsOf, workNames, type Visit } from '../trips';
+import { bind, blankTrip, freeSteps, placeOf, saveTrip, swapProject, visitsOf, workNames, type Visit } from '../trips';
 import type { Db, Milestone, Project, Settings, Trip } from '../types';
 import type { Api, Me } from './api';
 
@@ -359,7 +359,7 @@ export const TOOLS: Tool[] = [
       if (L.tooLong(n, m)) throw new ToolError(L.LONG_STEP);
       if (n.done && n.done > c.now) throw new ToolError('Ngày xong không được sau hôm nay.');
       const fixed = cleanStep(n), np: Project = { ...p, milestones: added ? [...p.milestones, fixed] : p.milestones.map(x => (x.key === m!.key ? fixed : x)) };
-      const next = { ...db, projects: db.projects.map(x => (x.id === p.id ? np : x)) };
+      const next = swapProject(db, p.id, () => np, c.me.role === 'dieuphoi');
       await write(c, db, next);
       return tidy({ da_luu: true, id: p.id, khach_hang: p.company, moc: n.name, them_moi: added || undefined,
         da_doi: changed(m, n, { from: 'Bắt đầu', plan: 'Dự kiến', done: 'Xong' }), giai_doan_bay_gio: stageName(s, L.stageOf(next, np, c.now)) });
@@ -372,7 +372,7 @@ export const TOOLS: Tool[] = [
       chuyen: S('Mã chuyến cần sửa. Bỏ trống là thêm chuyến mới.'),
       tieu_de: S('Tiêu đề, mặc định là tên khách hàng của dự án.'), du_an: S('Mã dự án hoặc tên khách hàng. Chuỗi rỗng là sự kiện không thuộc dự án nào.'),
       noi_den: S('Nơi đến.'), tu: D('Ngày đi.'), den: D('Ngày về, mặc định bằng ngày đi.'),
-      thang: { type: 'string', pattern: '^\\d{4}-\\d{2}$', description: 'Tháng dự kiến YYYY-MM, khi chưa chốt ngày.' },
+      thang: { type: 'string', pattern: '^\\d{4}-(0[1-9]|1[0-2])$', description: 'Tháng dự kiến YYYY-MM, khi chưa chốt ngày.' },
       chinh_thuc: { type: 'boolean', description: 'true là kế hoạch chính thức, false là dự kiến.' },
       nguoi: { type: 'array', description: 'Những người đi, thay cho danh sách cũ.', items: { type: 'object', properties: { nguoi: S('Họ tên, tên gọi hoặc mã nhân sự.'), vai_tro: S('Vai trò trong chuyến, không bắt buộc.') }, required: ['nguoi'], additionalProperties: false } },
       viec: A('Loại việc của chuyến, khoá hoặc tên, xem danh_muc.'),
@@ -394,7 +394,7 @@ export const TOOLS: Tool[] = [
       if (str(a, 'noi_den') !== undefined) v.place = str(a, 'noi_den')!;
       const from = day(a, 'tu'), to = day(a, 'den'), month = str(a, 'thang');
       if (from || to) { v.from = from || v.from || to!; v.to = to || (from && (!v.to || v.to < from) ? from : v.to); v.month = ''; }
-      else if (month) { if (!/^\d{4}-\d{2}$/.test(month)) throw new ToolError('"thang" phải dạng YYYY-MM.'); Object.assign(v, { from: '', to: '', month }); }
+      else if (month) { if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new ToolError('"thang" phải dạng YYYY-MM.'); Object.assign(v, { from: '', to: '', month }); }
       if (!v.from && !v.month) throw new ToolError('Cần ngày đi (tu) hoặc tháng dự kiến (thang).');
       if (v.from > v.to) throw new ToolError('Ngày về phải sau ngày đi.');
       if ((from || to) && L.diffDays(v.from, v.to) > L.MAX_TRIP_DAYS) throw new ToolError(`Chuyến dài quá ${L.MAX_TRIP_DAYS} ngày. Hãy kiểm tra lại năm.`);

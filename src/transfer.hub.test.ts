@@ -4,9 +4,12 @@ import type { Disk } from './disk';
 import type * as Peer from './peer';
 import { transfers, type Call, type Doc, type DocsApi } from './transfer';
 
+/** Đường truyền đã đóng, và những lượt tải bị cắt ngang hay gửi xong. */
+const { shut, cut, sent } = vi.hoisted(() => ({ shut: [] as string[], cut: [] as string[], sent: [] as string[] }));
 vi.mock('./peer', async load => ({
   ...(await load<typeof Peer>()),
-  pickUp: async (_: string, reply: (a: string) => Promise<void>) => { await reply('ok'); return { send() {}, next: async () => '{}', close() {} }; },
+  pickUp: async (offer: string, reply: (a: string) => Promise<void>) => { await reply('ok'); return { offer, send() {}, next: async () => '{}', close() { shut.push(offer); } }; },
+  sendFile: async (pipe: { offer: string }) => { await new Promise(r => setTimeout(r, 40)); (shut.includes(pipe.offer) ? cut : sent).push(pipe.offer); },
   takeFile: async (_: unknown, disk: Disk, part: string) => { await disk.append(part, new TextEncoder().encode(part)); return 1; },
 }));
 
@@ -40,6 +43,19 @@ test('hai người nộp file trùng tên cùng lúc thì giữ cả hai', async
   s.t.stop();
   assert.sameMembers(s.done, ['kho/A/Báo cáo.zip', 'kho/A/Báo cáo (2).zip']);
   assert.sameMembers(s.done.map(p => new TextDecoder().decode(s.files.get(p))), ['kho/Đang nhận/1.part', 'kho/Đang nhận/2.part']);
+});
+
+test('hai người cùng tải một hồ sơ: không ai cắt ngang ai', async () => {
+  const down = (who: string): Call => ({ ...call('1'), id: who, op: 'tai', offer: who, path: 'kho/a.zip', here: true });
+  const calls = [down('lan')], s = start(calls);
+  s.files.set('kho/a.zip', new Uint8Array(3));
+  await vi.waitFor(() => assert.isTrue(s.t.busy()), { interval: 1 });
+  await new Promise(r => setTimeout(r, 15));
+  calls.push(down('minh'));
+  await s.t.look();
+  await vi.waitFor(() => assert.lengthOf([...cut, ...sent], 2));
+  s.t.stop();
+  assert.deepEqual([cut, sent], [[], ['lan', 'minh']]);
 });
 
 test('database đã ghi nhận nhưng câu trả lời bị rớt: file vẫn nằm đúng chỗ', async () => {

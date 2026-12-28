@@ -51,7 +51,9 @@ export const canOf = (s: Settings, p: Pick<Project, 'rights'> | null, key: strin
     Phải khớp với private.rights trong supabase/migrations. */
 export function rightsOf(s: Settings, p: Project, person: string): Right[] {
   if (!person) return [];
-  const keys = leadsOf(p).includes(person) ? unitRows(s, p).filter(u => u.people.includes(person)).map(u => u.key) : p.helpers.includes(person) ? [HELPERS] : [];
+  // Dự án cũ chưa có danh sách vai trò thì tính thẳng theo Kỹ thuật và Kinh doanh, như database.
+  const rows = p.units?.length ? unitRows(s, p) : [{ key: 'KT', people: [p.tech] }, { key: 'KD', people: [p.sales] }];
+  const keys = leadsOf(p).includes(person) ? rows.filter(u => u.people.includes(person)).map(u => u.key) : p.helpers.includes(person) ? [HELPERS] : [];
   return [...new Set(keys.flatMap(k => canOf(s, p, k)))];
 }
 /** Có sửa được gì trong dự án không, nộp hồ sơ thì không tính. */

@@ -120,6 +120,22 @@ describe('Quản lý dự án', () => {
     assert.isFalse(r.error, r.text);
     assert.equal((await pg.query<any>('select "to" from public.trips where id = $1', [trip.id])).rows[0].to, '2027-01-08');
   });
+  test('bỏ ngày của mốc: chuyến gắn với mốc giữ ngày đang hiện', async () => {
+    const p = seed.projects.find(x => !x.products.length && x.status !== 'tamdung' && x.milestones.some(m => m.key === 'khaosat' && !m.done))!;
+    const days = async (id: string) => { const [t] = (await pg.query<any>('select "from", "to" from public.trips where id = $1', [id])).rows; return [t.from, t.to]; };
+    const survey = async (args: object) => { const r = await tool('dieuphoi', 'cap_nhat_moc', { du_an: p.id, moc: 'khaosat', ...args }); assert.isFalse(r.error, r.text); };
+    const r = await tool('dieuphoi', 'luu_chuyen_cong_tac', { du_an: p.id, tu: '2027-01-05', den: '2027-01-06', nguoi: [{ nguoi: me }], moc: 'khaosat' });
+    assert.isFalse(r.error, r.text);
+    const [{ id }] = (await pg.query<any>(`select id from public.trips where project = $1 and "from" = '2027-01-05'`, [p.id])).rows;
+    await survey({ bat_dau: '2027-02-01', ngay_du_kien: '2027-02-02' });
+    await survey({ bat_dau: '', ngay_du_kien: '' });
+    assert.deepEqual(await days(id), ['2027-02-01', '2027-02-02']);
+  });
+  test('tháng dự kiến phải có thật', async () => {
+    const r = await tool('dieuphoi', 'luu_chuyen_cong_tac', { tieu_de: 'Hội thảo', thang: '2026-13', nguoi: [{ nguoi: me }] });
+    assert.isTrue(r.error, r.text);
+    assert.match(r.text, /thang/);
+  });
   test('đổi hạn và ghi chú', async () => {
     const p = seed.projects[1];
     const r = await tool('dieuphoi', 'cap_nhat_du_an', { du_an: p.id, han: '2027-02-28', them_ghi_chu: 'Khách xin lùi hạn.', dang_cho: 'khach' });
