@@ -81,6 +81,16 @@ test('phiên đăng nhập bị đóng từ xa: về màn hình đăng nhập, v
   assert.equal((await world.data()).people.find(p => p.id === 'kt1')?.short, 'Bảo mới');
 });
 
+test('phiên bị đóng từ xa mà máy chưa biết, sửa tiếp: giữ thay đổi, hỏi đăng nhập, vào lại thì gửi', async () => {
+  const boss = await world.join('quantri');
+  await world.stack.exec(`delete from auth.sessions where user_id = ${quote(world.ids.quantri)}`);
+  boss.edit('people', 'kt1', { short: 'Bảo mới' });
+  await until('máy hỏi đăng nhập lại', () => boss.state.phase === 'login', 20_000);
+  await boss.login();
+  assert.deepInclude(await audit(world), { saved: 1, refused: 0 });
+  assert.equal((await world.data()).people.find(p => p.id === 'kt1')?.short, 'Bảo mới');
+});
+
 test('điện thoại chấm công lúc mất mạng, đóng rồi mở lại vẫn thấy, có mạng thì gửi', async () => {
   const pc = await world.join('nv1'), day = today();
   await world.stack.exec(`delete from public.duties where person = 'kt1' and date >= ${quote(addDays(day, -1))} and date <= ${quote(day)}`);
