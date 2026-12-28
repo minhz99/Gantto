@@ -94,7 +94,9 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
     e.preventDefault();
     const name = m.name.trim();
     if (!name || L.badRange(m) || L.tooLong(m)) return;
-    update(d => ({ ...d, projects: d.projects.map(x => (x.id === project ? { ...x, milestones: [...x.milestones, cleanStep({ ...m, name })] } : x)) }));
+    // Người khác vừa thêm đúng loại mốc này thì mốc của mình lấy khoá riêng: database không nhận hai mốc trùng khoá.
+    const free = (x: Project) => (x.milestones.some(o => o.key === m.key) ? own : m.key);
+    update(d => ({ ...d, projects: d.projects.map(x => (x.id === project ? { ...x, milestones: [...x.milestones, cleanStep({ ...m, key: free(x), name })] } : x)) }));
     onClose();
   };
   return (

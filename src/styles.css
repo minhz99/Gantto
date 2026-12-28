@@ -466,6 +466,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .own-steps.types > li > :is(:nth-child(5), :nth-child(7)):not(.danger, .details) { grid-column: 3 }
   .own-steps.holidays > li { grid-template-columns: 1fr 1fr 40px; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
   .own-steps.holidays > li > :is([data-name], select) { grid-column: 1/3 } .own-steps.holidays > li > .danger { grid-area: 1/3 }
+  .own-steps.holidays > li > .date ~ .date .cal { left: auto; right: 0 }
   .own-steps.roles .blank { display: none } .own-steps.roles .narrow { display: inline }
   .settings-part .seg { flex-wrap: wrap }
   .own-steps > li.heads { display: none }
