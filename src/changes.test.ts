@@ -1,7 +1,9 @@
 import { assert, test } from 'vitest';
 import { mayChange } from './access';
 import { apply, blend, chunks, ConflictError, diff, invert, merge, ordered, type Change, type Item } from './changes';
+import { addProduct, removeProduct } from './logic';
 import { makeSeed } from './seed';
+import { settingsOf } from './settings';
 
 const db = makeSeed('2026-12-24');
 const edit = (over: object, i = 0) => ({ ...db, projects: db.projects.map((p, j) => (j === i ? { ...p, ...over } : p)) });
@@ -51,6 +53,16 @@ test('nhân viên sửa được dự án mình phụ trách, trừ tên và ng�
   assert.isFalse(mayChange({ role: 'nhanvien', person: 'kt1' }, work('kt2'), null), 'chấm cho người khác');
   assert.isFalse(mayChange({ role: 'nhanvien', person: 'kt1' }, work('kt1'), { id: 'd', person: 'kt2' }), 'khai sai bản cũ');
   assert.isTrue(mayChange({ role: 'dieuphoi', person: '' }, handed, p as unknown as Item));
+});
+
+test('không được đánh dấu xong thì không tách, gộp được sản phẩm có mốc đã xong', () => {
+  let n = 0;
+  const id = () => `s${++n}`, s = { ...settingsOf(db), rules: { roles: [{ key: 'KT', n: 1, can: ['moc' as const] }] } };
+  const open = { ...db.projects[0], deadline: '', copies: 0, products: [], milestones: [{ key: 'mem', name: 'Gửi BC', plan: '2026-12-01', done: '' }] }, closed = { ...open, milestones: [{ ...open.milestones[0], done: '2026-12-01' }] };
+  const split = addProduct(open, id, s.steps), done = { ...split, milestones: split.milestones.map(m => ({ ...m, done: '2026-12-01' })) };
+  for (const [was, next, ok] of [[open, split, true], [closed, addProduct(closed, id, s.steps), false], [split, removeProduct(split, 's2'), true], [done, removeProduct(done, 's2'), false], [done, addProduct(done, id, s.steps), true]] as const) {
+    assert.equal(mayChange({ role: 'nhanvien', person: was.tech }, { table: 'projects', id: was.id, before: was as unknown as Item, after: next as unknown as Item }, was as unknown as Item, s), ok);
+  }
 });
 
 test('chia thay đổi lớn: thêm và sửa theo thứ tự bảng, xoá theo thứ tự ngược lại, không mất mục nào', () => {
