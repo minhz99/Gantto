@@ -204,7 +204,7 @@ export const nearOf = (s: Settings) => s.rules.near ?? NEAR;
 export const RECENT = 7;
 export const recentOf = (s: Settings) => s.rules.recent ?? RECENT;
 const phasesOf = (s: Settings) => s.rules.phases ?? [];
-export const isPhase = (s: Settings, k: string) => phasesOf(s).some(x => x.key === k);
+const isPhase = (s: Settings, k: string) => phasesOf(s).some(x => x.key === k);
 export const stageName = (s: Settings, k: string) => (Object.hasOwn(STAGE, k) ? s.rules.stages?.[k as Stage]?.name ?? STAGE[k as Stage] : phasesOf(s).find(x => x.key === k)?.name ?? STAGE.lam);
 /** Giai đoạn "Sắp làm", "Đang làm", "Hoàn thành" luôn có, vì phần mềm phải suy ra được. */
 export const FIXED: Stage[] = ['sap', 'lam', 'xong'];

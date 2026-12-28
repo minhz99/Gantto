@@ -11,7 +11,7 @@ Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/c37b4e1e
 $old20 = Join-Path $env:RUNNER_TEMP 'cu20.exe'
 Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/d12f408a3c0a966d59cb136f5e12c3a253237701/gantto_0.20.0_x64-setup.exe' -OutFile $old20 -MaximumRetryCount 5 -RetryIntervalSec 10
 $old22 = Join-Path $env:RUNNER_TEMP 'cu22.exe'
-Invoke-WebRequest 'https://github.com/minhz99/Gantto/releases/download/v0.22.0/gantto_0.22.0_x64-setup.exe' -OutFile $old22 -MaximumRetryCount 5 -RetryIntervalSec 10
+Invoke-WebRequest 'https://raw.githubusercontent.com/minhz99/setup-qlda/07c4a2cfd07d07a128b749280494a6cf957bbe1c/gantto_0.22.0_x64-setup.exe' -OutFile $old22 -MaximumRetryCount 5 -RetryIntervalSec 10
 $maker = 'HKCU:\Software\quanlyduan'
 $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'

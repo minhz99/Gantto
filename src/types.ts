@@ -87,7 +87,7 @@ export interface Trip {
   /** Thiết bị mang theo, không bắt buộc. */
   gear: Gear[];
 }
-export interface Crew { person: string; role: string }
+interface Crew { person: string; role: string }
 /** Một loại thiết bị mang theo chuyến đi, `count` từ 1 đến 999. */
 export interface Gear { name: string; count: number }
 /** Loại việc của chuyến đi, công ty tự đặt. `color` là số màu từ 1 đến 6, `tint` là màu chọn trong bảng màu, xem hueOf trong settings.ts. */

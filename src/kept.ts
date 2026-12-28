@@ -4,7 +4,7 @@ import { today } from './logic';
 import { useStore } from './store';
 
 const all = new Map<string, unknown>();
-export const keptKey = (user: string, day: string, name: string) => `${user}|${day}|${name}`;
+const keptKey = (user: string, day: string, name: string) => `${user}|${day}|${name}`;
 
 export function useKept<T>(name: string, initial: T | (() => T)): [T, Dispatch<SetStateAction<T>>] {
   const { user } = useStore(), key = keptKey(user?.id ?? '', today(), name);
