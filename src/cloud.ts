@@ -134,9 +134,17 @@ export const cloud: Backend = {
   },
   async logout() { await db.auth.signOut({ scope: 'local' }); },
   async password(current, next) {
-    await (await again(current)).auth.signOut({ scope: 'local' });
+    // Lần trước đổi xong mà rớt mạng trước khi ghi nhận: mật khẩu mới đã là mật khẩu hiện tại, chỉ còn phải ghi nhận.
+    let changed = false;
+    const aside = await again(current).catch(async e => {
+      if (!(e instanceof ApiError) || e.status !== 422) throw e;
+      const now = await again(next).catch(() => { throw e; });
+      changed = true;
+      return now;
+    });
+    await aside.auth.signOut({ scope: 'local' });
     await run(db.rpc('drop_phones')); // còn điện thoại đang nối thì database không cho đổi
-    const { error } = await db.auth.updateUser({ password: next });
+    const { error } = changed ? { error: null } : await db.auth.updateUser({ password: next });
     if (error) throw new ApiError(422, error.code === 'same_password' ? 'Mật khẩu mới phải khác mật khẩu cũ.' : error.code === 'weak_password' ? 'Mật khẩu mới quá yếu.' : 'Không đổi được mật khẩu.');
     await run(db.rpc('password_changed'));
   },

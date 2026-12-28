@@ -265,8 +265,10 @@ export function transfers({ api, disk, places, memory, hub, config }: Parts) {
         if (answered.has(c.id)) continue;
         answered.add(c.id);
         const mine: { pipe?: Pipe; end: Promise<void> } = { end: Promise.resolve() };
-        mine.end = serve(h.device, h.dir, c, serving.get(c.file), mine).catch(() => {}).finally(() => { if (serving.get(c.file) === mine) serving.delete(c.file); });
-        serving.set(c.file, mine);
+        // Nhiều người tải cùng một hồ sơ được, còn nhận thì mỗi file chỉ một lượt ghi.
+        const key = c.op === 'gui' ? c.file : c.id;
+        mine.end = serve(h.device, h.dir, c, serving.get(key), mine).catch(() => {}).finally(() => { if (serving.get(key) === mine) serving.delete(key); });
+        serving.set(key, mine);
       }
     } catch { /* mất mạng thì lần sau hỏi lại */ }
     looking = false;

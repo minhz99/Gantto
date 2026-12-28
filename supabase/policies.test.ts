@@ -280,6 +280,7 @@ test('quyền của nhân viên do quản trị đặt: ứng dụng và databas
     ['người hỗ trợ', {}, help, []], ['người hỗ trợ được dự án cho tích xong', {}, { ...help, rights: { helpers: ['xong'] } }, ['xong']],
     ['phụ trách bị chặn thì không lấy quyền người hỗ trợ', KT([]), { tech: me, helpers: [me], rights: { helpers: RIGHT } }, []],
     ['giữ hai vai trò thì gộp', KT(['moc']), { ...lead, units: [{ key: 'KT', n: 1, people: [] }, { key: 'tk', n: 1, people: [me] }], rights: { tk: ['khach'] } }, ['moc', 'khach']],
+    ['dự án cũ, vai trò kỹ thuật đã mở cho mọi bộ phận', { roles: [{ key: 'KT', n: 1, unit: '', can: ['moc'] }, { key: 'KD', n: 1, unit: 'KT', can: ['khach'] }] }, { tech: me, sales: '', units: [] }, ['moc']],
     ['người ngoài', {}, { tech: third, helpers: [], shared: true }, []],
   ];
   for (const [who, r, over, can] of setups) {

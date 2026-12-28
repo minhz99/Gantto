@@ -162,7 +162,16 @@ async function flush() {
         base = apply(base, r.saved);
         seq = r.seq;
         rebase({ online: true });
-      } else await pull();
+      } else {
+        // Đã ghi xong rồi, tải bản mới hỏng thì chỉ là chưa thấy phần của người khác.
+        try { await pull(); } catch (e) {
+          if (mine !== turn) continue;
+          if (e instanceof ApiError && e.status === 401) { signedOut(); break; }
+          offline();
+          flushing.later();
+          break;
+        }
+      }
     } catch (e) {
       if (mine !== turn) continue;
       const status = e instanceof ApiError ? e.status : -1, code = e instanceof ApiError ? e.code : '';

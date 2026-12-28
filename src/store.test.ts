@@ -4,7 +4,7 @@ import type { Backend } from './backend';
 import type { Db } from './types';
 import { makeSeed } from './seed';
 
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.doUnmock('./cloud'); vi.resetModules(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.doUnmock('./cloud'); vi.doUnmock('react'); vi.resetModules(); });
 
 type Listener = Parameters<Backend['listen']>[0];
 /** Máy chủ giả: đếm số lần tải mốc của những dự án không được xem. */
@@ -92,18 +92,19 @@ async function shared(disk = new Map<string, string>()) {
   vi.stubGlobal('localStorage', { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => disk.set(k, v), removeItem: (k: string) => disk.delete(k) });
   const seed = makeSeed('2026-12-28'), sent: string[] = [], since: number[] = [];
   const account = (id: string) => ({ id, name: id, username: id, role: 'dieuphoi', person: 'kt1', mustChange: false });
-  let id: string | null = 'A', on: Listener | undefined, gate: Promise<void> | null = null, fail = false;
+  let id: string | null = 'A', on: Listener | undefined, gate: Promise<void> | null = null, fail = false, slow = false;
   const pass = async () => { const g = gate; gate = null; await g; if (g && fail) throw new Error('hỏng'); };
   vi.doMock('./cloud', () => ({ cloud: {
     me: async () => ({ user: id && account(id), upgrade: false }),
     // Như máy chủ thật: hỏi từ đầu thì trả đủ, còn lại chỉ trả phần mới.
-    load: async (from: number, base: Db) => { since.push(from); const db = from >= 0 ? base : id === 'B' ? { ...seed, projects: seed.projects.slice(0, 2) } : seed; await pass(); return { seq: 5, db }; },
-    save: async (saved: unknown) => { sent.push(JSON.stringify(saved)); await pass(); return { from: 5, seq: 6, saved }; },
+    load: async (from: number, base: Db) => { since.push(from); if (slow) throw new (await import('./backend')).ApiError(500, 'Database trả lời quá lâu.', '57014'); const db = from >= 0 ? base : id === 'B' ? { ...seed, projects: seed.projects.slice(0, 2) } : seed; await pass(); return { seq: 5, db }; },
+    save: async (saved: unknown) => { sent.push(JSON.stringify(saved)); await pass(); return { from: slow ? 6 : 5, seq: slow ? 7 : 6, saved }; },
     surveys: async () => [],
     logout: async () => {},
     listen: (l: Listener) => { on = l; return () => {}; },
     asleep: async () => false,
   } }));
+  vi.doMock('react', async load => ({ ...(await load<object>()), useSyncExternalStore: (_: unknown, get: () => unknown) => get() }));
   const store = await import('./store'), rest = () => new Promise<void>(r => setTimeout(r, 10));
   await vi.waitFor(() => assert.ok(on));
   await rest();
@@ -113,6 +114,9 @@ async function shared(disk = new Map<string, string>()) {
     version: (n: number) => on!.version(n),
     as: (next: string | null) => { id = next; },
     hold: (broken = false) => { let go!: () => void; fail = broken; gate = new Promise<void>(r => { go = r; }); return go; },
+    /** Người khác vừa lưu trước nên phải tải lại, và lần tải đó bị quá giờ. */
+    late: () => { slow = true; },
+    state: () => store.useStore(),
     seen: () => { store.update(db => { now = db; return db; }); return now; },
   };
 }
@@ -155,4 +159,14 @@ for (const broken of [false, true]) test(`lần lưu của người trước ${b
   assert.ok(s.sent[1].includes('của B') && !s.sent[1].includes('của A'));
   await vi.waitFor(() => assert.ok(!s.disk.has(key), 'gửi xong mới bỏ khỏi máy'));
   assert.deepEqual(s.seen().projects.map(p => p.note).filter(n => n?.startsWith('của')), ['của B']);
+});
+
+test('đã lưu xong mà tải bản mới bị lỗi: không báo là chưa lưu, vẫn hoàn tác được', async () => {
+  const s = await shared(), [p] = s.seed.projects;
+  s.late();
+  s.store.update(db => ({ ...db, projects: db.projects.map(x => (x.id === p.id ? { ...x, note: 'mới' } : x)) }));
+  await vi.waitFor(() => assert.equal(s.sent.length, 1));
+  await s.rest();
+  const seen = s.state();
+  assert.deepEqual([seen.notice, seen.history.length, seen.online], ['', 1, false]);
 });
