@@ -276,3 +276,18 @@ test('chuyến đi gõ nhầm năm có từ trước không bung ra quá nhiều
   const db = makeSeed('2026-12-28'), t = { ...db.trips[0], survey: false, step: '', from: '2026-12-30', to: '2926-01-05' };
   assert.equal(new Set(L.tripWork([t], settingsOf(db)).map(a => a.date)).size, L.MAX_STEP_DAYS + 1);
 });
+
+test('về một sản phẩm khi đã có mốc chung cùng loại: không có hai mốc trùng khoá', () => {
+  let n = 0;
+  const p = L.addProduct(full({}, {}), () => `s${++n}`), step = { key: 'mem', name: 'Gửi BC', plan: '2027-03-01', done: '' };
+  const one = L.removeProduct({ ...p, milestones: [...p.milestones, step] }, 's2');
+  const kept = one.milestones.filter(m => L.kindOf(m) === 'mem');
+  assert.equal(kept.length, 2);
+  assert.ok(kept.some(m => m.key === 'mem' && m.plan === '2027-03-01'));
+  const same = (list: { key: string }[]) => assert.equal(new Set(list.map(m => m.key)).size, list.length);
+  same(one.milestones);
+  // Tách và làm lại cho năm sau từ đó cũng không trùng.
+  const again = L.addProduct(one, () => `s${++n}`);
+  same(again.milestones);
+  same(L.repeatProduct(again, again.products[0].id, 's9').milestones);
+});

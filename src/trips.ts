@@ -19,7 +19,7 @@ export const isVisit = (a: Assignment) => !!a.project && (a.kind === 'khaosat' |
 export function visitsOf(db: Db, others: Site[] = []): Visit[] {
   const sites: (Site | Project)[] = [...db.projects, ...others];
   const out: Visit[] = db.trips.map(t => ({ ...L.tripAt(t, sites), gear: t.gear ?? [], source: 'trip', rows: [] })); // máy chưa nâng cấp database thì chuyến chưa có gear
-  const s = settingsOf(db), taken = new Set(db.trips.filter(L.boundTo).map(t => `${t.project} ${L.boundTo(t)}`));
+  const s = settingsOf(db), taken = new Set(out.filter(L.boundTo).map(t => `${t.project} ${L.boundTo(t)}`));
   const manual = db.assignments.filter(isVisit);
   const surveyed = L.groupBy(manual.filter(a => a.kind === 'khaosat'), a => a.project);
   for (const p of sites) for (const { m } of L.placedSteps(p, s)) {
@@ -69,7 +69,7 @@ export function busyWith(db: Db, all: Visit[], person: string, v: Trip): string 
 
 /** Các mốc của dự án mà chuyến này gắn được: mốc phải lên lịch và chưa chuyến nào khác nhận. `open` là mốc chưa có ngày và chưa xong. */
 export function freeSteps(db: Db, project: string, trip: string): { key: string; name: string; open: boolean }[] {
-  const s = settingsOf(db), p = db.projects.find(x => x.id === project), used = new Set(db.trips.filter(t => t.project === project && t.id !== trip).map(L.boundTo));
+  const s = settingsOf(db), p = db.projects.find(x => x.id === project), used = new Set(db.trips.filter(t => t.project === project && t.id !== trip).map(t => L.boundTo(L.tripAt(t, db.projects))));
   const list = (p?.milestones ?? []).filter(m => markOfStep(s, m) && !used.has(L.boundKey(m)))
     .map(m => ({ key: L.boundKey(m), name: [m.name, p?.products.find(x => x.id === m.product)?.name].filter(Boolean).join(', '), open: !m.plan && !m.done }));
   return list.filter((x, i) => list.findIndex(y => y.key === x.key) === i);
@@ -133,6 +133,24 @@ export function moveTrip(db: Db, v: Visit, from: string, swap: [string, string] 
   if (!change && v.source === 'step') { const p = db.projects.find(x => x.id === v.project); return p ? setDays(db, p.id, L.stepAt(p, L.boundTo(v), v), from, to) : db; }
   const people = !change ? v.people : swap[0] ? v.people.map(c => (c.person === swap[0] ? { ...c, person: swap[1] } : c)) : [...v.people, { person: swap[1], role: '' }];
   return saveTrip(db, v, { ...v, from, to, month: '', people }, id);
+}
+/** Mốc bị xoá, bỏ ngày hay đổi khoá thì chuyến gắn với nó giữ những ngày đang hiện, không quay về ngày cũ đã ghi lúc thêm chuyến. */
+export function keepTrips(trips: Trip[], before: Project, after: Project): Trip[] {
+  return trips.map(t => {
+    if (t.project !== before.id || !L.boundTo(t)) return t;
+    const was = L.tripAt(t, [before]), key = L.boundTo(was);
+    if (L.extentOf(after, key)) return t;
+    const at = L.extentOf(before, key), kind = L.kindOf({ key }), same = at && after.milestones.find(m => !m.product && L.kindOf(m) === kind && L.extent(m).from === at.from && L.extent(m).to === at.to);
+    if (!at) return t;
+    return { ...t, ...at, month: '', ...(same && kind !== 'khaosat' ? { step: same.key } : {}) };
+  });
+}
+/** Sửa một dự án. `trips` là người dùng được sửa chuyến, xem keepTrips. */
+export function swapProject(db: Db, id: string, change: (p: Project) => Project, trips: boolean): Db {
+  const was = db.projects.find(p => p.id === id);
+  if (!was) return db;
+  const now = change(was);
+  return { ...db, projects: db.projects.map(p => (p === was ? now : p)), ...(trips ? { trips: keepTrips(db.trips, was, now) } : {}) };
 }
 /** Ô của từng người trong lịch theo người. */
 export const daysOf = (all: Visit[], start: string, end: string, s: Settings): Assignment[] =>

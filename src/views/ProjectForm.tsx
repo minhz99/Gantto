@@ -8,6 +8,7 @@ import { asStage, HELPERS, hasPart, isOver, joinTypes, roleName, setStage, setti
 import type { Milestone, OwnField, Product, Project } from '../types';
 import { blend } from '../changes';
 import { Clash, dmy, DateInput, Field, Modal, unlessClash } from '../ui';
+import { keepTrips } from '../trips';
 import { canOf, leadsIn, leadsOf, unitRows } from '../units';
 import { Rights } from './Rights';
 import { LeadUnits } from './LeadUnits';
@@ -94,11 +95,12 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
     if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(m => L.badRange(m) || L.tooLong(m, initial.milestones.find(x => x.key === m.key)))) return setTab('moc');
     const saved = next.id ? unlessClash(() => blend(db.projects.find(x => x.id === next.id), { ...initial, milestones: initial.milestones.map(cleanStep) }, next)) : next;
     if (!saved || L.lostProduct(saved, next)) return setClash(true);
+    const was = db.projects.find(x => x.id === next.id);
     update(d => ({
       ...d,
       projects: next.id ? d.projects.map(x => (x.id === next.id ? saved : x)) : [...d.projects, { ...next, id: newId('p') }],
       // Chuyến đi mang tên khách hàng thì đổi tên theo.
-      trips: next.id ? retitle(d.trips, new Set([next.id]), () => initial.company, saved.company) : d.trips,
+      trips: next.id ? retitle(access.edit && was ? keepTrips(d.trips, was, saved) : d.trips, new Set([next.id]), () => initial.company, saved.company) : d.trips,
     }));
     onClose();
   };

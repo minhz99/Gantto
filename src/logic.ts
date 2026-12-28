@@ -169,13 +169,21 @@ export function addProduct(p: Project, id: () => string, own: Settings['steps'] 
   const steps = KNOWN.filter(s => s.each && (used.size ? used.has(s.kind) : own.some(x => x.key === s.kind))).map(s => newStep({ ...s, name: milestones.find(m => kindOf(m) === s.kind)?.name ?? own.find(x => x.key === s.kind)?.name ?? s.name }, next));
   return { ...p, deadline: p.products.length ? p.deadline : '', copies: 0, products: [...products, { id: next, name: partsOf(p.type).find(x => !products.some(y => y.name.trim() === x)) ?? '', deadline: '', copies: 0 }], milestones: [...milestones, ...steps] };
 }
+/** Khoá mốc chưa ai dùng, cùng loại với `key`. */
+function freeKey(used: Set<string>, key: string): string {
+  let out = key;
+  for (let i = 2; used.has(out); i++) out = `${key}@${i}`;
+  used.add(out);
+  return out;
+}
 /** Sản phẩm phải làm lại hằng năm: thêm bản của năm sau, ngay sau bản này, chưa xong mốc nào. */
 export function repeatProduct(p: Project, id: string, next: string): Project {
   const i = p.products.findIndex(x => x.id === id), old = p.products[i];
   if (!old) return p;
   const year = (d: string) => d && addSpan(d, 12, 'thang');
   const name = /20\d\d(?!.*20\d\d)/.test(old.name) ? old.name.replace(/20\d\d(?!.*20\d\d)/, y => String(Number(y) + 1)) : `${old.name} ${(year(old.deadline) || '').slice(0, 4)}`.trim();
-  const steps = p.milestones.filter(m => m.product === id).map(m => ({ ...m, key: m.key.includes('@') ? `${kindOf(m)}@${next}` : `${m.key}@${next}`, product: next, ...(m.from ? { from: year(m.from) } : {}), plan: year(m.plan), done: '' }));
+  const used = new Set<string>();
+  const steps = p.milestones.filter(m => m.product === id).map(m => ({ ...m, key: freeKey(used, `${kindOf(m)}@${next}`), product: next, ...(m.from ? { from: year(m.from) } : {}), plan: year(m.plan), done: '' }));
   return { ...p, products: [...p.products.slice(0, i + 1), { ...old, id: next, name, deadline: year(old.deadline) }, ...p.products.slice(i + 1)], milestones: [...p.milestones, ...steps] };
 }
 
@@ -186,11 +194,12 @@ export const waited = (p: Project, now: string) => (p.waiting && isOpen(p) ? Mat
 
 export const missingData = (p: Project) => p.data.filter(x => x.state === 'thieu').length;
 
-/** Bỏ một sản phẩm. Chỉ còn một thì trở lại dự án một sản phẩm. */
+/** Bỏ một sản phẩm. Chỉ còn một thì trở lại dự án một sản phẩm. Mốc chung cùng loại đang giữ khoá thì mốc của sản phẩm lấy khoá khác, vì database không nhận hai mốc trùng khoá. */
 export function removeProduct(p: Project, id: string): Project {
   const products = p.products.filter(x => x.id !== id), milestones = p.milestones.filter(m => m.product !== id);
   if (products.length !== 1) return { ...p, products, milestones };
-  const plain = milestones.map(({ product, ...m }) => (product ? { ...m, key: kindOf(m) } : m));
+  const used = new Set(milestones.filter(m => !m.product).map(m => m.key));
+  const plain = milestones.map(({ product, ...m }) => (product ? { ...m, key: freeKey(used, kindOf(m)) } : m));
   const own = plain.filter((_, i) => milestones[i].product), common = plain.filter((_, i) => !milestones[i].product);
   return { ...p, products: [], deadline: products[0].deadline || p.deadline, copies: products[0].copies, milestones: own.reduce(insertStep, common) };
 }
@@ -218,7 +227,9 @@ export const doneDay = (m: { plan: string }, now: string) => (m.plan && m.plan <
 export const boundKey = (m: { key: string }) => (kindOf(m) === 'khaosat' ? 'khaosat' : m.key);
 /** Mốc mà chuyến đi này gắn vào, rỗng là không gắn. */
 export const boundTo = (t: Pick<Trip, 'survey' | 'step'>) => t.step || (t.survey ? 'khaosat' : '');
-const datedStep = <M extends Pick<Milestone, 'key' | 'plan' | 'done'>>(p: { status?: string; milestones: M[] }, key: string) => p.milestones.find(m => boundKey(m) === key && (m.done || (m.plan && p.status !== 'tamdung')));
+const datedStep = <M extends Pick<Milestone, 'key' | 'plan' | 'done'>>(p: { milestones: M[] }, key: string) => p.milestones.find(m => boundKey(m) === key && (m.done || m.plan));
+/** Khoá của mốc sau khi dự án tách thành nhiều sản phẩm: mốc cũ nay là của sản phẩm đầu tiên. */
+const movedKey = (p: { milestones: { key: string }[] }, key: string) => (!key || key.includes('@') || p.milestones.some(m => boundKey(m) === key) ? key : p.milestones.find(m => kindOf(m) === key)?.key ?? key);
 /** Mốc mà chuyến lấy ngày. Nhiều sản phẩm cùng có mốc khảo sát thì chỉ một mốc là của chuyến: mốc đúng những ngày `at`, không có thì mốc đầu tiên có ngày. */
 export const stepAt = (p: Project, key: string, at?: Pick<Trip, 'from' | 'to'>): Milestone | undefined => {
   const same = at?.to ? p.milestones.find(m => { const x = extent(m); return boundKey(m) === key && x.from === at.from && x.to === at.to; }) : undefined;
@@ -260,9 +271,13 @@ export const isTrip = (a: { id: string }) => a.id.startsWith(TRIP);
 export const tripId = (a: { id: string }) => a.id.split(':')[2];
 export const isPlanned = (a: { id: string }) => a.id.startsWith(`${TRIP}p`);
 /** Chuyến gắn với mốc của dự án thì ngày luôn theo mốc, khi mốc đang có ngày và dự án không tạm dừng. */
+/** Những ngày của mốc này, không có là mốc đã bỏ hoặc chưa có ngày. */
+export const extentOf = (p: Project, key: string) => { const m = datedStep(p, movedKey(p, key)); return m && extent(m); };
 export function tripAt(t: Trip, sites: (Site | Project)[]): Trip {
-  const key = boundTo(t), p = key ? sites.find(x => x.id === t.project) : undefined, step = p && datedStep(p, key);
-  return step ? { ...t, ...extent(step), month: '' } : t;
+  const p = boundTo(t) ? sites.find(x => x.id === t.project) : undefined;
+  if (!p) return t;
+  const key = movedKey(p, boundTo(t)), step = datedStep(p, key), at = key === boundTo(t) ? t : { ...t, step: key };
+  return step ? { ...at, ...extent(step), month: '' } : at;
 }
 /** Loại chấm công của những ngày đi: theo mốc nếu gắn với mốc, không thì theo loại việc. */
 export const markOfTrip = (s: Settings, t: Trip): Mark => (boundTo(t) ? markOfStep(s, { key: boundTo(t) }) : undefined) ?? markOfWorks(s, t.works);

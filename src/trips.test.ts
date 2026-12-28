@@ -4,7 +4,7 @@ import { makeSeed } from './seed';
 import { DEFAULTS, EARLIER } from './settings';
 import { fillFromSchedule } from './attendance';
 import { migrate } from './migrate';
-import { blankTrip, bind, busyWith, cleanGear, freeSteps, gearNames, gearText, moveTrip, removeTrip, saveTrip, stateOf, toneOf, visitsOf, workNames } from './trips';
+import { blankTrip, bind, busyWith, cleanGear, freeSteps, gearNames, gearText, keepTrips, moveTrip, removeTrip, saveTrip, stateOf, swapProject, toneOf, visitsOf, workNames } from './trips';
 import type { Assignment, Db, Project } from './types';
 
 const now = '2026-12-25';
@@ -188,4 +188,32 @@ test('hai sản phẩm cùng có mốc khảo sát: dời, xoá chuyến chỉ �
   // Chuyến chính thức đi xong thì đúng mốc đó xong.
   const firm = { ...crew, trips: crew.trips.map(t => ({ ...t, firm: true })) };
   assert.deepEqual(L.steps(firm, firm.projects[0], '2027-01-20').filter(x => x.key.startsWith('khaosat')).map(x => x.state), ['done', 'todo']);
+});
+
+const trip = (over: object) => ({ id: 't', project: 'p', survey: false, step: '', title: 'Công ty p', place: '', from: '2027-02-01', to: '2027-02-02', month: '', firm: true, people: [{ person: 'a', role: '' }], works: [], gear: [], ...over });
+const days = (db: Db) => visitsOf(db).map(v => [v.source, L.boundTo(v), v.from, v.to]);
+
+test('mốc bị xoá hoặc bỏ ngày, dự án tạm dừng: chuyến giữ ngày đang hiện chứ không về ngày cũ', () => {
+  const db: Db = { ...base([project('p', survey('2027-05-10', '2027-05-12'))]), trips: [trip({ survey: true })] };
+  const seen = [['trip', 'khaosat', '2027-05-10', '2027-05-12']];
+  assert.deepEqual(days(db), seen);
+  assert.deepEqual(days(swapProject(db, 'p', p => ({ ...p, status: 'tamdung' }), true)), seen);
+  assert.deepEqual(days(swapProject(db, 'p', p => ({ ...p, milestones: p.milestones.filter(m => m.key !== 'khaosat') }), true)), seen);
+  assert.deepEqual(days(swapProject(db, 'p', p => ({ ...p, milestones: L.defaultMilestones() }), true)), seen);
+  // Còn mốc thì không ghi gì vào chuyến, và người không được sửa chuyến thì không bao giờ ghi.
+  assert.equal(keepTrips(db.trips, db.projects[0], { ...db.projects[0], note: 'x' })[0], db.trips[0]);
+  assert.equal(swapProject(db, 'p', p => ({ ...p, milestones: [] }), false).trips, db.trips);
+});
+
+test('tách dự án thành nhiều sản phẩm rồi gộp lại: chuyến vẫn theo mốc, không hiện hai lần', () => {
+  const settings = [{ ...DEFAULTS, steps: DEFAULTS.steps.map(s => (s.key === 'mem' ? { ...s, mark: 'CT' } : s)) }];
+  const milestones = L.defaultMilestones().map(m => (m.key === 'mem' ? { ...m, plan: '2027-05-10' } : m));
+  const db: Db = { ...base([project('p', { milestones })]), settings, trips: [trip({ step: 'mem' })] };
+  let k = 0;
+  // Nhân viên tách được sản phẩm nhưng không sửa được chuyến.
+  const split = swapProject(db, 'p', p => L.addProduct(p, () => `s${++k}`), false);
+  assert.deepEqual(days(split), [['trip', 'mem@s1', '2027-05-10', '2027-05-10']]);
+  assert.ok(!freeSteps(split, 'p', '').some(x => x.key === 'mem@s1'));
+  const back = swapProject({ ...split, trips: [trip({ step: 'mem@s1' })] }, 'p', p => L.removeProduct(p, 's2'), true);
+  assert.deepEqual(days(back), [['trip', 'mem', '2027-05-10', '2027-05-10']]);
 });
