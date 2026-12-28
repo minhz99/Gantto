@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "supabase/*.ts", "src-tauri/*.ts"]
+  "include": ["src", "sim", "supabase/*.ts", "src-tauri/*.ts"]
 }

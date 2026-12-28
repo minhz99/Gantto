@@ -170,3 +170,59 @@ test('đã lưu xong mà tải bản mới bị lỗi: không báo là chưa lư
   const seen = s.state();
   assert.deepEqual([seen.notice, seen.history.length, seen.online], ['', 1, false]);
 });
+
+/** Máy chủ giả ghi thật như save() trong database, có người khác cùng sửa. `hold` giữ câu trả lời của lần tải kế tiếp. */
+async function live(seed: Db) {
+  vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
+  vi.stubGlobal('addEventListener', () => {});
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+  const { apply, diff, ConflictError } = await import('./changes'), { ApiError } = await import('./backend');
+  let db = seed, seq = 1, on: Listener | undefined, gate: Promise<void> | null = null;
+  const others = (change: (db: Db) => Db) => { db = change(db); seq++; };
+  const before: (() => void)[] = []; // chạy ngay trước lần lưu kế tiếp
+  vi.doMock('./cloud', () => ({ cloud: {
+    me: async () => ({ user: { id: 'u', name: 'u', username: 'u', role: 'dieuphoi', person: '', mustChange: false }, upgrade: false }),
+    load: async () => { const answer = { seq, db }, g = gate; gate = null; await g; return answer; },
+    save: async (changes: Parameters<typeof apply>[1]) => {
+      before.shift()?.();
+      const from = seq, was = db;
+      try { db = apply(db, changes); } catch (e) { throw e instanceof ConflictError ? new ApiError(409, 'Người khác vừa sửa mục này.') : e; }
+      return { from, seq: ++seq, saved: diff(was, db) };
+    },
+    listen: (l: Listener) => { on = l; return () => {}; },
+    asleep: async () => false,
+  } }));
+  vi.doMock('react', async load => ({ ...(await load<object>()), useSyncExternalStore: (_: unknown, get: () => unknown) => get() }));
+  const store = await import('./store');
+  await vi.waitFor(() => assert.ok(on));
+  return { store, others, before, server: () => db, version: () => on!.version(seq), hold: () => { let go!: () => void; gate = new Promise<void>(r => { go = r; }); return go; }, state: () => store.useStore() };
+}
+const noted = (id: string, over: object) => (db: Db): Db => ({ ...db, projects: db.projects.map(p => (p.id === id ? { ...p, ...over } : p)) });
+
+test('sửa liên tiếp một ô lúc người khác lưu ô khác: bản tải về muộn không làm mất lần sửa nào của mình', async () => {
+  const s = await live(makeSeed('2026-12-28'));
+  s.others(noted('p1', { address: 'của người khác' }));
+  const rest = () => new Promise<void>(r => setTimeout(r, 10)), old = s.hold();
+  s.version(); // lần tải này đọc trước khi mình lưu
+  await rest();
+  const fresh = s.hold();
+  for (const note of ['một', 'hai', 'ba', 'bốn']) s.store.update(noted('p1', { note }));
+  await vi.waitFor(() => assert.equal(s.server().projects.find(x => x.id === 'p1')!.note, 'một'));
+  old(); // và về sau khi mình lưu
+  await rest();
+  fresh();
+  await vi.waitFor(() => assert.equal(s.state().unsaved, 0));
+  const p = s.server().projects.find(x => x.id === 'p1')!;
+  assert.deepEqual([p.note, p.address, s.state().notice], ['bốn', 'của người khác', '']);
+});
+
+test('người khác sửa đúng lúc đang khôi phục: so lại rồi khôi phục nốt, không bỏ cả nhóm', async () => {
+  const backup = makeSeed('2026-12-28'), s = await live({ ...backup, projects: backup.projects.slice(5).map(p => ({ ...p, note: 'hỏng' })), assignments: [], trips: [], duties: [] });
+  for (let i = 0; i < 3; i++) s.before.push(() => s.others(noted('p9', { note: `người khác ${i}` })));
+  s.store.replaceAll(backup);
+  await vi.waitFor(() => assert.equal(s.state().unsaved, 0));
+  const byId = (list: { id: string }[]) => Object.fromEntries(list.map(x => [x.id, x]));
+  for (const t of ['projects', 'assignments', 'trips', 'duties'] as const) assert.deepEqual(byId(s.server()[t]), byId(backup[t]), t);
+  assert.equal(s.state().notice, '');
+});

@@ -299,6 +299,7 @@ The repository defines scripts for development, testing, and multiple build targ
 | `npm run mcp` | Build the Claude connector function; with `--ref`, deploy it (Gantto Admin normally does this, see `docs/claude.md`) |
 | `npm run preview` | Preview a production build |
 | `npm test` | Run the test suite |
+| `npm run test:sim` | Run the multi-user simulation (needs Docker) |
 
 ### Run tests
 
@@ -307,6 +308,14 @@ npm test
 ```
 
 Tests are run with Vitest. Run the relevant tests after changing application logic, access control, data handling, or database behavior.
+
+```bash
+npm run test:sim
+```
+
+The simulation in `sim/` starts a private Supabase stack in Docker (Postgres, the sign-in server and PostgREST), then runs the real application code as several users on separate machines. It covers simultaneous edits, lost connections, a machine losing power mid-save, shared computers, phones, backup and restore, and random mixes of all of these. Every edit must either reach the database or be reported to the user as not saved. It never connects to an organization's own Supabase project.
+
+CI runs it on every pull request and again before each release. A failing random round prints its number; repeat it with `SIM_SEED=<number> npm run test:sim -- storm`, or run more rounds with `SIM_ROUNDS=20`.
 
 ## Build
 
@@ -340,7 +349,7 @@ The Tauri configuration is maintained under `src-tauri/`. Check the current conf
 The **Dựng ứng dụng Windows** workflow runs on every push to `main` that changes `src-tauri/tauri.conf.json`. It publishes a release only for a version that has none yet, so a release means raising the version:
 
 1. Run `node scripts/version.mjs X.Y.Z`. It changes the version in `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock` at once.
-2. Open a pull request. CI type-checks and builds Gantto, Gantto Admin and the demo, then runs the tests; changes to the Windows shell also build and try the installers on Windows.
+2. Open a pull request. CI type-checks and builds Gantto, Gantto Admin and the demo, then runs the tests and the multi-user simulation; changes to the Windows shell also build and try the installers on Windows.
 3. Merge it. The workflow (`.github/workflows/exe.yml`) runs the tests, builds both installers, signs them for the updater, signs the new database upgrade files (`scripts/sign-db.mjs`), installs over older versions on Windows to check that no data is lost, and publishes the GitHub release `vX.Y.Z` with `latest.json`. A copy of the latest release goes to the `phat-hanh` branch as a fallback download.
 
 A published release is never overwritten. New SQL files follow the rules in [`docs/supabase.md`](docs/supabase.md): named with a timestamp later than every released file, only adding to existing data, and marked when the administrator must paste a Supabase access token.

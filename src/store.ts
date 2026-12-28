@@ -83,6 +83,11 @@ if (!REMOTE) addEventListener('storage', e => {
 let base = EMPTY; // bản mới nhất máy chủ đã xác nhận
 let seq = -1;
 let queue: Change[][] = []; // đã hiện trên màn hình, chưa được máy chủ xác nhận
+let landed: { seq: number; batch: Change[] }[] = []; // máy chủ đã ghi, nhưng bản đang có ở `base` cũ hơn nên chưa thấy
+/** Đang khôi phục cả bộ dữ liệu về bản này. Người khác vừa sửa làm một nhóm bị từ chối thì so lại với bản mới rồi gửi tiếp, không bỏ cả nhóm: một nhóm có thể là hàng trăm dự án. */
+let goal: Db | null = null;
+let again = 0; // còn được so lại mấy lần
+let redo = false; // nhóm vừa gửi bị từ chối, chờ tải bản mới để so lại
 let sending = false;
 let stop: (() => void) | null = null; // ngừng nghe thay đổi
 let partial = false; // tài khoản chỉ thấy một phần dự án
@@ -94,22 +99,37 @@ const CHUNK = 500;
 /** Hàng chờ đổi thì bản trên máy đổi theo. Bản xem thử không lưu gì. */
 const line = (next: Change[][]) => { queue = next; return __DEMO__ ? true : keep(owner, next); };
 
-/** Vẽ lại màn hình: bản của máy chủ cộng những gì đang chờ gửi. Nhóm không ghép được nữa thì bỏ. */
+/** Vẽ lại màn hình: bản của máy chủ cộng những gì đang chờ gửi. Nhóm không ghép được nữa thì bỏ.
+    Bản tải về có thể đọc từ trước khi nhóm vừa gửi được ghi. Phải ghép lại nhóm đó trước, nếu không các lần sửa tiếp theo của chính mình bị coi là đụng người khác. */
 function rebase(extra: Partial<State> = {}) {
   let db = base, lost = false;
-  const safe = line(queue.filter((batch, i) => {
+  landed = landed.filter(x => x.seq > seq);
+  for (const { batch } of landed) try { db = apply(db, batch); } catch { /* người khác đã sửa tiếp, bản tải sau sẽ có */ }
+  const top = db;
+  let next = queue.filter((batch, i) => {
     try { db = apply(db, batch); return true; } catch {
-      if (i === 0 && sending) return true; // máy chủ sẽ trả lời cho nhóm đang gửi
+      if (i === 0 && sending && !redo) return true; // máy chủ sẽ trả lời cho nhóm đang gửi
       lost = true;
       return false;
     }
-  }));
+  });
+  if (goal && (redo || (lost && again-- > 0))) {
+    const held = sending && !redo ? queue.slice(0, 1) : [];
+    let from = top;
+    for (const batch of held) try { from = apply(from, batch); } catch { /* bị từ chối thì so lại lần nữa */ }
+    next = [...held, ...chunks(diff(from, goal), CHUNK)];
+    db = goal;
+    lost = redo = false;
+  }
+  const safe = line(next);
   set({ db, unsaved: queue.length, safe, ...(lost ? { notice: CONFLICT } : {}), ...extra });
 }
 
 /** Mốc của những dự án không được xem nặng hơn hẳn phần vừa đổi, nên chỉ tải lại khi dự án hoặc cài đặt đổi, còn lại thì cách nhau chừng này. */
 const SITES_MS = 5 * 60_000;
 let sites: Site[] = [], sitesAt = 0, sitesDue: ReturnType<typeof setTimeout> | undefined;
+/** Bản web giữ bản vừa tải để mở được lúc mất mạng. */
+const recent = () => { if (__WEB__ && state.user) remember({ user: state.user, seq, db: base, others: state.others }); };
 async function pull() {
   const mine = turn, b = await backend, first = seq < 0, ask = () => (partial ? b.surveys() : []);
   const [r, early] = await Promise.all([b.load(seq, base), first ? ask() : null]);
@@ -123,7 +143,7 @@ async function pull() {
   seq = r.seq;
   const seen = new Set(base.projects.map(p => p.id));
   rebase({ online: true, others: sites.filter(p => !seen.has(p.id)) });
-  if (__WEB__ && state.user) remember({ user: state.user, seq, db: base, others: state.others });
+  recent();
 }
 
 /** Mất mạng thì thử lại thưa dần, tối đa 30 giây. Mỗi việc chỉ một lần hẹn, dù trong lúc mất mạng người dùng sửa bao nhiêu mục. */
@@ -147,14 +167,19 @@ function offline(next: Partial<State> = { online: false }) {
 
 const signedOut = () => { turn++; clearTimeout(sitesDue); stop?.(); stop = null; forget(); set({ phase: 'login', user: null }); };
 
+/** Một thay đổi lẻ mà quá giờ là do database đang bận việc khác, nên thử lại chừng này lần rồi mới bỏ. */
+const PATIENCE = 5;
+let late = 0;
 async function flush() {
   if (sending) return;
   sending = true;
   while (queue.length && state.phase === 'ready' && !state.user?.mustChange) {
     const batch = queue[0], mine = turn;
+    redo = false;
     try {
       const r = await (await backend).save(batch);
       flushing.done();
+      late = 0;
       const ours = queue[0] === batch; // người khác đã đăng nhập thì hàng chờ là của họ
       if (ours) line(queue.slice(1));
       if (mine !== turn) { if (ours) rebase(); continue; }
@@ -163,6 +188,7 @@ async function flush() {
         seq = r.seq;
         rebase({ online: true });
       } else {
+        landed.push({ seq: r.seq, batch });
         // Đã ghi xong rồi, tải bản mới hỏng thì chỉ là chưa thấy phần của người khác.
         try { await pull(); } catch (e) {
           if (mine !== turn) continue;
@@ -184,11 +210,23 @@ async function flush() {
         line([list.slice(0, half), list.slice(half), ...queue.slice(1)]);
         continue;
       }
+      if (code === '57014' && late++ < PATIENCE) { flushing.later(); break; }
+      late = 0;
       if ((status === 0 || status >= 500) && code !== '57014') {
         // Giữ nguyên hàng chờ. Gửi lại nhóm đã ghi rồi cũng không sao, máy chủ thấy giống nhau thì bỏ qua.
         offline();
         flushing.later();
         break;
+      }
+      if (goal && (status === 409 || status === 422) && queue[0] === batch && again-- > 0) {
+        redo = true;
+        try { await pull(); continue; } catch (e) {
+          if (mine !== turn) continue;
+          if (e instanceof ApiError && e.status === 401) { signedOut(); break; }
+          offline();
+          flushing.later();
+          break;
+        }
       }
       if (queue[0] === batch) line(queue.slice(1));
       set({ history: state.history.filter(h => h !== batch), notice: e instanceof Error ? e.message : 'Không lưu được.' });
@@ -196,6 +234,7 @@ async function flush() {
     }
   }
   sending = false;
+  if (!queue.length) goal = null;
 }
 
 /** Phần hồ sơ (src/docs.ts) nghe ở đây. */
@@ -226,7 +265,7 @@ export async function connect() {
     connecting.done();
     if (upgrade) return set({ phase: 'upgrade', user });
     if (!user) return signedOut();
-    if (owner && owner !== user.id) { mine = ++turn; queue = []; base = EMPTY; seq = -1; set({ db: EMPTY, others: [], history: [], unsaved: 0 }); }
+    if (owner && owner !== user.id) { mine = ++turn; queue = []; landed = []; goal = null; base = EMPTY; seq = -1; set({ db: EMPTY, others: [], history: [], unsaved: 0 }); }
     const first = owner !== user.id;
     owner = user.id;
     partial = user.role === 'nhanvien';
@@ -236,6 +275,7 @@ export async function connect() {
     await pull();
     if (mine !== turn) return;
     set({ user, phase: 'ready', online: true });
+    recent(); // lần tải ngay lúc mở chưa biết là của ai
     await listen();
     void flush();
   } catch {
@@ -244,7 +284,7 @@ export async function connect() {
       // Điện thoại mở lúc mất mạng: hiện bản lần trước, chấm công vẫn được, có mạng lại thì tự gửi.
       const last = __WEB__ ? recall() : null;
       if (last) {
-        owner = last.user.id; partial = last.user.role === 'nhanvien'; base = last.db; seq = last.seq; queue = kept(owner);
+        owner = last.user.id; partial = last.user.role === 'nhanvien'; base = last.db; seq = last.seq; landed = []; queue = kept(owner);
         rebase({ user: last.user, others: last.others, phase: 'ready' });
         offline();
       } else offline({ phase: 'unreachable' });
@@ -256,7 +296,7 @@ export async function logout() {
   await (await backend).logout();
   signedOut();
   // Máy dùng chung: không để dữ liệu của người vừa thoát nằm lại trong bộ nhớ.
-  if (!queue.length) { base = EMPTY; seq = -1; owner = ''; set({ db: EMPTY, others: [], history: [] }); }
+  if (!queue.length) { landed = []; goal = null; base = EMPTY; seq = -1; owner = ''; set({ db: EMPTY, others: [], history: [] }); }
 }
 
 if (CLOUD?.url) {
@@ -281,6 +321,7 @@ function commit(changes: Change[], history: Change[][]): boolean {
     return false;
   }
   if (REMOTE) {
+    if (goal) try { goal = apply(goal, changes); } catch { goal = null; } // sửa thêm khi đang khôi phục
     const safe = line([...queue, ...(changes.length > CHUNK ? chunks(changes, CHUNK) : [changes])]);
     set({ db, history, unsaved: queue.length, safe, notice: '' });
     void flush();
@@ -293,7 +334,12 @@ export function update(change: (db: Db) => Db) {
   const changes = diff(state.db, change(state.db));
   if (changes.length) commit(changes, [...state.history.slice(-29), changes]);
 }
-export const replaceAll = (db: Db) => update(() => db);
+export function replaceAll(db: Db) {
+  const was = state.db;
+  goal = null;
+  update(() => db);
+  if (REMOTE && state.db !== was) { goal = db; again = 10; redo = false; }
+}
 /** Như `update`, thêm dòng báo việc vừa làm kèm nút Hoàn tác. */
 export function updateSaying(text: string, change: (db: Db) => Db) {
   const before = state.history.at(-1);
