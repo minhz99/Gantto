@@ -1,5 +1,6 @@
 import { assert, test } from 'vitest';
 import { companyOf, openBackup } from './backup';
+import { blankProject } from './logic';
 import { isZip, unzip, zip } from './plainzip';
 import { makeSeed } from './seed';
 import { csv, readableBackup, sheetsOf, xlsx } from './sheets';
@@ -58,6 +59,14 @@ test('file sao lưu ghi công ty và lúc tạo, file cũ không có thì để 
   assert.isUndefined(old.company);
   assert.equal(companyOf('https://abcdefghijklmnopqrst.supabase.co'), 'abcdefghijklmnopqrst');
   assert.equal(companyOf('http://localhost:54321/'), 'http://localhost:54321');
+});
+
+test('chuyến gắn với mốc đã dời ngày: bảng xuất ra ghi ngày mới của mốc như trên lịch', () => {
+  const p = { ...blankProject(), id: 'p', company: 'A', milestones: [{ key: 'khaosat', name: 'Khảo sát', from: '2027-02-01', plan: '2027-02-03', done: '' }] };
+  const trip = { ...db.trips[0], id: 't', project: 'p', survey: true, step: '', from: '2027-01-04', to: '2027-01-05', month: '', gear: [{ name: 'Camera nhiệt', count: 1 }] };
+  const sheets = sheetsOf({ ...db, projects: [p], trips: [trip] }, []), rows = (name: string) => sheets.find(x => x.name === name)!.rows[0];
+  assert.deepEqual(rows('Chuyến công tác').slice(5, 7), ['2027-02-01', '2027-02-03']);
+  assert.deepEqual(rows('Thiết bị').slice(2, 4), ['2027-02-01', '2027-02-03']);
 });
 
 test('CSV: ô bắt đầu như công thức thì thêm dấu nháy, số và số điện thoại giữ nguyên', () => {

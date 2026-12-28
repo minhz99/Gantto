@@ -2,7 +2,7 @@ import * as L from '../logic';
 import { extraOf } from '../customers';
 import { useStore } from '../store';
 import { allStages, inText, isOver, roleOr, settingsOf, stageName, stagesOf } from '../settings';
-import { leadsOf } from '../units';
+import { boardPeople, leadsOf } from '../units';
 import type { CSSProperties, ReactNode } from 'react';
 import { urgency } from '../track';
 import { leftText } from '../ui';
@@ -18,7 +18,7 @@ export function Board({ rows, person, filtered, open }: {
   const cols = allStages(s).filter(c => c !== 'tamdung' && c !== 'xong' && (stagesOf(s).some(([k]) => k === c) || rows.some(r => r.stage === c)));
   const joined = new Set(L.withTrips(db).assignments.map(a => a.person + '|' + a.project));
   const active = rows.filter(r => r.stage !== 'xong');
-  const people = db.people.filter(p => (person ? p.id === person : p.dept === 'KT' && p.active)).map(p => {
+  const people = (person ? db.people.filter(p => p.id === person) : boardPeople(s, db.people, active)).map(p => {
     const leads = (r: Row) => leadsOf(r).includes(p.id);
     const mine = active.filter(r => leads(r) || r.helpers.includes(p.id) || joined.has(p.id + '|' + r.id)).map(r => ({ ...r, lead: leads(r), helps: r.helpers.includes(p.id) }));
     return { ...p, mine, n: L.openCount(db, p.id) };
@@ -50,7 +50,7 @@ export function Board({ rows, person, filtered, open }: {
         <div className="brow bhead"><div>Người</div>{cols.map(c => <div key={c}>{stageName(s, c)}</div>)}</div>
         {orphans.length > 0 && line('', `Chưa có ${inText(roleOr(s, 'KT', 'người phụ trách'))}`, null, orphans.map(r => ({ ...r, lead: true })))}
         {people.map(p => line(p.id, p.name,
-          p.dept === 'KT' && <small className={isOver(s, p.n) ? 'red' : ''}>{roleOr(s, 'KT', 'Phụ trách')} {p.n}{s.max > 0 && `/${s.max}`} dự án</small>, p.mine))}
+          (p.dept === 'KT' || !person) && <small className={isOver(s, p.n) ? 'red' : ''}>{roleOr(s, 'KT', 'Phụ trách')} {p.n}{s.max > 0 && `/${s.max}`} dự án</small>, p.mine))}
       </div>
     </>
   );
