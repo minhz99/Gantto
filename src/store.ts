@@ -86,7 +86,9 @@ let queue: Change[][] = []; // đã hiện trên màn hình, chưa được máy
 let landed: { seq: number; batch: Change[] }[] = []; // máy chủ đã ghi, nhưng bản đang có ở `base` cũ hơn nên chưa thấy
 /** Đang khôi phục cả bộ dữ liệu về bản này. Người khác vừa sửa làm một nhóm bị từ chối thì so lại với bản mới rồi gửi tiếp, không bỏ cả nhóm: một nhóm có thể là hàng trăm dự án. */
 let goal: Db | null = null;
-let again = 0; // còn được so lại mấy lần
+const TRIES = 10;
+let again = 0; // còn được so lại mấy lần liền mà không gửi được nhóm nào
+let size = 0; // cỡ nhóm khi khôi phục: bị từ chối thì nhỏ lại, để một mục đang có người sửa không giữ chân cả nhóm, gửi được thì lớn dần
 let redo = false; // nhóm vừa gửi bị từ chối, chờ tải bản mới để so lại
 let sending = false;
 let stop: (() => void) | null = null; // ngừng nghe thay đổi
@@ -117,7 +119,7 @@ function rebase(extra: Partial<State> = {}) {
     const held = sending && !redo ? queue.slice(0, 1) : [];
     let from = top;
     for (const batch of held) try { from = apply(from, batch); } catch { /* bị từ chối thì so lại lần nữa */ }
-    next = [...held, ...chunks(diff(from, goal), CHUNK)];
+    next = [...held, ...chunks(diff(from, goal), size)];
     db = goal;
     lost = redo = false;
   }
@@ -182,6 +184,10 @@ async function flush() {
       late = 0;
       const ours = queue[0] === batch; // người khác đã đăng nhập thì hàng chờ là của họ
       if (ours) line(queue.slice(1));
+      if (ours && goal) {
+        again = TRIES;
+        if (size < CHUNK) { size = Math.min(CHUNK, size * 2); line(chunks(queue.flat(), size)); }
+      }
       if (mine !== turn) { if (ours) rebase(); continue; }
       if (r.from === seq) {
         base = apply(base, r.saved);
@@ -233,6 +239,7 @@ async function flush() {
       }
       if (goal && (status === 409 || status === 422) && queue[0] === batch && again-- > 0) {
         redo = true;
+        size = Math.max(1, size >> 1);
         try { await pull(); continue; } catch (e) {
           if (mine !== turn) continue;
           if (e instanceof ApiError && e.status === 401) { signedOut(); break; }
@@ -351,7 +358,7 @@ export function replaceAll(db: Db) {
   const was = state.db;
   goal = null;
   update(() => db);
-  if (REMOTE && state.db !== was) { goal = db; again = 10; redo = false; }
+  if (REMOTE && state.db !== was) { goal = db; again = TRIES; size = CHUNK; redo = false; }
 }
 /** Như `update`, thêm dòng báo việc vừa làm kèm nút Hoàn tác. */
 export function updateSaying(text: string, change: (db: Db) => Db) {

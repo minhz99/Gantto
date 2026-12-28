@@ -227,6 +227,17 @@ test('người khác sửa đúng lúc đang khôi phục: so lại rồi khôi 
   assert.equal(s.state().notice, '');
 });
 
+test('khôi phục lúc người khác sửa liên tục, lần gửi nào cũng có mục vừa đổi: vẫn khôi phục đủ', async () => {
+  const backup = makeSeed('2026-12-28'), s = await live({ ...backup, projects: backup.projects.map(p => ({ ...p, note: 'hỏng' })), assignments: [], trips: [], duties: [] });
+  for (let i = 0; i < 40; i++) s.before.push(() => s.others(noted(backup.projects[(i * 7) % backup.projects.length].id, { note: `người khác ${i}` })));
+  s.store.replaceAll(backup);
+  await vi.waitFor(() => assert.equal(s.state().unsaved, 0), 5000);
+  const byId = (list: { id: string }[]) => Object.fromEntries(list.map(x => [x.id, x]));
+  for (const t of ['assignments', 'trips', 'duties'] as const) assert.deepEqual(byId(s.server()[t]), byId(backup[t]), t);
+  assert.deepEqual(s.server().projects.filter(p => p.note === 'hỏng'), [], 'không bỏ sót dự án nào');
+  assert.equal(s.state().notice, '');
+});
+
 test('mã mới không trùng dù tạo hàng loạt trong cùng một phần nghìn giây', async () => {
   const { store } = await live(makeSeed('2026-12-28')), now = vi.spyOn(Date, 'now').mockReturnValue(1_798_000_000_000);
   const ids = Array.from({ length: 100_000 }, () => store.newId('d'));
