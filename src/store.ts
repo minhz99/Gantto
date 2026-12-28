@@ -357,8 +357,9 @@ export function undo() {
 }
 /** Buổi công đang chờ gửi lên, dạng "người|ngày|buổi", để đánh dấu trên màn hình. Gồm cả buổi vừa xoá. */
 export const waitingShifts = () => new Set(queue.flat().filter(c => c.table === 'duties').flatMap(c => [c.before, c.after]).flatMap(x => (x ? [`${x.person}|${x.date}|${x.shift}`] : [])));
+/** Chấm công cả tháng cho nhiều người tạo hàng nghìn mã cùng lúc, nên phần ngẫu nhiên phải đủ dài: hai mã trùng là cả lần chấm bị từ chối. */
 export const newId = (prefix: string) =>
-  prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
 
 export const useStore = () => useSyncExternalStore(f => {
   listeners.add(f);

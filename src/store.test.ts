@@ -226,3 +226,10 @@ test('người khác sửa đúng lúc đang khôi phục: so lại rồi khôi 
   for (const t of ['projects', 'assignments', 'trips', 'duties'] as const) assert.deepEqual(byId(s.server()[t]), byId(backup[t]), t);
   assert.equal(s.state().notice, '');
 });
+
+test('mã mới không trùng dù tạo hàng loạt trong cùng một phần nghìn giây', async () => {
+  const { store } = await live(makeSeed('2026-12-28')), now = vi.spyOn(Date, 'now').mockReturnValue(1_798_000_000_000);
+  const ids = Array.from({ length: 100_000 }, () => store.newId('d'));
+  now.mockRestore();
+  assert.equal(new Set(ids).size, ids.length);
+});

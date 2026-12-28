@@ -49,6 +49,21 @@ test('một người xoá dự án, người kia đang xếp lịch cho dự án
   assert.equal(db.projects.some(p => p.id === 'p2'), db.assignments.some(x => x.project === 'p2'), 'không xoá nửa chừng');
 });
 
+test('lịch vừa thêm bị từ chối, xoá đi rồi hoàn tác: lịch có trên máy chủ, đối chiếu không báo nhầm', async () => {
+  const a = await world.join('ql1'), b = await world.join('ql2'), day = addDays(today(), 40), h = b.next('save', 'hold');
+  b.app.update(d => ({ ...d, assignments: [...d.assignments, ...['p1', 'p2'].map(project => ({ id: `moi-${project}`, person: 'kt1', date: day, kind: 'hientruong' as const, work: '', project }))] }));
+  await h.hit;
+  b.app.update(d => ({ ...d, assignments: d.assignments.filter(x => x.id !== 'moi-p1') }));
+  a.app.update(d => ({ ...d, projects: d.projects.filter(p => p.id !== 'p2'), assignments: d.assignments.filter(x => x.project !== 'p2'), trips: d.trips.filter(t => t.project !== 'p2') }));
+  await a.settled();
+  h.release();
+  await b.settled();
+  b.app.undo();
+  await audit(world);
+  assert.equal(b.notices.length, 1);
+  assert.isTrue((await world.data()).assignments.some(x => x.id === 'moi-p1'));
+});
+
 test('quản lý, máy tính và điện thoại của nhân viên cùng chấm một buổi: chỉ một dòng', async () => {
   const boss = await world.join('ql1'), pc = await world.join('nv1'), phone = await world.phone(pc), cell = [{ person: 'kt1', date: today() }];
   const punch = (p: Player, mark: string): [Player, () => void] => [p, () => p.app.update(d => p.app.setMarks(d, cell, ['S'], mark, () => p.app.newId('d')))];

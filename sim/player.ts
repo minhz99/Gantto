@@ -197,7 +197,7 @@ export class Player {
     this.app.update(db => ({ ...db, [table]: (db[table] as unknown as Item[]).map(x => (x.id === id ? { ...x, ...over } : x)) }));
   }
   find<T extends 'projects' | 'people' | 'trips' | 'customers' | 'assignments' | 'duties'>(table: T, id: string) { return (db => (db[table] as unknown as Item[]).find(x => x.id === id) as unknown as Db[T][number] | undefined)(this.db); }
-  /** Chờ gửi xong hết và thấy đúng bản mới nhất. */
+  /** Chờ gửi xong hết và thấy đúng bản mới nhất. Máy chạy thử chậm thì hàng chờ vẫn vơi dần, nên chỉ coi là hỏng khi nó đứng yên 20 giây. */
   async settled() {
     let why = '';
     const check = async () => {
@@ -209,7 +209,12 @@ export class Player {
       why = `lệch máy chủ ở ${off.slice(0, 5).join(', ') || 'phiên bản'}`;
       return fresh.seq === n && !this.state.unsaved && !off.length;
     };
-    await until('khớp máy chủ', check, 20_000).catch(e => { throw new Error(`${this.name}: ${why || (e as Error).message}`); });
+    for (let left = Infinity; ;) {
+      try { return await until('khớp máy chủ', check, 20_000); } catch (e) {
+        if (this.state.unsaved >= left || !this.state.unsaved) throw new Error(`${this.name}: ${why || (e as Error).message}`);
+        left = this.state.unsaved;
+      }
+    }
   }
 }
 

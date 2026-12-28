@@ -12,11 +12,30 @@ const json = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)
 /** Lịch sử trên máy chủ có thay đổi này không. */
 function landed({ table, id, before, after }: Change, log: Map<string, Log[]>): boolean {
   const rows = log.get(`${table} ${id}`) ?? [];
-  if (!after) return rows.some(r => !r.after);
+  if (!after) return !rows.length || rows.some(r => !r.after); // máy chủ chưa từng có dòng này: lúc thêm đã bị từ chối, nay xoá đi thì không mất gì
   if (!before) return rows.some(r => !r.before);
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(k => !same(before[k], after[k])).every(k => rows.some(r => r.after && same(r.after[k], json(after[k]))));
 }
 const brief = (batch: Change[]) => batch.slice(0, 4).map(c => `${c.table} ${c.id} ${!c.after ? 'xoá' : !c.before ? 'thêm' : Object.keys(c.after).filter(k => !same(c.before![k], c.after![k])).map(k => `${k}=${JSON.stringify(c.after![k])?.slice(0, 60)}`).join(', ')}`).join('; ');
+
+/** Thông báo hiện ra ngay lúc nhóm thứ `i` rời hàng chờ. */
+function told(p: Player, i: number): string {
+  const next = p.book.slice(i).find(x => x.kind === 'screen' && x.turn === p.book[i].turn);
+  return next?.kind === 'screen' ? next.notice : '';
+}
+/** Lúc thêm bị từ chối và đã báo, nên lần xoá này không có gì để xoá, rồi chính máy này thêm lại (Hoàn tác). Trên máy chủ chỉ có lần thêm sau. */
+function redone(p: Player, i: number, { table, id, after }: Change): boolean {
+  if (after) return false;
+  const adds = (e: Player['book'][number]) => e.kind !== 'screen' && e.batch.some(c => c.table === table && c.id === id && !c.before);
+  const asked = p.book.findLastIndex((e, at) => at < i && e.kind === 'add' && e.batch.some(c => c.table === table && c.id === id && !c.after));
+  return p.book.some((e, at) => at < i && e.kind === 'gone' && adds(e) && !!told(p, at)) && p.book.some((e, at) => at > asked && e.kind === 'add' && adds(e));
+}
+/** Những gì đã xảy ra với mục này ở hàng chờ của một máy, để tìm nguyên nhân khi hỏng. */
+const trail = (p: Player, { table, id }: Change) => p.book.flatMap((e, i) => {
+  if (e.kind === 'screen') return e.notice && p.book[i - 1]?.kind === 'gone' ? [`${e.turn} báo "${e.notice}"`] : [];
+  const mine = e.batch.filter(c => c.table === table && c.id === id);
+  return mine.length ? [`${e.turn} ${e.kind === 'add' ? 'vào hàng chờ' : 'rời hàng chờ'}: ${brief(mine)}`] : [];
+}).join('; ');
 
 /** Trả về số nhóm thay đổi đã lưu, và số nhóm bị từ chối có báo. */
 export async function audit(world: World, players: Player[] = world.players) {
@@ -26,9 +45,9 @@ export async function audit(world: World, players: Player[] = world.players) {
   const count = { saved: 0, refused: 0 }, lost: string[] = [], silent: string[] = [], wrong: string[] = [];
   for (const p of players) p.book.forEach((e, i) => {
     if (e.kind !== 'gone') return;
-    const next = p.book.slice(i).find(x => x.kind === 'screen' && x.turn === e.turn), notice = next?.kind === 'screen' ? next.notice : '', ok = e.batch.every(c => landed(c, log));
+    const notice = told(p, i), missed = e.batch.filter(c => !landed(c, log) && !redone(p, i, c)), ok = !missed.length;
     if (ok) count.saved++; else { count.refused++; lost.push(`${p.name}: ${brief(e.batch)} (${notice})`); }
-    if (!ok && !notice) silent.push(`${p.name}: ${brief(e.batch)}`);
+    if (!ok && !notice) silent.push(...missed.slice(0, 4).map(c => `${p.name}: ${brief([c])} | ${trail(p, c)} | máy chủ: ${(log.get(`${c.table} ${c.id}`) ?? []).map(r => (!r.after ? 'xoá' : !r.before ? 'thêm' : 'sửa')).join(', ')}`));
     if (ok && notice) wrong.push(`${p.name}: ${brief(e.batch)} (${notice})`);
   });
   assert.deepEqual(silent, [], 'thay đổi mất mà người dùng không được báo');
