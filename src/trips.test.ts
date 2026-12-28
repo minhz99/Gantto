@@ -224,3 +224,18 @@ test('kéo chuyến giữa các nhóm trong danh sách', () => {
   assert.deepEqual([landing(at(past, false), 'firm', now), landing(at(past, false), 'done', now), landing(at(past, true), 'plan', now)], ['done', 'done', 'plan']);
   assert.deepEqual([landing(at(next, false), 'plan', now), landing(at(next, true), 'firm', now), landing(at(past, true), 'done', now)], [null, null, null], 'thả lại nhóm cũ thì không đổi gì');
 });
+
+test('khảo sát xếp theo ngày trùng với mốc: sửa hay kéo thì mốc không hiện lại thành chuyến thứ hai', () => {
+  const p = project('p', survey('2027-01-05', '2027-01-06')), work = (date: string) => ({ id: `a${date}`, person: 'kt1', date, kind: 'khaosat' as const, project: 'p' });
+  const db = { ...base([p]), assignments: ['2027-01-05', '2027-01-06'].map(work) } as Db;
+  const [v] = visitsOf(db);
+  assert.deepEqual([visitsOf(db).length, v.source], [1, 'days']);
+  const plan = saveTrip(db, v, { ...v, firm: false }, () => 'c1');
+  assert.deepEqual(visitsOf(plan).map(x => [x.source, x.from, x.to, x.firm]), [['trip', '2027-01-05', '2027-01-06', false]]);
+  assert.deepEqual(step(plan), ['2027-01-05', '2027-01-06', '']);
+  const later = moveTrip(db, v, '2027-01-07', null, () => 'c1');
+  assert.deepEqual([visitsOf(later).map(x => [x.source, x.from, x.to]), step(later)], [[['trip', '2027-01-07', '2027-01-08']], ['2027-01-07', '2027-01-08', '']]);
+  // Chỉ xếp một phần ngày của mốc thì không động tới mốc.
+  const part = { ...db, assignments: [work('2027-01-05')] } as Db, [w] = visitsOf(part);
+  assert.deepEqual(step(saveTrip(part, w, { ...w, firm: false }, () => 'c1')), ['2027-01-05', '2027-01-06', '']);
+});

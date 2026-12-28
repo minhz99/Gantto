@@ -113,9 +113,15 @@ export const gearText = (list: Gear[]) => list.map(g => (g.count > 1 ? `${g.name
 
 const without = (db: Db, v: Visit): Db => (v.source === 'days' ? { ...db, assignments: db.assignments.filter(a => !v.rows.includes(a.id)) } : v.source === 'trip' ? { ...db, trips: db.trips.filter(t => t.id !== v.id) } : db);
 
+/** Khảo sát xếp theo ngày đang che đúng những ngày của mốc khảo sát. Thành chuyến thì phải gắn với mốc, nếu không mốc hiện lại thành chuyến thứ hai. */
+function standsIn(db: Db, old: Visit, next: Trip): boolean {
+  if (old.source !== 'days' || !old.works.includes('khaosat') || L.boundTo(next) || next.project !== old.project) return false;
+  const p = db.projects.find(x => x.id === old.project), at = p && L.extentOf(p, 'khaosat');
+  return !!at && at.from === old.from && at.to === old.to && !db.trips.some(x => x.project === old.project && L.boundTo(L.tripAt(x, db.projects)) === 'khaosat');
+}
 /** Lưu một chuyến. Chuyến suy ra từ mốc hoặc từ lịch theo ngày thì thành chuyến thật, không để lại bản cũ. */
 export function saveTrip(db: Db, old: Visit | null, next: Trip, id: () => string): Db {
-  const { source: _, rows: __, ...t } = next as Visit;
+  const { source: _, rows: __, ...rest } = next as Visit, t = { ...rest, ...(old && standsIn(db, old, next) ? bind('khaosat') : {}) };
   const kept = old?.source === 'trip' && db.trips.some(x => x.id === old.id);
   const trip: Trip = { ...t, id: kept ? old.id : id(), title: t.title.trim(), place: t.place.trim(), people: t.people.map(c => ({ ...c, role: c.role.trim() })), gear: cleanGear(t.gear ?? []), ...(t.from ? { month: '' } : { from: '', to: '' }) };
   let out = kept ? { ...db, trips: db.trips.map(x => (x.id === trip.id ? trip : x)) } : old ? { ...without(db, old), trips: [...db.trips, trip] } : { ...db, trips: [...db.trips, trip] };

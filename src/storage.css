@@ -9,3 +9,4 @@
 .space .row { flex-wrap: wrap; align-items: center }
 .space label.row { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0 }
 .space label.row input { width: auto; margin: 0; flex: none }
+.space.space td:first-child { white-space: normal }
