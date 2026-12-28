@@ -20,3 +20,13 @@ jobs:
       - run: npm run mcp
       - run: npx --yes deno@2 check supabase/functions/accounts/index.ts
       - run: npm test
+  # Nhiều máy cùng sửa, mất mạng, tắt ngang, khôi phục, trên một Supabase thật chạy bằng Docker. Bản phát hành cũng phải qua bước này, xem exe.yml.
+  nhieu-nguoi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run test:sim
