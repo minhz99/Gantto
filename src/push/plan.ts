@@ -31,6 +31,8 @@ export function vietnam(now: Date) {
   return { day: v.toISOString().slice(0, 10), hour: v.getUTCHours() + v.getUTCMinutes() / 60 };
 }
 
+/** Chuyến gắn với mốc thì ngày theo mốc, như trên lịch. */
+const dated = (db: Db, t: Trip) => L.tripAt(t, db.projects);
 const nameOf = (p: Project | undefined) => p?.company || 'Dự án';
 const tripName = (db: Db, t: Trip) => t.title || nameOf(db.projects.find(p => p.id === t.project));
 const span = (t: Trip) => (t.from && t.to && t.to !== t.from ? `${dm(t.from)} đến ${dm(t.to)}` : dm(t.from));
@@ -46,7 +48,7 @@ function due(db: Db, person: string, today: string): string[] {
 /** Người khác vừa đổi gì, và chuyến mình vừa được thêm vào. */
 function changes(db: Db, s: Sub): string[] {
   const project = (id: string) => nameOf(db.projects.find(p => p.id === id));
-  const trips = s.trips.map(x => db.trips.find(t => t.id === x.id)).filter((t): t is Trip => !!t)
+  const trips = s.trips.map(x => db.trips.find(t => t.id === x.id)).filter((t): t is Trip => !!t).map(t => dated(db, t))
     .map(t => `Bạn được thêm vào chuyến ${tripName(db, t)}${t.from ? `, ${span(t)}` : ''}`);
   const edits = entries(s.notices).map(e => `${e.who || 'Ai đó'}, ${e.projects.map(project).join(', ')}: ${e.lines[0]}${e.lines.length > 1 ? ` và ${e.lines.length - 1} thay đổi khác` : ''}`);
   return [...trips, ...edits];
@@ -63,7 +65,8 @@ export function plan(s: Sub, w: Pick<Work, 'db' | 'seq'>, now: Date): { messages
   // Không có gì liên quan thì nhảy tới bản mới nhất, để lượt sau khỏi xét lại.
   if (!pending.length) next.seq = Math.max(s.seq, w.seq);
 
-  if (awake && hour >= s.morning && hour < 12 && s.morning_on !== day) {
+  // Giờ sáng là người dùng tự chọn, nên báo đúng giờ đó dù trước 6 giờ 30.
+  if (hour >= s.morning && hour < 12 && s.morning_on !== day) {
     next.morning_on = day;
     const steps = due(db, s.person, day), edits = pending.length > 1 ? `${pending.length} thay đổi ở dự án, như: ${pending[0]}` : pending[0];
     const body = steps.length ? [list(steps), edits].filter(Boolean).join('\n') : list(pending);
@@ -72,7 +75,7 @@ export function plan(s: Sub, w: Pick<Work, 'db' | 'seq'>, now: Date): { messages
   if (awake && hour >= 18 && s.evening_on !== day) {
     next.evening_on = day;
     const tomorrow = L.addDays(day, 1);
-    const going = db.trips.filter(t => t.firm && t.from === tomorrow && t.people.some(c => c.person === s.person)).map(t => `${tripName(db, t)}${t.place ? `, ${t.place}` : ''}, ${span(t)}`);
+    const going = db.trips.filter(t => t.firm && t.people.some(c => c.person === s.person)).map(t => dated(db, t)).filter(t => t.from === tomorrow).map(t => `${tripName(db, t)}${t.place ? `, ${t.place}` : ''}, ${span(t)}`);
     if (going.length) send({ title: 'Ngày mai đi công tác', body: list(going), tag: 'chuyen', url: '#dieu-phoi' });
   }
   if (awake && s.remind && hour >= 17.5 && s.remind_on !== day && !isOff(set, day) && tabOn(set, 'cham-cong') && staffMay(set, 'cong')) {

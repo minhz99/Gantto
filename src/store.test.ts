@@ -83,3 +83,76 @@ test('thay đổi chưa gửi còn nguyên sau khi đăng nhập bằng mật kh
   await vi.waitFor(() => assert.equal(sent.length, 1));
   assert.ok(JSON.stringify(sent[0]).includes('Sửa lúc mất mạng'));
 });
+
+/** Máy dùng chung: `as` đổi người đang đăng nhập, `hold` giữ lại lần tải hoặc lần lưu kế tiếp cho tới khi gọi hàm trả về. */
+async function shared(disk = new Map<string, string>()) {
+  vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
+  vi.stubGlobal('addEventListener', () => {});
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => disk.set(k, v), removeItem: (k: string) => disk.delete(k) });
+  const seed = makeSeed('2026-12-28'), sent: string[] = [], since: number[] = [];
+  const account = (id: string) => ({ id, name: id, username: id, role: 'dieuphoi', person: 'kt1', mustChange: false });
+  let id: string | null = 'A', on: Listener | undefined, gate: Promise<void> | null = null, fail = false;
+  const pass = async () => { const g = gate; gate = null; await g; if (g && fail) throw new Error('hỏng'); };
+  vi.doMock('./cloud', () => ({ cloud: {
+    me: async () => ({ user: id && account(id), upgrade: false }),
+    // Như máy chủ thật: hỏi từ đầu thì trả đủ, còn lại chỉ trả phần mới.
+    load: async (from: number, base: Db) => { since.push(from); const db = from >= 0 ? base : id === 'B' ? { ...seed, projects: seed.projects.slice(0, 2) } : seed; await pass(); return { seq: 5, db }; },
+    save: async (saved: unknown) => { sent.push(JSON.stringify(saved)); await pass(); return { from: 5, seq: 6, saved }; },
+    surveys: async () => [],
+    logout: async () => {},
+    listen: (l: Listener) => { on = l; return () => {}; },
+    asleep: async () => false,
+  } }));
+  const store = await import('./store'), rest = () => new Promise<void>(r => setTimeout(r, 10));
+  await vi.waitFor(() => assert.ok(on));
+  await rest();
+  let now!: Db;
+  return {
+    store, seed, sent, since, disk, rest,
+    version: (n: number) => on!.version(n),
+    as: (next: string | null) => { id = next; },
+    hold: (broken = false) => { let go!: () => void; fail = broken; gate = new Promise<void>(r => { go = r; }); return go; },
+    seen: () => { store.update(db => { now = db; return db; }); return now; },
+  };
+}
+
+test('đăng xuất lúc đang tải: người đăng nhập sau không thấy dữ liệu của người trước', async () => {
+  const s = await shared(), go = s.hold();
+  s.version(9);
+  await s.rest();
+  await s.store.logout();
+  s.as(null);
+  go();
+  await s.rest();
+  assert.equal(s.seen().projects.length, 0, 'bản về muộn bị bỏ');
+  s.as('B');
+  await s.store.connect();
+  assert.equal(s.since.at(-1), -1, 'tải lại từ đầu');
+  assert.equal(s.seen().projects.length, 2);
+});
+
+test('đăng xuất lúc đang nối: không tự vào lại bằng tài khoản vừa thoát', async () => {
+  const s = await shared(), go = s.hold(), joining = s.store.connect();
+  await s.rest();
+  await s.store.logout();
+  go();
+  await joining;
+  assert.equal(s.seen().projects.length, 0);
+});
+
+for (const broken of [false, true]) test(`lần lưu của người trước ${broken ? 'hỏng' : 'xong'} muộn: thay đổi chờ gửi của người sau vẫn còn và được gửi`, async () => {
+  const [first, second] = makeSeed('2026-12-28').projects, key = 'quan-ly-du-an/cho-gui/B';
+  const s = await shared(new Map([[key, JSON.stringify([[{ table: 'projects', id: second.id, before: second, after: { ...second, note: 'của B' } }]])]]));
+  const go = s.hold(broken);
+  s.store.update(db => ({ ...db, projects: db.projects.map(p => (p.id === first.id ? { ...p, note: 'của A' } : p)) }));
+  await s.rest();
+  await s.store.logout();
+  s.as('B');
+  await s.store.connect();
+  go();
+  await vi.waitFor(() => assert.equal(s.sent.length, 2));
+  assert.ok(s.sent[1].includes('của B') && !s.sent[1].includes('của A'));
+  await vi.waitFor(() => assert.ok(!s.disk.has(key), 'gửi xong mới bỏ khỏi máy'));
+  assert.deepEqual(s.seen().projects.map(p => p.note).filter(n => n?.startsWith('của')), ['của B']);
+});

@@ -39,6 +39,8 @@ export function readPersonal(text: string | null): Personal {
 const listeners = new Set<() => void>();
 const listen = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 export const stored = (key: string) => localStorage.getItem(key);
+/** Mọi mục có khoá bắt đầu như vậy. */
+export const storedAll = (start: string) => Object.keys(localStorage).filter(k => k.startsWith(start)).map(stored);
 export function store(key: string, value: string | null) {
   if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value);
   listeners.forEach(f => f());

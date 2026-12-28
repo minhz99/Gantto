@@ -30,7 +30,7 @@ function start(calls: Call[], over: Partial<DocsApi> = {}) {
     docs: async () => ({ hub: { name: 'x', on: false, device: 'd' }, list }), hubCalls: async () => calls.splice(0), answerCall: async () => {},
     fileDone: async (_: string, id: string, path: string) => { done.push(path); list.push({ id, path, ready: true } as Doc); }, offerFile: async () => 'moi', dropFile: async () => {}, ...over,
   } as unknown as DocsApi;
-  const t = transfers({ api, disk: m.disk, places: { outbox: 'cho', downloads: 'tai' }, memory: { get: () => null, set() {} }, hub: () => ({ device: 'd', dir: 'kho' }) });
+  const t = transfers({ api, disk: m.disk, places: { outbox: 'cho', downloads: 'tai' }, memory: { get: () => null, set() {}, all: () => [] }, hub: () => ({ device: 'd', dir: 'kho' }) });
   return { ...m, t, list, done };
 }
 
@@ -61,4 +61,16 @@ test('huỷ lúc đang nén: dừng ngay, không nộp, không để lại file 
   await work;
   s.t.stop();
   assert.deepEqual([offered, s.t.get().jobs, [...s.files.keys()].filter(f => !f.startsWith('nguon/'))], [0, [], []]);
+});
+
+test('mở phần mềm chỉ dọn file nén dở, không đụng file chờ gửi của tài khoản khác trên cùng máy', async () => {
+  const files = new Set(['cho/cua-A.gui', 'cho/cua-B.gui', 'cho/nen-do.gui']);
+  const disk = { sep: '/', list: async () => [...files].map(f => ({ name: f.slice(4), dir: false })), remove: async (p: string) => { files.delete(p); } } as unknown as Disk;
+  const api = { docs: async () => ({ hub: null, list: [] }) } as unknown as DocsApi;
+  const job = (local: string) => JSON.stringify([{ id: local, op: 'gui', project: 'p', company: 'A', name: 'x', size: 3, local, saved: '' }]);
+  const b = job('cho/cua-B.gui');
+  const t = transfers({ api, disk, places: { outbox: 'cho', downloads: 'tai' }, memory: { get: () => b, set() {}, all: () => [job('cho/cua-A.gui'), b, 'hỏng'] }, hub: () => null });
+  await vi.waitFor(() => assert.isFalse(files.has('cho/nen-do.gui')));
+  t.stop();
+  assert.sameMembers([...files], ['cho/cua-A.gui', 'cho/cua-B.gui']);
 });

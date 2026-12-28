@@ -13,7 +13,7 @@ Bản web trên điện thoại (nối bằng mã QR trong Gantto) xem được 
 
 ## Thông báo đẩy
 
-Gửi gì, mỗi ngày nhiều nhất ba thông báo, chỉ từ 6 giờ 30 đến 21 giờ 30:
+Gửi gì, mỗi ngày nhiều nhất ba thông báo, chỉ từ 6 giờ 30 đến 21 giờ 30, trừ thông báo buổi sáng khi người dùng chọn sớm hơn:
 
 - Buổi sáng, vào giờ người đó chọn (5 đến 10 giờ): mốc đã trễ và sắp tới trong 7 ngày của dự án mình phụ trách hoặc hỗ trợ, kèm thay đổi mới.
 - Trong ngày: thay đổi người khác vừa làm ở dự án của mình (như mục Thông báo trên máy tính) và chuyến công tác mình vừa được thêm vào. Gom lại, cách nhau ít nhất ba giờ.

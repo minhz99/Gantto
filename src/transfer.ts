@@ -33,7 +33,7 @@ export interface Live { state: 'nen' | 'cho' | 'noi' | 'chay' | 'xong' | 'loi'; 
 export interface Shown { docs: Docs | null; error: string; jobs: Job[]; live: Record<string, Live>; hubError: string; /** Máy này từng là máy lưu hồ sơ, nay máy khác đã được chọn thay. */ lost: boolean }
 
 interface Places { /** Ngăn chờ gửi của ứng dụng. */ outbox: string; /** Nơi chứa file tải về. */ downloads: string }
-interface Memory { get(): string | null; set(v: string): void }
+interface Memory { get(): string | null; set(v: string): void; /** Việc của mọi tài khoản trên máy này, vì ngăn chờ gửi dùng chung. */ all(): (string | null)[] }
 interface Parts {
   api: DocsApi; disk: Disk; places: Places; memory: Memory;
   /** Khác null khi máy này là máy lưu hồ sơ. */
@@ -49,15 +49,15 @@ const pause = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const isTemp = (j: Job) => j.id.startsWith('moi-');
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-function kept(memory: Memory): Job[] {
+function kept(raw: string | null): Job[] {
   try {
-    const v = JSON.parse(memory.get() ?? '[]') as Job[];
+    const v = JSON.parse(raw ?? '[]') as Job[];
     return Array.isArray(v) ? v.filter(j => j && typeof j.id === 'string' && typeof j.local === 'string' && (j.op === 'gui' || j.op === 'tai')) : [];
   } catch { return []; }
 }
 
 export function transfers({ api, disk, places, memory, hub, config }: Parts) {
-  let shown: Shown = { docs: null, error: '', jobs: kept(memory), live: {}, hubError: '', lost: false };
+  let shown: Shown = { docs: null, error: '', jobs: kept(memory.get()), live: {}, hubError: '', lost: false };
   let stopped = false, running = false, fails = 0, retry: ReturnType<typeof setTimeout> | undefined, preparing = 0;
   const listeners = new Set<() => void>(), waiting = new Set<() => void>(), pipes = new Set<Pipe>();
   /** Đường truyền của từng việc đang chạy, và những việc vừa bị huỷ. */
@@ -303,9 +303,9 @@ export function transfers({ api, disk, places, memory, hub, config }: Parts) {
 
   // ---------- Vòng đời ----------
 
-  /** Dọn những gì còn sót sau khi bị tắt ngang lúc đang nén. */
+  /** Dọn những gì còn sót sau khi bị tắt ngang lúc đang nén. File chờ của tài khoản khác trên máy này thì để yên. */
   async function tidy() {
-    const keep = new Set(shown.jobs.map(j => baseName(j.local)));
+    const keep = new Set([...shown.jobs, ...memory.all().flatMap(kept)].map(j => baseName(j.local)));
     for (const e of await disk.list(places.outbox).catch(() => [])) if (e.name.endsWith('.gui') && !keep.has(e.name)) await disk.remove(at(places.outbox, e.name)).catch(() => {});
   }
   void tidy();
