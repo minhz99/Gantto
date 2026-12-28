@@ -87,12 +87,21 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
   const days = db.people
     .map(x => ({ name: x.name, n: new Set(L.withTrips(db).assignments.filter(a => a.project === p.id && a.person === x.id).map(a => a.date)).size }))
     .filter(x => p.id && x.n);
-  const save = (e: FormEvent) => {
+  /** Mở thẻ Mốc và đưa tới dòng báo sai đầu tiên, kể cả khi mốc nằm trong phần đang gập. */
+  const showWrong = (form: HTMLFormElement) => {
+    setTab('moc');
+    setTimeout(() => {
+      const warn = form.querySelector('[data-tab="moc"] .warn'), fold = warn?.closest('details');
+      if (fold) fold.open = true;
+      warn?.scrollIntoView({ block: 'nearest' });
+    });
+  };
+  const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const next = { ...p, company: access.edit ? p.company.trim() : p.company, milestones: p.milestones.map(cleanStep), helpers: canHelp ? p.helpers.filter(x => !leadsOf(p).includes(x)) : p.helpers };
     if (!next.company) { setTab('chung'); return setAsked(true); }
     if (lateDue) return setTab('chung');
-    if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(m => L.badRange(m) || L.tooLong(m, initial.milestones.find(x => x.key === m.key)))) return setTab('moc');
+    if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(m => L.badRange(m) || L.tooLong(m, initial.milestones.find(x => x.key === m.key)))) return showWrong(e.currentTarget);
     const saved = next.id ? unlessClash(() => blend(db.projects.find(x => x.id === next.id), { ...initial, milestones: initial.milestones.map(cleanStep) }, next)) : next;
     if (!saved || L.lostProduct(saved, next)) return setClash(true);
     const was = db.projects.find(x => x.id === next.id);
@@ -143,13 +152,15 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
     document.getElementById(`the-${tabs[to][0]}`)?.focus();
   };
   const panel = (id: Tab) => ({ role: 'tabpanel', id: `phan-${id}`, 'aria-labelledby': `the-${id}`, 'data-tab': id, hidden: tab !== id, className: 'body grid' });
-  /** Ô còn thiếu nằm ở thẻ khác thì mở thẻ đó, vì trình duyệt không báo lỗi được ở ô đang ẩn. */
+  /** Ô còn thiếu nằm ở thẻ khác hoặc trong phần đang gập thì mở ra, vì trình duyệt không báo lỗi được ở ô đang ẩn. */
   const onInvalid = (e: FormEvent<HTMLFormElement>) => {
     const el = e.target as HTMLInputElement, at = el.closest<HTMLElement>('[data-tab]');
-    if (!at?.hidden) return;
+    const fold = el.closest('details');
+    if (!at?.hidden && (!fold || fold.open)) return;
     e.preventDefault();
     if (el !== e.currentTarget.querySelector(':is(input, select, textarea):invalid')) return;
-    setTab(at.dataset.tab as Tab);
+    if (at) setTab(at.dataset.tab as Tab);
+    if (fold) fold.open = true;
     setTimeout(() => el.reportValidity());
   };
   return (
@@ -202,13 +213,13 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
                     <Field label="Tên sản phẩm"><input required value={x.name} disabled={!canDate} onChange={e => setProduct(x.id, { name: e.target.value })} /></Field>
                     <Field label="Thời hạn"><DateInput value={x.deadline} disabled={!canDue} onChange={deadline => setProduct(x.id, { deadline })} /></Field>
                     <AfterSigned signed={p.signed} off={!canDue} value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} />
-                    {canDate && droppable(x) && <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>}
+                    {canDate && droppable(x) && access.may(initial, L.removeProduct(p, x.id)) && <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>}
                   </div>
                   <details open={p.products.length <= 3 || !x.name}><summary>Các mốc</summary>{steps(x.id)}</details>
                   {canDate && x.deadline && <div><button type="button" onClick={() => setP(L.repeatProduct(p, x.id, newId('s')))}>Thêm bản năm sau</button></div>}
                 </section>
               ))}
-              {canDate && <div><button type="button" onClick={() => setP(old => { const next = L.addProduct(old, () => newId('s'), s.steps.filter(x => !x.off)); return { ...next, milestones: next.milestones.map(m => openStep(m, s)) }; })}>Thêm sản phẩm</button></div>}
+              {canDate && access.may(initial, L.addProduct(p, () => '', s.steps)) && <div><button type="button" onClick={() => setP(old => { const next = L.addProduct(old, () => newId('s'), s.steps.filter(x => !x.off)); return { ...next, milestones: next.milestones.map(m => openStep(m, s)) }; })}>Thêm sản phẩm</button></div>}
             </div></>}
             {days.length > 0 && <p className="wide hint">Số ngày trong lịch: {days.map(x => `${x.name} ${x.n}`).join(', ')}</p>}
           </div>

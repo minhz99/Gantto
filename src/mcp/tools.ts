@@ -4,7 +4,7 @@ import { mayChange, type Role } from '../access';
 import { diff, received, same, type Change, type Received } from '../changes';
 import { retitle } from '../customers';
 import * as L from '../logic';
-import { allStages, asStage, RIGHTS, joinTypes, leadRoles, nameKey, nearOf, newSteps, roleName, roleOr, setStage, settingsOf, stagesOf, stageName, stepsFor, tripWorks, waitName, waitsOf, workName, unitName } from '../settings';
+import { allStages, asStage, RIGHTS, joinTypes, leadRoles, nameKey, nearOf, newSteps, roleName, roleOr, setStage, settingsOf, stagesOf, stageName, tripWorks, waitName, waitsOf, workName, unitName } from '../settings';
 import { isTask, leadsOf, rightsOf, setLead, unitRows } from '../units';
 import { bind, blankTrip, freeSteps, placeOf, saveTrip, swapProject, visitsOf, workNames, type Visit } from '../trips';
 import type { Db, Milestone, Project, Settings, Trip } from '../types';
@@ -275,6 +275,7 @@ export const TOOLS: Tool[] = [
       if (!company) throw new ToolError('Thiếu tên khách hàng.');
       const types = (list(a, 'loai_hinh') ?? []).map(t => pickKey(s.types.map(x => ({ ...x, key: x.name })), t, 'loại hình').name);
       const tech = person(db, str(a, 'phu_trach') ?? ''), sales = person(db, str(a, 'ban_hang') ?? '');
+      if (tech && tech === sales) throw new ToolError('Một người chỉ giữ một vai trò phụ trách trong dự án.');
       const p: Project = {
         ...L.newProject(s, day(a, 'ngay_ky') || c.now), id: newId('p'), company, type: joinTypes(s, types), milestones: newSteps(s, types).map(cleanStep),
         tech, sales, helpers: (list(a, 'nguoi_ho_tro') ?? []).map(x => person(db, x)).filter(x => x !== tech && x !== sales),
@@ -307,13 +308,16 @@ export const TOOLS: Tool[] = [
       if (str(a, 'giai_doan') !== undefined) Object.assign(n, asStage(s, str(a, 'giai_doan') === 'auto' ? 'auto' : stageKey(s, str(a, 'giai_doan')!)));
       if (str(a, 'khach_hang') !== undefined) { if (!str(a, 'khach_hang')) throw new ToolError('Tên khách hàng không được trống.'); n.company = str(a, 'khach_hang')!; }
       const types = list(a, 'loai_hinh');
-      if (types) { const names = types.map(t => pickKey(s.types.map(x => ({ ...x, key: x.name })), t, 'loại hình').name); n.type = joinTypes(s, names); n.milestones = stepsFor(p.milestones, s, names).map(cleanStep); }
+      if (types) { const names = types.map(t => pickKey(s.types.map(x => ({ ...x, key: x.name })), t, 'loại hình').name); n.type = joinTypes(s, names); }
       if (str(a, 'phu_trach') !== undefined) Object.assign(n, setLead(n, 'tech', person(db, str(a, 'phu_trach')!)));
       if (str(a, 'ban_hang') !== undefined) Object.assign(n, setLead(n, 'sales', person(db, str(a, 'ban_hang')!)));
       const helpers = list(a, 'nguoi_ho_tro');
       if (helpers || !same(leadsOf(n), leadsOf(p))) n.helpers = (helpers ? helpers.map(x => person(db, x)) : n.helpers).filter(x => !leadsOf(n).includes(x));
       if (a.ngay_ky !== undefined) n.signed = day(a, 'ngay_ky') ?? '';
-      if (a.han !== undefined) n.deadline = day(a, 'han') ?? '';
+      if (a.han !== undefined) {
+        if (p.products.length) throw new ToolError('Dự án có nhiều sản phẩm bàn giao, mỗi sản phẩm có thời hạn riêng. Hãy sửa thời hạn của sản phẩm trong Gantto.');
+        n.deadline = day(a, 'han') ?? '';
+      }
       if (n.signed && n.deadline && n.deadline < n.signed) throw new ToolError('Thời hạn không được trước ngày ký.');
       if (str(a, 'dang_cho') !== undefined) {
         const w = str(a, 'dang_cho')!;

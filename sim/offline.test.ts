@@ -123,9 +123,11 @@ test('thay đổi rất lớn, mạng đứt giữa chừng: cuối cùng đủ 
 test('database báo đầy: giữ thay đổi, báo rõ, tự gửi khi có chỗ', async () => {
   const a = await world.join('ql1');
   a.next('save', 'full');
+  const again = a.next('save', 'hold'); // giữ lần tự gửi lại, vì đồng hồ của bộ thử chạy nhanh nên nó có thể xong trước khi kịp xem hàng chờ
   a.edit('projects', 'p1', { note: 'lúc database đầy' });
   await until('báo database đầy', () => a.notices.some(n => /gần đầy/.test(n)), 10_000);
   assert.deepEqual([waiting(a), a.find('projects', 'p1')?.note], [1, 'lúc database đầy']);
+  again.release();
   assert.deepInclude(await audit(world), { saved: 1, refused: 0 });
 });
 

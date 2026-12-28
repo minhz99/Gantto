@@ -146,6 +146,26 @@ describe('Quản lý dự án', () => {
     assert.equal(saved.waiting, 'khach');
     assert.equal(saved.waitingSince, NOW);
   });
+  test('đổi loại hình không động tới các mốc đang có', async () => {
+    const p = seed.projects[2], s = seed.settings[0];
+    const steps = [...s.steps, { key: 'rieng', name: 'Mốc riêng', range: false, types: ['a'] }], types = [{ key: 'a', name: 'Loại A' }, { key: 'b', name: 'Loại B' }];
+    await pg.query('update public.settings set steps = $1, types = $2 where true', [JSON.stringify(steps), JSON.stringify(types)]);
+    const milestones = [...(await row(p.id)).milestones, { key: 'rieng', name: 'Mốc riêng', plan: '', done: '' }];
+    await pg.query('update public.projects set milestones = $2 where id = $1', [p.id, JSON.stringify(milestones)]);
+    const r = await tool('dieuphoi', 'cap_nhat_du_an', { du_an: p.id, loai_hinh: ['Loại B'] });
+    assert.isFalse(r.error, r.text);
+    const saved = await row(p.id);
+    assert.equal(saved.type, 'Loại B');
+    assert.deepEqual(saved.milestones, milestones);
+  });
+  test('dự án nhiều sản phẩm thì không đặt hạn chung, một người không giữ hai vai trò', async () => {
+    const p = seed.projects.find(x => x.products.length)!;
+    const due = await tool('dieuphoi', 'cap_nhat_du_an', { du_an: p.id, han: '2027-02-28' });
+    assert.isTrue(due.error);
+    assert.match(due.text, /sản phẩm/);
+    assert.equal((await row(p.id)).deadline, p.deadline);
+    assert.isTrue((await tool('dieuphoi', 'tao_du_an', { khach_hang: 'Hai vai', phu_trach: me, ban_hang: me })).error);
+  });
 });
 
 describe('Nhân viên', () => {

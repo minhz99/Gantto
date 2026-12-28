@@ -397,6 +397,8 @@ export function useAccess() {
     own,
     /** Làm được việc này với dự án. */
     can,
+    /** Lưu được dự án `before` thành `after` không, khi một thao tác đổi nhiều phần cùng lúc. */
+    may: (before: Project, after: Project) => edit || (!!user && !VIEW_ONLY && mayChange(user, { table: 'projects', id: before.id, before: before as unknown as Item, after: after as unknown as Item }, before as unknown as Item, s)),
     /** Chấm công được cho người này không: nhân viên chỉ tự chấm công của mình. Có `date` thì xét cả ngày đó đã khoá chưa. */
     duty: (person: string, date = '') => edit || (user?.role === 'nhanvien' && !VIEW_ONLY && !!user.person && person === user.person && staffMay(s, 'cong') && (!date || date >= dutyOpen(s, today()))),
     /** Có đủ dữ liệu của người này không. Trên Supabase, nhân viên chỉ tải được lịch của mình,
