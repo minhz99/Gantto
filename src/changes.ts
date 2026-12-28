@@ -35,10 +35,20 @@ export function diff(from: Db, to: Db): Change[] {
   });
 }
 
-/** Thêm và sửa theo thứ tự bảng, xoá theo thứ tự ngược lại, như hàm save() trong database. Cắt ra nhiều lần gửi theo thứ tự này thì không lần nào trỏ tới mục chưa có. */
+const shiftOf = (x: Item | null) => (x ? `${x.person}|${x.date}|${x.shift}` : '');
+/** Thêm và sửa theo thứ tự bảng, xoá theo thứ tự ngược lại, như hàm save() trong database. Cắt ra nhiều lần gửi theo thứ tự này thì không lần nào trỏ tới mục chưa có.
+    Đổi loại công là xoá dòng cũ và thêm dòng mới cho cùng một buổi, nên dòng cũ phải đi ngay trước dòng mới: database không nhận một buổi có hai dòng. */
 export function ordered(changes: Change[]): Change[] {
   const at = (c: Change) => TABLES.indexOf(c.table);
-  return [...changes.filter(c => c.after).sort((a, b) => at(a) - at(b)), ...changes.filter(c => !c.after).sort((a, b) => at(b) - at(a))];
+  const writes = changes.filter(c => c.after).sort((a, b) => at(a) - at(b)), gone = changes.filter(c => !c.after).sort((a, b) => at(b) - at(a));
+  const old = new Map<string, Change[]>(), early = new Set<Change>();
+  for (const c of gone) if (c.table === 'duties') old.set(shiftOf(c.before), [...(old.get(shiftOf(c.before)) ?? []), c]);
+  const first = writes.flatMap(c => {
+    const same = c.table === 'duties' ? (old.get(shiftOf(c.after)) ?? []).filter(x => !early.has(x)) : [];
+    same.forEach(x => early.add(x));
+    return [...same, c];
+  });
+  return [...first, ...gone.filter(c => !early.has(c))];
 }
 /** Chia thành từng nhóm không quá `size` thay đổi, giữ đúng thứ tự của ordered(). */
 export function chunks(changes: Change[], size: number): Change[][] {

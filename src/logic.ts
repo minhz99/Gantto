@@ -45,6 +45,8 @@ export const blankProject = (): Project => ({
 export const newProject = (s: Settings, signed: string): Project => ({ ...blankProject(), shared: !s.rules.closed, units: newUnits(s), milestones: newSteps(s), signed });
 /** Chuyến đi dài hơn chừng này ngày là do gõ nhầm. */
 export const MAX_TRIP_DAYS = 92;
+/** Biểu mẫu mở từ trước còn mốc của một sản phẩm mà người khác vừa xoá. `seen` là bản đang hiện trong biểu mẫu. */
+export const lostProduct = (saved: Project, seen: Project) => saved.milestones.some(m => m.product && seen.products.some(x => x.id === m.product) && !saved.products.some(x => x.id === m.product));
 /** Khoảng thời gian thiếu ngày cuối, hoặc ngày cuối sớm hơn ngày đầu. */
 export const badRange = (m: Milestone) => !!m.from && m.from > m.plan;
 /** Mốc kéo dài hơn chừng này là do gõ nhầm năm, năm năm. */
@@ -480,7 +482,7 @@ export function validate(input: unknown): string {
     && p.products.every(x => x && str(x.id) && x.id && str(x.name) && optDay(x.deadline) && Number.isInteger(x.copies) && x.copies >= 0)
     && str(p.waiting) && p.waiting.length <= 60 && optDay(p.waitingSince)
     && Array.isArray(p.data) && p.data.every(x => x && str(x.name) && ['thieu', 'co', 'khong'].includes(x.state))
-    && p.milestones.every(m => m.product === undefined || p.products.some(x => x.id === m.product))
+    && p.milestones.every(m => m.product === undefined || str(m.product)) // sản phẩm có thể vừa bị người khác xoá, database vẫn nhận nên bản sao lưu cũng phải mở được
     && leadsOf(p).every(x => people.has(x)))) return 'Danh sách dự án không hợp lệ.';
   if (!db.assignments.every(a => a && str(a.id) && str(a.project) && day(a.date) && Object.hasOwn(KINDS, a.kind) && (a.work === undefined || str(a.work))
     && people.has(a.person) && (!a.project || projects.has(a.project)))) return 'Lịch phân công không hợp lệ.';

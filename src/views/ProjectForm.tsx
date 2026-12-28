@@ -93,7 +93,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
     if (lateDue) return setTab('chung');
     if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(m => L.badRange(m) || L.tooLong(m, initial.milestones.find(x => x.key === m.key)))) return setTab('moc');
     const saved = next.id ? unlessClash(() => blend(db.projects.find(x => x.id === next.id), { ...initial, milestones: initial.milestones.map(cleanStep) }, next)) : next;
-    if (!saved) return setClash(true);
+    if (!saved || L.lostProduct(saved, next)) return setClash(true);
     update(d => ({
       ...d,
       projects: next.id ? d.projects.map(x => (x.id === next.id ? saved : x)) : [...d.projects, { ...next, id: newId('p') }],
