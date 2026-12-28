@@ -3,6 +3,7 @@ import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { isOff, settingsOf } from '../settings';
 import type { Milestone, Project, Settings } from '../types';
+import { swapProject } from '../trips';
 import { blend } from '../changes';
 import { Clash, DateInput, dm, Field, Modal, unlessClash } from '../ui';
 
@@ -57,10 +58,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
     if (L.badRange(next) || L.tooLong(cleanStep(next), was)) return;
     const done = unlessClash(() => blend(p?.milestones.find(o => o.key === step.key), was, cleanStep(next)));
     if (!done || L.badRange(done)) return setClash(true);
-    update(d => ({
-      ...d,
-      projects: d.projects.map(x => (x.id !== project ? x : { ...x, milestones: x.milestones.map(o => (o.key === step.key ? done : o)) })),
-    }));
+    update(d => swapProject(d, project, x => ({ ...x, milestones: x.milestones.map(o => (o.key === step.key ? done : o)) }), access.edit));
     onClose();
   };
   const dates = !!p && access.can(p, 'moc'), tick = !!p && access.can(p, 'xong'), can = dates || tick;

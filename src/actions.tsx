@@ -6,7 +6,7 @@ import { askFirst, openDialog, type Entry } from './menu';
 import { newId, update, updateSaying, type useAccess } from './store';
 import { asStage, dayJobs, hasPart, roleName, roleOr, setStage, settingsOf, stagesOf, tabOn, waitsOf, workName } from './settings';
 import { leadsOf, setLead } from './units';
-import { blankTrip, type Visit } from './trips';
+import { blankTrip, swapProject, type Visit } from './trips';
 import type { Assignment, Db, Milestone, Person, Project } from './types';
 import { dm, dmy } from './ui';
 import { AssignForm, type Draft } from './views/AssignForm';
@@ -117,7 +117,7 @@ export function stepMenu(access: Access, p: Project, s: L.Step): Entry[] {
     movable(access, p, s) && { label: 'Dời ngày', items: SHIFTS.map(([label, n]) => ({ label: `${label}, ${dmy(L.addDays(s.plan, n))}`, off: due && !!p.signed && L.addDays(s.plan, n) < p.signed, run: () => shiftStep(p, s, n) })) },
     '-',
     { label: own ? 'Sửa dự án' : 'Xem dự án', run: () => editProject(p) },
-    dates && m && askFirst('Xoá mốc', `Xoá mốc ${m.name}?`, () => setProject(p.id, x => ({ ...x, milestones: x.milestones.filter(y => y.key !== m.key) }))),
+    dates && m && askFirst('Xoá mốc', `Xoá mốc ${m.name}?`, () => update(d => swapProject(d, p.id, x => ({ ...x, milestones: x.milestones.filter(y => y.key !== m.key) }), access.edit))),
   ];
 }
 

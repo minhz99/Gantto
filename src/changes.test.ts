@@ -62,6 +62,12 @@ test('chia thay đổi lớn: thêm và sửa theo thứ tự bảng, xoá theo 
   assert.deepEqual(parts.flat(), ordered(list));
 });
 
+test('chia thay đổi lớn: đổi loại công thì dòng cũ của buổi đi ngay trước dòng mới', () => {
+  const duty = (id: string, date: string) => ({ id, person: 'kt1', date, shift: 'S', place: 'VP' });
+  const put = (id: string, date: string): Change => ({ table: 'duties', id, before: null, after: duty(id, date) }), drop = (id: string, date: string): Change => ({ table: 'duties', id, before: duty(id, date), after: null });
+  assert.deepEqual(ordered([put('m1', '2026-12-01'), put('m2', '2026-12-02'), drop('c3', '2026-12-03'), drop('c2', '2026-12-02'), drop('c1', '2026-12-01')]).map(x => x.id), ['c1', 'm1', 'c2', 'm2', 'c3']);
+});
+
 test('biểu mẫu mở từ trước chỉ ghi phần mình sửa, phần người khác vừa sửa thì giữ', () => {
   const m = (key: string, plan: string, done = '') => ({ key, name: key, plan, done });
   const was = { id: 'p', note: 'cũ', contact: 'A', helpers: ['x'], milestones: [m('a', '2026-12-01'), m('b', '2026-12-05'), m('c', '2026-12-09')] };

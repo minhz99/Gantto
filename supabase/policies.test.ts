@@ -80,6 +80,13 @@ test('khôi phục lớn gửi thành nhiều lần nhỏ: lần nào cũng khô
   for (const t of TABLES) assert.deepEqual(r.rows[t], byId<{ id: string }>(target[t]), t);
 });
 
+test('đổi loại công hàng loạt gửi thành nhiều lần nhỏ: không lần nào thấy một buổi có hai dòng', async () => {
+  const target = { ...seed, duties: seed.duties.map(d => ({ ...d, id: `moi-${d.id}` })) }, all = diff(seed, target);
+  assert.isAbove(all.length, 20);
+  for (const batch of chunks(all, 3)) assert.equal(await code(save('admin', batch)), '', JSON.stringify(batch.map(c => `${c.id} ${c.after ? 'ghi' : 'xoá'}`)));
+  assert.deepEqual((await pull('admin')).rows.duties, byId<{ id: string }>(target.duties));
+});
+
 test('ghi rồi đọc lại đúng nguyên dữ liệu', async () => {
   const r = await pull('dieuphoi');
   for (const t of TABLES) assert.deepEqual(r.rows[t], byId<{ id: string }>(seed[t]), t);

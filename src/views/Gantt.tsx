@@ -6,7 +6,7 @@ import { editProject, movable, projectMenu, shiftStep, stepMenu } from '../actio
 import { dropMenu, openMenu } from '../menu';
 import type { Span } from '../period';
 import { store, useStored } from '../personal';
-import { inText, nearOf, roleOr, settingsOf, stageName, stageTone, stagesOf, waitName } from '../settings';
+import { allStages, inText, nearOf, roleOr, settingsOf, stageName, stageTone, waitName } from '../settings';
 import { stepHue } from '../stepcolor';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, lanes, num, zoom, type View } from '../timeline';
@@ -120,7 +120,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
   };
 
   const groups: [string, string, Row[]][] = group === 'none' ? [['', '', rows]]
-    : group === 'stage' ? stagesOf(set).map(([k, v]) => [k, v, rows.filter(r => r.stage === k)])
+    : group === 'stage' ? allStages(set).map(k => [k, stageName(set, k), rows.filter(r => r.stage === k)])
       : [...db.people.map((p): [string, string, Row[]] => [p.id, p.name, rows.filter(r => r.tech === p.id)]),
         ['-', 'Chưa phân công', rows.filter(r => !db.people.some(p => p.id === r.tech))]];
 

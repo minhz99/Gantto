@@ -33,6 +33,9 @@ function oneShift(db: Db): Db {
 const ROLES: Role[] = ['admin', 'dieuphoi', 'nhanvien'];
 const isStaff = (x: Staff) => !!x && [x.username, x.name, x.person].every(v => typeof v === 'string') && ROLES.includes(x.role);
 
+function fromText(file: ArrayBuffer): unknown {
+  try { return JSON.parse(new TextDecoder().decode(file)); } catch { throw new Error('File sao lưu đã bị hỏng.'); }
+}
 async function fromZip(file: ArrayBuffer): Promise<unknown> {
   const data = await unzip(file, DATA);
   if (!data) throw new Error(`File .zip này không có ${DATA}, nên không phải bản sao lưu của Gantto.`);
@@ -42,7 +45,7 @@ async function fromZip(file: ArrayBuffer): Promise<unknown> {
 export async function openBackup(file: ArrayBuffer, secret: string, settings: Db['settings'] = []): Promise<Restored> {
   // Bản sao rất cũ là chữ JSON, không mã hoá. Bản đọc được là .zip, cũng không mã hoá.
   const plain = new Uint8Array(file)[0] === 0x7b;
-  const { data, key } = plain ? { data: JSON.parse(new TextDecoder().decode(file)) as unknown, key: null } : isZip(file) ? { data: await fromZip(file), key: null } : await unseal(file, secret);
+  const { data, key } = plain ? { data: fromText(file), key: null } : isZip(file) ? { data: await fromZip(file), key: null } : await unseal(file, secret);
   const v = data as { format?: number; db?: unknown; staff?: Staff[]; company?: unknown; at?: unknown };
   if (v?.format !== 2) return { db: checked(data, settings), staff: [], key };
   return { db: checked(v.db, settings), staff: (Array.isArray(v.staff) ? v.staff : []).filter(isStaff), key,
