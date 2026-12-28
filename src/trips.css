@@ -42,7 +42,7 @@
 
 .trip-list table { table-layout: fixed }
 .trip-list th:nth-child(1) { width: 17% } .trip-list th:nth-child(2) { width: 25% } .trip-list th:nth-child(3) { width: 14% } .trip-list th:nth-child(5) { width: 17% } .trip-list th:nth-child(6) { width: 64px }
-.trip-list td { overflow-wrap: anywhere } .trip-list td:last-child { text-align: right }
+.trip-list td { overflow-wrap: anywhere } .trip-list td .red { font-weight: 400 } .trip-list td .lead { font-weight: 700 } .trip-list td:last-child { text-align: right }
 .trip-list .panel-head button { margin-left: auto } .trip-list .panel-head { justify-content: flex-start }
 .t-done { color: light-dark(#0a6fc2, #5db4ff) } .t-firm { color: light-dark(#147a4b, #4ade97) } .t-plan { color: light-dark(#7132a8, #c79bf2) }
 .trip-tag { display: inline-block; background: var(--b); color: var(--c); font-weight: 600; font-size: var(--fs-sm); border-radius: 5px; padding: 2px 9px }
