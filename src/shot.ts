@@ -51,7 +51,7 @@ export const settle = (css: string, matches: (condition: string) => boolean) => 
 
 /** Lấy nguyên văn file kiểu chữ: đọc qua cssRules thì trình duyệt làm mất những dòng gộp có var(). */
 const styles = async () => (await Promise.all([...document.styleSheets].map(s => (s.href ? load(s.href, r => r.text()) : s.ownerNode?.textContent ?? ''))))
-  .map(css => settle(css, c => matchMedia(c).matches)).join('\n') + '\n*,*::before,*::after{animation:none!important;transition:none!important;scrollbar-width:none!important}.no-shot{visibility:hidden!important}';
+  .map(css => settle(css, c => matchMedia(c).matches)).join('\n') + '\n*,*::before,*::after{animation:none!important;transition:none!important;scrollbar-width:none!important}';
 
 interface Face { css: string; family: string; weight: string; letter: string }
 const same = (s: string) => s.toLowerCase().replace(/["'\s]/g, '');
