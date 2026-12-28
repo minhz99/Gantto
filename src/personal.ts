@@ -20,8 +20,10 @@ interface Personal {
   lock: (typeof LOCKS)[number][0];
   /** Có bản mới thì tự tải, tự cài: ngay khi mở phần mềm, hoặc chờ lúc không ai dùng. */
   download: boolean;
+  /** Thư mục lưu ảnh chụp. Rỗng là thư mục Gantto trong Tải xuống. */
+  shots: string;
 }
-export const DEFAULTS: Personal = { theme: 'auto', size: 100, start: 'tong-quan', span: 120, keep: true, lock: 0, download: true };
+export const DEFAULTS: Personal = { theme: 'auto', size: 100, start: 'tong-quan', span: 120, keep: true, lock: 0, download: true, shots: '' };
 
 const one = <T,>(list: readonly (readonly [T, string])[], v: unknown, other: T): T => list.find(x => x[0] === v)?.[0] ?? other;
 export function readPersonal(text: string | null): Personal {
@@ -30,7 +32,7 @@ export function readPersonal(text: string | null): Personal {
   return {
     theme: one(THEMES, v.theme, DEFAULTS.theme), size: one(SIZES, v.size, DEFAULTS.size), span: one(SPANS, v.span, DEFAULTS.span), lock: one(LOCKS, v.lock, DEFAULTS.lock),
     start: typeof v.start === 'string' ? v.start : DEFAULTS.start,
-    keep: v.keep !== false, download: v.download !== false,
+    keep: v.keep !== false, download: v.download !== false, shots: typeof v.shots === 'string' ? v.shots : DEFAULTS.shots,
   };
 }
 

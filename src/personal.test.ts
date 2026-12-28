@@ -8,8 +8,9 @@ const { DEFAULTS, idle, personal, readPersonal, sessionStore, setPersonal } = aw
 beforeEach(() => { Object.assign(globalThis, { localStorage: new Box(), sessionStorage: new Box() }); });
 
 test('cài đặt hỏng hay lạ thì dùng mặc định, phần còn đúng vẫn giữ', () => {
-  for (const x of [null, '', 'hỏng', 'null', '{"theme":"tím","size":7,"lock":-1}']) assert.deepEqual(readPersonal(x), DEFAULTS);
+  for (const x of [null, '', 'hỏng', 'null', '{"theme":"tím","size":7,"lock":-1,"shots":3}']) assert.deepEqual(readPersonal(x), DEFAULTS);
   assert.deepEqual(readPersonal('{"theme":"dark","size":9,"keep":false}'), { ...DEFAULTS, theme: 'dark', keep: false });
+  assert.equal(readPersonal('{"shots":"D:\\\\Ảnh"}').shots, 'D:\\Ảnh');
 });
 
 test('sáng tối và cỡ chữ đổi ngay, về mặc định thì như cũ', () => {

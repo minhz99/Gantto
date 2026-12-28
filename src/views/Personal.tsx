@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ROLES, type User } from '../access';
 import { DESKTOP } from '../backend';
 import { inBackground, opensWithWindows, setBackground, setOpensWithWindows, setStartsSmall, startsSmall } from '../desktop';
+import { pickShots, shotsDir } from '../pictures';
 import { DEFAULTS, LOCKS, setPersonal, SIZES, SPANS, store, THEMES, usePersonal } from '../personal';
 import { prefsKey } from '../reminders';
 import { backend, logout, useAccess, useStore } from '../store';
@@ -10,8 +11,8 @@ import { DeleteButton, Field, Modal } from '../ui';
 import { PasswordForm, useSubmit } from './Gate';
 import { ReminderForm } from './Reminder';
 
-export type Group = 'man-hinh' | 'khoi-dong' | 'thong-bao' | 'dang-nhap' | 'cap-nhat' | 'ho-tro';
-const LABELS: Record<Group, string> = { 'man-hinh': 'Màn hình', 'khoi-dong': 'Khởi động', 'thong-bao': 'Thông báo', 'dang-nhap': 'Đăng nhập', 'cap-nhat': 'Cập nhật', 'ho-tro': 'Hỗ trợ' };
+export type Group = 'man-hinh' | 'chup-anh' | 'khoi-dong' | 'thong-bao' | 'dang-nhap' | 'cap-nhat' | 'ho-tro';
+const LABELS: Record<Group, string> = { 'man-hinh': 'Màn hình', 'chup-anh': 'Chụp ảnh', 'khoi-dong': 'Khởi động', 'thong-bao': 'Thông báo', 'dang-nhap': 'Đăng nhập', 'cap-nhat': 'Cập nhật', 'ho-tro': 'Hỗ trợ' };
 /** Bản xem thử hiện đủ các mục của ứng dụng .exe để xem trước. */
 const FULL = DESKTOP || __DEMO__;
 
@@ -19,7 +20,7 @@ const FULL = DESKTOP || __DEMO__;
 export function PersonalSettings({ user, at, tabs, onUpdate, onClose }: { user: User | null; at: Group; tabs: { id: string; label: string }[]; onUpdate: () => void; onClose: () => void }) {
   const access = useAccess();
   const [group, setGroup] = useState(at);
-  const has: Record<Group, boolean> = { 'man-hinh': true, 'khoi-dong': FULL, 'thong-bao': !!user?.person && access.projects, 'dang-nhap': !!user, 'cap-nhat': FULL, 'ho-tro': true };
+  const has: Record<Group, boolean> = { 'man-hinh': true, 'chup-anh': FULL && __EDITION__ !== 'admin', 'khoi-dong': FULL, 'thong-bao': !!user?.person && access.projects, 'dang-nhap': !!user, 'cap-nhat': FULL, 'ho-tro': true };
   return (
     <Modal title="Cài đặt" onClose={onClose}>
       <div className="personal">
@@ -28,6 +29,7 @@ export function PersonalSettings({ user, at, tabs, onUpdate, onClose }: { user: 
         </div>
         <div className="body" role="tabpanel" aria-label={LABELS[group]}>
           {group === 'man-hinh' && <Screen tabs={tabs} projects={access.projects} />}
+          {group === 'chup-anh' && <Pictures />}
           {group === 'khoi-dong' && <Startup />}
           {group === 'thong-bao' && user && <ReminderForm user={user} />}
           {group === 'dang-nhap' && <SignIn />}
@@ -60,6 +62,23 @@ function Screen({ tabs, projects }: { tabs: { id: string; label: string }[]; pro
         <select value={tabs.some(t => t.id === p.start) ? p.start : tabs[0].id} onChange={e => setPersonal({ start: e.target.value })}>{tabs.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
       </Field>
       {projects && <Choice label="Tiến độ dự án hiện sẵn" list={SPANS} value={p.span} onChange={span => setPersonal({ span })} />}
+    </>
+  );
+}
+
+function Pictures() {
+  const { shots } = usePersonal();
+  const [dir, setDir] = useState('');
+  useEffect(() => { let live = true; shotsDir().then(d => { if (live) setDir(d); }, () => {}); return () => { live = false; }; }, [shots]);
+  const pick = useSubmit(async () => { await pickShots(); });
+  return (
+    <>
+      <div className="field"><span>Thư mục lưu ảnh</span><p className="shot-path">{dir}</p></div>
+      <div className="row">
+        <button type="button" disabled={pick.busy} onClick={() => void pick.submit()}>Chọn thư mục</button>
+        {shots && <button type="button" onClick={() => setPersonal({ shots: '' })}>Về mặc định</button>}
+      </div>
+      {pick.error}
     </>
   );
 }
