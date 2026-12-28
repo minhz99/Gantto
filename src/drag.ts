@@ -57,6 +57,7 @@ export function useDrag<T>(onDrop: (item: T, from: Spot | null, to: Spot) => voi
       const up = () => { end(); if (moved.current && to) drop.current(item, from, to); };
       const key = (k: KeyboardEvent) => { if (k.key === 'Escape') { k.stopPropagation(); end(); } };
       cancel.current = end;
+      addEventListener('pointerup', () => setTimeout(() => { moved.current = false; }), { once: true }); // cú bấm theo sau đã qua, từ đây Enter lại mở được
       addEventListener('pointermove', move);
       addEventListener('pointerup', up);
       addEventListener('pointercancel', end);
