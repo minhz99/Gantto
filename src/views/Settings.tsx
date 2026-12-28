@@ -6,7 +6,7 @@ import { useKept } from '../kept';
 import { moveTo } from '../order';
 import { newId, updateSaying, useAccess, useStore } from '../store';
 import { fromTemplate, TEMPLATES } from '../templates';
-import { BASES, canDrop, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, nameKey, openMarks, paint, retype, settingsError, settingsOf, setTask, settle, setUse, stepLook, tasksOf, typesOf, useOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, PARTS, stagesOf, teamsOf, HELPERS, HOLIDAYS, holidayIn, holidaysOf, LOCK_MAX, OWN_TABS, allRoles, allStages, leadRoles, roleAt, roleName, roleUnit, setStage, STAFF_JOBS, stageAfter, stageName, usualCan, usualGoers, usualRoles, staffMay, tabOn, unitOf, unitsOf } from '../settings';
+import { BASES, canDrop, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, nameKey, openMarks, paint, retype, settingsError, settingsOf, setTask, settle, setUse, stepLook, tasksOf, typesOf, useOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, RECENT, PARTS, stagesOf, teamsOf, HELPERS, HOLIDAYS, holidayIn, holidaysOf, LOCK_MAX, OWN_TABS, allRoles, allStages, leadRoles, roleAt, roleName, roleUnit, setStage, STAFF_JOBS, stageAfter, stageName, usualCan, usualGoers, usualRoles, staffMay, tabOn, unitOf, unitsOf } from '../settings';
 import { baseOf, canOf, stepUnits, unitRows, usualUnits } from '../units';
 import { kindOf, STAGE, today } from '../logic';
 import type { Base, DutyLock, Holiday, Mark, OwnField, OwnTab, Part as ProjectPart, ProjectType, Role, Rules, Settings as Values, Stage, StaffJob, Use, Wait, Work } from '../types';
@@ -64,6 +64,7 @@ function tidy(v: Values): Rules {
     ...(r.stageOrder && !same(allStages(v), allStages({ ...v, rules: { ...r, stageOrder: undefined } })) ? { stageOrder: allStages(v) } : {}),
     ...(r.waits ? { waits: named(r.waits) } : {}),
     ...(r.near !== undefined && r.near !== NEAR ? { near: r.near } : {}),
+    ...(r.recent !== undefined && r.recent !== RECENT ? { recent: r.recent } : {}),
     ...(r.teams?.length ? { teams: named(r.teams) } : {}),
     ...(r.hide?.length ? { hide: r.hide } : {}),
     ...(roles && !same(roles, usualRoles(v)) ? { roles } : {}),
@@ -379,6 +380,10 @@ function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staf
         ))}</List>
         <AddRow label="Thêm loại việc" disabled={works.length >= 20} onAdd={() => setWorks([...works, { key: newId('v'), name: '', color: works.length % COLORS.length + 1, use: 'ca-hai' }])}
           off={dropped} onBack={key => { const t = dropped.find(x => x.key === key); if (t) set(setUse(v, t, t.job ? 'ngay' : 'ca-hai')); }} />
+      </section>
+      <section className="panel wide">
+        <h2>Danh sách chuyến</h2>
+        <div className="grid"><Field label="Hiện chuyến đã thực hiện trong (ngày)"><input required type="number" min={1} max={365} step={1} value={r.recent ?? RECENT} onChange={e => rule({ recent: Math.trunc(Number(e.target.value)) })} /></Field></div>
       </section>
       <section className="panel wide">
         <h2>Loại chấm công</h2>

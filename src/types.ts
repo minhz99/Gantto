@@ -164,6 +164,8 @@ export interface Rules {
   waits?: Wait[];
   /** Báo sắp đến hạn trước bao nhiêu ngày. */
   near?: number;
+  /** Danh sách chuyến hiện các chuyến đã đi trong bao nhiêu ngày gần đây. */
+  recent?: number;
   /** Các bộ phận công ty thêm, ngoài hai bộ phận có sẵn mang tên `tech` và `sales`. */
   teams?: Team[];
   /** Bộ phận có sẵn đã xoá. */
