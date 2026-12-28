@@ -1,6 +1,6 @@
 // Dựng bộ cài ngay trên máy Windows này, theo đúng các bước của .github/workflows/exe.yml.
 // node scripts/local-release.mjs          dựng, ký, kiểm chữ ký. Kết quả nằm ở src-tauri/target/phat-hanh.
-// node scripts/local-release.mjs --push   dựng từ main rồi đưa kết quả lên nhánh phat-hanh, sau đó chạy scripts/publish.sh như thường.
+// node scripts/local-release.mjs --push   dựng từ main rồi đưa kết quả lên nhánh phat-hanh, GitHub Actions dùng lại đúng các file đó khi tạo Release.
 // Khoá ký đọc từ ~/.quan-ly-du-an/cap-nhat.key, đổi chỗ bằng biến QLDA_SIGNING_KEY. Chỉ đường dẫn được chuyển cho Tauri.
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
