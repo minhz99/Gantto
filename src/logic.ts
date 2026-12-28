@@ -43,6 +43,8 @@ export const blankProject = (): Project => ({
 });
 /** Dự án thêm mới thì mọi nhân viên xem được, dự án đặc biệt mới hạn chế. Dữ liệu cũ thiếu quyền xem vẫn coi là hạn chế, xem blankProject. */
 export const newProject = (s: Settings, signed: string): Project => ({ ...blankProject(), shared: !s.rules.closed, units: newUnits(s), milestones: newSteps(s), signed });
+/** Chuyến đi dài hơn chừng này ngày là do gõ nhầm. */
+export const MAX_TRIP_DAYS = 92;
 /** Khoảng thời gian thiếu ngày cuối, hoặc ngày cuối sớm hơn ngày đầu. */
 export const badRange = (m: Milestone) => !!m.from && m.from > m.plan;
 /** Mốc kéo dài hơn chừng này là do gõ nhầm năm, năm năm. */
@@ -261,7 +263,8 @@ export const markOfTrip = (s: Settings, t: Trip): Mark => (boundTo(t) ? markOfSt
 export const tripWork = (trips: Trip[], s: Settings): Assignment[] => trips.filter(t => t.from && t.to).flatMap(t => {
   const step = boundTo(t), mark = markOfTrip(s, t), kind = step === 'khaosat' || t.works.includes('khaosat') ? 'khaosat' : kindFor(mark);
   const label = worksOf(s).filter(w => t.works.includes(w.key)).map(w => w.name).join(' + ') || (step && stepLook(s, { key: step }).name) || jobName(s, kind);
-  return range(t.from, t.to).flatMap(date => t.people.map((c): Assignment => ({ id: `${TRIP}${t.firm ? 'f' : 'p'}:${t.id}:${c.person}:${date}`, person: c.person, date, kind, project: t.project, mark: mark.key, step, label })));
+  const last = addDays(t.from, MAX_STEP_DAYS); // gõ nhầm năm thì không bung ra hàng trăm nghìn ngày
+  return range(t.from, t.to < last ? t.to : last).flatMap(date => t.people.map((c): Assignment => ({ id: `${TRIP}${t.firm ? 'f' : 'p'}:${t.id}:${c.person}:${date}`, person: c.person, date, kind, project: t.project, mark: mark.key, step, label })));
 });
 /** Việc này phải chấm công loại nào. */
 export const markOfWork = (s: Settings, a: Assignment): Mark => (a.mark ? markAt(s, a.mark) : ownWork(s, a) ? markOfWorks(s, [a.work!]) : markOfJob(s, a.kind));

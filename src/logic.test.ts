@@ -271,3 +271,8 @@ test('mốc trễ tính cho mọi người phụ trách kỹ thuật', () => {
   assert.equal(late.get('kt1'), 1);
   assert.equal(late.get('kt2'), 1);
 });
+
+test('chuyến đi gõ nhầm năm có từ trước không bung ra quá nhiều ngày', () => {
+  const db = makeSeed('2026-12-28'), t = { ...db.trips[0], survey: false, step: '', from: '2026-12-30', to: '2926-01-05' };
+  assert.equal(new Set(L.tripWork([t], settingsOf(db)).map(a => a.date)).size, L.MAX_STEP_DAYS + 1);
+});
