@@ -48,6 +48,12 @@ export function setMarks(db: Db, cells: Cell[], shifts: Shift[], mark: string, i
   return { ...db, duties };
 }
 
+/** Mọi ô đều đã ghi đúng loại `mark` ở các buổi này. */
+export function allMarked(db: Db, cells: Cell[], shifts: Shift[], mark: string): boolean {
+  const s = settingsOf(db), has = new Set(db.duties.filter(d => markAt(s, d.place).key === mark).map(d => `${d.person}|${d.date}|${d.shift}`));
+  return cells.every(c => shifts.every(x => has.has(`${c.person}|${c.date}|${x}`)));
+}
+
 /** Lịch của các ngày `from` tới `to`, gom theo người và ngày: việc xếp theo ngày, chuyến đi, mốc. */
 function planned(db: Db, from: string, to: string) {
   const s = settingsOf(db), all = withTrips(db).assignments, list = [...all, ...surveyWork(db.projects, all, from, to, s)];

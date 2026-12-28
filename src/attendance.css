@@ -27,9 +27,8 @@
 .switch[aria-checked='true'] i::after { transform: translateX(14px) }
 /* Dòng được chấm thì tên có vạch xanh. */
 .att .mine .name { box-shadow: inset 3px 0 0 var(--link) }
-.att-tools .seg i { display: inline-block; min-width: 26px; margin-right: 7px; padding: 2px 4px; border-radius: 4px; font-size: var(--fs-xs); font-style: normal; font-weight: 600; line-height: 1.3; text-align: center }
 .att-tools select { width: auto }
 @media (min-width: 961px) and (max-width: 1500px) {
   .att-tools { gap: 6px } .att-tools select { padding-inline: 8px } .att-tools .stepper { gap: 5px } .att-tools .stepper strong { min-width: 112px }
-  .att-tools .seg button, .att-tools .switch { padding-inline: 9px }
+  .att-tools .switch { padding-inline: 9px }
 }

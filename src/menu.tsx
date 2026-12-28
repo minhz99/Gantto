@@ -7,11 +7,16 @@ export interface Action {
   /** Mở tiếp một danh sách. `title` là dòng đầu của danh sách đó. */
   items?: Entry[]; title?: string;
   danger?: boolean; checked?: boolean; off?: boolean;
+  /** Nhãn màu đứng trước tên. */
+  icon?: ReactNode;
+  /** Các nút nhỏ cùng dòng. `name` là tên đầy đủ cho trình đọc màn hình. */
+  parts?: { label: string; name: string; checked: boolean; run: () => void }[];
 }
 /** '-' là đường kẻ. Giá trị rỗng bị bỏ qua, để viết điều kiện ngay trong danh sách. */
 export type Entry = Action | '-' | false | null | undefined | '';
 
-interface Shown { x: number; y: number; title: string; items: Entry[] }
+/** `top` là mép trên của chỗ vừa bấm: bên dưới không đủ chỗ thì menu nằm phía trên nó. */
+interface Shown { x: number; y: number; top?: number; title: string; items: Entry[]; closed?: () => void }
 let show: (m: Shown | null) => void = () => {};
 let showDialog: (d: ((close: () => void) => ReactNode) | null) => void = () => {};
 
@@ -26,10 +31,11 @@ export function openMenu(e: Click, title: string, items: Entry[]) {
   e.preventDefault();
   if (tidy(items).length) show({ x: e.clientX, y: e.clientY, title, items });
 }
-/** Mở danh sách ngay dưới nút vừa bấm. */
-export function dropMenu(e: { currentTarget: HTMLElement; preventDefault: () => void }, title: string, items: Entry[]) {
+/** Mở danh sách ngay dưới nút vừa bấm. `closed` chạy khi danh sách đóng lại. */
+export function dropMenu(e: { currentTarget: HTMLElement; preventDefault: () => void }, title: string, items: Entry[], closed?: () => void) {
   const b = e.currentTarget.getBoundingClientRect();
-  openMenu({ clientX: b.left, clientY: b.bottom + 4, preventDefault: () => e.preventDefault() }, title, items);
+  e.preventDefault();
+  if (tidy(items).length) show({ x: b.left, y: b.bottom + 4, top: b.top - 4, title, items, closed });
 }
 export const openDialog = (render: (close: () => void) => ReactNode) => showDialog(render);
 
@@ -41,21 +47,23 @@ export function MenuHost() {
   const [menu, setMenu] = useState<Shown | null>(null);
   const [dialog, setDialog] = useState<{ render: (close: () => void) => ReactNode; id: number } | null>(null);
   useEffect(() => {
-    let id = 0;
-    show = setMenu;
+    let id = 0, last: Shown | null = null;
+    show = m => { const before = last; last = m; setMenu(m); before?.closed?.(); };
     showDialog = render => setDialog(render && { render, id: ++id });
     return () => { show = () => {}; showDialog = () => {}; };
   }, []);
   return (
     <>
-      {menu && <Menu key={`${menu.x} ${menu.y} ${menu.title}`} {...menu} onClose={() => setMenu(null)} />}
+      {menu && <Menu key={`${menu.x} ${menu.y} ${menu.title}`} {...menu} onClose={() => show(null)} />}
       {dialog && <Fragment key={dialog.id}>{dialog.render(() => setDialog(null))}</Fragment>}
     </>
   );
 }
 
-function Menu({ x, y, title, items, onClose }: Shown & { onClose: () => void }) {
+function Menu({ x, y, top, title, items, onClose }: Shown & { onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  /** Chỗ đang đứng trước khi mở, đóng menu thì quay về đó. */
+  const opener = useRef(document.activeElement as HTMLElement | null);
   const [path, setPath] = useState<{ title: string; items: Entry[] }[]>([{ title, items }]);
   const [pos, setPos] = useState({ left: x, top: y });
   const page = path[path.length - 1], list = tidy(page.items);
@@ -66,11 +74,14 @@ function Menu({ x, y, title, items, onClose }: Shown & { onClose: () => void }) 
   useLayoutEffect(() => {
     const box = ref.current?.getBoundingClientRect();
     const z = pageZoom();
-    if (box) setPos({ left: Math.max(8, Math.min(x, innerWidth - box.width - 8)) / z, top: Math.max(8, Math.min(y, innerHeight - box.height - 8)) / z });
+    if (box) {
+      const above = top !== undefined && y + box.height > innerHeight - 8 && top - box.height >= 8;
+      setPos({ left: Math.max(8, Math.min(x, innerWidth - box.width - 8)) / z, top: above ? (top - box.height) / z : Math.max(8, Math.min(y, innerHeight - box.height - 8)) / z });
+    }
     ref.current?.focus();
-  }, [x, y, path]);
+  }, [x, y, top, path]);
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
+    const before = opener.current;
     const away = (e: Event) => { if (!(e.target instanceof Node && ref.current?.contains(e.target))) close.current(); };
     const gone = () => close.current();
     document.addEventListener('pointerdown', away, true);
@@ -97,13 +108,15 @@ function Menu({ x, y, title, items, onClose }: Shown & { onClose: () => void }) 
     a.run?.();
   };
   const key = (e: KeyboardEvent) => {
-    const all = [...(ref.current?.querySelectorAll<HTMLElement>('[role^=menuitem]:not(:disabled)') ?? [])];
-    const at = all.indexOf(document.activeElement as HTMLElement);
+    const all = [...(ref.current?.querySelectorAll<HTMLElement>('.menu-back, [role=none] > :first-child:not(:disabled)') ?? [])];
+    const on = document.activeElement as HTMLElement, row = on.closest('.menu-row');
+    const at = all.indexOf((row?.firstElementChild ?? on) as HTMLElement);
+    const beside = (el?: Element | null) => (el as HTMLElement | null)?.focus();
     const go: Record<string, () => void> = {
       ArrowDown: () => all[(at + 1) % all.length]?.focus(), ArrowUp: () => all[at <= 0 ? all.length - 1 : at - 1]?.focus(),
       Home: () => all[0]?.focus(), End: () => all.at(-1)?.focus(),
-      ArrowRight: () => { if (all[at]?.dataset.more) all[at].click(); },
-      ArrowLeft: () => { if (path.length > 1) back(); },
+      ArrowRight: () => { if (row) beside(on.nextElementSibling); else if (all[at]?.dataset.more) all[at].click(); },
+      ArrowLeft: () => { if (row) beside(on.previousElementSibling); else if (path.length > 1) back(); },
       Escape: () => (path.length > 1 ? back() : onClose()), Tab: onClose,
     };
     if (!go[e.key]) return;
@@ -115,10 +128,13 @@ function Menu({ x, y, title, items, onClose }: Shown & { onClose: () => void }) 
       {path.length > 1 ? <button type="button" role="menuitem" className="menu-back" onClick={back}><span aria-hidden="true">‹</span>{page.title}</button>
         : page.title && <div className="menu-title">{page.title}</div>}
       {list.map((a, i) => (a === '-' ? <hr key={i} /> : (
-        <button type="button" key={i} role={a.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={a.checked} data-more={a.items ? 1 : undefined}
-          className={a.danger ? 'danger' : ''} disabled={a.off} onClick={() => pick(a)}>
-          <span>{a.label}</span>{a.items ? <b aria-hidden="true">›</b> : a.checked ? <b aria-hidden="true">✓</b> : null}
-        </button>
+        <div key={i} role="none" className={a.parts && 'menu-row'}>
+          <button type="button" role={a.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={a.checked} data-more={a.items ? 1 : undefined}
+            className={a.danger ? 'danger' : ''} disabled={a.off} onClick={() => pick(a)}>
+            <span>{a.icon}{a.label}</span>{a.items ? <b aria-hidden="true">›</b> : a.checked ? <b aria-hidden="true">✓</b> : null}
+          </button>
+          {a.parts?.map(p => <button type="button" key={p.label} role="menuitemradio" aria-checked={p.checked} aria-label={p.name} onClick={() => { onClose(); p.run(); }}>{p.label}</button>)}
+        </div>
       )))}
     </div>
   );

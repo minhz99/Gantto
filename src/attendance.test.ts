@@ -21,6 +21,15 @@ test('công ngày thường: văn phòng 1, công tác 1,1, nửa ngày một n�
   assert.deepEqual(t, { person: 'a', score: 2.65, away: 1.5, leave: 1 });
 });
 
+test('loại đang chọn chỉ được đánh dấu khi mọi ô, mọi buổi đều đã ghi loại đó', () => {
+  const db = base([duty('2026-12-01', 'VP'), duty('2026-12-01', 'VP', 'C'), duty('2026-12-02', 'VP'), duty('2026-12-02', 'CT', 'C')]);
+  const one = [{ person: 'a', date: '2026-12-01' }], two = [...one, { person: 'a', date: '2026-12-02' }];
+  assert.isTrue(A.allMarked(db, one, A.SHIFTS, 'VP'));
+  assert.isFalse(A.allMarked(db, two, A.SHIFTS, 'VP'));
+  assert.isTrue(A.allMarked(db, two, ['S'], 'VP'));
+  assert.isFalse(A.allMarked(db, [{ person: 'b', date: '2026-12-01' }], ['S'], 'VP'));
+});
+
 test('thứ 7 tính theo mức riêng, ca nhập từ trước vẫn được cộng', () => {
   const db = base([duty('2026-12-05', 'CT'), duty('2026-12-05', 'VP1', 'C'), duty('2026-12-01', 'CT')]);
   assert.equal(A.totals(db, '2026-12').get('a')?.score, 2.05);
