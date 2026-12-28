@@ -3,7 +3,7 @@ import '../attendance.css';
 import * as A from '../attendance';
 import { useKept } from '../kept';
 import * as L from '../logic';
-import { openMenu, type Entry } from '../menu';
+import { dropMenu, type Entry } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
 import { holidayOn, inUnit, isOff, markAt, openMarks, settingsOf, unitsOf } from '../settings';
 import type { Base, Duty, Settings, Shift } from '../types';
@@ -15,7 +15,6 @@ export const TONE: Record<Base, string> = { lam: 'att-VP', di: 'att-CT', nghi: '
 /** Thứ 2 đến Chủ nhật, theo số của `weekday`. */
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const SHIFT_NAME: Record<Shift, string> = { S: 'sáng', C: 'chiều' };
-const HALVES = { ngay: ['Cả ngày', ['S', 'C']], sang: ['Buổi sáng', ['S']], chieu: ['Buổi chiều', ['C']] } as const;
 
 export function Attendance() {
   const [month, setMonth] = useKept('cham-cong/thang', L.today().slice(0, 7));
@@ -38,9 +37,8 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
   const access = useAccess(), { edit, seesDuty, me } = access, all = edit && others;
   const duty = (person: string, date?: string) => access.duty(person, date) && (all || person === user?.person);
   const marks = openMarks(s);
-  const [picked, setMark] = useState<string | null>(null);
-  const mark = picked === '' || marks.some(m => m.key === picked) ? picked! : marks.find(m => m.base === 'lam')?.key ?? '';
-  const [half, setHalf] = useState<keyof typeof HALVES>('ngay');
+  /** Các ô đang chọn, chờ chọn loại công. */
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   /** Bộ phận đang lọc. */
   const [dept, setDept] = useKept('cham-cong/khoi', '');
   const now = L.today();
@@ -49,24 +47,33 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
   const cells = useMemo(() => L.groupBy(db.duties.filter(d => d.date.startsWith(month)), d => d.person + d.date), [db.duties, month]);
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
   const people = db.people.filter(p => (p.active || totals.has(p.id)) && seesDuty(p.id) && inUnit(s, p, dept)).sort((a, b) => Number(b.id === me) - Number(a.id === me));
-  /** Nút chọn loại công đã là chú giải. Dưới đó chỉ còn loại đã ngừng nhưng còn trong tháng này, hoặc mọi loại nếu không có nút. */
-  const paints = people.some(p => duty(p.id));
-  const key = [...(paints ? [] : marks), ...[...new Map([...cells.values()].flat().map(d => markAt(s, d.place)).map(m => [m.key, m])).values()].filter(m => m.off)];
-  const paint = (list: A.Cell[]) => update(d => A.setMarks(d, list, [...HALVES[half][1]], mark, () => newId('d')));
-  const put = (c: A.Cell, shifts: Shift[], m: string) => update(d => A.setMarks(d, [c], shifts, m, () => newId('d')));
-  const cellMenu = (c: A.Cell, has: boolean): Entry[] => {
-    const part = (label: string, shifts: Shift[]): Entry => ({ label, items: [...marks.map((m): Entry => ({ label: m.name, run: () => put(c, shifts, m.key) })), '-', { label: 'Để trống', run: () => put(c, shifts, '') }] });
-    return duty(c.person, c.date) ? [...marks.map((m): Entry => ({ label: m.name, run: () => put(c, A.SHIFTS, m.key) })), '-', part('Chỉ buổi sáng', ['S']), part('Chỉ buổi chiều', ['C']), '-',
-      has && { label: 'Xoá công ngày này', danger: true, run: () => put(c, A.SHIFTS, '') }] : [];
+  /** Chú giải: loại đang dùng, và loại đã ngừng nhưng còn trong tháng này. */
+  const key = [...marks, ...[...new Map([...cells.values()].flat().map(d => markAt(s, d.place)).map(m => [m.key, m])).values()].filter(m => m.off)];
+  /** Mở danh sách loại công ngay tại ô vừa bấm. Bấm tên loại là ghi cả ngày, bấm Sáng hoặc Chiều là chỉ ghi buổi đó. */
+  const ask = (at: HTMLElement, who: string, list: A.Cell[]) => {
+    if (!list.length) return;
+    const put = (shifts: Shift[], mark: string) => update(d => A.setMarks(d, list, shifts, mark, () => newId('d')));
+    const all = (mark: string, shifts: Shift[]) => A.allMarked(db, list, shifts, mark);
+    const dates = list.map(c => c.date).sort(), [from, to] = [dates[0], dates.at(-1)!];
+    setPicked(new Set(list.map(c => c.person + c.date)));
+    dropMenu({ currentTarget: at, preventDefault: () => {} }, `${who}, ${wd(from)} ${dm(from)}${to === from ? '' : ` đến ${wd(to)} ${dm(to)}`}`, [
+      ...marks.map((m): Entry => ({
+        label: m.name, icon: <i className={TONE[m.base]}>{m.short}</i>, checked: all(m.key, A.SHIFTS), run: () => put(A.SHIFTS, m.key),
+        parts: A.SHIFTS.map(x => ({ label: x === 'S' ? 'Sáng' : 'Chiều', name: `${m.name}, chỉ buổi ${SHIFT_NAME[x]}`, checked: all(m.key, [x]), run: () => put([x], m.key) })),
+      })),
+      '-', list.some(c => cells.has(c.person + c.date)) && { label: 'Xoá công', danger: true, run: () => put(A.SHIFTS, '') },
+    ], () => setPicked(new Set()));
   };
-  // Quét chuột qua nhiều ô để chấm một lượt cho cả vùng.
+  // Quét chuột qua nhiều ô để chọn loại công một lần cho cả vùng.
   const area = (a: string, b: string) => {
     const [r1, c1] = a.split('|').map(Number), [r2, c2] = b.split('|').map(Number);
     return { top: Math.min(r1, r2), bottom: Math.max(r1, r2), left: Math.min(c1, c2), right: Math.max(c1, c2) };
   };
   const { span, start, over } = useSweep((a, b) => {
     const { top, bottom, left, right } = area(a, b);
-    paint(people.slice(top, bottom + 1).flatMap(p => days.slice(left, right + 1).filter(date => duty(p.id, date)).map(date => ({ person: p.id, date }))));
+    const list = people.slice(top, bottom + 1).flatMap(p => days.slice(left, right + 1).filter(date => duty(p.id, date)).map(date => ({ person: p.id, date })));
+    const who = [...new Set(list.map(c => c.person))], at = scroll.current?.querySelector<HTMLElement>(`[data-cell="${b}"]`);
+    if (at) ask(at, who.length === 1 ? people.find(p => p.id === who[0])!.name : `${who.length} người`, list);
   });
   const box = span && area(...span);
   const scroll = useNowShown(`${month} ${only}`);
@@ -78,15 +85,6 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
           {edit && <select aria-label="Lọc bộ phận" value={dept} onChange={e => setDept(e.target.value)}>
           <option value="">Mọi bộ phận</option>{unitsOf(s).map(u => <option key={u.key} value={u.key}>{u.name}</option>)}
         </select>}
-          {paints && <><div className="seg" role="group" aria-label="Loại công sẽ ghi">
-            {marks.map(m => (
-              <button type="button" key={m.key} aria-pressed={mark === m.key} onClick={() => setMark(m.key)}><i className={TONE[m.base]}>{m.short}</i>{m.name}</button>
-            ))}
-            <button type="button" aria-pressed={mark === ''} onClick={() => setMark('')}>Xoá</button>
-          </div>
-          <select aria-label="Ghi cho buổi nào" value={half} onChange={e => setHalf(e.target.value as keyof typeof HALVES)}>
-            {Object.entries(HALVES).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
-          </select></>}
           {edit && <button type="button" role="switch" aria-checked={others} className="switch" onClick={() => setOthers(!others)}><i />Chấm cho người khác</button>}
           {all && <button type="button" disabled={!canFill} onClick={() => update(d => A.fillFromSchedule(d, month, now, () => newId('d')))}>Điền ngày trống theo lịch</button>}
         </div>
@@ -102,7 +100,7 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
               const text = <>{wd(d)}<small>{Number(d.slice(8))}</small></>;
               return (
                 <th key={d} title={holidayOn(s, d) || undefined} className={d === now ? 'now' : only === null && isOff(s, d) ? 'off' : ''}>
-                  {all ? <button type="button" aria-label={`Ghi cho mọi người ngày ${dm(d)}`} onClick={() => paint(people.filter(p => p.active).map(p => ({ person: p.id, date: d })))}>{text}</button> : <span>{text}</span>}
+                  {all ? <button type="button" aria-label={`Ghi cho mọi người ngày ${dm(d)}`} aria-haspopup="menu" onClick={e => ask(e.currentTarget, 'Mọi người', people.filter(p => p.active).map(p => ({ person: p.id, date: d })))}>{text}</button> : <span>{text}</span>}
                 </th>
               );
             })}
@@ -116,13 +114,13 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
                 {days.map((date, col) => {
                   const list = cells.get(p.id + date) ?? [];
                   const cls = (only === null && isOff(s, date) ? 'off' : '') + (bad.has(p.id + date) ? ' clash' : '')
-                    + (box && row >= box.top && row <= box.bottom && col >= box.left && col <= box.right ? ' swept' : '');
+                    + ((box && row >= box.top && row <= box.bottom && col >= box.left && col <= box.right) || picked.has(p.id + date) ? ' swept' : '');
                   const label = `${p.name}, ${wd(date)} ${dm(date)}: ${describe(list, s)}`;
                   return (
-                    <td key={date} className={cls} onPointerEnter={() => over(`${row}|${col}`)} onContextMenu={e => openMenu(e, `${p.name}, ${wd(date)} ${dm(date)}`, cellMenu({ person: p.id, date }, list.length > 0))}>
+                    <td key={date} className={cls} onPointerEnter={() => over(`${row}|${col}`)} data-cell={`${row}|${col}`} onContextMenu={e => { e.preventDefault(); if (duty(p.id, date)) ask(e.currentTarget, p.name, [{ person: p.id, date }]); }}>
                       {duty(p.id, date)
                         ? <button type="button" aria-label={label} title={describe(list, s)} onPointerDown={e => start(e, `${row}|${col}`)}
-                          onClick={() => paint([{ person: p.id, date }])}><Marks list={list} s={s} /></button>
+                          aria-haspopup="menu" onClick={e => ask(e.currentTarget, p.name, [{ person: p.id, date }])}><Marks list={list} s={s} /></button>
                         : <span title={describe(list, s)}><Marks list={list} s={s} /></span>}
                     </td>
                   );
