@@ -173,3 +173,19 @@ test('mốc khảo sát trùng ngày với chuyến khác thì báo, mới là d
   assert.deepEqual(L.conflicts(both).map(c => [c.person, c.date, c.reason]), [['a', '2026-12-28', 'work']]);
   assert.lengthOf(L.conflicts({ ...both, assignments: [work('a', '2026-12-28')] }), 0, 'cùng dự án thì không trùng');
 });
+
+test('hai sản phẩm cùng có mốc khảo sát: dời, xoá chuyến chỉ đụng tới mốc của chuyến đó', () => {
+  const milestones = [{ key: 'khaosat@s1', name: 'Khảo sát', product: 's1', plan: '2027-01-05', done: '' }, { key: 'khaosat@s2', name: 'Khảo sát', product: 's2', plan: '2027-03-09', done: '' }];
+  const db = base([project('p', { milestones })]), days = (d: Db) => d.projects[0].milestones.map(m => m.plan);
+  const [v] = visitsOf(db);
+  assert.deepEqual(days(moveTrip(db, v, '2027-01-12', null, id)), ['2027-01-12', '2027-03-09']);
+  assert.deepEqual(days(removeTrip(db, v)), ['', '2027-03-09']);
+  const crew = moveTrip(db, v, '2027-01-12', ['b', 'c'], id);
+  assert.deepEqual([days(crew), visitsOf(crew)[0].from], [['2027-01-12', '2027-03-09'], '2027-01-12']);
+  // Mốc của sản phẩm đầu đã xong thì xoá chuyến không làm mất ngày của mốc còn lại.
+  const past = { ...db, projects: [project('p', { milestones: [{ ...milestones[0], done: '2027-01-05' }, milestones[1]] })] };
+  assert.deepEqual(days(removeTrip(past, visitsOf(past)[0])), ['2027-01-05', '2027-03-09']);
+  // Chuyến chính thức đi xong thì đúng mốc đó xong.
+  const firm = { ...crew, trips: crew.trips.map(t => ({ ...t, firm: true })) };
+  assert.deepEqual(L.steps(firm, firm.projects[0], '2027-01-20').filter(x => x.key.startsWith('khaosat')).map(x => x.state), ['done', 'todo']);
+});

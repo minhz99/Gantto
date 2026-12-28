@@ -173,3 +173,10 @@ test('giai đoạn tự thêm: máy cũ coi là đang làm, thứ tự và mốc
   assert.deepEqual([at(with_({}, { steps: s.steps })), at(with_({}), set)], ['lam', 'lam']);
   assert.deepEqual(S.newSteps({ ...s, steps: s.steps.map(x => (x.key === 'm1' ? { ...x, off: true } : x)) }).map(m => m.key), ['m2']);
 });
+
+test('Việc từng người vẫn có dòng của người đã nghỉ hoặc khác bộ phận khi họ còn phụ trách dự án', () => {
+  const who = (id: string, dept: 'KT' | 'KD', active: boolean) => ({ id, name: id, short: id, dept, active });
+  const people = [who('lam', 'KT', true), who('nghi', 'KT', false), who('cu', 'KT', false), who('kd', 'KD', true), who('ban', 'KD', true)];
+  const open = [{ ...L.blankProject(), id: 'p', tech: 'nghi', sales: 'ban' }, { ...L.blankProject(), id: 'q', tech: 'kd' }];
+  assert.deepEqual(U.boardPeople(S.DEFAULTS, people, open).map(p => p.id), ['lam', 'nghi', 'kd']);
+});

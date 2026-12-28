@@ -1,7 +1,7 @@
 // Những người phụ trách một dự án, theo từng vai trò. Người đầu tiên của kỹ thuật và kinh doanh nằm ở `tech`, `sales` để máy bản cũ vẫn hiểu, những người thêm nằm ở `units`.
 import { kindOf } from './logic';
 import { allRoles, HELPERS, hasPart, leadRoles, roleAt, roleUnit, teamsOf, usualCan } from './settings';
-import type { Dept, Project, Right, Settings, Site, Unit } from './types';
+import type { Dept, Person, Project, Right, Settings, Site, Unit } from './types';
 
 /** Mọi người phụ trách, ở bất kỳ vai trò nào. Phải khớp với private.leads trong supabase/migrations. */
 export const leadsOf = (p: { tech?: string; sales?: string; units?: Unit[] }): string[] =>
@@ -26,6 +26,12 @@ export function unitRows(s: Settings, p: Project | Site): Unit[] {
 }
 /** Những người phụ trách thuộc nhóm này. */
 export const leadsIn = (s: Settings, p: Project | Site, base: Dept) => [...new Set(unitRows(s, p).filter(u => baseOf(s, u.key) === base).flatMap(u => u.people))];
+
+/** Những người có dòng riêng ở góc nhìn Việc từng người: kỹ thuật đang làm, và ai khác còn phụ trách kỹ thuật một dự án trong danh sách, như người đã nghỉ mà chưa bàn giao. */
+export function boardPeople(s: Settings, people: Person[], open: Project[]): Person[] {
+  const leads = new Set(open.flatMap(p => leadsIn(s, p, 'KT')));
+  return people.filter(p => (p.dept === 'KT' && p.active) || leads.has(p.id));
+}
 
 /** Các vai trò phụ trách của kỹ thuật, lo ba mốc có sẵn khi công ty chưa đặt gì. */
 export const usualUnits = (s: Settings, key: string) => (['khaosat', 'mem', 'cung'].includes(key) ? [...new Set(['KT', ...allRoles(s).filter(r => roleUnit(s, r.key) === 'KT').map(r => r.key)])] : []);

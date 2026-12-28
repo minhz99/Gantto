@@ -4,6 +4,7 @@ import { ROLES } from './access';
 import { DATA, packed, type Staff } from './backup';
 import { zip, type Entry } from './plainzip';
 import { marksOf, roleName, roleOr, setStage, settingsOf, stageName, teamsOf, waitsOf, workName, worksOf, unitLabel } from './settings';
+import { tripAt } from './logic';
 import { leadsIn } from './units';
 import type { Db } from './types';
 
@@ -23,7 +24,7 @@ export function sheetsOf(db: Db, staff: Staff[]): Sheet[] {
   const who = (id: string) => person.get(id) ?? id, of = (id: string) => (id ? project.get(id) ?? id : '');
   const team = new Map(teamsOf(s).map(t => [t.key, t.name])), wait = new Map(waitsOf(s).map(w => [w.key, w.name]));
   const mark = new Map(marksOf(s).map(m => [m.key, m])), work = new Map(worksOf(s).map(w => [w.key, w.name]));
-  const fields = s.fields ?? [];
+  const fields = s.fields ?? [], trips = db.trips.map(t => tripAt(t, db.projects)); // chuyến gắn với mốc thì đi theo ngày của mốc
   const extra = (kind: string, v: string) => (kind === 'co' ? (v === '1' ? 'Có' : v ? 'Không' : '') : v);
   return [
     { name: 'Nhân sự', file: 'nhan-su.csv', about: 'Mỗi dòng một người.', head: ['Mã', 'Họ tên', 'Viết tắt', 'Bộ phận', 'Đang làm'],
@@ -42,12 +43,12 @@ export function sheetsOf(db: Db, staff: Staff[]): Sheet[] {
       rows: db.projects.flatMap(p => p.data.map(d => [p.id, p.company, d.name, DATA_STATE[d.state] ?? d.state])) },
     { name: 'Chuyến công tác', file: 'chuyen-cong-tac.csv', about: 'Mỗi dòng một chuyến. Chưa có ngày thì có Tháng dự kiến. Người đi và thiết bị có thêm bảng riêng, nối bằng Mã chuyến.',
       head: ['Mã', 'Tên chuyến', 'Mã dự án', 'Khách hàng', 'Nơi đến', 'Từ ngày', 'Đến ngày', 'Tháng dự kiến', 'Chính thức', 'Loại việc', 'Người đi', 'Thiết bị'],
-      rows: db.trips.map(t => [t.id, t.title, t.project, of(t.project), t.place, t.from, t.to, t.month, yes(t.firm), t.works.map(k => work.get(k) ?? k).join(', '),
+      rows: trips.map(t => [t.id, t.title, t.project, of(t.project), t.place, t.from, t.to, t.month, yes(t.firm), t.works.map(k => work.get(k) ?? k).join(', '),
         t.people.map(c => who(c.person)).join(', '), (t.gear ?? []).map(g => `${g.name} (${g.count})`).join(', ')]) },
     { name: 'Người đi', file: 'nguoi-di.csv', about: 'Người trong từng chuyến công tác.', head: ['Mã chuyến', 'Tên chuyến', 'Mã người', 'Họ tên', 'Vai trò'],
       rows: db.trips.flatMap(t => t.people.map(c => [t.id, t.title, c.person, who(c.person), c.role])) },
     { name: 'Thiết bị', file: 'thiet-bi.csv', about: 'Thiết bị mang theo từng chuyến công tác.', head: ['Mã chuyến', 'Tên chuyến', 'Từ ngày', 'Đến ngày', 'Thiết bị', 'Số lượng'],
-      rows: db.trips.flatMap(t => (t.gear ?? []).map(g => [t.id, t.title, t.from, t.to, g.name, g.count])) },
+      rows: trips.flatMap(t => (t.gear ?? []).map(g => [t.id, t.title, t.from, t.to, g.name, g.count])) },
     { name: 'Lịch theo ngày', file: 'lich-theo-ngay.csv', about: 'Việc xếp cho từng người theo ngày, ngoài chuyến công tác.', head: ['Mã', 'Ngày', 'Mã người', 'Họ tên', 'Việc', 'Mã dự án', 'Khách hàng'],
       rows: db.assignments.map(a => [a.id, a.date, a.person, who(a.person), workName(s, a), a.project, of(a.project)]) },
     { name: 'Chấm công', file: 'cham-cong.csv', about: 'Mỗi dòng một buổi công của một người. Công của từng loại ở bảng Loại chấm công.',

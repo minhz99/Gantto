@@ -216,6 +216,12 @@ export const doneDay = (m: { plan: string }, now: string) => (m.plan && m.plan <
 export const boundKey = (m: { key: string }) => (kindOf(m) === 'khaosat' ? 'khaosat' : m.key);
 /** Mốc mà chuyến đi này gắn vào, rỗng là không gắn. */
 export const boundTo = (t: Pick<Trip, 'survey' | 'step'>) => t.step || (t.survey ? 'khaosat' : '');
+const datedStep = <M extends Pick<Milestone, 'key' | 'plan' | 'done'>>(p: { status?: string; milestones: M[] }, key: string) => p.milestones.find(m => boundKey(m) === key && (m.done || (m.plan && p.status !== 'tamdung')));
+/** Mốc mà chuyến lấy ngày. Nhiều sản phẩm cùng có mốc khảo sát thì chỉ một mốc là của chuyến: mốc đúng những ngày `at`, không có thì mốc đầu tiên có ngày. */
+export const stepAt = (p: Project, key: string, at?: Pick<Trip, 'from' | 'to'>): Milestone | undefined => {
+  const same = at?.to ? p.milestones.find(m => { const x = extent(m); return boundKey(m) === key && x.from === at.from && x.to === at.to; }) : undefined;
+  return same ?? datedStep(p, key) ?? p.milestones.find(m => boundKey(m) === key);
+};
 /** Các mốc có ngày và được gán loại chấm công trong Cài đặt, nên phải lên lịch. Dự án tạm dừng thì chỉ còn mốc đã xong. */
 export const placedSteps = (p: Site | Project, s: Settings) => p.milestones.flatMap(m => {
   const mark = m.done || (m.plan && p.status !== 'tamdung') ? markOfStep(s, m) : undefined;
@@ -253,8 +259,7 @@ export const tripId = (a: { id: string }) => a.id.split(':')[2];
 export const isPlanned = (a: { id: string }) => a.id.startsWith(`${TRIP}p`);
 /** Chuyến gắn với mốc của dự án thì ngày luôn theo mốc, khi mốc đang có ngày và dự án không tạm dừng. */
 export function tripAt(t: Trip, sites: (Site | Project)[]): Trip {
-  const key = boundTo(t), p = key ? sites.find(x => x.id === t.project) : undefined;
-  const step = p?.milestones.find(m => boundKey(m) === key && (m.done || (m.plan && p.status !== 'tamdung')));
+  const key = boundTo(t), p = key ? sites.find(x => x.id === t.project) : undefined, step = p && datedStep(p, key);
   return step ? { ...t, ...extent(step), month: '' } : t;
 }
 /** Loại chấm công của những ngày đi: theo mốc nếu gắn với mốc, không thì theo loại việc. */
@@ -313,7 +318,7 @@ function findSteps(db: Db, p: Project, now: string): Step[] {
   const label = (name: string, id = '') => (id ? `${name} ${p.products.find(x => x.id === id)?.name ?? ''}`.trim() : name);
   const printed = (id = '') => { const hard = p.milestones.filter(m => kindOf(m) === 'cung' && (!id || m.product === id)); return hard.length > 0 && hard.every(m => m.done); };
   /** Chuyến chính thức gắn với mốc này đã đi xong ngày nào. */
-  const went = (m: Milestone) => (m.done || kindOf(m) === 'khaosat' ? '' : ofProject(db.trips, p.id).filter(t => t.firm && t.step === m.key).map(t => tripAt(t, [p]).to).find(d => d && d < now) ?? '');
+  const went = (m: Milestone) => (m.done || m.key === 'khaosat' ? '' : ofProject(db.trips, p.id).filter(t => t.firm && boundTo(t) === boundKey(m) && stepAt(p, boundTo(t)) === m).map(t => tripAt(t, [p]).to).find(d => d && d < now) ?? '');
   const middle = p.milestones.map((m): Step => {
     const s = step(m.key, label(m.name, m.product), m.plan, m.done || went(m), m.from, m.product);
     // Đã giao bản cứng thì những việc phụ trước đó coi như đã qua, không báo trễ nữa.
