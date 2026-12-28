@@ -6,7 +6,8 @@ import { newId, update, useAccess, useStore } from '../store';
 import { findClient, retitle } from '../customers';
 import { asStage, HELPERS, hasPart, isOver, joinTypes, roleName, setStage, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
 import type { Milestone, OwnField, Product, Project } from '../types';
-import { dmy, DateInput, Field, Modal } from '../ui';
+import { blend } from '../changes';
+import { Clash, dmy, DateInput, Field, Modal, unlessClash } from '../ui';
 import { canOf, leadsIn, leadsOf, unitRows } from '../units';
 import { Rights } from './Rights';
 import { LeadUnits } from './LeadUnits';
@@ -54,6 +55,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
   const [adding, setAdding] = useState<string | null>(null);
   const [past, setPast] = useState(false);
   const [groups, setGroups] = useState(false);
+  const [clash, setClash] = useState(false);
   /** Đã bấm Lưu mà chưa chọn khách hàng. */
   const [asked, setAsked] = useState(false);
   const [typedName, setTypedName] = useState('');
@@ -90,11 +92,13 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
     if (!next.company) { setTab('chung'); return setAsked(true); }
     if (lateDue) return setTab('chung');
     if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(L.badRange)) return setTab('moc');
+    const saved = next.id ? unlessClash(() => blend(db.projects.find(x => x.id === next.id), { ...initial, milestones: initial.milestones.map(cleanStep) }, next)) : next;
+    if (!saved) return setClash(true);
     update(d => ({
       ...d,
-      projects: next.id ? d.projects.map(x => (x.id === next.id ? next : x)) : [...d.projects, { ...next, id: newId('p') }],
+      projects: next.id ? d.projects.map(x => (x.id === next.id ? saved : x)) : [...d.projects, { ...next, id: newId('p') }],
       // Chuyến đi mang tên khách hàng thì đổi tên theo.
-      trips: next.id ? retitle(d.trips, new Set([next.id]), () => initial.company, next.company) : d.trips,
+      trips: next.id ? retitle(d.trips, new Set([next.id]), () => initial.company, saved.company) : d.trips,
     }));
     onClose();
   };
@@ -114,7 +118,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
             <li key={m.key}>
               <input type="checkbox" className="tick" disabled={!canDone} checked={!!m.done} aria-label={`Đã xong ${m.name}`} title={m.done ? `Xong ngày ${dmy(m.done)}` : 'Đánh dấu đã xong'} onChange={e => setStep(m, { ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />
               <Field label="Tên mốc"><input required value={m.name} disabled={!canDate} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
-              <StepDates value={m} off={!canDate} onChange={v => setStep(m, v)} />
+              <StepDates value={m} off={!canDate} tick={canDone} onChange={v => setStep(m, v)} />
               {canDate && <button type="button" className="danger" aria-label={`Xoá mốc ${m.name}`} title="Xoá mốc" onClick={() => set('milestones', p.milestones.filter(x => x !== m))}>✕</button>}
             </li>
           ))}
@@ -231,7 +235,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
               <label className="check wide"><input type="checkbox" checked={own} onChange={e => set('rights', e.target.checked ? Object.fromEntries(holders.map(k => [k, canOf(s, null, k)])) : {})} />Quyền riêng cho dự án này</label>
               <div className="wide"><Rights rows={holders.map(key => ({ key, name: roleName(s, key), can: canOf(s, p, key) }))} off={!own} onChange={(key, can) => set('rights', { ...p.rights, [key]: can })} /></div>
           </div>}
-          <footer><button className="primary">Lưu</button></footer>
+          <footer><Clash on={clash} /><button className="primary">Lưu</button></footer>
         </form>
       </Modal>
       {adding !== null && <CustomerForm initial={{ id: '', name: adding, short: '', projects: [] }} onSaved={choose} onClose={() => setAdding(null)} />}

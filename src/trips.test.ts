@@ -53,6 +53,14 @@ test('nhập chuyến cho dự án chưa có ngày khảo sát thì mốc có ng
   assert.deepEqual([step(again), visitsOf(again)[0].month], [['', '2027-01-12', ''], '']);
 });
 
+test('dời chuyến của mốc đã xong: sang ngày sau hôm nay thì mốc chưa xong nữa, về ngày trước thì vẫn xong', () => {
+  const now = L.today(), past = L.addDays(now, -5);
+  const db = base([project('p', { milestones: [{ key: 'khaosat', name: 'Khảo sát', plan: past, done: past }] })]);
+  const done = (to: string) => moveTrip(db, visitsOf(db)[0], to, null, id).projects[0].milestones.map(m => [m.plan, m.done]);
+  assert.deepEqual(done(L.addDays(now, 3)), [[L.addDays(now, 3), '']]);
+  assert.deepEqual(done(L.addDays(now, -2)), [[L.addDays(now, -2), L.addDays(now, -2)]]);
+});
+
 test('lịch đã xếp theo ngày gộp thành chuyến, sửa thì thay đúng các dòng đó', () => {
   const rows = ['2026-12-21', '2026-12-22', '2026-12-24'].flatMap(d => ['a', 'b'].map(p => work(p, d))), other = work('c', '2026-12-21', 'baocao');
   const db = base([project('p')], [...rows, other]);

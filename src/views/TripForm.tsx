@@ -7,7 +7,8 @@ import { hueOf, settingsOf, stepLook, tripWorks, worksOf } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
 import { bind, busyWith, freeSteps, gearNames, gearText, placeOf, removeTrip, saveTrip, visitsOf, workNames, type Visit } from '../trips';
 import type { Gear } from '../types';
-import { DateInput, DeleteButton, dmy, Field, Modal } from '../ui';
+import { blend } from '../changes';
+import { Clash, DateInput, DeleteButton, dmy, Field, Modal, unlessClash } from '../ui';
 
 export const openTrip = (v: Visit) => openDialog(close => <TripForm initial={v} onClose={close} />);
 export const whenOf = (v: Pick<Visit, 'from' | 'to' | 'month'>) => (!v.from ? `Trong tháng ${Number(v.month.slice(5))}/${v.month.slice(0, 4)}` : v.from === v.to ? dmy(v.from) : `${v.from.slice(0, 4) === v.to.slice(0, 4) ? dmy(v.from).slice(0, 5) : dmy(v.from)} – ${dmy(v.to)}`);
@@ -19,7 +20,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
   const all = useMemo(() => visitsOf(db, others), [db, others]);
   const isNew = !initial.id;
   const [v, setV] = useState<Visit>(() => (isNew && !initial.works.length ? { ...initial, works: [tripWorks(s)[0].key] } : initial));
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(false), [clash, setClash] = useState(false);
   /** Đã bấm Lưu mà còn thiếu. */
   const [asked, setAsked] = useState(false), title = useRef<HTMLInputElement>(null);
   const set = (part: Partial<Visit>) => { setV(old => ({ ...old, ...part })); setDirty(true); };
@@ -38,7 +39,9 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!ready) { setAsked(true); if (!v.title.trim()) title.current?.focus(); return; }
-    update(d => saveTrip(d, isNew ? null : initial, v, () => newId('c')));
+    const now = all.find(x => x.id === initial.id), next = isNew ? v : unlessClash(() => blend(now, initial, v));
+    if (!next || next.from > next.to) return setClash(true);
+    update(d => saveTrip(d, isNew ? null : now!, next, () => newId('c')));
     onClose();
   };
   if (!access.edit) return (
@@ -105,6 +108,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
             <datalist id="thiet-bi-da-dung">{known.map(n => <option key={n} value={n} />)}</datalist>
           </div></fieldset>
           {long && <p className="warn wide">Mỗi chuyến dài tối đa 3 tháng.</p>}
+          <Clash on={clash} />
         </div>
         <footer>
           {!isNew && <DeleteButton label="Xoá" sure="Xoá chuyến" onDelete={() => { update(d => removeTrip(d, initial)); onClose(); }} />}

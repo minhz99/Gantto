@@ -82,7 +82,7 @@ const setDays = (db: Db, project: string, key: string, from: string, to: string)
     ...p, milestones: p.milestones.map(m => {
       if (!hasStep(key)(m)) return m;
       const { from: _, ...rest } = m;
-      return { ...rest, ...(from && from !== to ? { from } : {}), plan: to, done: m.done && to };
+      return { ...rest, ...(from && from !== to ? { from } : {}), plan: to, done: m.done && to <= L.today() ? to : '' }; // dời mốc đã xong sang ngày sau thì là chưa xong
     }),
   })),
 });

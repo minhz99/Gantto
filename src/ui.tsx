@@ -1,5 +1,6 @@
 import './palette.css';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { ConflictError } from './changes';
 import { COLORS, HUES, hueName, TONES } from './settings';
 import { addMonths, monthDays, parseDate, today, weekday } from './logic';
 import { dmy } from './dates';
@@ -43,6 +44,13 @@ export function Modal({ title, onClose, children, guard, dirty }: { title: strin
       {children}
     </dialog>
   );
+}
+
+/** Người khác vừa sửa đúng chỗ này trong lúc biểu mẫu đang mở. */
+export const Clash = ({ on }: { on: boolean }) => (on ? <p className="warn wide" role="alert">Người khác vừa sửa đúng phần này. Đóng rồi mở lại để xem bản mới nhất.</p> : null);
+/** Chạy `make`, trả về null nếu hai người cùng sửa một chỗ. */
+export function unlessClash<T>(make: () => T): T | null {
+  try { return make(); } catch (e) { if (e instanceof ConflictError) return null; throw e; }
 }
 
 /** Nút xoá hỏi lại ngay tại chỗ. */
