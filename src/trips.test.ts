@@ -4,7 +4,7 @@ import { makeSeed } from './seed';
 import { DEFAULTS, EARLIER } from './settings';
 import { fillFromSchedule } from './attendance';
 import { migrate } from './migrate';
-import { blankTrip, bind, busyWith, cleanGear, freeSteps, gearNames, gearText, keepTrips, moveTrip, removeTrip, saveTrip, stateOf, swapProject, toneOf, visitsOf, workNames } from './trips';
+import { blankTrip, bind, busyWith, cleanGear, freeSteps, gearNames, gearText, keepTrips, landing, moveTrip, removeTrip, saveTrip, stateOf, swapProject, toneOf, visitsOf, workNames } from './trips';
 import type { Assignment, Db, Project } from './types';
 
 const now = '2026-12-25';
@@ -216,4 +216,11 @@ test('tách dự án thành nhiều sản phẩm rồi gộp lại: chuyến v�
   assert.ok(!freeSteps(split, 'p', '').some(x => x.key === 'mem@s1'));
   const back = swapProject({ ...split, trips: [trip({ step: 'mem@s1' })] }, 'p', p => L.removeProduct(p, 's2'), true);
   assert.deepEqual(days(back), [['trip', 'mem', '2027-05-10', '2027-05-10']]);
+});
+
+test('kéo chuyến giữa các nhóm trong danh sách', () => {
+  const at = (from: string, firm: boolean) => ({ ...blankTrip(from), firm }), next = '2027-01-05', past = '2026-12-20';
+  assert.deepEqual([landing(at(next, false), 'firm', now), landing(at(next, false), 'done', now), landing(at(next, true), 'plan', now)], ['firm', null, 'plan'], 'chưa đi thì không thể là đã thực hiện');
+  assert.deepEqual([landing(at(past, false), 'firm', now), landing(at(past, false), 'done', now), landing(at(past, true), 'plan', now)], ['done', 'done', 'plan']);
+  assert.deepEqual([landing(at(next, false), 'plan', now), landing(at(next, true), 'firm', now), landing(at(past, true), 'done', now)], [null, null, null], 'thả lại nhóm cũ thì không đổi gì');
 });

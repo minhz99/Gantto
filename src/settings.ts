@@ -201,6 +201,8 @@ export const tabOn = (s: Settings, id: string) => !s.rules.tabsOff?.includes(id 
 
 export const NEAR = 14;
 export const nearOf = (s: Settings) => s.rules.near ?? NEAR;
+export const RECENT = 7;
+export const recentOf = (s: Settings) => s.rules.recent ?? RECENT;
 const phasesOf = (s: Settings) => s.rules.phases ?? [];
 export const isPhase = (s: Settings, k: string) => phasesOf(s).some(x => x.key === k);
 export const stageName = (s: Settings, k: string) => (Object.hasOwn(STAGE, k) ? s.rules.stages?.[k as Stage]?.name ?? STAGE[k as Stage] : phasesOf(s).find(x => x.key === k)?.name ?? STAGE.lam);
@@ -396,6 +398,7 @@ function rulesError(s: Settings): string {
   if (!list(r.waits, 20)) return 'Lý do chờ không hợp lệ.';
   if (r.openDuties !== undefined && typeof r.openDuties !== 'boolean') return 'Cài đặt không hợp lệ.';
   if (r.near !== undefined && (!Number.isInteger(r.near) || r.near < 1 || r.near > 90)) return 'Số ngày báo trước phải từ 1 đến 90.';
+  if (r.recent !== undefined && (!Number.isInteger(r.recent) || r.recent < 1 || r.recent > 365)) return 'Số ngày hiện chuyến đã thực hiện phải từ 1 đến 365.';
   if (!list(r.teams, 50) || r.teams?.some(t => t.base !== 'KT' && t.base !== 'KD')) return 'Bộ phận không hợp lệ.';
   if (r.gone !== undefined && (!Array.isArray(r.gone) || !r.gone.every(k => k === 'KT' || k === 'KD') || !unitsOf(s).length)) return 'Cần ít nhất một bộ phận.';
   if (r.hide !== undefined && (!Array.isArray(r.hide) || !r.hide.every(k => Object.hasOwn(PARTS, k)))) return 'Cài đặt không hợp lệ.';

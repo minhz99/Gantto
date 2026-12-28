@@ -17,7 +17,7 @@ test('chưa đặt gì: tuần làm việc, giai đoạn, lý do chờ, ngưỡn
   assert.deepEqual(['2026-12-25', '2026-12-26', '2026-12-27'].map(d => [S.isOff(s, d), S.skipped(s, d)]), [[false, false], [true, false], [true, true]]);
   assert.deepEqual(S.stagesOf(s).map(x => x[1]), Object.values(L.STAGE));
   assert.deepEqual(S.waitsOf(s).map(w => w.key), Object.keys(L.WAITING));
-  assert.equal(S.nearOf(s), 14);
+  assert.deepEqual([S.nearOf(s), S.recentOf(s)], [14, 7]);
   assert.deepEqual(S.teamsOf(s), []);
   assert.isTrue((Object.keys(S.PARTS) as (keyof typeof S.PARTS)[]).every(k => S.hasPart(s, k)));
   assert.deepEqual(S.newSteps(s, ['Bất kỳ']), S.newSteps(s));
@@ -81,7 +81,7 @@ test('bộ phận, lý do chờ, danh sách chọn: kiểm tra khi lưu, dữ li
   assert.deepEqual([S.waitName(s, 'w1'), S.waitName(s, 'khach')], ['Chờ vật tư', L.WAITING.khach]);
   assert.equal(L.validate({ ...db, settings: [s], projects: db.projects.map(p => (p === project ? { ...p, waiting: 'w1' } : p)) }), '');
   assert.equal(S.settingsError({ ...s, fields: [{ key: 'f', name: 'Khu vực', kind: 'chu', options: ['Bắc', 'Nam'] }] }), '');
-  for (const bad of [{ openDuties: 1 }, { deny: ['x'] }, { deny: ['cong', 'cong'] }, { deny: ['moc'] }, { roles: [{ key: 'KT', n: 1, can: ['x'] }] }, { roles: [{ key: 'KT', n: 1, can: ['moc', 'moc'] }] }, { tabsOff: ['du-an'] }, { closed: 1 }, { roles: [{ key: 'KT', name: ' ', n: 1 }] }, { roles: [{ key: 'x', unit: '', n: 1 }] }, { roles: [{ key: 'KT', n: 0 }] }, { roles: [{ key: 'helpers', n: 1 }] }, { roles: [{ key: 'KT', n: 1, quiet: true }] }, { phases: [{ key: 'lam', name: 'x' }] }, { phases: [{ key: 'g', name: ' ' }] }, { lock: { by: 'ngay', n: 0 } }, { lock: { by: 'thang', n: 29 } }, { lock: { by: 'x', n: 1 } }, { week: [] }, { week: [9] }, { near: 0 }, { teams: [{ key: 'b', name: ' ', base: 'KT' }] }, { holidays: [{ key: 'h', name: 'x', from: '2026-02-02', to: '2026-02-01', yearly: false }] }]) assert.notEqual(S.settingsError(with_(bad as Rules)), '');
+  for (const bad of [{ recent: 0 }, { recent: 366 }, { openDuties: 1 }, { deny: ['x'] }, { deny: ['cong', 'cong'] }, { deny: ['moc'] }, { roles: [{ key: 'KT', n: 1, can: ['x'] }] }, { roles: [{ key: 'KT', n: 1, can: ['moc', 'moc'] }] }, { tabsOff: ['du-an'] }, { closed: 1 }, { roles: [{ key: 'KT', name: ' ', n: 1 }] }, { roles: [{ key: 'x', unit: '', n: 1 }] }, { roles: [{ key: 'KT', n: 0 }] }, { roles: [{ key: 'helpers', n: 1 }] }, { roles: [{ key: 'KT', n: 1, quiet: true }] }, { phases: [{ key: 'lam', name: 'x' }] }, { phases: [{ key: 'g', name: ' ' }] }, { lock: { by: 'ngay', n: 0 } }, { lock: { by: 'thang', n: 29 } }, { lock: { by: 'x', n: 1 } }, { week: [] }, { week: [9] }, { near: 0 }, { teams: [{ key: 'b', name: ' ', base: 'KT' }] }, { holidays: [{ key: 'h', name: 'x', from: '2026-02-02', to: '2026-02-01', yearly: false }] }]) assert.notEqual(S.settingsError(with_(bad as Rules)), '');
 });
 
 test('khoá công: theo số ngày, hoặc theo ngày chốt hằng tháng', () => {

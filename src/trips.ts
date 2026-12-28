@@ -47,6 +47,13 @@ export function visitsOf(db: Db, others: Site[] = []): Visit[] {
 }
 
 export const stateOf = (v: Trip, now: string): State => (!v.firm ? 'plan' : v.to && v.to < now ? 'done' : 'firm');
+/** Thả chuyến vào nhóm `to` trong danh sách thì nó nằm ở nhóm nào, null là không chuyển được. Chuyến chính thức đã qua ngày luôn là đã thực hiện. */
+export function landing(v: Trip, to: State, now: string): State | null {
+  if (to === 'plan') return v.firm ? 'plan' : null;
+  if (v.firm) return null;
+  const at = stateOf({ ...v, firm: true }, now);
+  return to === 'done' && at !== 'done' ? null : at;
+}
 /** Việc của chuyến: theo loại việc đã chọn, không có thì theo mốc mà chuyến gắn vào. */
 const looks = (v: Trip, s: Settings): { name: string; color: number }[] => {
   const list = worksOf(s).filter(w => v.works.includes(w.key)).map(w => ({ name: w.name, color: hueOf(w) }));
