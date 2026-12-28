@@ -64,6 +64,17 @@ test('lịch vừa thêm bị từ chối, xoá đi rồi hoàn tác: lịch có
   assert.isTrue((await world.data()).assignments.some(x => x.id === 'moi-p1'));
 });
 
+test('máy sau gửi muộn: đối chiếu chờ mọi máy cùng thấy bản cuối', async () => {
+  const a = await world.join('quantri'), b = await world.join('ql1'), h = b.next('save', 'hold');
+  b.edit('projects', 'p2', { address: 'gửi muộn' });
+  await h.hit;
+  const late = a.settled.bind(a);
+  let first = true;
+  a.settled = async () => { await late(); if (first) { first = false; h.release(); } }; // máy đầu đã xong thì thay đổi của máy sau mới tới máy chủ
+  await audit(world);
+  assert.equal(a.find('projects', 'p2')?.address, 'gửi muộn');
+});
+
 test('quản lý, máy tính và điện thoại của nhân viên cùng chấm một buổi: chỉ một dòng', async () => {
   const boss = await world.join('ql1'), pc = await world.join('nv1'), phone = await world.phone(pc), cell = [{ person: 'kt1', date: today() }];
   const punch = (p: Player, mark: string): [Player, () => void] => [p, () => p.app.update(d => p.app.setMarks(d, cell, ['S'], mark, () => p.app.newId('d')))];
