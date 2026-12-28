@@ -59,3 +59,9 @@ test('file sao lưu ghi công ty và lúc tạo, file cũ không có thì để 
   assert.equal(companyOf('https://abcdefghijklmnopqrst.supabase.co'), 'abcdefghijklmnopqrst');
   assert.equal(companyOf('http://localhost:54321/'), 'http://localhost:54321');
 });
+
+test('CSV: ô bắt đầu như công thức thì thêm dấu nháy, số và số điện thoại giữ nguyên', () => {
+  const cell = (v: string) => csv({ head: ['a'], rows: [[v]] }).split('\r\n')[1];
+  for (const v of ['=1+1', '@SUM(A1)', '+1+1', "-2+3+cmd|' /C calc'!A0", '\t=1+1']) assert.equal(cell(v), `'${v}`);
+  for (const v of ['+84 912 345 678', '-5', '-1.250', '0912', 'A=B']) assert.equal(cell(v), v);
+});

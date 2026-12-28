@@ -91,7 +91,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
     const next = { ...p, company: access.edit ? p.company.trim() : p.company, milestones: p.milestones.map(cleanStep), helpers: canHelp ? p.helpers.filter(x => !leadsOf(p).includes(x)) : p.helpers };
     if (!next.company) { setTab('chung'); return setAsked(true); }
     if (lateDue) return setTab('chung');
-    if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(L.badRange)) return setTab('moc');
+    if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(m => L.badRange(m) || L.tooLong(m, initial.milestones.find(x => x.key === m.key)))) return setTab('moc');
     const saved = next.id ? unlessClash(() => blend(db.projects.find(x => x.id === next.id), { ...initial, milestones: initial.milestones.map(cleanStep) }, next)) : next;
     if (!saved) return setClash(true);
     update(d => ({

@@ -20,4 +20,6 @@ export async function install(o: Offer) {
 export const installed = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 type Way = 'ios' | 'android' | 'inside' | 'desktop';
 /** `inside` là đang mở trong Zalo, Facebook: ở đó không tạo ứng dụng được. */
-export const wayOf = (agent: string): Way => (/Zalo|FBAN|FBAV|Messenger/i.test(agent) ? 'inside' : /iPhone|iPad/.test(agent) ? 'ios' : /Android/.test(agent) ? 'android' : 'desktop');
+/** iPad tự nhận là máy Mac, chỉ khác ở chỗ có màn cảm ứng nhiều điểm. */
+const isPad = (agent: string, touches: number) => /Macintosh/.test(agent) && touches > 1;
+export const wayOf = (agent: string, touches = navigator.maxTouchPoints ?? 0): Way => (/Zalo|FBAN|FBAV|Messenger/i.test(agent) ? 'inside' : /iPhone|iPad/.test(agent) || isPad(agent, touches) ? 'ios' : /Android/.test(agent) ? 'android' : 'desktop');

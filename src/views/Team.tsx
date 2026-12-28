@@ -15,7 +15,7 @@ export function Team() {
   const work = L.groupBy([...daysOf(visitsOf(db, others), now, now, s), ...db.assignments.filter(a => a.date === now && !isVisit(a))], a => a.person);
   const company = (id: string) => (db.projects.find(p => p.id === id) ?? others.find(p => p.id === id))?.company ?? '';
   const label = (a: Assignment) => (L.isTrip(a) && db.trips.find(t => t.id === L.tripId(a))?.title) || company(a.project);
-  const late = L.groupBy(db.projects.flatMap(p => L.dueSteps(db, p, now, -1).map(() => p.tech)), x => x);
+  const late = L.lateCounts(db, now);
   // Người không xem được lịch thì không ghi là trống, chỉ hiện khi biết họ đang có việc.
   const people = db.people.filter(p => (p.dept === 'KT' && p.active && access.sees(p.id)) || work.has(p.id));
   const free = people.filter(p => access.sees(p.id) && !work.has(p.id)).length, off = isOff(s, now);
@@ -28,7 +28,7 @@ export function Team() {
       <table>
         <thead><tr><th>Người</th><th>Đang làm</th><th className="n">Dự án</th><th className="n">Mốc trễ</th></tr></thead>
         <tbody>{people.map(p => {
-          const list = work.get(p.id) ?? [], known = access.sees(p.id), n = L.openCount(db, p.id), behind = late.get(p.id)?.length ?? 0;
+          const list = work.get(p.id) ?? [], known = access.sees(p.id), n = L.openCount(db, p.id), behind = late.get(p.id) ?? 0;
           return (
             <tr key={p.id} data-person={p.id}>
               <th scope="row"><button type="button" className="link" onClick={() => assign({ people: [p.id], from: now, to: now })}>{p.name}</button></th>

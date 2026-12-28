@@ -64,8 +64,8 @@ export function sheetsOf(db: Db, staff: Staff[]): Sheet[] {
   ];
 }
 
-/** Ô bắt đầu bằng = hoặc @ thì Excel coi là công thức, nên thêm dấu ' phía trước. Số điện thoại +84 thì giữ nguyên. */
-const safe = (v: Cell) => (typeof v === 'string' && /^(=|@|[+-][^\d\s])/.test(v) ? `'${v}` : v);
+/** Ô bắt đầu bằng =, @, + hoặc - thì Excel coi là công thức, nên thêm dấu ' phía trước. Số và số điện thoại như +84 912 thì giữ nguyên. */
+const safe = (v: Cell) => (typeof v === 'string' && /^[=@+\-\t\r]/.test(v) && !/^[+-][\d\s().,-]*$/.test(v) ? `'${v}` : v);
 /** UTF-8 có BOM để Excel hiện đúng dấu tiếng Việt, dấu phẩy ngăn cột, xuống dòng kiểu Windows. */
 export function csv(sheet: Pick<Sheet, 'head' | 'rows'>): string {
   const cell = (v: Cell) => { const t = String(safe(v)); return /[",\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t; };

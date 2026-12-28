@@ -1,6 +1,7 @@
 import { assert, test } from 'vitest';
 import * as L from './logic';
-import { DEFAULTS, EARLIER } from './settings';
+import { DEFAULTS, EARLIER, settingsOf } from './settings';
+import { withUnits } from './units';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
 import type { Assignment, Db, Duty, Kind, Project, Shift, Status } from './types';
@@ -248,4 +249,25 @@ test('mốc khảo sát thành lịch của người phụ trách và người h
   assert.equal(run({ tech: '', helpers: [] }), '');
   assert.equal(run({ milestones: [{ key: 'khaosat', plan: '2026-12-28', done: '2026-12-26' }] }), 'a26 b26', 'đã xong thì ở ngày xong');
   assert.equal(run({ milestones: [{ key: 'mem', plan: '2026-12-28', done: '' }, { key: 'khaosat', plan: '', done: '' }] }), '');
+});
+
+test('mốc gõ nhầm năm: chặn khi vừa nhập, dữ liệu có sẵn không làm chậm', () => {
+  const m = (from: string, plan: string) => ({ key: 'khaosat', name: 'Khảo sát', from, plan, done: '' });
+  const wrong = m('2026-12-30', '2926-01-05');
+  assert.isTrue(L.tooLong(wrong));
+  assert.isFalse(L.tooLong(wrong, wrong), 'có từ trước thì vẫn lưu được phần khác');
+  assert.isTrue(L.tooLong({ ...wrong, plan: '2927-01-05' }, wrong));
+  assert.isFalse(L.tooLong(m('2026-12-30', '2031-12-30')));
+  assert.isFalse(L.tooLong(m('', '2926-01-05')));
+  const db = makeSeed('2026-12-28'), p = { ...db.projects[3], milestones: [wrong] };
+  const days = new Set(L.surveyWork([p], [], '1000-01-01', '9000-01-01', settingsOf(db)).map(a => a.date));
+  assert.equal(days.size, L.MAX_STEP_DAYS + 1);
+});
+
+test('mốc trễ tính cho mọi người phụ trách kỹ thuật', () => {
+  const db = makeSeed('2026-12-28'), s = settingsOf(db);
+  const p = withUnits(s, { ...db.projects[0], deadline: '', products: [], milestones: [{ key: 'm1', name: 'Việc', plan: '2026-12-01', done: '' }] }, [{ key: 'KT', n: 2, people: ['kt1', 'kt2'] }]);
+  const late = L.lateCounts({ ...db, trips: [], assignments: [], projects: [p] }, '2026-12-28');
+  assert.equal(late.get('kt1'), 1);
+  assert.equal(late.get('kt2'), 1);
 });

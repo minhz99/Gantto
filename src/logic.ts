@@ -1,6 +1,6 @@
 // Quy tắc nghiệp vụ. Không đụng tới giao diện hay nơi lưu dữ liệu, nên kiểm thử được bằng máy.
 import { goersOf, rightsOk, DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, allStages, setStage, settingsError, settingsOf, stageAfter, stepLook, tabOn, usedStage, worksOf } from './settings';
-import { leadsIn, leadsOf, newUnits } from './units';
+import { isTask, leadsIn, leadsOf, newUnits } from './units';
 import type { Assignment, Conflict, Db, Duty, Kind, Mark, Milestone, Project, Settings, Site, Stage, Status, Trip } from './types';
 
 export const STAGE: Record<Stage, string> = {
@@ -45,6 +45,11 @@ export const blankProject = (): Project => ({
 export const newProject = (s: Settings, signed: string): Project => ({ ...blankProject(), shared: !s.rules.closed, units: newUnits(s), milestones: newSteps(s), signed });
 /** Khoảng thời gian thiếu ngày cuối, hoặc ngày cuối sớm hơn ngày đầu. */
 export const badRange = (m: Milestone) => !!m.from && m.from > m.plan;
+/** Mốc kéo dài hơn chừng này là do gõ nhầm năm, năm năm. */
+export const MAX_STEP_DAYS = 1826;
+export const LONG_STEP = 'Mốc dài quá 5 năm. Hãy kiểm tra lại năm.';
+/** Vừa đặt khoảng ngày quá dài. Khoảng dài có từ trước mà không đụng tới thì vẫn cho lưu phần khác. */
+export const tooLong = (m: Milestone, was?: Milestone) => !!m.from && !!m.plan && diffDays(m.from, m.plan) > MAX_STEP_DAYS && !(was && (was.from ?? '') === m.from && was.plan === m.plan);
 export const KINDS: Record<Kind, { label: string; short: string; away?: boolean; project?: boolean }> = {
   khaosat: { label: 'Khảo sát', short: 'KS', away: true, project: true },
   hientruong: { label: 'Hiện trường', short: 'HT', away: true, project: true },
@@ -227,7 +232,7 @@ export function surveyWork(sites: Site[], assigned: Assignment[], start: string,
   for (const p of sites) for (const { m, mark } of placedSteps(p, s)) {
     const step = boundKey(m), survey = step === 'khaosat';
     if (planned.has(`${p.id} ${step}`)) continue;
-    const { from, to } = extent(m), a = from > start ? from : start, b = to < end ? to : end;
+    const { from, to } = extent(m), last = addDays(from, MAX_STEP_DAYS), stop = to < last ? to : last, a = from > start ? from : start, b = stop < end ? stop : end;
     if (a > b) continue;
     for (const date of range(a, b)) for (const person of goersOf(s, p, m)) {
       const key = `${person} ${p.id} ${step} ${date}`;
@@ -326,6 +331,12 @@ export const datesOf = (db: Db, p: Project): string[] => [
 /** Mọi mốc và hạn đã trễ hoặc đến trong `days` ngày, không để một mốc trễ che mất hạn khác. Dự án tạm dừng hoặc đã xong thì không có. */
 export const dueSteps = (db: Db, p: Project, now: string, days: number) => (!isOpen(p) || p.status === 'tamdung' ? []
   : steps(db, p, now).filter(s => s.key !== 'ky' && s.state !== 'done' && s.plan && diffDays(now, s.plan) <= days).sort((a, b) => a.plan.localeCompare(b.plan)));
+/** Số mốc trễ của từng người phụ trách kỹ thuật, chỉ tính mốc là việc của người đó như ở Việc của tôi. */
+export function lateCounts(db: Db, now: string): Map<string, number> {
+  const s = settingsOf(db), out = new Map<string, number>();
+  for (const p of db.projects) for (const x of dueSteps(db, p, now, -1)) for (const id of leadsIn(s, p, 'KT')) if (isTask(s, p, x, id)) out.set(id, (out.get(id) ?? 0) + 1);
+  return out;
+}
 /** Mốc cần làm kế tiếp: chưa xong và có ngày dự kiến sớm nhất. */
 export function nextStep(list: readonly Step[]): Step | undefined {
   const left = list.filter(s => s.state !== 'done');

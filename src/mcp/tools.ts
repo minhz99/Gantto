@@ -356,6 +356,7 @@ export const TOOLS: Tool[] = [
       else if (a.da_xong === false) n.done = '';
       else if (a.ngay_xong !== undefined) n.done = day(a, 'ngay_xong') ?? '';
       if (L.badRange({ ...n, plan: n.plan })) throw new ToolError('Ngày bắt đầu phải trước ngày dự kiến.');
+      if (L.tooLong(n, m)) throw new ToolError(L.LONG_STEP);
       if (n.done && n.done > c.now) throw new ToolError('Ngày xong không được sau hôm nay.');
       const fixed = cleanStep(n), np: Project = { ...p, milestones: added ? [...p.milestones, fixed] : p.milestones.map(x => (x.key === m!.key ? fixed : x)) };
       const next = { ...db, projects: db.projects.map(x => (x.id === p.id ? np : x)) };

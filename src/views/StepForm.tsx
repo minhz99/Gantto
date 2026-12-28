@@ -41,6 +41,7 @@ export function StepDates({ value: m, off, tick, onChange }: { value: Milestone;
       <Field label="Từ ngày"><DateInput value={start} disabled={off} onChange={setStart} /></Field>
       <Field label="Đến ngày"><DateInput value={m.plan} disabled={off} onChange={plan => { setMany(true); put({ plan }); }} /></Field>
       {L.badRange(m) && <p className="warn wide">Ngày cuối phải từ ngày đầu trở đi.</p>}
+      {L.tooLong(m) && <p className="warn wide">{L.LONG_STEP}</p>}
     </>
   );
 }
@@ -53,7 +54,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
   const [m, setM] = useState<Milestone>(() => openStep(p?.milestones.find(x => x.key === step.key) ?? { key: step.key, name: step.name, plan: '', done: '' }, settingsOf(db)));
   const [was] = useState(() => cleanStep(m)), [clash, setClash] = useState(false);
   const save = (next: Milestone) => {
-    if (L.badRange(next)) return;
+    if (L.badRange(next) || L.tooLong(cleanStep(next), was)) return;
     const done = unlessClash(() => blend(p?.milestones.find(o => o.key === step.key), was, cleanStep(next)));
     if (!done || L.badRange(done)) return setClash(true);
     update(d => ({
@@ -94,7 +95,7 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
   const save = (e: FormEvent) => {
     e.preventDefault();
     const name = m.name.trim();
-    if (!name || L.badRange(m)) return;
+    if (!name || L.badRange(m) || L.tooLong(m)) return;
     update(d => ({ ...d, projects: d.projects.map(x => (x.id === project ? { ...x, milestones: [...x.milestones, cleanStep({ ...m, name })] } : x)) }));
     onClose();
   };
