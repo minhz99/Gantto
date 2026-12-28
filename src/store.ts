@@ -216,8 +216,8 @@ export async function connect() {
     owner = user.id;
     partial = user.role === 'nhanvien';
     sitesAt = 0; // quyền có thể vừa đổi
+    if (first && !__DEMO__) queue = kept(owner); // lần trước đóng phần mềm khi chưa gửi hết. Phải nạp trước khi dừng chờ đổi mật khẩu, kẻo lần nối sau ghi đè mất
     if (user.mustChange) return set({ user, phase: 'ready' });
-    if (first && !__DEMO__) queue = kept(owner); // lần trước đóng phần mềm khi chưa gửi hết
     await pull();
     set({ user, phase: 'ready', online: true });
     await listen();

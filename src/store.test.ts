@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
 import type { Backend } from './backend';
 import type { Db } from './types';
+import { makeSeed } from './seed';
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.doUnmock('./cloud'); vi.resetModules(); });
 
@@ -53,4 +54,32 @@ test('quyền tài khoản đổi thì tải lại ngay', async () => {
   s.who.role = 'quanly';
   await s.account();
   assert.equal(s.count.surveys, before + 1, 'người thấy mọi dự án thì không cần');
+});
+
+test('thay đổi chưa gửi còn nguyên sau khi đăng nhập bằng mật khẩu tạm', async () => {
+  const seed = makeSeed('2026-12-28'), before = seed.projects[0], after = { ...before, note: 'Sửa lúc mất mạng' }, key = 'quan-ly-du-an/cho-gui/u1';
+  const disk = new Map([[key, JSON.stringify([[{ table: 'projects', id: before.id, before, after }]])]]);
+  vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
+  vi.stubGlobal('addEventListener', () => {});
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => disk.set(k, v), removeItem: (k: string) => disk.delete(k) });
+  let user: unknown = null;
+  const sent: unknown[] = [];
+  vi.doMock('./cloud', () => ({ cloud: {
+    me: async () => ({ user, upgrade: false }),
+    load: async () => ({ seq: 1, db: seed }),
+    surveys: async () => [],
+    save: async (saved: unknown) => { sent.push(saved); return { from: 1, seq: 2, saved }; },
+    listen: () => () => {},
+    asleep: async () => false,
+  } }));
+  const store = await import('./store'), who = { id: 'u1', name: 'A', username: 'a', role: 'dieuphoi', person: 'kt1' };
+  user = { ...who, mustChange: true };
+  await store.connect();
+  assert.equal(sent.length, 0, 'chưa đổi mật khẩu thì chưa gửi');
+  assert.ok(disk.has(key), 'vẫn giữ trên máy');
+  user = { ...who, mustChange: false };
+  await store.connect();
+  await vi.waitFor(() => assert.equal(sent.length, 1));
+  assert.ok(JSON.stringify(sent[0]).includes('Sửa lúc mất mạng'));
 });

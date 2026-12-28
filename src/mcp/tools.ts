@@ -356,6 +356,7 @@ export const TOOLS: Tool[] = [
       else if (a.da_xong === false) n.done = '';
       else if (a.ngay_xong !== undefined) n.done = day(a, 'ngay_xong') ?? '';
       if (L.badRange({ ...n, plan: n.plan })) throw new ToolError('Ngày bắt đầu phải trước ngày dự kiến.');
+      if (L.tooLong(n, m)) throw new ToolError(L.LONG_STEP);
       if (n.done && n.done > c.now) throw new ToolError('Ngày xong không được sau hôm nay.');
       const fixed = cleanStep(n), np: Project = { ...p, milestones: added ? [...p.milestones, fixed] : p.milestones.map(x => (x.key === m!.key ? fixed : x)) };
       const next = { ...db, projects: db.projects.map(x => (x.id === p.id ? np : x)) };
@@ -396,6 +397,7 @@ export const TOOLS: Tool[] = [
       else if (month) { if (!/^\d{4}-\d{2}$/.test(month)) throw new ToolError('"thang" phải dạng YYYY-MM.'); Object.assign(v, { from: '', to: '', month }); }
       if (!v.from && !v.month) throw new ToolError('Cần ngày đi (tu) hoặc tháng dự kiến (thang).');
       if (v.from > v.to) throw new ToolError('Ngày về phải sau ngày đi.');
+      if ((from || to) && L.diffDays(v.from, v.to) > L.MAX_TRIP_DAYS) throw new ToolError(`Chuyến dài quá ${L.MAX_TRIP_DAYS} ngày. Hãy kiểm tra lại năm.`);
       if (typeof a.chinh_thuc === 'boolean') v.firm = a.chinh_thuc;
       if (Array.isArray(a.nguoi)) v.people = (a.nguoi as { nguoi?: unknown; vai_tro?: unknown }[]).map(x => ({ person: person(db, String(x?.nguoi ?? '')), role: typeof x?.vai_tro === 'string' ? x.vai_tro.trim() : '' }))
         .filter((x, i, l) => x.person && l.findIndex(y => y.person === x.person) === i);

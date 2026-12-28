@@ -34,7 +34,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
       ...(!v.place.trim() || v.place === placeOf(db.projects.find(x => x.id === v.project)?.address ?? '') ? { place: placeOf(p?.address ?? '') } : {}) });
   };
   const months = [...new Set([...(v.month ? [v.month] : []), ...Array.from({ length: 12 }, (_, i) => L.addMonths(now.slice(0, 7), i))])].sort();
-  const long = !!v.from && L.diffDays(v.from, v.to) > 92;
+  const long = !!v.from && L.diffDays(v.from, v.to) > L.MAX_TRIP_DAYS;
   const ready = !!v.title.trim() && !long && (v.from ? v.from <= v.to : !!v.month);
   const save = (e: FormEvent) => {
     e.preventDefault();

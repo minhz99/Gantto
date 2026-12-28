@@ -9,8 +9,8 @@ import { useSubmit } from './Gate';
 
 const WHY: Record<Exclude<Can, 'ok'>, string> = {
   inside: 'Trang đang mở trong Zalo hoặc Facebook nên không nhận được thông báo. Mở bằng Chrome hoặc Safari rồi bật ở đó.',
-  'ios-home': 'Trên iPhone, thông báo chỉ tới khi đã thêm trang ra màn hình chính, từ iOS 16.4 trở lên. Bấm Tạo ứng dụng, mở ứng dụng vừa tạo rồi bật thông báo ở đó.',
-  old: 'Trình duyệt này không nhận được thông báo. Trên iPhone cần iOS 16.4 trở lên và đã thêm trang ra màn hình chính.',
+  'ios-home': 'Trên iPhone và iPad, thông báo chỉ tới khi đã thêm trang ra màn hình chính, từ iOS 16.4 trở lên. Bấm Tạo ứng dụng, mở ứng dụng vừa tạo rồi bật thông báo ở đó.',
+  old: 'Trình duyệt này không nhận được thông báo. Trên iPhone và iPad cần iOS 16.4 trở lên và đã thêm trang ra màn hình chính.',
   denied: 'Bạn đã chặn thông báo của trang này. Mở cài đặt trang web của trình duyệt, cho phép Thông báo, rồi quay lại bật.',
 };
 const HOURS = [5, 6, 7, 8, 9, 10];
