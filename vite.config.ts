@@ -22,10 +22,12 @@ function cloud(mode: string) {
 const web = {
   name: 'ban-web',
   transformIndexHtml: (html: string) => html.replace('initial-scale=1"', 'initial-scale=1, viewport-fit=cover"'),
-  generateBundle(this: { emitFile(f: object): void }) {
+  // Sau cùng, để danh sách file cho sw.js có cả CSS.
+  generateBundle: { order: 'post' as const, handler(this: { emitFile(f: object): void }, _: unknown, bundle: object) {
     for (const [fileName, from] of [['icon.png', 'web-icon'], ['icon-192.png', 'web-icon-192']]) this.emitFile({ type: 'asset', fileName, source: fs.readFileSync(new URL(`./src/${from}.png`, import.meta.url)) });
-    this.emitFile({ type: 'asset', fileName: 'sw.js', source: fs.readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8').replace('__VERSION__', version) });
-  },
+    const files = [...Object.keys(bundle).filter(f => /\.(js|css|woff2)$/.test(f)), 'icon-192.png'].map(f => `./${f}`).join(' ');
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source: fs.readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8').replace('__VERSION__', version).replace('__FILES__', files) });
+  } },
 };
 /** Gantto Admin mang theo cả bản web cùng phiên bản, gói trong một file để Tauri không chèn gì vào trang. */
 const carry = {

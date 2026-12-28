@@ -134,3 +134,11 @@ test('chọn báo lúc 5 hoặc 6 giờ thì báo đúng giờ đó', () => {
   const count = (morning: number, h: number, m: number) => plan({ ...blank, morning }, { db, seq: 20 }, at(h, m)).messages.length;
   assert.deepEqual([count(5, 4, 50), count(5, 5, 5), count(6, 5, 50), count(6, 6, 5)], [0, 1, 0, 1]);
 });
+
+test('đưa một người vào nhiều dự án một lúc: thông báo vẫn đủ ngắn để máy chủ nhận', () => {
+  const long = db.projects.map((p, i) => ({ ...p, company: `Công ty Cổ phần Sản xuất và Thương mại Xuất nhập khẩu Việt Nam số ${i}` }));
+  const many = Array.from({ length: 50 }, (_, i) => ({ ...notice(11 + i), project: long[i % long.length].id }));
+  const { messages } = plan({ ...blank, morning_on: day, notices: many }, { db: { ...db, projects: long }, seq: 90 }, at(13));
+  assert.lengthOf(messages, 1);
+  assert.isBelow(new TextEncoder().encode(JSON.stringify(messages[0])).length, 3900);
+});

@@ -32,6 +32,7 @@ export async function load(api: Api): Promise<Db> {
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const str = (a: Record<string, unknown>, k: string) => (typeof a[k] === 'string' ? (a[k] as string).trim() : undefined);
 const day = (a: Record<string, unknown>, k: string) => {
+  if (a[k] !== undefined && typeof a[k] !== 'string') throw new ToolError(`"${k}" phải là ngày dạng YYYY-MM-DD.`);
   const v = str(a, k);
   if (v === undefined || v === '') return v;
   if (!DAY.test(v) || Number.isNaN(Date.parse(v)) || L.addDays(v, 0) !== v) throw new ToolError(`"${k}" phải là ngày dạng YYYY-MM-DD.`);
@@ -319,6 +320,7 @@ export const TOOLS: Tool[] = [
         n.deadline = day(a, 'han') ?? '';
       }
       if (n.signed && n.deadline && n.deadline < n.signed) throw new ToolError('Thời hạn không được trước ngày ký.');
+      if (n.signed !== p.signed && n.products.some(x => x.deadline && x.deadline < n.signed)) throw new ToolError('Ngày ký không được sau thời hạn của sản phẩm.');
       if (str(a, 'dang_cho') !== undefined) {
         const w = str(a, 'dang_cho')!;
         n.waiting = w ? pickKey(waitsOf(s), w, 'lý do chờ').key : '';
@@ -426,5 +428,6 @@ export const TOOLS: Tool[] = [
 export async function callTool(c: Context, name: string, args: Record<string, unknown>) {
   const tool = TOOLS.find(t => t.name === name);
   if (!tool) throw new ToolError(`Không có công cụ "${name}".`);
-  return tool.run(c, args ?? {});
+  // Claude có thể gửi null cho mục không đổi. Bỏ đi, vì chỉ chuỗi rỗng mới có nghĩa là xoá.
+  return tool.run(c, Object.fromEntries(Object.entries(args ?? {}).filter(([, v]) => v !== null)));
 }

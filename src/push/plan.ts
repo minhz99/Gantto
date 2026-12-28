@@ -24,6 +24,8 @@ export const MAX_A_DAY = 3;
 /** Thay đổi trong ngày gom lại, cách nhau ít nhất chừng này. */
 const GAP = 3 * 3_600_000;
 const LINES = 3;
+/** Máy chủ thông báo chỉ nhận tin tới khoảng 4 KB, dài hơn là từ chối mãi. Điện thoại cũng chỉ hiện chừng này, xem src/sw.js. */
+const LONG = 500;
 
 /** Giờ Việt Nam: ngày, và giờ dạng số thập phân (17,5 là 17:30). */
 export function vietnam(now: Date) {
@@ -59,7 +61,7 @@ export function plan(s: Sub, w: Pick<Work, 'db' | 'seq'>, now: Date): { messages
   const { db } = w, { day, hour } = vietnam(now), set = settingsOf(db);
   const next: Next = { id: s.id, seq: s.seq, day, count: s.day === day ? s.count : 0, morning_on: s.morning_on, evening_on: s.evening_on, remind_on: s.remind_on, last_at: s.last_at };
   const messages: Message[] = [], sent: Next[] = [];
-  const send = (m: Message, seq = next.seq) => { if (next.count >= MAX_A_DAY) return; messages.push(m); next.count++; next.last_at = now.toISOString(); next.seq = seq; sent.push({ ...next }); };
+  const send = (m: Message, seq = next.seq) => { if (next.count >= MAX_A_DAY) return; messages.push({ ...m, body: m.body.length > LONG ? `${m.body.slice(0, LONG - 1)}…` : m.body }); next.count++; next.last_at = now.toISOString(); next.seq = seq; sent.push({ ...next }); };
   const awake = hour >= 6.5 && hour < 21.5;
   const pending = changes(db, s), top = Math.max(s.seq, ...s.notices.map(n => n.seq), ...s.trips.map(t => t.seq));
   // Không có gì liên quan thì nhảy tới bản mới nhất, để lượt sau khỏi xét lại.
