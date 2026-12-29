@@ -111,3 +111,70 @@ section > .tp-day { border-top: 1px solid var(--line); background: var(--zone-so
 .phone .projects td:is(:empty, :has(> .next-cell:empty)) { display: none }
 .phone .next-cell { justify-content: flex-start; flex-wrap: wrap; gap: 2px 8px }
 @media (max-width: 350px) { .web nav a { padding-inline: 1px; font-size: var(--fs-xs); white-space: nowrap } }
+
+/* Vùng chạm trên điện thoại cao ít nhất 44px. Lặp .phone.phone để thắng các file nạp sau file này. */
+.phone.phone { --ctl: 44px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent }
+.phone.phone :is(button, a, summary, select) { touch-action: manipulation }
+.phone.phone :is(button, a):active:not(:disabled) { opacity: .6 } /* không có rê chuột nên phải thấy ngay là đã chạm */
+.phone.phone .actions > button { justify-content: center; min-width: 44px }
+.phone.phone .seg button { min-height: 44px }
+.phone.phone .period-at button { min-width: 44px; min-height: 44px }
+.phone.phone :is(.tl-side, .work .panel-head) :is(button, select) { min-height: 44px }
+.phone.phone :is(.work-head, .work .more, .toast button) { min-height: 44px }
+.phone.phone .expand { width: 44px; min-height: 44px; margin-left: -7px; border: 7px solid transparent; border-radius: 13px; background: var(--zone) padding-box } /* nhìn thấy 30px, chạm được 44px */
+.phone.phone .punch-all { min-height: 52px }
+.phone.phone .load li { min-height: 44px; padding-block: 0 }
+
+/* Một dòng có một chỗ để mở thì chạm đâu trong dòng cũng mở. */
+.phone.phone :is(.gname, .projects tr, .work li, .panel > .list > li, .trip-list tr, .load li, .team tbody :is(th, td)) { position: relative }
+.phone.phone :is(.gname .link, .projects td.name .link, .work li .link, .panel > .list > li .link, .trip-list td .link, .load-name, .team tbody :is(.link, .n a))::after { content: ''; position: absolute; inset: 0 }
+.phone.phone :is(.gname .expand, .work .tick) { z-index: 1 } .phone.phone .gname .expand { position: relative }
+.phone.phone .team tbody :is(th, td) { height: 48px }
+
+/* Chữ không bị cắt, chỗ trống không bị bỏ phí. */
+.phone.phone .panel-head > :is(.count-pill, .tag) { flex: none }
+.phone.phone .work li:not(.work-trip):not(:has(.tick)) { grid-template-columns: 0 minmax(0, 1fr) auto; column-gap: 8px; padding-inline: 0 8px }
+.phone.phone .work .panel-head select { max-width: 50% }
+.phone.phone .axis-scale .limit-label { z-index: 1; padding-inline: 4px; background: var(--card) } /* che số bên cạnh, kẻo hai số dính nhau */
+.phone.phone .team-job > span:last-child { white-space: normal }
+.phone.phone .client-head > div { flex: 1 1 0 } .phone.phone .client-head { row-gap: 0 }
+.phone.phone .client-sum { flex: 1 0 100%; padding-left: 49px; font-size: var(--fs-sm) }
+@media (max-width: 520px) {
+  .phone.phone .tools > .filters.on { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) }
+  .phone.phone .filters :is(select, .period) { width: 100%; max-width: none }
+  .phone.phone .filters select { padding-inline: 8px 2px }
+  .phone.phone .filters .period:has(.period-at) { grid-column: 1 / -1 } .phone.phone .filters .period:has(.period-at) select { flex: 1 1 0 }
+  .phone.phone .team thead th:first-child { width: 30% } .phone.phone .team .n { width: 58px }
+  /* Tải công việc: khoảng thời gian và ô tìm chung một hàng. */
+  .phone.phone .plan-tools > .period:has(.seg) { display: contents }
+  .phone.phone .plan-tools > .period > .seg { flex: 1 0 100% } .phone.phone .plan-tools > .period > .seg button { flex: 1 }
+}
+
+/* Thanh kéo thời gian đủ cao để nắm bằng ngón tay. */
+.phone.phone .tl-bar { height: 44px } .phone.phone .tl-bar > span { padding-top: 12px }
+.phone.phone .tl-view { min-width: 52px }
+.phone.phone .tl-view i { width: 18px } .phone.phone .tl-view i::after { top: 13px; bottom: 13px; left: 5px; width: 3px }
+.phone.phone .tl-view i:last-child::after { left: auto; right: 5px }
+
+/* Hộp thoại và menu trượt lên từ đáy màn hình, trong tầm ngón cái. */
+@keyframes sheet { from { transform: translateY(40%); opacity: 0 } }
+.phone.phone dialog[open] { width: 100%; max-width: 640px; max-height: calc(100dvh - 40px - env(safe-area-inset-top)); margin: auto auto 0; border-width: 1px 0 0; border-radius: 16px 16px 0 0; overscroll-behavior: contain; animation: sheet .2s ease-out }
+.phone.phone dialog > header { padding-block: 8px }
+.phone.phone dialog > :last-child { padding-bottom: calc(20px + env(safe-area-inset-bottom)) }
+.phone.phone .facts .call { display: flex; min-height: 48px }
+html:has(.phone :is(dialog[open], .menu-shade)) { overflow: hidden }
+.menu-shade { position: fixed; inset: 0; z-index: 49; background: rgba(15, 19, 23, .5); touch-action: none }
+.phone.phone .menu { inset: auto 0 0 !important; width: auto; max-width: 640px; margin-inline: auto; max-height: calc(100dvh - 40px - env(safe-area-inset-top)); padding: 8px 8px calc(12px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; animation: sheet .2s ease-out }
+.phone.phone .menu button { min-height: 48px; padding-inline: 12px; font-size: var(--fs-base) }
+.phone.phone .menu-title { padding: 10px 12px }
+
+/* Xoay ngang: màn hình thấp nên tên, các phần và nút nằm chung một hàng. */
+@media (min-width: 721px) {
+  .phone.phone .bar { flex-wrap: nowrap; padding-block: 0 }
+  .phone.phone :is(.bar h1, .to-tv) { display: none }
+  .phone.phone nav { order: 0; flex: 1 1 auto; align-self: stretch; margin: 0 }
+  .phone.phone nav a { display: flex; align-items: center; min-height: 44px; border-radius: 0 }
+  .phone.phone .actions { flex: none; align-items: center }
+  .phone.phone .to-notify svg { display: inline-block } .phone.phone .me svg { display: block } .phone.phone .me::after { display: none }
+  .phone.phone :is(.to-notify, .me) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+}

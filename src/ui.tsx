@@ -1,9 +1,10 @@
 import './palette.css';
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { ConflictError } from './changes';
 import { COLORS, HUES, hueName, TONES } from './settings';
 import { addMonths, monthDays, parseDate, today, weekday } from './logic';
 import { dmy } from './dates';
+import { usePhone } from './phone';
 
 export { dm, dmy, wd, leftText } from './dates';
 
@@ -13,7 +14,7 @@ export const briefName = (name: string) => name.replace(/^(Nhà máy|Công ty TN
 
 /** `guard` là hộp thoại có gì để mất: đã sửa mà đóng thì hỏi lại. `dirty` báo thêm những thay đổi không qua ô nhập. */
 export function Modal({ title, onClose, children, guard, dirty }: { title: string; onClose: () => void; children: ReactNode; guard?: boolean; dirty?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useRef<HTMLDialogElement>(null), phone = usePhone();
   const id = useId();
   const [touched, setTouched] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -30,8 +31,13 @@ export function Modal({ title, onClose, children, guard, dirty }: { title: strin
     const list = ref.current?.querySelector<HTMLElement>('.pick-open[aria-expanded=true]');
     if (list) { list.click(); list.focus(); } else if (asking) setAsking(false); else leave();
   };
+  /** Trên điện thoại, chạm ra ngoài hộp thoại là đóng. */
+  const outside = (e: MouseEvent) => {
+    const b = ref.current?.getBoundingClientRect();
+    if (b && e.target === ref.current && (e.clientY < b.top || e.clientX < b.left || e.clientX > b.right)) leave();
+  };
   return (
-    <dialog ref={ref} aria-labelledby={id} onClose={onClose} onInput={() => setTouched(true)}
+    <dialog ref={ref} aria-labelledby={id} onClose={onClose} onInput={() => setTouched(true)} onClick={phone ? outside : undefined}
       onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); escape(); } }}
       onCancel={e => { if (e.target === ref.current) { e.preventDefault(); escape(); } }}>
       {asking ? <header className="asking" role="alertdialog" aria-label="Chưa lưu thay đổi">

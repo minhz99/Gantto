@@ -1,7 +1,7 @@
 // Quy tắc chấm công. Mức công của từng công ty nằm trong Cài đặt.
 import { addDays, groupBy, isPlanned, markOfWork, monthDays, range, surveyWork, today, weekday, withTrips } from './logic';
 import { autoOf, BLANK, BY_WORK, isOff, markAt, markOfJob, openMarks, settingsOf, staffMay } from './settings';
-import type { Db, Duty, Mark, Settings, Shift } from './types';
+import type { Db, Duty, Mark, Person, Settings, Shift } from './types';
 
 const isSaturday = (date: string) => weekday(date) === 6;
 /** Số công của một buổi. Ngày thường, mỗi buổi là nửa ngày. */
@@ -60,6 +60,27 @@ export function setMarks(db: Db, cells: Cell[], shifts: Shift[], mark: string, i
 export function allMarked(db: Db, cells: Cell[], shifts: Shift[], mark: string): boolean {
   const s = settingsOf(db), has = new Set(db.duties.filter(d => markAt(s, d.place).key === mark).map(d => `${d.person}|${d.date}|${d.shift}`));
   return cells.every(c => shifts.every(x => has.has(`${c.person}|${c.date}|${x}`)));
+}
+
+/** Một người ở một nơi trong ngày. `shift` là chỉ một buổi, không có là cả ngày. */
+export interface Here { person: string; shift?: Shift }
+/** Xếp công theo loại rồi theo ngày. Loại đã ngừng chỉ có mặt khi còn buổi công. `missing` là người chưa chấm buổi nào của ngày làm việc đã tới. */
+export function byPlace(db: Db, people: Person[], days: string[], now = today()): { rows: { mark: Mark; days: Map<string, Here[]> }[]; missing: Map<string, string[]> } {
+  const s = settingsOf(db), show = new Set(days), at = groupBy(punched(db.duties).filter(d => show.has(d.date)), d => d.person + d.date);
+  const rows = new Map(openMarks(s).map(mark => [mark.key, { mark, days: new Map<string, Here[]>() }])), missing = new Map<string, string[]>();
+  for (const date of days) for (const p of people) {
+    const list = at.get(p.id + date);
+    if (!list) {
+      if (p.active && date <= now && !isOff(s, date) && date >= addedOn(p.id, now)) missing.set(date, [...(missing.get(date) ?? []), p.id]);
+      continue;
+    }
+    for (const [key, same] of groupBy(list, d => markAt(s, d.place).key)) {
+      const row = rows.get(key) ?? { mark: markAt(s, same[0].place), days: new Map<string, Here[]>() }, whole = SHIFTS.every(x => same.some(d => d.shift === x));
+      rows.set(key, row);
+      row.days.set(date, [...(row.days.get(date) ?? []), whole ? { person: p.id } : { person: p.id, shift: same[0].shift }]);
+    }
+  }
+  return { rows: [...rows.values()], missing };
 }
 
 const usualMark = (s: Settings) => openMarks(s).find(m => m.base === 'lam') ?? markOfJob(s, 'baocao');

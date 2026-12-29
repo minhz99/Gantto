@@ -4,6 +4,7 @@ import * as A from '../attendance';
 import { useKept } from '../kept';
 import * as L from '../logic';
 import { dropMenu, type Entry } from '../menu';
+import { store, useStored } from '../personal';
 import { newId, update, useAccess, useStore } from '../store';
 import { holidayOn, inUnit, isOff, markAt, openMarks, settingsOf, unitsOf } from '../settings';
 import type { Base, Duty, Settings, Shift } from '../types';
@@ -12,26 +13,79 @@ import { dm, Stepper, useNowShown, useSweep, wd } from '../ui';
 const num = (n: number) => String(n).replace('.', ',');
 /** Màu theo nhóm. */
 export const TONE: Record<Base, string> = { lam: 'att-VP', di: 'att-CT', nghi: 'att-NP' };
+/** Góc nhìn dùng lần trước, nhớ trên từng máy. */
+const VIEW = 'quan-ly-du-an/cham-cong';
 /** Thứ 2 đến Chủ nhật, theo số của `weekday`. */
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const SHIFT_NAME: Record<Shift, string> = { S: 'sáng', C: 'chiều' };
 
 export function Attendance() {
-  const [month, setMonth] = useKept('cham-cong/thang', L.today().slice(0, 7));
+  const [at, setAt] = useKept('cham-cong/ngay', L.today()), month = at.slice(0, 7);
+  const seen = useStored(VIEW) === 'noi';
   const [only, setOnly] = useKept<number | null>('cham-cong/thu', null);
   // Luôn tắt khi mới vào trang, để không chấm nhầm cho người khác.
   const [others, setOthers] = useState(false);
-  return <Month month={month} only={only} others={others} setOthers={setOthers}>
-    <Stepper label={`Tháng ${Number(month.slice(5))}/${month.slice(0, 4)}`} now="Tháng này"
-      onPrev={() => setMonth(L.addMonths(month, -1))} onNext={() => setMonth(L.addMonths(month, 1))} onNow={() => setMonth(L.today().slice(0, 7))} />
+  const { db } = useStore(), { seesDuty, me } = useAccess();
+  // Chỉ xem được công của mình thì xếp theo nơi không có gì để xem.
+  const many = db.people.some(p => p.id !== me && seesDuty(p.id)), byPlace = many && seen, week = byPlace && only === null;
+  const toMonth = (n: number) => { const m = L.addMonths(month, n), now = L.today(); setAt(now.startsWith(m) ? now : `${m}-01`); };
+  const from = L.monday(at), to = L.addDays(from, 6);
+  const days = week ? L.range(from, to) : L.monthDays(month).filter(d => only === null || L.weekday(d) === only);
+  const head = <>
+    {many && <div className="seg" role="group" aria-label="Góc nhìn">
+      {([['', 'Theo người'], ['noi', 'Theo nơi']] as const).map(([k, label]) => <button type="button" key={k} aria-pressed={byPlace === !!k} onClick={() => store(VIEW, k)}>{label}</button>)}
+    </div>}
+    {week ? <Stepper label={`${dm(from)} – ${dm(to)}`} now="Tuần này" onPrev={() => setAt(L.addDays(at, -7))} onNext={() => setAt(L.addDays(at, 7))} onNow={() => setAt(L.today())} />
+      : <Stepper label={`Tháng ${Number(month.slice(5))}/${month.slice(0, 4)}`} now="Tháng này" onPrev={() => toMonth(-1)} onNext={() => toMonth(1)} onNow={() => setAt(L.today())} />}
     <select aria-label="Lọc ngày" value={only ?? ''} onChange={e => setOnly(e.target.value === '' ? null : Number(e.target.value))}>
       <option value="">Mọi ngày</option>{WEEK.map(n => <option key={n} value={n}>{n ? `Thứ ${n + 1}` : 'Chủ nhật'}</option>)}
     </select>
-  </Month>;
+  </>;
+  return byPlace ? <Places days={days} week={week}>{head}</Places> : <Month month={month} days={days} only={only} others={others} setOthers={setOthers}>{head}</Month>;
+}
+
+function DeptPick({ s, value, onChange }: { s: Settings; value: string; onChange: (key: string) => void }) {
+  return <select aria-label="Lọc bộ phận" value={value} onChange={e => onChange(e.target.value)}>
+    <option value="">Mọi bộ phận</option>{unitsOf(s).map(u => <option key={u.key} value={u.key}>{u.name}</option>)}
+  </select>;
+}
+
+/** Mỗi loại công một hàng, mỗi ngày một cột, trong ô là những người ở đó. Chỉ để xem. */
+function Places({ days, week, children }: { days: string[]; week: boolean; children: ReactNode }) {
+  const { db } = useStore(), { edit, seesDuty, me } = useAccess(), s = settingsOf(db), now = L.today();
+  const [dept, setDept] = useKept('cham-cong/khoi', '');
+  const people = useMemo(() => new Map(db.people.filter(p => seesDuty(p.id) && inUnit(s, p, dept)).map(p => [p.id, p])), [db.people, seesDuty, s, dept]);
+  const { rows, missing } = A.byPlace(db, [...people.values()], days);
+  const scroll = useNowShown(days[0] + days.length);
+  let office = 0; // các nơi làm việc khác nhau thì khác màu
+  const who = (h: A.Here) => {
+    const p = people.get(h.person)!;
+    return <li key={p.id} className={p.id === me ? 'mine' : undefined} title={p.name + (h.shift ? `, chỉ buổi ${SHIFT_NAME[h.shift]}` : '')}>{p.short || p.name}{h.shift && <small>{h.shift === 'S' ? 'Sáng' : 'Chiều'}</small>}</li>;
+  };
+  const row = (key: string, name: string, tone: string, at: (date: string) => A.Here[]) => (
+    <tr key={key} className={tone}>
+      <th className="name" scope="row">{name}</th>
+      {days.map(d => { const list = at(d); return <td key={d} className={week && isOff(s, d) ? 'off' : undefined}>{list.length > 0 && <><b>{list.length} người</b><ul>{list.map(who)}</ul></>}</td>; })}
+    </tr>
+  );
+  return (
+    <>
+      <div className="tools att-tools">{children}{edit && <DeptPick s={s} value={dept} onChange={setDept} />}</div>
+      <div className="scroll" ref={scroll} tabIndex={0} role="region" aria-label="Chấm công theo nơi">
+        <table className="places" style={{ minWidth: 150 + days.length * 118 }}>
+          <thead><tr><th className="name">Nơi</th>{days.map(d => <th key={d} title={holidayOn(s, d) || undefined} className={d === now ? 'now' : undefined}>{wd(d)} {dm(d)}</th>)}</tr></thead>
+          <tbody>
+            {rows.map(({ mark, days: at }) => row(mark.key, mark.name, mark.base === 'lam' ? `at-lam${office++ % 4}` : `at-${mark.base}`, d => at.get(d) ?? []))}
+            {missing.size > 0 && row('chua-cham', 'Chưa chấm', 'at-none', d => (missing.get(d) ?? []).map(person => ({ person })))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
 }
 
 /** `children` là phần chọn tháng, chọn thứ, nằm đầu hàng nút. */
-function Month({ month, only, others, setOthers, children }: { month: string; only: number | null; others: boolean; setOthers: (on: boolean) => void; children: ReactNode }) {
+function Month({ month, days, only, others, setOthers, children }: { month: string; days: string[]; only: number | null; others: boolean; setOthers: (on: boolean) => void; children: ReactNode }) {
   const { db, user } = useStore();
   const s = settingsOf(db);
   const access = useAccess(), { edit, seesDuty, me } = access, all = edit && others;
@@ -42,7 +96,6 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
   /** Bộ phận đang lọc. */
   const [dept, setDept] = useKept('cham-cong/khoi', '');
   const now = L.today();
-  const days = L.monthDays(month).filter(d => only === null || L.weekday(d) === only);
   const totals = useMemo(() => A.totals(db, month), [db, month]);
   const cells = useMemo(() => L.groupBy(A.punched(db.duties).filter(d => d.date.startsWith(month)), d => d.person + d.date), [db.duties, month]);
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
@@ -82,9 +135,7 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
     <>
         <div className={all ? 'tools att-tools on' : 'tools att-tools'}>
           {children}
-          {edit && <select aria-label="Lọc bộ phận" value={dept} onChange={e => setDept(e.target.value)}>
-          <option value="">Mọi bộ phận</option>{unitsOf(s).map(u => <option key={u.key} value={u.key}>{u.name}</option>)}
-        </select>}
+          {edit && <DeptPick s={s} value={dept} onChange={setDept} />}
           {edit && <button type="button" role="switch" aria-checked={others} className="switch" onClick={() => setOthers(!others)}><i />Chấm cho người khác</button>}
           {all && <button type="button" disabled={!canFill} onClick={() => update(d => A.fillFromSchedule(d, month, now, () => newId('d')))}>Điền ngày trống theo lịch</button>}
         </div>
