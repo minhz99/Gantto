@@ -30,9 +30,11 @@ Tài khoản quản trị chỉ dùng được trên một máy, database chặn
 
 ## Nâng cấp
 
-Ứng dụng mới cần thêm bảng thì quản trị thấy màn hình **Nâng cấp cơ sở dữ liệu** khi mở: dán mã truy cập rồi bấm **Nâng cấp**. Dữ liệu giữ nguyên. Ứng dụng tự sao lưu trước, chạy các file SQL trong một lượt rồi so từng dòng cũ. Hỏng giữa chừng, mất dòng hoặc đổi giá trị cũ thì cả lượt bị huỷ. File SQL mới vì vậy chỉ được thêm, không sửa dữ liệu đang có. Nơi trước đây chạy SQL bằng tay cũng nâng cấp được theo cách này.
+Ứng dụng mới cần thêm bảng thì quản trị thấy màn hình **Nâng cấp cơ sở dữ liệu** khi mở: dán mã truy cập rồi bấm **Nâng cấp**. Dữ liệu giữ nguyên. Ứng dụng tự sao lưu trước, chạy các file SQL trong một lượt rồi so từng dòng cũ. Hỏng giữa chừng, mất dòng hoặc đổi giá trị cũ thì cả lượt bị huỷ. File SQL mới vì vậy chỉ được thêm, không sửa dữ liệu đang có.
 
-Database đã có `20261227010000_tu_nang_cap` thì từ đó Gantto Admin tự nâng cấp khi mở, không phải dán mã. Database chỉ chạy file SQL có chữ ký của nhà phát hành và đúng thứ tự (`public.upgrade()`), vẫn tự sao lưu và so dữ liệu như trên. Hỏng thì hiện lại màn hình dán mã. Quy tắc cho file SQL mới:
+`20261227110000_bo_phan_phu_trach.sql` là file nền: gộp mọi file của các bản tới 1.8.5, công ty mới chạy nó đầu tiên, database từ 1.8.0 trở lên đã có tên nó trong sổ nên bỏ qua. Đừng đổi tên hay sửa file này, vì chữ ký của file kế tiếp gắn với tên đó. Database cũ hơn thì cài Gantto Admin 1.8.18 để nâng cấp trước, rồi mới lên bản mới hơn.
+
+Có file nền rồi thì Gantto Admin tự nâng cấp khi mở, không phải dán mã. Database chỉ chạy file SQL có chữ ký của nhà phát hành và đúng thứ tự (`public.upgrade()`), vẫn tự sao lưu và so dữ liệu như trên. Hỏng thì hiện lại màn hình dán mã. Quy tắc cho file SQL mới:
 
 - Đặt tên theo ngày giờ, lớn hơn mọi file đã phát hành. Chữ ký gắn với file đứng ngay trước, nên không chen file vào giữa.
 - Mọi lệnh `update`, `delete` phải có `where`, viết `where true` nếu muốn mọi dòng.
@@ -96,5 +98,5 @@ Danh sách hồ sơ, thông báo và mốc khảo sát hỏi lại qua `public.f
 - **Ứng dụng .exe:** xem mục "Release process" trong README. Hai bộ cài, Gantto và Gantto Admin, dùng cho mọi công ty.
 - **Bản xem thử:** `npm run build:xemthu`, dữ liệu giả, không nối tới đâu, đi thử được luồng cài cho công ty mới.
 - **Bản web:** nằm sẵn trong Gantto Admin (`ban-web.json`, do `npm run build:admin` dựng kèm). Quản trị mở **Bản web**, dán khoá Cloudflare một lần, Gantto Admin đưa trang lên tài khoản Cloudflare của công ty và tự cập nhật theo phiên bản.
-- **Điện thoại:** nhân viên bấm tên mình ở góc trên Gantto, chọn **Điện thoại**, quét mã QR, gõ số hiện trên điện thoại vào Gantto rồi bấm **Cho vào**. Mã dùng một lần, sống ba phút. Phiên trên điện thoại chỉ đọc được, trừ chấm công hôm nay và hôm qua theo đúng quyền của vai, chặn ở database (`20261226160000_dien_thoai.sql`, `20261227070000_cham_cong_dien_thoai.sql`). Đổi mật khẩu thì mọi máy khác, điện thoại và kết nối MCP phải đăng nhập lại.
+- **Điện thoại:** nhân viên bấm tên mình ở góc trên Gantto, chọn **Điện thoại**, quét mã QR, gõ số hiện trên điện thoại vào Gantto rồi bấm **Cho vào**. Mã dùng một lần, sống ba phút. Phiên trên điện thoại chỉ đọc được, trừ chấm công hôm nay và hôm qua theo đúng quyền của vai, chặn ở database (`private.no_phone`, `private.phone_days`). Đổi mật khẩu thì mọi máy khác, điện thoại và kết nối MCP phải đăng nhập lại.
 - **TV:** tạo một tài khoản **Nhân viên** không gắn với ai trong Nhân sự, đăng nhập trong Gantto trên một máy tính, bấm tên tài khoản, chọn **Điện thoại**, **Chép liên kết** và mở liên kết trên TV, rồi bấm **Chiếu lên TV**.

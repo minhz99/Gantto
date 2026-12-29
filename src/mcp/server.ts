@@ -134,12 +134,10 @@ export function handler(env: Env) {
       Trang tự đăng nhập thẳng với Supabase từ trình duyệt, nên mật khẩu không đi qua hàm này và giới hạn nhập sai tính theo từng máy, không chung cả công ty. */
   async function approve(req: Request, origin: Record<string, string>) {
     const reply = (status: number, body: object) => json(status, body, origin);
-    const body = await req.json().catch(() => null) as { request?: unknown; session?: unknown; email?: unknown } | null;
+    const body = await req.json().catch(() => null) as { request?: unknown; session?: unknown } | null;
     const ask = typeof body?.request === 'string' ? await open<Ask>(await key, 'hoi', body.request) : null;
     const app = ask && appOf(ask.r);
     if (!ask || !app) return reply(410, { error: 'Yêu cầu kết nối đã hết hạn. Quay lại Claude hoặc ChatGPT và bấm kết nối lại.' });
-    // Trang của bản cũ gửi mật khẩu tới đây. Bản web tự lên bản mới sau vài phút, tải lại là được.
-    if (body?.email !== undefined) return reply(409, { error: 'Trang đăng nhập còn bản cũ. Tải lại trang này rồi đăng nhập lại.' });
     // `login` cho trang biết hàm này nhận phiên mở từ trình duyệt. Hàm bản cũ không có, trang báo quản trị cài lại.
     if (body?.session === undefined) return reply(200, { host: new URL(ask.r).host, local: app === 'Claude Code', app, login: 'browser' });
     if (typeof body.session !== 'string' || !body.session || body.session.length > 500) return reply(422, { error: 'Đăng nhập lại rồi thử lại.' });

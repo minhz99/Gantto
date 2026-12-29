@@ -10,11 +10,9 @@ function cloud(mode: string) {
   if (mode === 'vai') return { target: 'app', url: 'https://xem-thu.invalid', key: 'xem-thu', fixed: true }; // không bao giờ gọi tới, xem src/demo.ts
   const exe = mode === 'app' || mode === 'admin';
   if (!exe && mode !== 'web') return null;
-  // Bộ cài .exe và bản web dùng chung cho mọi công ty nên không mang theo địa chỉ nào. QLDA_BUILT_IN chỉ dành cho bản dựng riêng,
-  // để máy đang dùng bản cũ giữ được kết nối.
-  const saved = !exe || !process.env.QLDA_BUILT_IN ? { url: '', key: '' } : JSON.parse(fs.readFileSync(new URL('./supabase/project.json', import.meta.url), 'utf8'));
-  const url = process.env.QLDA_SUPABASE_URL ?? saved.url, key = process.env.QLDA_SUPABASE_KEY ?? saved.key;
-  if (key && !key.startsWith('sb_publishable_')) throw new Error('supabase/project.json chỉ được chứa khoá công khai, bắt đầu bằng sb_publishable_.');
+  // Bộ cài .exe và bản web dùng chung cho mọi công ty nên không mang theo địa chỉ nào.
+  const url = process.env.QLDA_SUPABASE_URL ?? '', key = process.env.QLDA_SUPABASE_KEY ?? '';
+  if (key && !key.startsWith('sb_publishable_')) throw new Error('QLDA_SUPABASE_KEY chỉ được là khoá công khai, bắt đầu bằng sb_publishable_.');
   return { target: exe ? 'app' : mode, url, key, fixed: !!process.env.QLDA_SUPABASE_URL };
 }
 

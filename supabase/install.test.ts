@@ -5,7 +5,6 @@ import { assert, test } from 'vitest';
 import { codeOf, inviteIn, linkOf, savedLink } from '../src/connection';
 import { invite, inviteAdmin } from '../src/invite';
 import { makeSeed } from '../src/seed';
-import { DEFAULTS, typesFrom } from '../src/settings';
 import { apiCall, findCompanies, InstallError, recover, setUp, temporary, upgrade, type Call, type Sources } from '../src/install';
 import { publicOf } from '../src/push/webpush';
 import { STUBS } from './stubs';
@@ -116,31 +115,18 @@ test('quản trị mất mật khẩu: lấy lại bằng tài khoản Supabase'
   await s.pg.close();
 }, 60_000);
 
-test('nâng cấp nơi đã chạy SQL bằng tay ở bất kỳ bản nào', async () => {
-  // Bản 0.22.0 dừng ở 20261226040000_tuy_bien, trước khi database tự nâng cấp được.
-  for (const n of [2, 5, 6, sources.migrations.findIndex(m => m.name === '20261226040000_tuy_bien') + 1]) {
-    const s = await supabase(n);
-    // Từ khi có sổ ghi, ứng dụng ghi tên từng file đã chạy.
-    if (n > 6) await s.pg.query('insert into private.migrations (name) select unnest($1::text[]) on conflict do nothing', [sources.migrations.slice(0, n).map(m => m.name)]);
-    assert.equal(await upgrade(s.call, REF, sources), sources.migrations.length - n, `đã chạy ${n} file`);
-    assert.equal(await upgrade(s.call, REF, sources), 0);
-    assert.deepEqual(s.deployed, ['accounts', 'mcp', 'accounts', 'mcp'], 'mỗi lần dán mã đều cài lại hai hàm');
-    await s.pg.close();
-  }
-}, 90_000);
+test('database chưa tới file nền thì dừng, không đụng tới gì và chỉ cách lên', async () => {
+  const s = await supabase();
+  await s.pg.exec("create schema private; create table private.migrations (name text primary key); insert into private.migrations values ('20261227080000_thong_bao_day'); create table public.projects (id text)");
+  assert.match(await upgrade(s.call, REF, sources).then(() => '', (e: InstallError) => e.message), /Cài Gantto Admin 1\.8\.18/);
+  assert.deepEqual([(await s.rows('select name from private.migrations')).length, s.deployed], [1, []]);
+  await s.pg.close();
+});
 
-/** Cột mới ở bảng tài khoản: không ai tự thành người chờ nhận quyền. Bỏ cột đó ra để so phần cũ. */
-const oldAccounts = (rows: unknown) => (rows as Record<string, unknown>[]).map(({ heir, ...old }) => { assert.isFalse(heir); return old; });
-
-/** Cột mới ở nhân sự, dự án và lịch theo ngày: mọi dòng cũ để trống. Bỏ các cột đó ra để so phần cũ. */
-const without = (rows: unknown, col: string, empty: unknown = '') => (rows as Record<string, unknown>[]).map(({ [col]: added, ...old }) => { assert.deepEqual(added, empty); return old; });
-const filled = (after: Record<string, unknown>) => ({ 'public.people': without(after['public.people'], 'team'), 'public.assignments': without(after['public.assignments'], 'work'), 'public.projects': without(without(without(after['public.projects'], 'units', []), 'phase'), 'rights', {}) });
-
-/** Công ty đang dùng bản 0.16.0, bản đầu tiên có người dùng thật: đủ dữ liệu, đủ loại tài khoản. */
-const company016 = () => companyAt('20261225100000_tu_cham_cong');
-async function companyAt(last: string) {
-  const at = sources.migrations.findIndex(m => m.name === last) + 1, s = await supabase(at), db = makeSeed('2026-12-24');
-  for (const m of sources.migrations.slice(6, at)) await s.pg.query('insert into private.migrations (name) values ($1) on conflict do nothing', [m.name]);
+/** Công ty đang dùng 1.8.7, database mới có file nền: đủ dữ liệu, đủ loại tài khoản. */
+async function company() {
+  const s = await supabase(1), db = makeSeed('2026-12-24');
+  await s.pg.query('insert into private.migrations (name) values ($1)', [sources.migrations[0].name]);
   const people = [['sep', 'admin', ''], ['quanly', 'dieuphoi', ''], ['kythuat', 'nhanvien', db.projects[0].tech], ['nghi', 'nhanvien', ''], ['moi', 'nhanvien', '']];
   for (const [name, role, person] of people) {
     const { rows: [{ id }] } = await s.pg.query<{ id: string }>("insert into auth.users (email, encrypted_password) values ($1, 'x' || $1) returning id", [`${name}@vi-du.vn`]);
@@ -149,25 +135,19 @@ async function companyAt(last: string) {
   }
   // Loại dự án gõ tay mỗi người một kiểu.
   ['KTNL', 'ktnl', 'KTNL+KKKNK', ' KTNL  +  KKKNK ', '', 'x'.repeat(70)].forEach((type, i) => { db.projects[i].type = type; });
-  for (const t of ['people', 'projects', 'assignments', 'duties', 'groups', 'settings'] as const) for (const row of db[t]) await s.pg.query(`insert into public.${t} select * from jsonb_populate_record(null::public.${t}, $1)`, [JSON.stringify(row)]);
+  for (const t of ['people', 'projects', 'assignments', 'duties', 'trips', 'groups', 'customers', 'settings'] as const) for (const row of db[t]) await s.pg.query(`insert into public.${t} select * from jsonb_populate_record(null::public.${t}, $1)`, [JSON.stringify(row)]);
   await s.pg.exec("select private.snapshot('auto')");
-  const all = async () => Object.fromEntries(await Promise.all(['public.people', 'public.projects', 'public.assignments', 'public.duties', 'public.groups', 'public.settings', 'public.accounts', 'private.log', 'private.seen', 'private.temporary', 'auth.users', 'auth.sessions']
+  const all = async () => Object.fromEntries(await Promise.all(['public.people', 'public.projects', 'public.assignments', 'public.duties', 'public.trips', 'public.groups', 'public.customers', 'public.settings', 'public.accounts', 'private.log', 'private.seen', 'private.temporary', 'auth.users', 'auth.sessions']
     .map(async t => [t, (await s.rows(`select to_jsonb(x) as r from ${t} x order by to_jsonb(x)::text`)).map(r => r.r)])));
   return { ...s, all, db };
 }
 
-test('nâng cấp công ty đang dùng 0.16.0: không đổi một dòng nào, tự sao lưu trước, ai cũng vào được như cũ', async () => {
-  const s = await company016(), before = await s.all();
+test('nâng cấp công ty đang dùng 1.8.7: không đổi một dòng nào, tự sao lưu trước, ai cũng vào được như cũ', async () => {
+  const s = await company(), before = await s.all();
   assert.isAbove((before['public.projects'] as unknown[]).length, 20);
   assert.isAbove(await upgrade(s.call, REF, sources), 0);
   const after = await s.all();
-  const { works, marks, jobs, types, rules, ...kept } = (after['public.settings'] as Record<string, unknown>[])[0];
-  assert.deepEqual(rules, {}, 'chưa đặt quy tắc riêng nào');
-  assert.deepEqual({ ...after, ...filled(after), 'public.settings': [kept], 'public.accounts': oldAccounts(after['public.accounts']) }, before);
-  assert.deepEqual([works, marks, jobs], [[], [], []], 'cột mới để trống, dùng bộ có sẵn');
-  assert.deepEqual(types, typesFrom(s.db.projects), 'danh sách loại hình lấy từ loại dự án đang có, giống cách ứng dụng làm');
-  assert.lengthOf(await s.rows('select from public.trips'), 0);
-  assert.lengthOf(await s.rows('select from public.customers'), 0);
+  assert.deepEqual(after, before);
   assert.deepEqual((await s.rows('select kind from private.snapshots order by id')).map(r => r.kind), ['auto', 'before']);
   assert.equal(await upgrade(s.call, REF, sources), 0);
   assert.lengthOf(await s.rows('select from private.snapshots'), 2, 'không còn gì để nâng cấp thì không sao lưu thêm');
@@ -201,32 +181,8 @@ test('nâng cấp công ty đang dùng 0.16.0: không đổi một dòng nào, t
   await s.pg.close();
 }, 60_000);
 
-test.each([['0.22.0', '20261226040000_tuy_bien', 5], ['1.0.0', '20261226160000_dien_thoai', 3]] as const)('máy quản trị ở %s lên thẳng bản này: một lần nâng cấp, không đổi dòng nào, phiên đang mở vẫn dùng được', async (_, last, files) => {
-  const s = await companyAt(last), before = await s.all();
-  assert.isAtLeast(await upgrade(s.call, REF, sources), files);
-  const after = await s.all(), settings = after['public.settings'] as Record<string, unknown>[], was = before['public.settings'] as Record<string, unknown>[];
-  assert.deepEqual({ ...after, ...filled(after), 'public.settings': settings.map((x, i) => Object.fromEntries(Object.keys(was[i]).map(k => [k, x[k]]))), 'public.accounts': oldAccounts(after['public.accounts']) }, before);
-  const [{ id, phien }] = await s.rows("select a.id, s.id as phien from public.accounts a join auth.sessions s on s.user_id = a.id where a.role = 'admin'");
-  const seen = await s.pg.transaction(async tx => {
-    await tx.query("select set_config('test.uid', $1, true), set_config('test.jwt', $2, true)", [id, JSON.stringify({ session_id: phien, amr: [{ method: 'password', timestamp: 1 }] })]);
-    await tx.exec('set local role authenticated');
-    return (await tx.query<{ r: string; v: string }>('select public.my_role() as r, public.site_address() as v')).rows;
-  });
-  assert.deepEqual(seen, [{ r: 'admin', v: '' }]);
-  await s.pg.close();
-}, 60_000);
-
-test('nâng cấp công ty chưa lưu cài đặt lần nào: giữ tên và mức công cũ, không nhận bộ mặc định mới', async () => {
-  const s = await company016();
-  await s.pg.exec('delete from public.settings');
-  await upgrade(s.call, REF, sources);
-  const [{ r }] = await s.rows('select to_jsonb(x) as r from public.settings x');
-  assert.deepEqual(r, { ...DEFAULTS, marks: [], types: typesFrom(s.db.projects) });
-  await s.pg.close();
-}, 60_000);
-
 test('nâng cấp hỏng hoặc sẽ làm đổi dữ liệu thì database trở lại nguyên như trước', async () => {
-  const s = await company016(), before = await s.all();
+  const s = await company(), before = await s.all();
   const schema = () => s.rows("select table_schema, table_name, column_name from information_schema.columns where table_schema in ('public', 'private') order by 1, 2, 3");
   const was = await schema();
   for (const [sql, why] of [['select 1/0;', /division/], ["update public.projects set note = 'x' where id = (select min(id) from public.projects);", /đổi 1 dòng dữ liệu/], ['delete from public.duties;', /Đã dừng nâng cấp/],
@@ -235,7 +191,7 @@ test('nâng cấp hỏng hoặc sẽ làm đổi dữ liệu thì database trở
     assert.match(await upgrade(s.call, REF, bad).then(() => '', (e: InstallError) => e.message), why, sql);
     assert.deepEqual(await s.all(), before, sql);
     assert.deepEqual(await schema(), was, 'bảng và cột cũng như trước');
-    assert.lengthOf(await s.rows("select from private.migrations where name > '20261225100000_tu_cham_cong'"), 0);
+    assert.lengthOf(await s.rows(`select from private.migrations where name > '${sources.migrations[0].name}'`), 0);
   }
   await s.pg.close();
 }, 90_000);
@@ -279,14 +235,10 @@ test('mã công ty và kết nối đã lưu', () => {
   }
   const key = inviteAdmin({ name: 'Trần Văn A', username: 'A.Tran@vi-du.vn' }, 'abcDEF23456789', codeOf(link)).replaceAll('\n', ' ');
   assert.deepEqual([linkOf(key), inviteIn(key)], [link, wanted], 'lời mời nhận quyền quản trị');
-  // Lời mời gửi từ bản cũ.
-  assert.deepEqual(inviteIn(`3. Đăng nhập bằng email a.tran@vi-du.vn, mật khẩu tạm abcDEF23456789\n4. Đặt mật khẩu mới khi được hỏi.`), wanted);
   assert.isNull(inviteIn(codeOf(link)));
-  const store = (o: Record<string, string>) => ({ getItem: (k: string) => o[k] ?? null, setItem: (k: string, v: string) => { o[k] = v; } });
-  assert.isNull(savedLink(link, store({})), 'máy mới chưa nối tới đâu');
-  const old: Record<string, string> = { [`sb-${REF}-auth-token`]: '{}' };
-  assert.deepEqual(savedLink(link, store(old)), link, 'máy đang dùng bản cũ giữ kết nối');
-  assert.deepEqual(savedLink({ url: '', key: '' }, store(old)), link, 'lần sau đọc từ máy');
+  const store = (o: Record<string, string>) => ({ getItem: (k: string) => o[k] ?? null });
+  assert.isNull(savedLink(store({})), 'máy mới chưa nối tới đâu');
+  assert.deepEqual(savedLink(store({ 'quan-ly-du-an/ket-noi': JSON.stringify(link) })), link);
 });
 
 test('bật thông báo đẩy: khoá riêng chỉ nằm trong biến bí mật, chạy lại giữ khoá cũ, chỉ đổi mã của lịch chạy', async () => {

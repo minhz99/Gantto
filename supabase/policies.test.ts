@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
-import { DEFAULTS, dutyOpen, EARLIER, oldExtra, settingsError } from '../src/settings';
+import { DEFAULTS, dutyOpen, EARLIER, settingsError } from '../src/settings';
 import { chunks, diff, same, type Change, type Item } from '../src/changes';
 import { ACCOUNTS, demoData, noticesFor, surveysOf, visible } from '../src/demo';
 import { mayChange } from '../src/access';
@@ -29,7 +29,6 @@ const openSessions = () => pg.query(`insert into auth.sessions (id, user_id) sel
   from unnest($1::int[]) n on conflict do nothing`, [Object.values(ids)]);
 
 let pg: PGlite;
-let before: object[], installed: object[]; // cài đặt ngay sau khi nâng cấp, và ngay sau khi cài mới
 const me = seed.projects.find(p => p.tech)!.tech;
 /** Chạy một câu lệnh dưới quyền của một người, như khi gọi qua API. */
 async function as<T = any>(who: Who, sql: string, args: unknown[] = [], jwt: object = { session_id: SESSION }): Promise<T[]> {
@@ -52,22 +51,15 @@ beforeAll(async () => {
   await pg.exec(STUBS);
   const dir = new URL('./migrations/', import.meta.url);
   const files = fs.readdirSync(dir).sort().map(f => fs.readFileSync(new URL(f, dir), 'utf8'));
-  // Như dự án thật: đã có tài khoản rồi mới chạy file thứ ba, là file bỏ quyền "Chỉ xem".
-  for (const f of files.slice(0, 2)) await pg.exec(f);
+  for (const f of files) await pg.exec(f);
   for (const [k, n] of Object.entries(ids)) await pg.query('insert into auth.users values ($1, $2)', [uuid(n), `${k}@vi-du.test`]);
   await pg.query("select private.make_admin('admin@vi-du.test')");
-  for (const [k, role, person] of [['dieuphoi', 'dieuphoi', ''], ['nhanvien', 'nhanvien', me], ['xem', 'xem', me], ['khoa', 'admin', '']] as const) {
+  for (const [k, role, person] of [['dieuphoi', 'dieuphoi', ''], ['nhanvien', 'nhanvien', me], ['xem', 'nhanvien', ''], ['khoa', 'admin', '']] as const) {
     await pg.query('insert into public.accounts (id, username, name, role, person, active) values ($1, $2, $2, $3, $4, $5)', [uuid(ids[k]), k, role, person, k !== 'khoa']);
   }
-  for (const f of files.slice(2)) await pg.exec(f);
-  assert.lengthOf((await pg.query('select from public.accounts where must_change and temp_until > now()')).rows, 4, 'người đang giữ mật khẩu tạm được thêm 7 ngày');
+  assert.lengthOf((await pg.query('select from public.accounts where must_change and temp_until > now()')).rows, 4, 'mật khẩu tạm dùng được 7 ngày');
   await pg.exec('update public.accounts set must_change = false, temp_until = null; delete from private.temporary');
-  before = (await pg.query<object>('select * from public.settings')).rows;
-  const fresh = new PGlite(); // cài mới, chưa có tài khoản nào
-  await fresh.exec(STUBS);
-  for (const f of files) await fresh.exec(f);
-  installed = (await fresh.query<object>('select * from public.settings')).rows;
-  await fresh.close();
+  assert.lengthOf((await pg.query('select from public.settings')).rows, 0, 'cài mới thì cài đặt để trống');
 }, 60_000);
 afterAll(() => pg.close());
 beforeEach(async () => {
@@ -441,27 +433,6 @@ test('nhiều sản phẩm: người hỗ trợ xem được nhưng không sửa
   }
 });
 
-test('nâng cấp chép hai mục cũ sang mục tự đặt, giống hệt cách ứng dụng làm', async () => {
-  const old = new PGlite(), dir = new URL('./migrations/', import.meta.url);
-  await old.exec(STUBS);
-  const files = fs.readdirSync(dir).sort(), at = files.findIndex(f => f.includes('thong_tin_them'));
-  const run = async (list: string[]) => { for (const f of list) await old.exec(fs.readFileSync(new URL(f, dir), 'utf8')); };
-  await run(files.slice(0, at));
-  const p = { ...seed.projects.find(x => !x.products.length)!, tech: '', sales: '', helpers: [], viewers: [] };
-  const projects = [{ ...p, copies: 5, firstAudit: false, auditYear: '2023', auditBy: 'Công ty B' }, { ...p, id: 'z1', copies: 0, firstAudit: true, products: [{ id: 's1', name: 'X', deadline: '', copies: 3 }, { id: 's2', name: 'Y', deadline: '', copies: 4 }, { id: 's3', name: 'Z', deadline: '', copies: 0 }] },
-    { ...p, id: 'z2', copies: 0, firstAudit: false, auditYear: '', auditBy: '' }, { ...p, id: 'z3', copies: 0, firstAudit: false, auditYear: '', auditBy: 'Chỉ tên' }];
-  const { fields, ...settings } = EARLIER;
-  await old.query('insert into public.settings select * from jsonb_populate_record(null::public.settings, $1)', [JSON.stringify(settings)]);
-  for (const x of projects) await old.query('insert into public.projects select * from jsonb_populate_record(null::public.projects, $1)', [JSON.stringify(x)]);
-  const log = async () => (await old.query('select count(*) from private.log')).rows;
-  const n = await log();
-  await run(files.slice(at));
-  assert.deepEqual((await old.query('select fields from public.settings')).rows, [{ fields }]);
-  for (const x of projects) assert.deepEqual((await old.query('select extra from public.projects where id = $1', [x.id])).rows, [{ extra: oldExtra(x) }], x.id);
-  assert.deepEqual(await log(), n, 'không ghi vào lịch sử');
-  await old.close();
-}, 60_000);
-
 test('thông tin thêm: chỉ nhận chữ, nhân viên sửa được ở dự án của mình', async () => {
   const own = seed.projects.find(x => x.tech === me)!;
   await save('nhanvien', edit(own.id, { extra: { t1: 'giá trị' } }));
@@ -573,7 +544,6 @@ test('mốc nhận một ngày hoặc một khoảng hợp lệ', async () => {
 });
 
 test('tài khoản "Chỉ xem" cũ thành nhân viên không gắn với ai, chỉ thấy dự án công khai', async () => {
-  assert.deepEqual((await pg.query("select role, person from public.accounts where username = 'xem'")).rows, [{ role: 'nhanvien', person: '' }]);
   assert.equal(await code(pg.query("update public.accounts set role = 'xem'")), '23514');
   assert.lengthOf((await pull('xem')).rows.projects, 0);
   const p = seed.projects.find(x => seed.assignments.some(a => a.project === x.id))!;
@@ -761,9 +731,7 @@ test('sao lưu: chỉ quản trị chụp, xem và đọc được, bản tự �
   }
 });
 
-test('nâng cấp giữ cách tính cũ, cài mới thì để trống; ai cũng đọc, chỉ quản trị đổi được cài đặt', async () => {
-  assert.deepEqual(before.map(x => ({ ...x, office: Number((x as any).office), trip: Number((x as any).trip), satOffice: Number((x as any).satOffice), satTrip: Number((x as any).satTrip) })), [EARLIER]);
-  assert.deepEqual(installed, []);
+test('ai cũng đọc, chỉ quản trị đổi được cài đặt', async () => {
   const change = diff(seed, { ...seed, settings: [{ ...seed.settings[0], trip: 1.25, steps: [{ key: 'm1', name: 'Chạy thử', range: true }] }] });
   for (const who of ['dieuphoi', 'nhanvien'] as const) assert.equal(await code(save(who, change)), '42501', who);
   await save('admin', change);

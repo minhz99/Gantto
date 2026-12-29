@@ -1,5 +1,5 @@
 // Nối thẳng hai máy bằng WebRTC và chuyển một file qua đó. Đường truyền luôn được mã hoá.
-// Hai máy tìm nhau qua database (xem 20261225150000_ho_so.sql), nên biết chắc đầu bên kia là ai. Nội dung file không đi qua đâu khác.
+// Hai máy tìm nhau qua database (xem call_hub() trong supabase/migrations), nên biết chắc đầu bên kia là ai. Nội dung file không đi qua đâu khác.
 import type { Disk, Source } from './disk';
 import { crc32 } from './zipper';
 

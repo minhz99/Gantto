@@ -2,7 +2,6 @@ import { assert, test } from 'vitest';
 import * as L from './logic';
 import { DEFAULTS, EARLIER, settingsOf } from './settings';
 import { withUnits } from './units';
-import { migrate } from './migrate';
 import { makeSeed } from './seed';
 import type { Assignment, Db, Duty, Kind, Project, Shift, Status } from './types';
 
@@ -85,18 +84,6 @@ test('trạng thái mốc và mốc kế tiếp', () => {
   const list = L.steps({ ...base(), projects: [p] }, p, '2026-05-10');
   assert.deepEqual(list.map(s => s.state), ['done', 'done', 'late', 'todo', 'todo']);
   assert.equal(L.nextStep(list)?.key, 'mem');
-});
-
-test('nâng cấp dữ liệu bản 1', () => {
-  const { milestones: _, shared: _s, viewers: _v, helpers: _h, copies: _c, ...old } = project();
-  const { groups: _g, ...rest } = base();
-  const v1 = { ...rest, version: 1, projects: [{ ...old, status: 'baocao', fileDate: '2026-05-02', reportDate: '', printDate: '' }] };
-  const db = migrate(v1) as Db;
-  assert.deepEqual(db.projects.map(p => [p.shared, p.viewers, p.helpers, p.copies]), db.projects.map(() => [false, [], [], 0]));
-  assert.deepEqual(db.groups, []);
-  assert.equal(L.validate(db), '');
-  assert.equal(db.projects[0].status, 'viet');
-  assert.equal(db.projects[0].milestones.find(m => m.key === 'mem')?.done, '2026-05-02');
 });
 
 test('thời hạn', () => {

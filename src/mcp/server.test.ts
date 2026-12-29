@@ -99,9 +99,6 @@ test('đăng nhập ở bản web rồi quay về Claude với mã một lần',
   const request = to.split('#claude=')[1];
   const peek = await post('/approve', { request }, { Origin: 'https://gantto.cty.workers.dev' });
   assert.deepEqual(await peek.json(), { host: 'claude.ai', local: false, app: 'Claude', login: 'browser' });
-  const old = await post('/approve', { request, email: 'ql@cty.vn', password: 'dung' });
-  assert.equal(old.status, 409, 'trang bản cũ gửi mật khẩu thì được báo tải lại, mật khẩu không được dùng');
-  assert.match((await old.json()).error, /Tải lại/);
   assert.equal(peek.headers.get('access-control-allow-origin'), 'https://gantto.cty.workers.dev');
   assert.equal((await post('/approve', { request, session: 'rt-la' })).status, 401);
   const page = await signIn('ql@cty.vn');

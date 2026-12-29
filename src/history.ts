@@ -1,4 +1,4 @@
-// Chuyển lịch sử thay đổi khỏi database thành từng gói trên máy lưu hồ sơ, xem 20261226140000_lich_su_ve_hub.sql.
+// Chuyển lịch sử thay đổi khỏi database thành từng gói trên máy lưu hồ sơ, xem history_trim() trong supabase/migrations.
 // Database quyết định gói có đúng không bằng mã băm. Ở đây chỉ ghi xuống, đọc lại, và không bao giờ sửa chữ trong gói.
 import type { Disk } from './disk';
 import { seal, type BackupKey } from './vault';

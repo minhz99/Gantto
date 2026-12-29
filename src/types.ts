@@ -161,7 +161,7 @@ export interface Rules {
   week?: number[];
   /** Không có thì dùng HOLIDAYS, rỗng là không nghỉ lễ nào. */
   holidays?: Holiday[];
-  /** Nhân viên xem được chấm công của nhau, không có là mỗi người chỉ xem của mình. Database đọc mục này, xem 20261227090000_xem_cham_cong.sql. */
+  /** Nhân viên xem được chấm công của nhau, không có là mỗi người chỉ xem của mình. Database đọc mục này, xem private.sees_duties trong supabase/migrations. */
   openDuties?: boolean;
   stages?: Partial<Record<Stage, { name?: string; off?: boolean }>>;
   /** Các giai đoạn công ty thêm, ngoài những giai đoạn có sẵn. */
@@ -180,7 +180,7 @@ export interface Rules {
   /** Không có thì xem usualRoles. */
   roles?: Role[];
   hide?: Part[];
-  /** Những việc nhân viên không được tự làm. Database chặn theo `deny` và `lock`, xem 20261227100000_quyen_nhan_vien.sql. */
+  /** Những việc nhân viên không được tự làm. Database chặn theo `deny` và `lock`, xem private.staff_duties trong supabase/migrations. */
   deny?: StaffJob[];
   /** Khoá công cũ với nhân viên, không có là không khoá. */
   lock?: DutyLock;
