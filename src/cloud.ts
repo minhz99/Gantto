@@ -147,6 +147,9 @@ export const cloud: Backend = {
     const { error } = changed ? { error: null } : await db.auth.updateUser({ password: next });
     if (error) throw new ApiError(422, error.code === 'same_password' ? 'Mật khẩu mới phải khác mật khẩu cũ.' : error.code === 'weak_password' ? 'Mật khẩu mới quá yếu.' : 'Không đổi được mật khẩu.');
     await run(db.rpc('password_changed'));
+    // Đổi mật khẩu thường là vì sợ lộ: máy khác và kết nối Claude đang đăng nhập bằng mật khẩu cũ cũng phải thoát.
+    const { error: kept } = await db.auth.signOut({ scope: 'others' });
+    if (kept) throw new ApiError(isAuthRetryableFetchError(kept) ? 0 : 422, 'Đã đổi mật khẩu, nhưng chưa đăng xuất được các máy khác. Bấm Đổi mật khẩu lại với đúng mật khẩu mới để thử lại.');
   },
   async check(password) { await (await again(password)).auth.signOut({ scope: 'local' }); },
   async leaveOthers() {
