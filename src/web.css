@@ -86,7 +86,7 @@ section > .tp-day { border-top: 1px solid var(--line); background: var(--zone-so
 .phone .pg-grid { left: 0 }
 .phone .pg-sub .tag, .phone .pg-top small { display: inline-block }
 .phone .pg-sub .pg-next { margin-left: auto }
-.phone .gantt.pan .gtrack { touch-action: pan-y pinch-zoom }
+.web .gantt.pan .gtrack { touch-action: pan-y pinch-zoom }
 
 /* 5 tuần tới: mỗi tuần một hàng. */
 .phone .ahead .panel-head { display: grid; justify-items: start; gap: 6px }
