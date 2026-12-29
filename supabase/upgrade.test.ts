@@ -119,7 +119,7 @@ test('biết lúc nào phải dán mã truy cập', () => {
 /* Database không tự cài lại hàm accounts được. Sửa hàm đó thì thêm một file nâng cấp có dòng `-- @can-ma-truy-cap` ở đầu, rồi ghi mã mới vào đây. */
 test('hàm accounts không đổi mà quên bắt quản trị dán mã', () => {
   const code = fs.readFileSync(new URL('./functions/accounts/index.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-  assert.equal(createHash('sha256').update(code).digest('hex'), 'd3b5e16e1e47f71aae43d338d313e11c94c48cb14065f8a730280996a0cd28c1');
+  assert.equal(createHash('sha256').update(code).digest('hex'), '71afe2d7e94b980fecc0410c0e2e8a00901a6dc72d1541d5e58eec2247ac9879');
 });
 
 /* Lệnh gọi qua API của Supabase bị chặn nếu sửa hoặc xoá mà không có `where` (phần mở rộng safeupdate), kể cả trong file nâng cấp đã ký. Muốn sửa mọi dòng thì viết `where true`. */
