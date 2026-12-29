@@ -148,11 +148,12 @@ export const productDone = (p: Project, id: string, s: Settings) => {
   const own = p.milestones.filter(m => m.product === id), hard = own.filter(m => kindOf(m) === 'cung');
   return !isWorking(p, s) || (hard.length ? hard.every(m => m.done) : own.length > 0 && own.every(m => m.done || standard(m)?.optional));
 };
-/** Hạn gần nhất còn phải lo. Có nhiều sản phẩm thì lấy hạn sớm nhất của sản phẩm chưa giao; giao hết rồi thì lấy hạn cuối. */
+/** Hạn gần nhất còn phải lo. Có nhiều sản phẩm thì lấy hạn sớm nhất của sản phẩm chưa giao; những sản phẩm đó chưa có hạn riêng thì theo hạn chung; giao hết rồi thì lấy hạn cuối. */
 export function dueOf(p: Project, s: Settings): string {
   if (!p.products.length) return p.deadline;
-  const all = [...p.products.map(x => x.deadline), p.deadline].filter(Boolean).sort();
-  return p.products.filter(x => x.deadline && !productDone(p, x.id, s)).map(x => x.deadline).sort()[0] ?? all.at(-1) ?? '';
+  const left = p.products.filter(x => !productDone(p, x.id, s));
+  if (left.length) return left.map(x => x.deadline).filter(Boolean).sort()[0] ?? p.deadline;
+  return [...p.products.map(x => x.deadline), p.deadline].filter(Boolean).sort().at(-1) ?? '';
 }
 
 /** Các loại hình của dự án, xem Project.type. */
@@ -438,10 +439,10 @@ function findConflicts(db: Db): Conflict[] {
   if (tabOn(set, 'cham-cong')) db.duties.forEach(d => { if (d.place !== BLANK) slot(d.person, d.date).duty.push(d); });
   const out: Conflict[] = [];
   for (const s of by.values()) {
-    const all = [...s.work, ...s.steps], work = all.some((a, i) => all.slice(i + 1).some(b => clash(set, a, b)));
+    const all = [...s.work, ...s.steps], works = all.filter(a => all.some(b => a !== b && clash(set, a, b))), work = works.length > 0;
     const duty = s.duty.length > 0 && s.work.some(a => markClash(set, s.duty, a));
     const shift = s.duty.some((d, i) => s.duty.slice(i + 1).some(e => e.shift === d.shift));
-    if (work || duty || shift) out.push({ person: s.person, date: s.date, reason: work ? 'work' : duty ? 'duty' : 'shift' });
+    if (work || duty || shift) out.push({ person: s.person, date: s.date, reason: work ? 'work' : duty ? 'duty' : 'shift', works });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }

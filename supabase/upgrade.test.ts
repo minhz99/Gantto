@@ -103,6 +103,19 @@ test('tự nâng cấp: từ chối mọi thứ không đúng, đúng thì chạ
   assert.lengthOf(await rows('select from private.snapshots'), 1);
 }, 60_000);
 
+/* Khoá ký lộ hoặc sắp mất thì đổi như ở docs/supabase.md. */
+test('thay khoá ký: file đổi khoá ký bằng khoá cũ, từ đó chỉ khoá mới dùng được', async () => {
+  const next = generateKeyPairSync('ed25519');
+  const C = { name: '20990105000000_doi_khoa', sql: `create or replace function private.release_key() returns bytea language sql immutable set search_path = '' as $$ select '\\x${raw(next.publicKey).toString('hex')}'::bytea $$;` };
+  const D = { name: '20990106000000_d', sql: 'create table public.sau_doi_khoa (id text primary key);' }, list = [...migrations, A, B, C, D];
+  const step = (m: typeof C, key: typeof pair.privateKey) => ({ ...m, sig: (signAll(list, key) as Record<string, string>)[m.name] }), wrong = /không đúng chữ ký/;
+  assert.match(String(await upgrade(1, [step(C, next.privateKey)])), wrong, 'khoá mới không tự đưa mình vào được');
+  assert.match(String(await upgrade(1, [step(C, pair.privateKey), step(D, pair.privateKey)])), wrong, 'khoá cũ hết tác dụng ngay sau file đổi khoá');
+  assert.equal(await upgrade(1, [step(C, pair.privateKey)]), 1);
+  assert.match(String(await upgrade(1, [step(D, pair.privateKey)])), wrong);
+  assert.equal(await upgrade(1, [step(D, next.privateKey)]), 1);
+}, 60_000);
+
 test('biết lúc nào phải dán mã truy cập', () => {
   const by = { name: '20990103000000_c', sql: `${BY_HAND}\nselect 1;` }, list = [...migrations, A, by, { name: '20990104000000_d', sql: '' }];
   const src = { migrations: list, accounts: '', signatures: signAll(list, pair.privateKey) as Record<string, string> };

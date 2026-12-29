@@ -2,7 +2,7 @@
 import { assert, test } from 'vitest';
 import type { Used } from '../company';
 import { makeSeed } from '../seed';
-import { allRoles, allStages, DEFAULTS, holidaysOf, marksOf, settingsError, stageName, tasksOf, unitsOf, useOf, waitsOf } from '../settings';
+import { allRoles, allStages, DEFAULTS, holidaysOf, marksOf, newSteps, settingsError, stageName, tasksOf, unitsOf, useOf, waitsOf } from '../settings';
 import type { Settings } from '../types';
 import type { Api } from './api';
 import { differ, edit } from './company';
@@ -126,4 +126,13 @@ test('công cụ: chỉ quản trị, xem trước thì không ghi, đổi tên 
   assert.match(await why(call('nhanvien', 'sua_cai_dat', rename)), /Chỉ tài khoản Quản trị/);
   for (const name of ['tong_quan', 'danh_muc', 'tao_du_an', 'cap_nhat_du_an']) assert.match(await why(call('admin', name, {})), /chỉ dùng được cai_dat/, name);
   assert.lengthOf(sent, 1);
+});
+
+test('xoá loại hình thì mốc chỉ dành cho loại hình đó ngừng dùng, không lan sang dự án khác', () => {
+  const s = go({ loai_hinh: [{ ten: 'Đào tạo' }], loai_moc: [{ ten: 'Khai giảng', chi_cho_loai_hinh: ['Đào tạo'] }, { ten: 'Dùng chung', chi_cho_loai_hinh: ['Đào tạo', 'Tư vấn'] }] });
+  const out = go({ loai_hinh: [{ khoa: 'Đào tạo', xoa: true }] }, s), step = (name: string) => out.steps.find(x => x.name === name)!;
+  assert.deepEqual([step('Khai giảng').off, step('Khai giảng').types], [true, undefined]);
+  assert.deepEqual([step('Dùng chung').off, step('Dùng chung').types], [undefined, ['tuvan']]);
+  assert.notInclude(newSteps(out, ['Đánh giá']).map(m => m.name), 'Khai giảng');
+  assert.isUndefined(go({ loai_moc: [{ khoa: 'Khai giảng', dung_lai: true }] }, out).steps.find(x => x.name === 'Khai giảng')!.off, 'bật lại được');
 });

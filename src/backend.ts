@@ -3,6 +3,7 @@ import type { User } from './access';
 import type { Change } from './changes';
 import type { Staff } from './backup';
 import { linkOf, savedLink } from './connection';
+import type { Health } from './health';
 import type { HistoryApi } from './history';
 import type { BackupKey } from './vault';
 import type { Notices } from './notices';
@@ -98,6 +99,8 @@ export interface Backend extends DocsApi, HistoryApi {
   backupStaff(): Promise<Staff[]>;
   /** Dung lượng database, chỉ quản trị xem được. */
   storageUse(): Promise<Use>;
+  /** Sao lưu đêm và thông báo đẩy còn chạy không, chỉ quản trị xem được. */
+  health(): Promise<Health>;
   /** Địa chỉ bản web của công ty, rỗng là chưa có. */
   siteAddress(): Promise<string>;
   setSiteAddress(url: string): Promise<void>;

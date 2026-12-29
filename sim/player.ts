@@ -5,6 +5,7 @@ import { build, type Rollup } from 'vite';
 import type { Change, Item } from '../src/changes';
 import type { Db } from '../src/types';
 import type { App } from './client';
+import { fakeIndexedDB } from './idb';
 import { until, USER_PASSWORD, type Stack } from './stack';
 
 const HOST = 'https://bo-thu.invalid', here = (f: string) => fileURLToPath(new URL(f, import.meta.url));
@@ -59,6 +60,8 @@ type Fault = { name: string; kind: 'lost' | 'mute' | 'hold' | 'full'; gate?: Pro
 
 export class Player {
   disk = new Disk(); net: Net = { ...GOOD };
+  /** null là trình duyệt chặn IndexedDB. */
+  idb: ReturnType<typeof fakeIndexedDB> | null = fakeIndexedDB();
   /** Mọi thông báo đã hiện trên màn hình. */
   notices: string[] = [];
   /** Sổ ghi mọi thay đổi đã đi qua hàng chờ của máy này, để cuối cùng đối chiếu với máy chủ. */
@@ -116,7 +119,7 @@ export class Player {
       fetch: (url: string | URL | Request, init?: RequestInit) => this.call(url, init, alive),
       URL, URLSearchParams, Headers, Request, Response, Blob, FormData, AbortController, AbortSignal, TextEncoder, TextDecoder, CompressionStream, DecompressionStream, ReadableStream, Event, EventTarget, crypto, atob, btoa, structuredClone, performance,
       WebSocket: class { readyState = 0; close() {} send() {} addEventListener() {} removeEventListener() {} }, // kênh báo thay đổi không nối được, chỉ còn cách hỏi định kỳ và nudge()
-      localStorage: seat.disk, sessionStorage: seat.session, navigator: { userAgent: 'bo-thu' }, location: new URL(`${HOST}/`),
+      ...(this.idb ? { indexedDB: this.idb } : {}), localStorage: seat.disk, sessionStorage: seat.session, navigator: { userAgent: 'bo-thu' }, location: new URL(`${HOST}/`),
       document: { documentElement: { dataset: {}, style: {} }, hidden: false, addEventListener: hear, removeEventListener() {}, querySelector: () => null },
       addEventListener: (kind: string, f: () => void) => { if (kind === 'online') hear(kind, f); }, removeEventListener() {},
       onStore: (listen: (f: () => void) => unknown, get: () => unknown) => {

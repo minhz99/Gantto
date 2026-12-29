@@ -22,10 +22,11 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(r).then(res => keep(HOME, res), async () => (await caches.match(HOME)) ?? Response.error()));
     return;
   }
-  // File trong assets mang mã nội dung trong tên nên không bao giờ đổi. File khác dùng bản đã giữ trước, rồi lấy bản mới cho lần sau.
+  // File trong assets mang mã nội dung trong tên nên không bao giờ đổi, đã giữ thì không tải lại. File khác dùng bản đã giữ trước, rồi lấy bản mới cho lần sau.
   e.respondWith(caches.match(r).then(hit => {
+    if (hit && url.pathname.includes('/assets/')) return hit;
     const fresh = fetch(r).then(res => keep(r, res));
-    if (hit && !url.pathname.includes('/assets/')) fresh.catch(() => {});
+    if (hit) fresh.catch(() => {});
     return hit ?? fresh;
   }));
 });

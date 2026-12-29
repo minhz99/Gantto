@@ -16,10 +16,10 @@
 .facts section { display: grid; gap: 8px }
 .facts-steps li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 38px; padding: 5px 0; border-top: 1px solid var(--line) }
 .facts-steps time { color: var(--mute); font-size: var(--fs-md); font-variant-numeric: tabular-nums }
-.facts .call { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 5px 18px; border-radius: 6px; background: var(--brand); color: #fff; font-weight: 600; text-decoration: none }
+.facts .call { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 5px 18px; border-radius: var(--r-md); background: var(--brand); color: #fff; font-weight: 600; text-decoration: none }
 
 /* Thẻ thông tin khi rê chuột trên lịch Theo người. */
-.peek { position: fixed; z-index: 12; width: max-content; max-width: 320px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-md); font-size: var(--fs-md); line-height: 1.45; pointer-events: none }
+.peek { position: fixed; z-index: var(--z-peek); width: max-content; max-width: 320px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-md); font-size: var(--fs-md); line-height: 1.45; pointer-events: none }
 .peek > div + div { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line) }
 .peek b { display: block }
 .peek p { color: var(--mute) }

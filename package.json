@@ -1,6 +1,6 @@
 {
   "name": "gantto",
-  "version": "1.8.16",
+  "version": "1.8.17",
   "private": true,
   "type": "module",
   "description": "Quản lý dự án và điều phối nhân lực",
@@ -15,7 +15,8 @@
     "preview": "vite preview",
     "test": "vitest run --exclude 'sim/**'",
     "test:sim": "vitest run --config sim/vitest.config.ts",
-    "mcp": "node scripts/mcp.mjs"
+    "mcp": "node scripts/mcp.mjs",
+    "schema": "node scripts/schema.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

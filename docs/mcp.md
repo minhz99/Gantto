@@ -121,5 +121,5 @@ Mã ở `src/mcp/`, trang đăng nhập ở `src/views/ClaudeLogin.tsx`, phần 
 - Hàm không lưu gì. Yêu cầu đăng nhập, mã một lần và token đều được mã hoá AES-256-GCM, bên trong là phiên Supabase của người dùng. Khoá mã hoá suy ra từ khoá bí mật của dự án, khoá bí mật không dùng để gọi database.
 - Tên hàm và bảng trong database, và `#claude=` trên địa chỉ trang đăng nhập, giữ chữ `claude` để kết nối đang dùng và bản web cũ vẫn chạy. Phiên của ChatGPT cũng nằm ở đó.
 - Token đưa cho ứng dụng AI chỉ dùng được với hàm `mcp`, không dùng thẳng được với Supabase. Mã một lần dùng được một lần, vì đổi mã là đổi luôn sang phiên mới.
-- Đọc bằng `pull()`, ghi bằng `save()` với token của người dùng. Giai đoạn, mốc trễ, hạn và chuyến đi tính bằng chính `src/logic.ts`, `src/trips.ts` của Gantto, nên AI thấy đúng như trên màn hình.
+- Đọc bằng `claude_pull()` (như `pull()` nhưng không có chấm công, vì không công cụ nào dùng), ghi bằng `save()` với token của người dùng. Giai đoạn, mốc trễ, hạn và chuyến đi tính bằng chính `src/logic.ts`, `src/trips.ts` của Gantto, nên AI thấy đúng như trên màn hình.
 - Phép thử: `src/mcp/server.test.ts` cho đường đăng nhập, `supabase/mcp.test.ts` chạy công cụ trên file SQL thật với từng vai.

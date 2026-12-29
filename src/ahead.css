@@ -20,6 +20,7 @@
 .ahead-date { padding: 1px 0 4px; line-height: 1.25 }
 .ahead-date small { font-size: var(--fs-xs) }
 .ahead-date b { font-size: var(--fs-md); font-weight: 600 }
+.ahead-date b.full { display: block; font-size: var(--fs-xs); line-height: 17.5px; white-space: nowrap }
 .ahead-days .past .ahead-date b { color: var(--mute); font-weight: 500 }
 .ahead-days .now .ahead-date, .ahead-days .now .ahead-date small { background: var(--brand); color: #fff }
 .legend .ahead-step { width: 12px; height: 12px; border-radius: 50% }

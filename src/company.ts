@@ -60,7 +60,15 @@ export function dropUnit(v: Settings, key: string, inUse: Set<string>): Settings
 
 // ---------- Các danh sách khác ----------
 
-export const dropType = (v: Settings, x: ProjectType): Settings => ({ ...v, types: v.types.filter(y => y.key !== x.key), steps: v.steps.map(y => (y.types?.includes(x.key) ? { ...y, types: y.types.filter(k => k !== x.key) } : y)) });
+/** Xoá loại hình. Mốc chỉ dành cho loại hình đó thì ngừng dùng, vì không còn loại hình nào nghĩa là có ở mọi dự án mới. */
+export const dropType = (v: Settings, x: ProjectType): Settings => ({
+  ...v, types: v.types.filter(y => y.key !== x.key),
+  steps: v.steps.map(y => {
+    if (!y.types?.includes(x.key)) return y;
+    const types = y.types.filter(k => k !== x.key);
+    return types.length ? { ...y, types } : { ...y, types: undefined, off: true };
+  }),
+});
 /** Xoá giai đoạn công ty tự thêm. */
 export const dropPhase = (v: Settings, k: string): Settings => ({ ...v, rules: { ...v.rules, phases: v.rules.phases?.filter(x => x.key !== k) }, steps: v.steps.map(x => (x.phase === k ? { ...x, stage: undefined, phase: undefined } : x)) });
 /** Bỏ hoặc ngừng một loại chấm công thì mốc và việc đang gán loại đó chuyển sang loại cùng nhóm. */

@@ -1361,3 +1361,66 @@ test('thông báo đẩy: báo thay đổi của người khác ở dự án mì
   await server('select public.push_done($1::jsonb)', [JSON.stringify([{ id: s.id, gone: true }])]);
   assert.lengthOf((await work()).subs, 0);
 });
+
+// ---------- Việc chạy nền ----------
+
+const health = async () => (await as('admin', 'select public.health() as r'))[0].r;
+const beats = (set: string, name: string) => pg.query(`update private.beats set ${set} where name = $1`, [name]);
+
+test('không điện thoại nào đăng ký thì lượt gửi thông báo không đọc dữ liệu, và vẫn tính là đã chạy', async () => {
+  await clean();
+  await pg.exec("delete from private.push_key; update private.beats set ok_at = null where name = 'thong-bao'");
+  await pg.query('insert into private.push_key (public) values ($1)', [KEY]);
+  const idle = await work();
+  assert.deepEqual(idle.subs, []);
+  assert.isBelow(JSON.stringify(idle).length, 1024);
+  assert.deepEqual(Object.values(idle.db).filter(v => Array.isArray(v) && v.length), []);
+  assert.isNotNull((await health()).push.ok);
+  const a = await joined('nhanvien', 6);
+  await join('nhanvien', a.jwt);
+  await beats('ok_at = null', 'thong-bao');
+  const busy = await work();
+  assert.sameMembers(Object.keys(busy), Object.keys(idle));
+  assert.sameMembers(Object.keys(busy.db), Object.keys(idle.db));
+  assert.isAbove(busy.db.projects.length, 0);
+  assert.isNull((await health()).push.ok, 'có người nhận thì gửi xong mới tính');
+  await server("select public.push_done('[]')", []);
+  assert.isNotNull((await health()).push.ok);
+});
+
+test('tình trạng chạy nền: chỉ quản trị xem được, báo trễ đúng hạn, sao lưu đêm hỏng thì ghi lại lý do', async () => {
+  for (const who of ['anon', 'nhanvien', 'dieuphoi', 'khoa'] as const) assert.equal(await code(as(who, 'select public.health()')), '42501', who);
+  for (const who of ['admin', 'nhanvien'] as const) for (const sql of ['select * from private.beats', 'select private.nightly()', "select private.beat('sao-luu')"]) assert.equal(await code(as(who, sql)), '42501', sql);
+  await clean();
+  const phone = await joined('dieuphoi', 7);
+  assert.equal(await code(as('dieuphoi', 'select public.health()', [], phone.jwt)), '42501');
+  await pg.exec("delete from private.push_key; delete from private.beats where name = 'sao-luu'");
+  const off = await health();
+  assert.deepEqual([off.backup, off.push], [null, null], 'chưa bật thì không có gì để báo');
+  assert.isAbove(off.pull, 1000);
+
+  await pg.exec('select private.nightly()');
+  const copies = async () => (await pg.query('select from private.snapshots')).rows.length, n = await copies();
+  await beats("ok_at = now() - interval '49 hours'", 'sao-luu');
+  assert.isTrue((await health()).backup.late);
+  await pg.exec('select private.nightly()');
+  assert.equal(await copies(), n, 'không có gì mới thì không chụp thêm');
+  assert.deepInclude((await health()).backup, { late: false, note: '', fail: null }, 'nhưng vẫn là đã chạy');
+  const { rows: [{ d: real }] } = await pg.query<{ d: string }>("select pg_get_functiondef('private.snapshot(text)'::regprocedure) as d");
+  await pg.exec("create or replace function private.snapshot(wanted text) returns bigint language plpgsql security definer set search_path = '' as $$ begin raise exception 'hết chỗ'; end $$");
+  await pg.exec('select private.nightly()');
+  const bad = (await health()).backup;
+  assert.deepEqual([bad.note, !!bad.ok, !!bad.fail], ['hết chỗ', true, true]);
+  await pg.exec(real);
+  await pg.exec('select private.nightly()');
+  assert.equal((await health()).backup.note, '');
+
+  // Vừa bật thông báo đẩy thì tính từ lúc bật, không báo trễ ngay.
+  await beats("since = now() - interval '9 days', ok_at = null", 'thong-bao');
+  await pg.query('insert into private.push_key (public) values ($1)', [KEY]);
+  assert.isFalse((await health()).push.late);
+  await pg.exec("update private.push_key set at = now() - interval '2 hours' where true");
+  assert.isTrue((await health()).push.late);
+  await work();
+  assert.isFalse((await health()).push.late);
+});

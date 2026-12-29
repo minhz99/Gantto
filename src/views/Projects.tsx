@@ -23,7 +23,7 @@ import { ProjectForm } from './ProjectForm';
 
 type View = 'gantt' | 'board' | 'table' | 'customers';
 const VIEWS: [View, string][] = [['gantt', 'Tiến độ dự án'], ['board', 'Việc từng người'], ['table', 'Bảng'], ['customers', 'Khách hàng']];
-/** Tên ngắn trên điện thoại, để mọi góc nhìn vừa một hàng. */
+/** Tên ngắn trên các nút, để cả hàng công cụ vừa bề ngang. */
 const SHORT: Record<View, string> = { gantt: 'Tiến độ', board: 'Từng người', table: 'Bảng', customers: 'Khách hàng' };
 /** Việc từng người là để người quản lý chia việc, nhân viên không cần. */
 export const viewsOf = (me: string) => VIEWS.filter(v => !me || v[0] !== 'board');
@@ -108,7 +108,7 @@ export function Projects() {
     <>
       <div className="tools">
         <div className="seg" role="group" aria-label="Góc nhìn">
-          {views.map(([k, label]) => <button type="button" key={k} aria-pressed={k === view} aria-label={label} onClick={() => store(VIEW, k)}>{phone ? SHORT[k] : label}</button>)}
+          {views.map(([k, label]) => <button type="button" key={k} aria-pressed={k === view} aria-label={label} title={phone ? undefined : label} onClick={() => store(VIEW, k)}>{SHORT[k]}</button>)}
         </div>
         <input type="search" aria-label="Tìm dự án" placeholder="Tìm khách hàng, loại hình" value={q} onChange={e => setQ(e.target.value)} />
         {view !== 'customers' && <>

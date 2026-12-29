@@ -27,6 +27,12 @@ test('ngày tháng', () => {
   assert.deepEqual(L.saturdays('2026-05'), ['2026-05-02', '2026-05-09', '2026-05-16', '2026-05-23', '2026-05-30']);
 });
 
+test('lượt trùng nêu đúng những việc vướng nhau', () => {
+  const [c] = L.conflicts(base([work('hientruong', 'p'), work('khaosat', 'q'), work('baocao', 'r')]));
+  assert.deepEqual(c.works.map(a => a.project), ['p', 'q']);
+  assert.deepEqual(L.conflicts(base([work('hientruong', 'p')], [duty('VP', 'S'), duty('VP', 'C')])).map(x => x.works), [[]]);
+});
+
 test('trùng lịch', () => {
   const n = (...a: Assignment[]) => L.conflicts(base(a)).length;
   assert.equal(n(work('hientruong', 'p1'), work('hientruong', 'p2')), 1);
@@ -158,6 +164,16 @@ test('B. hai sản phẩm hai hạn, giao xong cái này thì hạn chuyển san
   assert.include(L.steps(alone(half), half, '2026-09-01').map(s => s.name), 'Gửi bản mềm KKKNK');
   const back = L.removeProduct(p, 's2');
   assert.deepEqual([back.products, back.deadline, back.copies, back.milestones.map(m => m.key)], [[], '2026-08-01', 5, NINE]);
+});
+
+test('sản phẩm đã giao không làm dự án quá hạn khi sản phẩm còn lại chưa có hạn', () => {
+  let n = 0;
+  const p = L.addProduct(full({}, { deadline: '2026-08-01' }), () => `s${++n}`);
+  const half = { ...p, milestones: p.milestones.map(m => (m.key === 'cung@s1' ? { ...m, done: '2026-07-30' } : m)) };
+  assert.deepEqual([L.dueOf(half, DEFAULTS), L.isWorking(half, DEFAULTS), L.deadlineState(half, '2026-09-01', DEFAULTS)], ['', true, '']);
+  assert.equal(L.dueOf({ ...half, deadline: '2027-01-01' }, DEFAULTS), '2027-01-01', 'còn hạn chung thì theo hạn chung');
+  const all = { ...half, milestones: half.milestones.map(m => (m.key === 'cung@s2' ? { ...m, done: '2026-08-20' } : m)) };
+  assert.equal(L.dueOf(all, DEFAULTS), '2026-08-01', 'giao hết thì lấy hạn cuối');
 });
 
 test('tính hạn theo ngày, ngày làm việc và tháng', () => {
