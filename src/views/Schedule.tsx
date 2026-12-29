@@ -39,7 +39,8 @@ export function Schedule() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const period = periods[view], span = spanOf(period);
   const setPeriod = (v: View, p: Period) => setPeriods(old => ({ ...old, [v]: p }));
-  const { db } = useStore(), s = settingsOf(db), hue = stepHue(s), jobs = dayJobs(s).filter(j => j.project);
+  const s = settingsOf(useStore().db), hue = stepHue(s), jobs = dayJobs(s).filter(j => j.project);
+  const painted = ownColors(useStore().db.projects.filter(L.isOpen));
   const show = (p: Period) => { setPeriod('person', p); setView('person'); };
   const heat = view === 'load' || (view === 'person' && period.unit === 'nam');
   return (
@@ -56,7 +57,7 @@ export function Schedule() {
       {(view === 'trips' || (view === 'person' && !heat)) && <Legend others={view === 'person'} />}
       {view === 'project' && <p className="legend">{jobs.map(j => <span key={j.id}><i className={lookOf(s, j)} />{j.name}</span>)}
         <span><i className="k-khaosat auto" />Theo mốc dự án</span>
-        {s.steps.filter(x => hue(x) !== 'khac').map(x => <span key={x.key}><i className={`mark c-${hue(x)}`} />Mốc {x.name}</span>)}{ownColors(db.projects.filter(L.isOpen)).map(x => <span key={`${x.hue} ${x.name}`}><i className={`mark c-n${x.hue}`} />Mốc {x.name}</span>)}<span><i className="mark c-khac" />Mốc khác</span>
+        {s.steps.filter(x => hue(x) !== 'khac').map(x => <span key={x.key}><i className={`mark c-${hue(x)}`} />Mốc {x.name}</span>)}{painted.map(x => <span key={`${x.hue} ${x.name}`}><i className={`mark c-n${x.hue}`} />Mốc {x.name}</span>)}<span><i className="mark c-khac" />Mốc khác</span>
         <span><i className="mark c-khac done" />Đã xong</span><span><i className="mark c-khac late" />Trễ</span></p>}
       {view === 'trips' && <TripCalendar span={span} find={find} />}
       {view === 'list' && <TripList find={find} />}
