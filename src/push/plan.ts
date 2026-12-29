@@ -22,7 +22,7 @@ export type Next = Pick<Sub, 'id' | 'seq' | 'day' | 'count' | 'morning_on' | 'ev
 
 export const MAX_A_DAY = 3;
 /** Thay đổi trong ngày gom lại, cách nhau ít nhất chừng này. */
-const GAP = 3 * 3_600_000;
+const GAP = 3 * 3_600_000; // đổi giờ hay khoảng cách ở file này thì đổi cả điều kiện trong public.push_work()
 const LINES = 3;
 /** Máy chủ thông báo chỉ nhận tin tới khoảng 4 KB, dài hơn là từ chối mãi. Điện thoại cũng chỉ hiện chừng này, xem src/sw.js. */
 const LONG = 500;

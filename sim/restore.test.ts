@@ -113,6 +113,17 @@ test('dựng lại công ty trên một Supabase trống từ file sao lưu', as
   assert.equal((await spare.data()).projects.find(p => p.id === 'p1')?.note, 'ở công ty mới');
 });
 
+test('việc chạy đêm trên Postgres của Supabase: sao lưu, ghi đã chạy, dọn sổ pg_cron cũ', async () => {
+  const jobs = await world.stack.sql<{ jobname: string; command: string }>("select jobname, command from cron.job where jobname = 'qlda-sao-luu'");
+  assert.deepEqual(jobs, [{ jobname: 'qlda-sao-luu', command: 'select private.nightly()' }]);
+  const left = async () => (await world.stack.sql<{ runid: number }>('select runid from cron.job_run_details where runid in (900001, 900002) order by 1')).map(r => Number(r.runid));
+  await world.stack.exec("insert into cron.job_run_details (runid, jobid, username, status, start_time, end_time) values (900001, 1, 'postgres', 'succeeded', now() - interval '8 days', now() - interval '8 days'), (900002, 1, 'postgres', 'succeeded', now(), now())");
+  assert.deepEqual(await left(), [900001, 900002]);
+  await world.stack.exec('select private.nightly()');
+  assert.deepEqual(await left(), [900002]);
+  assert.lengthOf(await world.stack.sql("select 1 from private.beats where name = 'sao-luu' and note = '' and ok_at > now() - interval '1 minute'"), 1);
+});
+
 test('sao lưu bất cứ lúc nào khi mọi người đang làm: file luôn mở lại được', async () => {
   const boss = await world.join('quantri'), a = await world.join('ql1'), b = await world.join('ql2'), { key } = await toFile(boss), bk = await boss.app.backend;
   for (let i = 0; i < 8; i++) {

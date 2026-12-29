@@ -32,6 +32,7 @@ beforeAll(async () => {
   await pg.query('insert into auth.users (id, email) values ($1, $2)', [uuid(1), 'ql@vi-du.test']);
   await pg.query("insert into public.accounts (id, username, name, role, person, active, must_change) values ($1, 'ql', 'ql', 'dieuphoi', '', true, false)", [uuid(1)]);
   await pg.query('insert into auth.sessions (id, user_id) values ($1, $2)', [session(1), uuid(1)]);
+  await pg.exec("insert into private.files (project, kind, name, size, ready, who) select 'p', 'nop', 'ho so ' || i || '.pdf', 1, true, 'A' from generate_series(1, 2000) i");
 }, 60_000);
 afterAll(() => pg.close());
 
@@ -48,6 +49,7 @@ test('dung lượng mỗi lượt gọi không phình ra', async () => {
     'pull toàn bộ': [await size('public.pull()'), 1700],
     'pull 10 thay đổi': [await size('public.pull($1)', [seq - 10]), 5],
     claude_pull: [await size('public.claude_pull()'), 700],
+    'hỏi lại 2.000 hồ sơ không đổi': [await size("public.fresh('files', $1)", [(await pg.transaction(async tx => { await tx.query("select set_config('test.uid', $1, true), set_config('test.jwt', $2, true)", [uuid(1), JSON.stringify({ session_id: session(1) })]); return (await tx.query<{ m: string }>("select public.fresh('files', '') ->> 'mark' as m")).rows[0].m; }))]), 1],
     'push_work không ai nhận': [(await pg.query<{ n: number }>('select octet_length(public.push_work()::text) as n')).rows[0].n / KB, 1],
   };
   for (const [what, [kb, most]] of Object.entries(got)) assert.isBelow(kb, most, `${what}: ${kb.toFixed(1)} KB`);

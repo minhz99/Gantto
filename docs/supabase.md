@@ -75,6 +75,12 @@ Công ty bỏ qua bản ở bước 2 thì phải cài tay bộ cài mới, và 
 
 Sao lưu đêm và lượt gửi thông báo đẩy ghi lại lần chạy gần nhất vào `private.beats`. Trang **Lưu trữ** của Gantto Admin cho xem, và báo ở mọi trang khi sao lưu hỏng hoặc quá 48 giờ không chạy, hay thông báo đẩy quá 1 giờ không chạy. Giờ tính theo database (`public.health()`). Hàm `accounts` và `push` ghi bước hỏng và mã lỗi vào log của Supabase, không ghi email, mật khẩu, địa chỉ đăng ký, khoá hay nội dung thông báo.
 
+### Giới hạn để database không đầy
+
+Mỗi lần sửa ghi hai bản của cả dòng vào lịch sử, nên database từ chối dòng quá lớn: 200 KB cho một dự án, 50 KB cho một chuyến hoặc nhóm, 5 KB cho người, phân công, chấm công và khách hàng, 1 MB cho cài đặt. Dòng đã lớn hơn từ trước vẫn sửa được nếu không lớn thêm. Nhân viên chỉ tự chấm công trước tối đa 400 ngày. Sổ chạy của `pg_cron` giữ 7 ngày, dọn sau mỗi lần sao lưu đêm.
+
+Danh sách hồ sơ, thông báo và mốc khảo sát hỏi lại qua `public.fresh()`: máy gửi dấu của bản đang có, còn đúng thì database chỉ trả lại dấu. Thêm danh sách nào phải hỏi đều đặn thì dùng cách này. Giờ và khoảng cách gửi thông báo đẩy nằm ở cả `src/push/plan.ts` lẫn `public.push_work()`, đổi thì đổi cả hai.
+
 ## Sao lưu
 
 - Database tự chụp một bản lúc 1 giờ sáng giờ Việt Nam nếu có thay đổi, giữ 30 bản gần nhất. Trước mỗi lần khôi phục cũng chụp một bản.

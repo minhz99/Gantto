@@ -47,12 +47,12 @@ export function Bell({ user, onSettings }: { user: User; onSettings: () => void 
     return () => removeEventListener('hashchange', f);
   }, []);
 
-  // Dữ liệu vừa đổi thì hỏi lại. Lỗi mạng đã có dòng báo chung, lần đổi sau sẽ hỏi tiếp.
+  // Dự án vừa đổi thì hỏi lại, vì thông báo chỉ nói về dự án. Lỗi mạng đã có dòng báo chung, lần đổi sau sẽ hỏi tiếp.
   useEffect(() => {
     let live = true;
     const t = setTimeout(() => void backend.then(b => b.notices()).then(n => { if (live) setNotices(n); }, () => {}), 700);
     return () => { live = false; clearTimeout(t); };
-  }, [db]);
+  }, [db.projects]);
 
   const list = entries(notices.list), due = dueNow();
   const count = list.filter(e => e.seq > notices.seen).length + (remindedOn === now ? 0 : due.length);
