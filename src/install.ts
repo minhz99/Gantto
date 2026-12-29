@@ -111,7 +111,7 @@ async function deployAccounts(call: Call, ref: string, source: string) {
   await call('POST', `/v1/projects/${ref}/functions/deploy?slug=accounts`, form);
 }
 
-/** Kết nối Claude, xem docs/claude.md. Hàm tự kiểm token của mình nên tắt bước kiểm JWT của Supabase. */
+/** Kết nối Claude, xem docs/mcp.md. Hàm tự kiểm token của mình nên tắt bước kiểm JWT của Supabase. */
 export async function deployMcp(call: Call, ref: string, source: string) {
   const form = new FormData();
   form.append('metadata', JSON.stringify({ name: 'mcp', entrypoint_path: 'index.js', verify_jwt: false }));
