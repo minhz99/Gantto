@@ -321,9 +321,9 @@ export async function connect() {
 export async function logout() {
   await (await backend).logout();
   signedOut();
-  if (__WEB__) await forget(); // xoá xong mới báo là đã đăng xuất
   // Máy dùng chung: không để dữ liệu của người vừa thoát nằm lại trong bộ nhớ.
   if (!queue.length) { landed = []; goal = null; base = EMPTY; seq = -1; owner = ''; set({ db: EMPTY, others: [], history: [] }); }
+  if (__WEB__) await forget(); // để sau cùng: chờ ở giữa thì người đăng nhập kế tiếp có thể bị xoá mất dữ liệu vừa tải
 }
 
 if (CLOUD?.url) {

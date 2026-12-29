@@ -31,6 +31,9 @@ export async function look(url: string, want: Record<Fn, string>, send: typeof f
   return Promise.all(ALL.map(async fn => {
     const r = await send(`${url}/functions/v1/${PATH[fn]}`).catch(() => null);
     if (!r) throw new Error('Không kết nối được Supabase.');
+    // Chỉ hai mã này nói lên điều gì về hàm: 404 là chưa cài, 405 là bản cũ chưa biết tự khai. Supabase đang bận, tạm dừng hay hỏng thì chưa biết hàm bản nào,
+    // coi là bản cũ thì sẽ đưa hàm lên vô cớ, có khi đè lên bản mới hơn.
+    if (!r.ok && ![404, 405].includes(r.status)) throw new Error('Supabase đang bận hoặc tạm dừng. Thử lại sau ít phút.');
     const v = r.ok ? await r.json().catch(() => null) as { version?: unknown; ready?: unknown } | null : null;
     return { fn, have: typeof v?.version === 'string' ? v.version : '', want: want[fn], ready: fn !== 'push' || v?.ready === true };
   }));
@@ -44,10 +47,13 @@ const clear = (e: unknown) => (e instanceof InstallError && [403, 404].includes(
 export async function send(call: Call, ref: string, src: Sources, fns: Fn[]) {
   try { for (const fn of fns) { const code = src[fn]; if (code) await deploy(call, ref, fn, code); } } catch (e) { throw clear(e); }
 }
-/** Chỉ giữ mã quyền hẹp. Đọc được cài đặt đăng nhập của dự án nghĩa là mã có nhiều quyền hơn việc sửa hàm. Chưa chắc thì không giữ. */
+/** Những việc nguy hiểm mà mã sửa hàm không được làm. Đều chỉ đọc, không đổi gì. */
+const PROBES: [method: string, path: string, body?: object][] = [['GET', '/config/auth'], ['GET', '/api-keys'], ['GET', '/secrets'], ['POST', '/database/query', { query: 'select 1' }]];
+/** Chỉ giữ mã quyền hẹp: mọi việc ở trên đều phải bị từ chối. Chưa chắc thì không giữ. */
 export async function mayKeep(call: Call, ref: string, token: string): Promise<boolean> {
   if (!token.trim().startsWith(SCOPED)) return false;
-  return call('GET', `/v1/projects/${ref}/config/auth`).then(() => false, e => e instanceof InstallError && [403, 404].includes(e.status));
+  const refused = await Promise.all(PROBES.map(([method, path, body]) => call(method, `/v1/projects/${ref}${path}`, body).then(() => false, e => e instanceof InstallError && [403, 404].includes(e.status))));
+  return refused.every(Boolean);
 }
 
 // ---------- Trên máy quản trị ----------
@@ -85,7 +91,7 @@ export const applyToken = (token: string) => once(async (): Promise<boolean> => 
   store(FAILED, null);
   return keep;
 });
-/** Dùng mã đang giữ, nếu còn hàm bản cũ. Mã hết hạn hoặc đã bị xoá thì bỏ, để không gọi mãi bằng mã hỏng. */
+/** Dùng mã đang giữ, nếu còn hàm bản cũ. Supabase nói mã sai thì bỏ mã. Lỗi khác, kể cả bị từ chối quyền, có thể chỉ là nhất thời nên giữ lại để thử tiếp. */
 export const refresh = () => once(async () => {
   const sealed = mine(stored(KEY));
   if (!sealed) return;
@@ -98,7 +104,7 @@ export const refresh = () => once(async () => {
     await send(await caller(token), ref(), await carried(), old);
     store(FAILED, null);
   } catch (e) {
-    const gone = e instanceof InstallError && [401, 403, 404].includes(e.status);
+    const gone = e instanceof InstallError && e.status === 401;
     if (gone) store(KEY, null);
     store(FAILED, gone ? 'Mã Supabase đã hết hạn hoặc không còn dùng được. Dán mã mới để tiếp tục tự cập nhật.' : (e as Error).message);
     throw e;

@@ -48,7 +48,7 @@ Tạo mã ở trang mã truy cập của Supabase: **Resource access** chọn **
 
 - Mã nằm trên máy quản trị, Windows mã hoá theo tài khoản Windows đang dùng. File bị chép sang máy khác thì không mở được. Phần mềm độc hại chạy trong chính tài khoản đó thì đọc được.
 - Mã không đụng được dự án khác hay tài khoản Supabase, nhưng ai có mã thì cài được hàm riêng và qua đó đọc, sửa dữ liệu của công ty. Phải giữ như giữ mật khẩu quản trị.
-- Gantto chỉ giữ mã khi đã dùng nó đưa hàm lên được và mã không có thêm quyền khác. Mã toàn quyền vẫn dùng được một lần, không bao giờ được giữ.
+- Gantto chỉ giữ mã khi đã dùng nó đưa hàm lên được, và Supabase từ chối mã đó ở bốn chỗ: cài đặt đăng nhập, khoá của dự án, biến bí mật và chạy SQL. Mã toàn quyền vẫn dùng được một lần, không bao giờ được giữ.
 - Thay máy hoặc nghi lộ thì xoá mã trên trang Supabase. Bấm **Ngừng tự cập nhật** chỉ xoá khỏi máy.
 
 Vẫn cần mã toàn quyền khi cài công ty mới, tìm lại mã công ty, quản trị quên mật khẩu, bật thông báo đẩy lần đầu hoặc cài lại, và khi database tự nâng cấp bị hỏng.

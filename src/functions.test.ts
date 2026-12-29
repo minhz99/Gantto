@@ -22,6 +22,7 @@ test('hỏi từng hàm đang chạy bản nào, hàm accounts bản cũ chưa b
   const want = { accounts: '2', mcp: '1.8.18', push: '1.8.18' };
   const rows = await look('https://x.supabase.co', want, (async (u: string) => (u.endsWith('/accounts') ? Response.json({ error: 'Yêu cầu không hợp lệ.' }, { status: 405 }) : Response.json(u.includes('push') ? { version: '1.8.17', ready: true } : { version: '1.8.18' }))) as typeof fetch);
   assert.deepEqual(rows.filter(isOld).map(r => r.fn), ['accounts', 'push']);
+  for (const status of [429, 500, 503, 540]) assert.isNull(await look('https://x.supabase.co', want, (async () => new Response('{}', { status })) as unknown as typeof fetch).catch(() => null), `Supabase trả ${status} thì chưa biết hàm bản nào, không được đưa lên`);
   assert.equal(await look('https://x.supabase.co', want, (async () => { throw new Error(); }) as unknown as typeof fetch).then(() => '', (e: Error) => e.message), 'Không kết nối được Supabase.');
 });
 
@@ -38,9 +39,9 @@ test('đưa hàm lên chỉ gọi đúng một đường dẫn, mã thiếu quy�
 });
 
 test('chỉ giữ mã quyền hẹp', async () => {
-  const keep = (token: string, status: number) => mayKeep(api(p => (p.endsWith('/config/auth') ? status : 200)).call, REF, token);
+  const keep = (token: string, status: number, open = '') => mayKeep(api(p => (open && p.endsWith(open) ? 200 : status)).call, REF, token);
   assert.isTrue(await keep(' sbp_fc123', 403));
-  assert.isFalse(await keep('sbp_fc123', 200), 'mã có thêm quyền khác');
+  for (const open of ['/config/auth', '/api-keys', '/secrets', '/database/query']) assert.isFalse(await keep('sbp_fc123', 403, open), `mã có thêm quyền ở ${open}`);
   assert.isFalse(await keep('sbp_fc123', 500), 'chưa chắc thì không giữ');
   assert.isFalse(await keep('sbp_123', 403), 'mã toàn quyền kiểu cũ');
   const old = api(() => 200);

@@ -42,7 +42,14 @@ const good = (x: unknown): Last | null => {
   return db?.version === 2 && TABLES.every(t => Array.isArray(db[t])) ? { user: v.user, seq: v.seq, db, others: v.others } : null;
 };
 
-export function keeper(disk: Disk) {
+/** Có trình duyệt mở IndexedDB mà không bao giờ trả lời. Quá giờ thì coi như hỏng, để việc sau, nhất là đăng xuất, không phải chờ mãi. */
+const soon = <T>(p: Promise<T>) => new Promise<T>((ok, no) => {
+  const t = setTimeout(() => no(new Error('IndexedDB không trả lời.')), WAIT_MS);
+  p.then(ok, no).finally(() => clearTimeout(t));
+});
+
+export function keeper(raw: Disk) {
+  const disk: Disk = { get: () => soon(raw.get()), put: v => soon(raw.put(v)), drop: () => soon(raw.drop()) };
   // Mọi lượt ghi và xoá nối đuôi nhau, nên lượt xoá luôn đến sau những lượt ghi bắt đầu trước nó.
   let line: Promise<unknown> = Promise.resolve(), next: Last | null = null, turn = 0;
   const add = (job: () => Promise<void>) => { const done = line.then(job).catch(() => {}); line = done; return done; }; // không ghi được thì thôi, lần sau mở lúc có mạng
@@ -63,7 +70,7 @@ export function keeper(disk: Disk) {
       if (quiet(() => localStorage.getItem(GONE))) return null;
       const spare = quiet(() => good(JSON.parse(localStorage.getItem(OLD) ?? 'null')));
       if (spare) return spare;
-      // Có trình duyệt mở IndexedDB mà không bao giờ trả lời. Khi đó coi như không có bản nào, để màn hình không đứng.
+      // Lượt ghi đang chờ cũng có thể lâu, nên cả lần đọc này có giờ riêng, để màn hình không đứng.
       const late = new Promise<null>(r => { setTimeout(() => r(null), WAIT_MS); });
       return good(await Promise.race([line.then(() => disk.get()).catch(() => null), late]));
     },
