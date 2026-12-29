@@ -102,7 +102,8 @@ jobs:
       - if: github.event_name != 'push'
         run: node scripts/try-handover.mjs src-tauri/target/release src-tauri/target/release/bundle/nsis
         timeout-minutes: 5
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - if: github.event_name != 'push' # bản phát hành đã có đủ file trong phat-hanh bên dưới
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gantto-setup
           path: |
@@ -115,6 +116,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: phat-hanh, path: phat-hanh, if-no-files-found: error }
   kiem-thu:
+    if: github.event_name != 'pull_request' # pull request đã tự chạy test.yml
     uses: ./.github/workflows/test.yml
   # Tạo Release ở repo này. Bản đã phát hành thì không ghi đè, nên sửa tauri.conf.json mà không tăng phiên bản cũng không sao.
   phat-hanh:

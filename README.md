@@ -352,6 +352,14 @@ The **Build Windows app** workflow runs on every push to `main` that changes `sr
 2. Open a pull request. CI type-checks and builds Gantto, Gantto Admin and the demo, then runs the tests and the multi-user simulation; changes to the Windows shell also build and try the installers on Windows.
 3. Merge it. The workflow (`.github/workflows/exe.yml`) runs the tests, builds both installers, signs them for the updater, signs the new database upgrade files (`scripts/sign-db.mjs`), installs over older versions on Windows to check that no data is lost, and publishes the GitHub release `vX.Y.Z` with `latest.json`. A copy of the latest release goes to the `phat-hanh` branch as a fallback download.
 
+To release sooner, build on a Windows machine that holds the signing key (`~/.quan-ly-du-an/cap-nhat.key`) and is signed in with `gh auth login`. After merging the version, on a clean checkout of `main`:
+
+```bash
+node scripts/local-release.mjs --push
+```
+
+It runs the tests, builds and signs both installers and publishes the release itself. The workflow still runs, tries the installers over older versions and finds the release already there. Those checks then finish after publication, so a failure means releasing a fix. Without `--push` the script only builds, into `src-tauri/target/phat-hanh`.
+
 A published release is never overwritten. New SQL files follow the rules in [`docs/supabase.md`](docs/supabase.md): named with a timestamp later than every released file, only adding to existing data, and marked when the administrator must paste a Supabase access token.
 
 The `TAURI_SIGNING_PRIVATE_KEY` secret signs both the installers and the database upgrade files that every organization's database runs, so whoever holds it can ship code and SQL to every organization. Keep it secret.
