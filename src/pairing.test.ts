@@ -1,5 +1,5 @@
 import { assert, test } from 'vitest';
-import { codeIn, deviceName, pairUrl, secret } from './pairing';
+import { codeIn, deviceName, elsewhere, pairUrl, secret } from './pairing';
 
 const SITE = 'https://gantto.cong-ty-a.workers.dev/';
 
@@ -10,6 +10,8 @@ test('mã QR: đọc lại đúng mã, chỉ nhận mã của chính trang này'
   assert.equal(codeIn(pairUrl(SITE, code), SITE), code);
   assert.equal(codeIn(pairUrl(SITE, code), `${SITE}#lich`), code, 'đang đứng ở trang nào cũng quét được');
   assert.equal(codeIn(`#noi=${code}`, SITE), code);
+  assert.isTrue(elsewhere(pairUrl('https://gantto.cong-ty.vn/', code), SITE), 'mã của địa chỉ mới, trang đang mở địa chỉ cũ');
+  for (const not of [pairUrl(SITE, code), `${SITE}#noi=ngan`, 'https://vi-du.vn/', 'chữ bất kỳ', '']) assert.isFalse(elsewhere(not, SITE), not);
   for (const bad of [pairUrl('https://ke-xau.workers.dev/', code), `${SITE}#noi=ngan`, `${SITE}#noi=${code}x`, `${SITE}?noi=${code}`, SITE, 'chữ bất kỳ', '']) assert.isNull(codeIn(bad, SITE), bad);
 });
 
