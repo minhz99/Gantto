@@ -87,11 +87,15 @@ async function upToDate(): Promise<boolean> {
   }
 }
 
+/** Xem Backend.takenBy. */
+let taken = '';
+
 export const cloud: Backend = {
+  takenBy: () => taken,
   async me() {
     const user = await self();
     // Phiên đã bị đóng từ nơi khác (vừa lấy lại tài khoản, điện thoại vừa bị gỡ) thì token cũ vẫn trông như còn dùng được: đăng nhập lại từ đầu.
-    const out = async (other = '') => { await db.auth.signOut({ scope: 'local' }); return { user: null, upgrade: false, other }; };
+    const out = async (other = '') => { taken = other || taken; await db.auth.signOut({ scope: 'local' }); return { user: null, upgrade: false, other }; };
     if (!__WEB__ && user?.role === 'admin' && !user.mustChange) {
       // Gantto chỉ giao phiên lại cho Gantto Admin nên không nhận chỗ.
       const s = await seat(__EDITION__ === 'staff' ? 'look' : 'claim').catch(e => { if (e instanceof ApiError && e.status === 422) return null; throw e; });
@@ -147,12 +151,13 @@ export const cloud: Backend = {
       if (isAuthRetryableFetchError(error)) throw new ApiError(0, await cloud.asleep() ? ASLEEP : OFFLINE);
       throw new ApiError(error.status ?? 400, error.status === 429 ? 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.' : 'Email hoặc mật khẩu không đúng.');
     }
+    taken = '';
     const user = await self();
     if (user && !user.expired) return;
     await db.auth.signOut({ scope: 'local' });
     throw new ApiError(403, user ? 'Mật khẩu tạm đã hết hạn. Nhờ người quản trị cấp lại.' : 'Tài khoản chưa được cấp quyền hoặc đã bị khoá.');
   },
-  async logout() { had.clear(); await db.auth.signOut({ scope: 'local' }); },
+  async logout() { had.clear(); taken = ''; await db.auth.signOut({ scope: 'local' }); },
   async password(current, next) {
     // Lần trước đổi xong mà rớt mạng trước khi ghi nhận: mật khẩu mới đã là mật khẩu hiện tại, chỉ còn phải ghi nhận.
     let changed = false;
@@ -171,7 +176,7 @@ export const cloud: Backend = {
     const { error: kept } = await db.auth.signOut({ scope: 'others' });
     if (kept) throw new ApiError(isAuthRetryableFetchError(kept) ? 0 : 422, 'Đã đổi mật khẩu, nhưng chưa đăng xuất được các máy khác. Bấm Đổi mật khẩu lại với đúng mật khẩu mới để thử lại.');
   },
-  async takeSeat() { await seat('take'); },
+  async takeSeat() { await seat('take'); taken = ''; },
   async check(password) { await (await again(password)).auth.signOut({ scope: 'local' }); },
   async leaveOthers() {
     const { error } = await db.auth.signOut({ scope: 'others' });

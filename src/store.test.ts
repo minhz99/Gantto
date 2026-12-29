@@ -244,3 +244,35 @@ test('mã mới không trùng dù tạo hàng loạt trong cùng một phần ng
   now.mockRestore();
   assert.equal(new Set(ids).size, ids.length);
 });
+
+test('bị máy khác thay chỗ: lời gọi nào báo hết phiên trước cũng phải nói được tên máy đó', async () => {
+  vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
+  vi.stubGlobal('addEventListener', () => {});
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+  vi.doMock('react', () => ({ useSyncExternalStore: (_: unknown, get: () => unknown) => get() }));
+  const user = { id: 'u1', name: 'A', username: 'a', role: 'admin', person: '' };
+  let on!: Listener, taken = '', out = false;
+  const { ApiError } = await import('./backend');
+  vi.doMock('./cloud', () => ({ cloud: {
+    me: async () => (out ? { user: null, upgrade: false, other: '' } : { user, upgrade: false }), // lời gọi khác vừa đăng xuất phiên này xong
+    load: async (_: number, base: Db) => { if (out) throw new ApiError(401, 'Hết phiên.'); return { seq: 0, db: base }; },
+    surveys: async () => [], asleep: async () => false, takenBy: () => taken, listen: (l: Listener) => { on = l; return () => {}; },
+  } }));
+  const { connect, useStore } = await import('./store');
+  await vi.waitFor(() => assert.equal(useStore().phase, 'ready'));
+  for (const lose of [() => on.version(5), () => on.account('')]) {
+    out = true; taken = 'Máy ở nhà';
+    lose();
+    await vi.waitFor(() => assert.deepEqual([useStore().phase, useStore().other], ['login', 'Máy ở nhà']));
+    out = false; taken = '';
+    await connect();
+    assert.deepEqual([useStore().phase, useStore().other], ['ready', '']);
+  }
+  // Hết phiên vì lý do khác thì không nói tên máy nào.
+  out = true;
+  on.version(5);
+  await vi.waitFor(() => assert.equal(useStore().phase, 'login'));
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(useStore().other, '');
+});
