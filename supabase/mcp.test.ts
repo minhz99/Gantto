@@ -71,13 +71,12 @@ beforeAll(async () => {
   await pg.exec(STUBS);
   const dir = new URL('./migrations/', import.meta.url);
   const files = fs.readdirSync(dir).sort().map(f => fs.readFileSync(new URL(f, dir), 'utf8'));
-  for (const f of files.slice(0, 2)) await pg.exec(f);
+  for (const f of files) await pg.exec(f);
   for (const [k, i] of Object.entries(ids)) await pg.query('insert into auth.users values ($1, $2)', [uuid(i), `${k}@vi-du.test`]);
   await pg.query("select private.make_admin('admin@vi-du.test')");
   for (const [k, role, person, active] of [['dieuphoi', 'dieuphoi', '', true], ['nhanvien', 'nhanvien', me, true], ['khoa', 'nhanvien', other, false], ['nhanvien2', 'nhanvien', other, true]] as const) {
     await pg.query('insert into public.accounts (id, username, name, role, person, active) values ($1, $2, $2, $3, $4, $5)', [uuid(ids[k]), k, role, person, active]);
   }
-  for (const f of files.slice(2)) await pg.exec(f);
   await pg.exec('update public.accounts set must_change = false, temp_until = null; delete from private.temporary');
 }, 60_000);
 afterAll(() => pg.close());

@@ -160,5 +160,5 @@ export function autoFill(db: Db, { me, all, opened, now = today(), open = '' }: 
   return added.length ? { ...db, duties: [...db.duties, ...added] } : db;
 }
 
-/** Trên điện thoại chỉ chấm được hôm nay và hôm qua. Database cũng chặn đúng như vậy, xem 20261227070000_cham_cong_dien_thoai.sql. */
+/** Trên điện thoại chỉ chấm được hôm nay và hôm qua. Database cũng chặn đúng như vậy, xem private.phone_days trong supabase/migrations. */
 export const phoneDays = (now: string) => [now, addDays(now, -1)];

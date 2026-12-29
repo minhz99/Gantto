@@ -6,8 +6,8 @@ import { createHash, createPrivateKey, createPublicKey, scryptSync, sign, verify
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/** Từ file ngay sau file này trở đi, database tự kiểm chữ ký được, xem public.upgrade(). */
-export const BASE = '20261227010000_tu_nang_cap';
+/** File nền, database nào cũng đã có. Từ file ngay sau nó trở đi, database tự kiểm chữ ký được, xem public.upgrade(). */
+export const BASE = '20261227110000_bo_phan_phu_trach';
 /** File cần kèm việc mà database không tự làm được, như cài lại hàm accounts, thì có dòng này ở đầu. Bản đó quản trị phải dán mã như trước. */
 export const BY_HAND = '-- @can-ma-truy-cap';
 /** Phải khớp với public.upgrade() trong file BASE. */

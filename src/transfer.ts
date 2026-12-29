@@ -12,7 +12,7 @@ export interface Doc {
 export interface Docs { hub: { name: string; on: boolean; device: string } | null; list: Doc[] }
 export interface Call { id: string; op: 'gui' | 'tai'; offer: string; file: string; name: string; size: number; path: string; here: boolean; project: string; company: string }
 
-/** Những hàm của database dùng cho phần này, xem 20261225150000_ho_so.sql. */
+/** Những hàm của database dùng cho phần này, xem mục Hồ sơ dự án trong supabase/migrations. */
 export interface DocsApi {
   docs(): Promise<Docs>;
   offerFile(project: string, name: string, size: number): Promise<string>;

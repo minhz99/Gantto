@@ -337,7 +337,7 @@ export function settle(s: Settings, before: Settings, places: Set<string>): Sett
 
 /** So tên không kể chữ hoa, khoảng trắng thừa. */
 export const nameKey = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
-/** Danh sách loại hình ban đầu, lấy từ loại dự án đã gõ tay, dùng nhiều đứng trước. Phải khớp với file SQL 20261226150000_khach_hang. */
+/** Danh sách loại hình ban đầu, lấy từ loại dự án đã gõ tay, dùng nhiều đứng trước. */
 export function typesFrom(projects: Pick<Project, 'type'>[]): ProjectType[] {
   const used = new Map<string, Map<string, number>>();
   for (const name of projects.flatMap(p => partsOf(p.type))) {
@@ -368,7 +368,7 @@ export function retype(projects: Project[], before: Settings, after: Settings): 
 
 export const FIELD_KINDS: Record<OwnField['kind'], string> = { chu: 'Chữ', so: 'Số', ngay: 'Ngày', co: 'Có / Không' };
 
-/** Hai mục có sẵn trước đây thành mục tự đặt. Phải khớp với file SQL 20261225080000_thong_tin_them. */
+/** File sao lưu cũ: hai mục có sẵn trước đây thành mục tự đặt. */
 export const oldFields = (s: Pick<Settings, 'copies' | 'audit'>): OwnField[] => [
   ...(s.copies ? [{ key: 'copies', name: 'Số quyển báo cáo cần in', kind: 'chu' } as const] : []),
   ...(s.audit?.trim() ? [{ key: 'lantruoc', name: s.audit, kind: 'chu' } as const] : []),
@@ -379,7 +379,7 @@ export function oldExtra(p: Pick<Project, 'copies' | 'products' | 'firstAudit' |
   return { ...(copies ? { copies: copies.slice(0, 2000) } : {}), ...(last ? { lantruoc: last.slice(0, 2000) } : {}) };
 }
 
-/** Cách tính của công ty đã dùng phần mềm từ trước khi có trang Cài đặt. Phải khớp với file SQL 20261225060000_cai_dat. */
+/** Cách tính cho file sao lưu có từ trước khi có trang Cài đặt. */
 const EARLIER_AUDIT = { copies: true, audit: 'KTNL/KKKNK gần nhất' };
 export const EARLIER: Settings = { ...DEFAULTS, marks: [], max: 6, trip: 1.1, satTrip: 1, ...EARLIER_AUDIT, fields: oldFields(EARLIER_AUDIT) };
 

@@ -7,12 +7,11 @@ const HOSTED = /^https:\/\/([a-z0-9]{20})\.supabase\.co$/;
 export const refOf = (url: string) => HOSTED.exec(url)?.[1] ?? '';
 const good = (v: unknown): v is Link => !!v && typeof v === 'object' && !!refOf(String((v as Link).url)) && /^sb_publishable_[\w-]{10,}$/.test(String((v as Link).key));
 
-/** `built`: địa chỉ gắn sẵn lúc dựng. Máy đã đăng nhập bằng bản cũ thì giữ kết nối đó, máy mới thì chưa nối tới đâu. */
-export function savedLink(built: Link, store: Pick<Storage, 'getItem' | 'setItem'> = localStorage): Link | null {
+/** Máy mới thì chưa nối tới đâu. */
+export function savedLink(store: Pick<Storage, 'getItem'> = localStorage): Link | null {
   try {
     const v: unknown = JSON.parse(store.getItem(SAVED) ?? 'null');
     if (good(v)) return { url: v.url, key: v.key };
-    if (good(built) && store.getItem(`sb-${refOf(built.url)}-auth-token`)) { store.setItem(SAVED, JSON.stringify(built)); return built; }
   } catch { /* bộ nhớ của máy bị chặn hoặc hỏng thì coi như chưa nối */ }
   return null;
 }

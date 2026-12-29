@@ -50,7 +50,6 @@ jobs:
           npx --yes @tauri-apps/cli@2.13.1 build --config src-tauri/tauri.admin.conf.json
         shell: bash
         env:
-          QLDA_BUILT_IN: ${{ github.event_name == 'pull_request' && '1' || '' }} # bản thử nội bộ giữ địa chỉ cũ, bản phát hành thì không
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
       # Ký số Windows Authenticode qua SignPath Foundation khi repo đã bật SIGNPATH_ENABLED=true.

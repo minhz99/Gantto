@@ -59,7 +59,7 @@ export async function audit(world: World, players: Player[] = world.players) {
   const twice = await world.stack.sql(`select person, date, shift from public.duties group by 1, 2, 3 having count(*) > 1`);
   assert.deepEqual(twice, [], 'một buổi chỉ có một dòng chấm công');
   const loose = await world.stack.sql(`select a.id from public.assignments a where a.project <> '' and not exists (select from public.projects p where p.id = a.project)`);
-  assert.deepEqual(loose, [], 'không có lịch của dự án đã xoá'); // chuyến đi thì cố ý được để lại, xem 20261225160000_lich_cong_tac.sql
+  assert.deepEqual(loose, [], 'không có lịch của dự án đã xoá'); // chuyến đi thì cố ý được để lại, xem bảng trips trong supabase/migrations
   for (const p of players) if (p.state.user?.role !== 'nhanvien') assert.equal(text(p.db), text(db), `${p.name} thấy đúng dữ liệu trên máy chủ`);
   return { ...count, wrong, lost };
 }
