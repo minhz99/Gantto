@@ -5,7 +5,7 @@
   .web .bar h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block }
   .web .to-tv { display: none }
   .web .actions { flex: none }
-  .web nav { position: fixed; inset: auto 0 0; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 0; padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line) }
+  .web nav { position: fixed; inset: auto 0 0; z-index: 20; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; margin: 0; padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line) }
   .web nav a { display: grid; justify-items: center; gap: 1px; padding: 7px 4px 6px; border-radius: 0; color: var(--mute); font-size: var(--fs-sm) }
   .web nav a[aria-current] { background: none; color: var(--link) }
   .web nav a:focus-visible { outline-color: var(--link) }
@@ -28,3 +28,86 @@
   .web .me span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   .web .me::after { display: none }
 }
+/* Xoay ngang thì tai thỏ nằm ở cạnh bên. */
+.phone .bar, .phone main { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)) }
+
+/* Điện thoại, xem phone.ts: mọi góc nhìn vừa bề ngang, chỉ cuộn dọc. */
+.phone main > :is(.legend, .pg-tools, .heat-legend) { order: 1 } /* biểu đồ trước, chú giải sau */
+.phone .legend { flex-wrap: wrap; overflow: visible; white-space: normal; gap: 4px 14px; font-size: var(--fs-sm) }
+.phone main > :is(.tools, .plan-tools) > .seg { flex: 1 0 100%; flex-wrap: nowrap; gap: 2px }
+.phone main > :is(.tools, .plan-tools) > .seg button { flex: 1 1 auto; padding-inline: 4px; white-space: nowrap }
+.phone main > .scroll { overflow: visible; max-height: none }
+
+/* Lịch công tác */
+.tp { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius) }
+.tp-head, .tp-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) }
+.tp-head { position: sticky; top: env(safe-area-inset-top); z-index: 3; background: var(--zone); border-radius: var(--radius) var(--radius) 0 0; font-size: var(--fs-sm); font-weight: 600; text-align: center; line-height: 30px; color: var(--mute) }
+.tp section { border-top: 1px solid var(--line) }
+.tp-week { row-gap: 2px }
+.tp-date { grid-row: 1 / -1; display: flex; justify-content: center; align-items: flex-start; min-height: 58px; padding: 4px 0; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; font-size: var(--fs-sm); font-variant-numeric: tabular-nums }
+.tp-date:first-child { border-left: 0 }
+.tp-date.off { background: var(--zone-soft) } .tp-date.off, .tp-date.past { color: var(--mute) }
+.tp-date span { padding: 0 clamp(1px, 1.2vw, 6px); border-radius: 20px }
+.tp-date.now span { background: var(--brand); color: #fff }
+.tp-date[aria-expanded=true] { background: var(--brand-soft); box-shadow: inset 0 0 0 2px var(--link) }
+.tp-date:focus-visible { outline-offset: -3px }
+.tp-week .trip { z-index: 1; pointer-events: none; margin-inline: 2px; padding: 0 3px; border-width: 1px; border-radius: 4px; font-size: var(--fs-xs); font-weight: 600; line-height: 18px; white-space: nowrap }
+.tp-week .trip.mine { border-left-width: 4px }
+.tp-week .trip.cut-l { margin-left: 0; border-left: 0; border-radius: 0 4px 4px 0 } .tp-week .trip.cut-r { margin-right: 0; border-right: 0; border-radius: 4px 0 0 4px } .tp-week .trip.cut-l.cut-r { border-radius: 0 }
+.tp-day { display: grid; gap: 8px; padding: 10px }
+section > .tp-day { border-top: 1px solid var(--line); background: var(--zone-soft) }
+.tp-day h3 { padding: 0 } .tp-day h3 small { display: inline; margin-left: 8px }
+.tp-day p { color: var(--mute); font-size: var(--fs-md) }
+.tp-day .trip { display: grid; font-weight: 400; gap: 1px; width: 100%; padding: 8px 10px; text-align: left; font-size: var(--fs-md) }
+.tp-day .trip :is(b, span) { white-space: normal; overflow: visible; min-height: 0 }
+
+/* Theo người và Tải công việc: tên nằm trên, các cột chia đều bề ngang. */
+.phone .plan, .phone .plan :is(thead, tbody) { display: block }
+.phone .plan tr { display: grid; grid-template-columns: repeat(var(--cols, 7), minmax(0, 1fr)); border-top: 1px solid var(--line) }
+.phone .plan thead { position: sticky; top: env(safe-area-inset-top); z-index: 5 } .phone .plan thead tr { border-top: 0 }
+.phone .plan thead .name { display: none } .phone .plan thead .name + th { border-top-left-radius: var(--radius) } .phone .plan thead th:last-child { border-top-right-radius: var(--radius) }
+.phone .plan tbody .name { grid-column: 1 / -1; position: static; min-width: 0; max-width: none; padding: 7px 10px 2px; border: 0; background: none; font-size: var(--fs-md) }
+.phone .plan :is(td, thead th:not(.name)) { display: block; min-width: 0; height: auto; padding: 2px; border-bottom: 0 }
+.phone .plan :is(td, thead th):last-child { border-right: 0 }
+.phone .plan td button { height: 100% }
+.phone .runs :is(td, thead th:not(.name)) { min-width: 0 }
+.phone .runs .chip { padding-inline: 4px; font-size: var(--fs-xs) }
+.phone .runs .free .name { padding-block: 4px 0 }
+.phone .heat .name { display: flex; justify-content: space-between; align-items: baseline; gap: 10px }
+.phone .heat .name small { flex: none }
+.phone .heat :is(td, thead th:not(.name)) { padding: 1px; border-right: 0; font-size: var(--fs-xs); font-variant-numeric: tabular-nums }
+.phone .heat thead small { font-size: var(--fs-xs) }
+.phone .heat td button { min-height: 44px; padding: 0; border-radius: 4px; font-size: var(--fs-xs); line-height: 1.25; gap: 0 }
+
+/* Tiến độ dự án và Theo dự án: tên nằm trên, thanh thời gian rộng hết màn hình. */
+.phone .grow { grid-template-columns: minmax(0, 1fr) }
+.phone .ghead { top: env(safe-area-inset-top); border-radius: var(--radius) var(--radius) 0 0 } .phone .ghead .gname { display: none }
+.phone .gname { position: relative; border-right: 0; padding: 7px 10px 2px; font-size: var(--fs-md) }
+.phone .pg-grid { left: 0 }
+.phone .pg-sub .tag, .phone .pg-top small { display: inline-block }
+.phone .pg-sub .pg-next { margin-left: auto }
+.phone .gantt.pan .gtrack { touch-action: pan-y pinch-zoom }
+
+/* 5 tuần tới: mỗi tuần một hàng. */
+.phone .ahead .panel-head { display: grid; justify-items: start; gap: 6px }
+.phone .ahead-scroll { overflow: visible; margin: 0; padding: 0 }
+.phone .ahead-days { grid-template-columns: repeat(7, minmax(0, 1fr)) }
+.phone .ahead-days > button { display: flex; flex-direction: column; align-items: stretch; min-height: 62px; padding-bottom: 4px; border-left: 0; border-top: 1px solid var(--line) }
+.phone .ahead-days > button:nth-child(-n+7) { border-top: 0 }
+.phone .ahead-date { order: -1; padding: 1px 0 } .phone .ahead-days > :nth-child(n+8) .ahead-date small { display: none }
+.phone .ahead-marks { flex-flow: row wrap; justify-content: center; align-content: center; gap: 2px; min-height: 16px; padding: 3px 0 0; border: 0 }
+.phone .ahead-marks .ahead-step { width: 10px; height: 10px } .phone .ahead-marks .ahead-due { width: 16px; margin: 0 }
+.phone .ahead-out { line-height: 18px }
+
+/* Bảng dự án: mỗi dự án một thẻ. */
+.sort-row { display: flex; gap: 8px } .sort-row select { flex: 1 } .sort-row button { flex: none }
+.phone .projects, .phone .projects tbody { display: block } .phone .projects thead { display: none }
+.phone .projects tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 14px; padding: 10px 12px; border-top: 1px solid var(--line) }
+.phone .projects tr:first-child { border-top: 0 }
+.phone .projects td { position: static; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; white-space: normal; overflow-wrap: anywhere }
+.phone .projects td.name { grid-column: 1 / -1; font-size: var(--fs-base) } .phone .projects td.name + td { grid-column: 1 / -1 }
+.phone .projects td::before { content: attr(data-label); display: block; font-size: var(--fs-sm); color: var(--mute) }
+.phone .projects td:not([data-label])::before { display: none }
+.phone .projects td:is(:empty, :has(> .next-cell:empty)) { display: none }
+.phone .next-cell { justify-content: flex-start; flex-wrap: wrap; gap: 2px 8px }
+@media (max-width: 350px) { .web nav a { padding-inline: 1px; font-size: var(--fs-xs); white-space: nowrap } }

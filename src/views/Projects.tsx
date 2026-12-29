@@ -7,8 +7,9 @@ import * as L from '../logic';
 import { dropMenu, openDialog } from '../menu';
 import { during, spanOf, type Period } from '../period';
 import { store, useStored } from '../personal';
+import { usePhone } from '../phone';
 import { useAccess, useStore } from '../store';
-import { allStages, hasPart, isMine, settingsOf, stageName, stageTone, stagesOf } from '../settings';
+import { allStages, hasPart, inText, isMine, settingsOf, stageName, stageTone, stagesOf } from '../settings';
 import { leadsIn } from '../units';
 import type { Db, Project, Dept } from '../types';
 import { progress, takesPart, urgency } from '../track';
@@ -22,6 +23,8 @@ import { ProjectForm } from './ProjectForm';
 
 type View = 'gantt' | 'board' | 'table' | 'customers';
 const VIEWS: [View, string][] = [['gantt', 'Tiến độ dự án'], ['board', 'Việc từng người'], ['table', 'Bảng'], ['customers', 'Khách hàng']];
+/** Tên ngắn trên điện thoại, để mọi góc nhìn vừa một hàng. */
+const SHORT: Record<View, string> = { gantt: 'Tiến độ', board: 'Từng người', table: 'Bảng', customers: 'Khách hàng' };
 /** Việc từng người là để người quản lý chia việc, nhân viên không cần. */
 export const viewsOf = (me: string) => VIEWS.filter(v => !me || v[0] !== 'board');
 /** Dự án kèm những gì suy ra từ mốc và lịch, để các góc nhìn không phải tính lại. */
@@ -43,7 +46,7 @@ export const VIEW = 'quan-ly-du-an/goc-nhin';
 
 export function Projects() {
   const { db } = useStore(), set = settingsOf(db);
-  const access = useAccess();
+  const access = useAccess(), phone = usePhone();
   const { me } = access, views = viewsOf(me);
   const seen = useStored(VIEW), view = views.find(v => v[0] === seen)?.[0] ?? 'gantt';
   const filters: [Filter, string][] = [...QUICK, ...allStages(set).map((k): [Filter, string] => [k, stageName(set, k)])];
@@ -105,7 +108,7 @@ export function Projects() {
     <>
       <div className="tools">
         <div className="seg" role="group" aria-label="Góc nhìn">
-          {views.map(([k, label]) => <button type="button" key={k} aria-pressed={k === view} onClick={() => store(VIEW, k)}>{label}</button>)}
+          {views.map(([k, label]) => <button type="button" key={k} aria-pressed={k === view} aria-label={label} onClick={() => store(VIEW, k)}>{phone ? SHORT[k] : label}</button>)}
         </div>
         <input type="search" aria-label="Tìm dự án" placeholder="Tìm khách hàng, loại hình" value={q} onChange={e => setQ(e.target.value)} />
         {view !== 'customers' && <>
@@ -131,6 +134,12 @@ export function Projects() {
       {view === 'customers' && <Customers words={words} />}
       {view === 'gantt' && <Gantt rows={rows} open={open} fresh={fresh} span={span} tools={periods} />}
       {view === 'board' && <Board rows={rows} person={person} filtered={!!words || !!span || stage !== 'open'} open={open} />}
+      {view === 'table' && phone && <div className="sort-row">
+        <select aria-label="Xếp theo" value={sort?.by ?? ''} onChange={e => setSort(e.target.value === '' ? null : { by: Number(e.target.value), down: false })}>
+          <option value="">Gấp nhất ở trên</option>{cols.map(([label], i) => <option key={i} value={i}>Xếp theo {inText(label)}</option>)}
+        </select>
+        {sort && <button type="button" onClick={() => setSort({ ...sort, down: !sort.down })}>{sort.down ? 'Giảm dần ↓' : 'Tăng dần ↑'}</button>}
+      </div>}
       {view === 'table' && (
         <div className="scroll" tabIndex={0} role="region" aria-label="Bảng danh sách dự án">
           <table className="projects">
@@ -144,12 +153,12 @@ export function Projects() {
                 <tr key={p.id} data-project={p.id}>
                   <td className="name"><button type="button" className="link" onClick={() => open(p.id)}>{p.company}</button>{clientOf(db, p.id)?.short && <small>{clientOf(db, p.id)!.name}</small>}</td>
                   <td><span className={'tag s-' + stageTone(p.stage)}>{stageName(set, p.stage)}</span></td>
-                  <td>{next && <span className="next-cell">{next.name}{next.plan && <span className={`tag ${urgency(next.plan, now)}`}>{leftText(next.plan, now)}</span>}</span>}</td>
-                  <td>{total > 0 && <span className="meter" role="img" aria-label={`${done} trên ${total} mốc đã xong`}><i><b style={{ width: `${(done / total) * 100}%` }} /></i>{done}/{total}</span>}</td>
-                  <td>{names(p, 'KT')}</td>{sales && <td>{names(p, 'KD')}</td>}
-                  <td>{dmy(p.signed)}</td>
-                  <td><span className="next-cell">{dmy(due)}{s && <span className={`tag ${urgency(due, now)}`}>{leftText(due, now)}</span>}</span></td>
-                  <td>{p.type}</td>
+                  <td data-label="Việc kế tiếp">{next && <span className="next-cell">{next.name}{next.plan && <span className={`tag ${urgency(next.plan, now)}`}>{leftText(next.plan, now)}</span>}</span>}</td>
+                  <td data-label="Tiến độ">{total > 0 && <span className="meter" role="img" aria-label={`${done} trên ${total} mốc đã xong`}><i><b style={{ width: `${(done / total) * 100}%` }} /></i>{done}/{total}</span>}</td>
+                  <td data-label={set.tech}>{names(p, 'KT')}</td>{sales && <td data-label={set.sales}>{names(p, 'KD')}</td>}
+                  <td data-label="Ngày ký hợp đồng">{dmy(p.signed)}</td>
+                  <td data-label="Thời hạn"><span className="next-cell">{dmy(due)}{s && <span className={`tag ${urgency(due, now)}`}>{leftText(due, now)}</span>}</span></td>
+                  <td data-label="Loại hình">{p.type}</td>
                 </tr>
               );
             })}</tbody>

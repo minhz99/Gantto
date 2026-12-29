@@ -259,7 +259,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
         </p>
       </div>}
       <div className="scroll" tabIndex={0} role="region" aria-label="Tiến độ dự án" hidden={!rows.length}>
-        <div className={dense ? 'gantt pan dense' : 'gantt pan'} style={{ minWidth: 860 }} {...pan} onContextMenu={onMenu}>
+        <div className={dense ? 'gantt pan dense' : 'gantt pan'} style={{ minWidth: __WEB__ ? undefined : 860 }} {...pan} onContextMenu={onMenu}>
           <div className="grow ghead">
             <div className="gname">Dự án</div>
             <TimeHead at={head} view={view} width={width} />
