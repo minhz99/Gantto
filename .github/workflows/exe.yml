@@ -102,7 +102,8 @@ jobs:
       - if: github.event_name != 'push'
         run: node scripts/try-handover.mjs src-tauri/target/release src-tauri/target/release/bundle/nsis
         timeout-minutes: 5
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - if: github.event_name != 'push' # bản phát hành đã có đủ file trong phat-hanh bên dưới
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gantto-setup
           path: |
