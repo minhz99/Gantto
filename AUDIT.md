@@ -113,6 +113,7 @@ Dừng sau 3 vòng vì đã hết P0 và P1. Không vòng nào phải hoàn tác
 | Vấn đề P2 còn lại | 10 | 6 |
 | Type-check, 6 bản dựng, `mcp`, `deno check` | Đạt | Đạt |
 | `npm test` | 414/414 | 416/416, không sửa hay bỏ test nào |
+| `npm run test:sim` | 37/37 | 37/37, chạy riêng trên mã đã sửa xong |
 | axe-core, 108 lượt trang | Mốc | Không có loại lỗi mới, số lỗi không tăng |
 | Mở trang với 600 dự án (trung vị 4 lần, chạy xen kẽ hai bản) | 74 đến 134 ms | 75 đến 138 ms, trong khoảng dao động đo |
 
