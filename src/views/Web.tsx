@@ -2,6 +2,7 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import '../web.css';
 import { CLOUD } from '../backend';
+import { useToday } from '../day';
 import { usePhone } from '../phone';
 import { takeCode } from '../pairing';
 import { settingsOf, tabOn } from '../settings';
@@ -49,6 +50,7 @@ export function WebGate() {
 
 function Web() {
   const { db, user, online, asleep, notice } = useStore(), { me } = useAccess(), phone = usePhone();
+  useToday();
   const tabs = TABS.filter(t => tabOn(settingsOf(db), t[0]));
   const [hash, setHash] = useState(at), [full, setFull] = useState(location.hash);
   useEffect(() => {

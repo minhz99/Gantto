@@ -33,13 +33,14 @@ function Body() {
   const [key, setKey] = useState<string | null>(null), [on, setOn] = useState(false), [prefs, setPrefs] = useState<PushPrefs>({ morning: 7, remind: false });
   const [said, setSaid] = useState('');
   const can = canPush();
-  useEffect(() => {
-    void backend.then(async b => {
-      const [k, mine] = await Promise.all([b.pushKey(), b.pushMine().catch(() => null)]);
-      setKey(k);
-      if (mine) { setOn(true); setPrefs({ morning: mine.morning, remind: mine.remind }); }
-    }).catch(() => setKey(''));
-  }, []);
+  // Hỏi hỏng, như lúc mất mạng, thì chưa biết quản trị đã bật hay chưa.
+  const first = useSubmit(async () => {
+    const b = await backend, [k, mine] = await Promise.all([b.pushKey(), b.pushMine().catch(() => null)]);
+    setKey(k);
+    if (mine) { setOn(true); setPrefs({ morning: mine.morning, remind: mine.remind }); }
+  });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void first.submit(); }, []);
   const save = useSubmit(async () => { setSaid(''); await turnOn(key ?? '', prefs); setOn(true); setSaid('Đã lưu.'); });
   const stop = useSubmit(async () => { setSaid(''); await turnOff(); setOn(false); });
   const test = useSubmit(async () => { setSaid(''); await (await backend).pushTest(); setSaid('Đã gửi thử. Thông báo sẽ hiện sau vài giây.'); });
@@ -48,7 +49,7 @@ function Body() {
     <div className="body notify">
       {!user?.person ? <p className="warn">Tài khoản này chưa gắn với ai trong Nhân sự nên không nhận được thông báo.</p>
         : can !== 'ok' ? <p className="warn">{WHY[can]}</p>
-        : key === null ? <p>Đang kiểm tra...</p>
+        : key === null ? (first.error ? <>{first.error}<div className="row"><button type="button" onClick={() => void first.submit()}>Thử lại</button></div></> : <p>Đang kiểm tra...</p>)
         : !key ? <p className="warn">Người quản trị chưa bật thông báo đẩy. Báo họ mở Gantto Admin, trang Bản web.</p>
         : <form onSubmit={save.submit}>
           <label>Báo mốc cần lo lúc
