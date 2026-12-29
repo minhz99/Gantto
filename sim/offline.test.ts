@@ -81,6 +81,21 @@ test('phiên đăng nhập bị đóng từ xa: về màn hình đăng nhập, v
   assert.equal((await world.data()).people.find(p => p.id === 'kt1')?.short, 'Bảo mới');
 });
 
+test('nhân viên bị đăng xuất từ xa: về màn hình đăng nhập chứ không báo mất mạng, vào lại thì gửi tiếp', async () => {
+  const staff = await world.join('nv1');
+  staff.net.down = true;
+  staff.edit('projects', 'p1', { note: 'sửa trước khi bị đăng xuất' });
+  await world.stack.exec(`delete from auth.sessions where user_id = ${quote(world.ids.nv1)}`);
+  staff.net.down = false;
+  await until('máy hỏi đăng nhập lại', () => { staff.nudge(); return staff.state.phase === 'login'; }, 20_000);
+  await staff.login();
+  assert.deepInclude(await audit(world), { saved: 1, refused: 0 });
+  // Đóng phần mềm lúc phiên còn, mở lại khi phiên đã bị đóng.
+  await world.stack.exec(`delete from auth.sessions where user_id = ${quote(world.ids.nv1)}`);
+  await staff.open();
+  assert.equal(staff.state.phase, 'login');
+});
+
 test('quản trị mở ở máy thứ hai: bị chặn, chuyển sang thì máy trước bị đăng xuất, việc chưa gửi vẫn giữ', async () => {
   const office = await world.join('quantri', { name: 'máy văn phòng', mode: 'admin' }), home = new Player(world.stack, office.email, { name: 'máy ở nhà', mode: 'admin' });
   world.players.push(home);

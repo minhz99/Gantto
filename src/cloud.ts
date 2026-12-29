@@ -90,7 +90,7 @@ export const cloud: Backend = {
       if (s.state === 'busy') return { user, upgrade: false, other: s.name };
     }
     if (user && !(await upToDate())) return { user, upgrade: true };
-    if (__WEB__ && user && !(await run<Role | null>(db.rpc('my_role')))) return out();
+    if (user && (__WEB__ || !user.mustChange) && !(await run<Role | null>(db.rpc('my_role')))) return out();
     return { user, upgrade: false };
   },
   async load(since, base) {

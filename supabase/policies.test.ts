@@ -899,6 +899,18 @@ test('phiên bị đóng thì token cũ hết quyền ngay, của quản trị c
   await pg.query('update public.accounts set active = true where id = $1', [uuid(ids.nhanvien)]);
 });
 
+test('hai điều kiện cùng có hiệu lực: phiên phải còn mở với mọi tài khoản, và quản trị phải ở đúng máy', async () => {
+  const other = '00000000-0000-4000-9000-000000000120', closed = '00000000-0000-4000-9000-000000000121';
+  const role = async (who: Who, session: string) => (await as(who, 'select public.my_role() as r', [], { session_id: session }))[0].r;
+  await as('admin', "select public.admin_seat('ma-rieng-cua-may-van-phong', 'VAN-PHONG', 'claim')");
+  for (const who of ['admin', 'dieuphoi', 'nhanvien'] as const) {
+    await pg.query('insert into auth.sessions (id, user_id) values ($1, $2)', [other, uuid(ids[who])]);
+    assert.deepEqual([await role(who, sessionOf(who)), await role(who, other), await role(who, closed)], [who, who === 'admin' ? null : who, null], who);
+    await pg.query('delete from auth.sessions where id = $1', [other]);
+  }
+  await pg.exec('delete from private.admin_machine');
+});
+
 test('quản trị chỉ dùng được trên một máy: máy thứ hai bị chặn, chuyển sang thì máy trước bị đăng xuất', async () => {
   const s = (n: number) => `00000000-0000-4000-9000-00000000010${n}`, jwt = (n: number) => ({ session_id: s(n), amr: [{ method: 'password', timestamp: Math.round(Date.now() / 1000) }] });
   const open = (n: number, who: keyof typeof ids = 'admin') => pg.query('insert into auth.sessions values ($1, $2) on conflict do nothing', [s(n), uuid(ids[who])]);

@@ -1,12 +1,12 @@
 -- Hai chỗ siết lại sau lần rà bản 1.8.10. Chỉ thay hàm và thêm một hàm, không đụng tới dòng nào đang có.
 
 /* Phiên máy tính bị đóng từ nơi khác (Đăng xuất khỏi các máy khác, đổi mật khẩu, ngắt Claude) thì mất quyền ngay, không chờ token hết hạn.
-   Trước đây chỉ quản trị và điện thoại được kiểm như vậy. */
+   Trước đây chỉ quản trị và điện thoại được kiểm như vậy. Quản trị vẫn phải ở đúng máy đang giữ tài khoản, xem 20261228010000_quan_tri_mot_may.sql. */
 create or replace function private.let_in(role text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select private.signed_in() and case when private.on_phone() then role <> 'admin'
       and exists (select from private.phones p where p.account = (select auth.uid()) and p.session::text = (select auth.jwt()) ->> 'session_id')
-    else true end
+    else role <> 'admin' or private.right_machine() end
 $$;
 
 /* Chỉ nhận đăng ký ở máy chủ thông báo của các trình duyệt: Chrome và trình duyệt dùng chung lõi (Google), Firefox (Mozilla), Safari (Apple), Edge (Microsoft).
