@@ -44,4 +44,4 @@ Cài mới công ty, hoặc nâng cấp bằng mã truy cập Supabase, là đã
 - Chỉ phiên điện thoại đã nối bằng mã QR mới đăng ký được, mỗi điện thoại một đăng ký, gắn với điện thoại đó. Gỡ điện thoại, hoặc phiên của nó bị đóng (đổi mật khẩu, khoá tài khoản), là mất đăng ký.
 - Không ai đọc được bảng đăng ký. Hàm `push` đọc dữ liệu qua `public.push_work()` và ghi lại qua `public.push_done()`, chỉ khoá bí mật gọi được.
 - `/run` chỉ chạy khi có đúng mã của lịch. `/test` dùng phiên của chính điện thoại nên chỉ gửi được về điện thoại đó, 20 giây một lần.
-- Hàm chỉ gửi tới máy chủ thông báo của các trình duyệt lớn (Google, Apple, Mozilla, Microsoft), không gọi đi nơi khác.
+- Hàm chỉ gửi tới máy chủ thông báo của các trình duyệt lớn (Google, Apple, Mozilla, Microsoft), không gọi đi nơi khác. Database cũng chỉ nhận đăng ký ở các máy chủ này, trình duyệt khác thì báo ngay lúc bật.

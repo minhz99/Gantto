@@ -1,12 +1,14 @@
 // Màn hình vào của bản web: quét mã QR trong Gantto trên máy tính, không có ô email và mật khẩu.
 import { useEffect, useRef, useState } from 'react';
 import '../account.css';
-import { codeIn, deviceName, secret } from '../pairing';
+import { codeIn, deviceName, elsewhere, secret } from '../pairing';
 import { backend, connect } from '../store';
 import { AddToHome } from './AddToHome';
 import { Panel } from './Gate';
 
 const ASK_MS = 2000;
+/** Ứng dụng trên màn hình chính gắn với một địa chỉ, không tự sang địa chỉ khác được. */
+const OTHER = 'Mã QR này là của một địa chỉ khác trang đang mở, có thể bản web vừa đổi tên miền. Quét mã bằng máy ảnh của điện thoại để mở đúng trang, rồi thêm lại Gantto vào màn hình chính.';
 const GONE = 'Mã đã hết hạn hoặc bị từ chối. Tạo mã mới trong Gantto rồi quét lại.';
 
 export function Pair({ code: first, onDone }: { code: string | null; onDone: () => void }) {
@@ -75,6 +77,7 @@ function Scanner({ onCode, onFail, onClose }: { onCode: (code: string) => void; 
             const found = read(pen.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
             const code = found && codeIn(found.data, location.href);
             if (code) return onCode(code);
+            if (found && elsewhere(found.data, location.href)) return onFail(OTHER);
           }
           timer = setTimeout(look, 150);
         };
