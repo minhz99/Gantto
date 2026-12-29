@@ -1,4 +1,4 @@
-import { assert, beforeEach, test } from 'vitest';
+import { assert, beforeEach, test, vi } from 'vitest';
 import { fakeIndexedDB } from '../sim/idb';
 import { forget, keeper, recall, remember, type Disk } from './offline';
 import { makeSeed } from './seed';
@@ -85,4 +85,16 @@ test('đường ghi thật qua IndexedDB', async () => {
   assert.deepEqual([mem.size, await recall()], [0, last(2)]);
   await forget();
   assert.deepEqual([mem.size, await recall()], [0, null]);
+});
+
+test('IndexedDB treo mãi: dữ liệu vẫn giữ ở chỗ dự phòng, đăng xuất vẫn xong và không đọc lại được', async () => {
+  vi.useFakeTimers();
+  try {
+    const stuck = () => new Promise<never>(() => {}), k = keeper({ get: stuck, put: stuck, drop: stuck });
+    const done = async <T>(p: Promise<T>) => { await vi.advanceTimersByTimeAsync(20_000); return Promise.race([p, Promise.reject(new Error('treo'))]); };
+    await done(k.remember(last(1)));
+    assert.equal((await done(k.recall()))?.seq, 1);
+    await done(k.forget());
+    assert.isNull(await done(k.recall()));
+  } finally { vi.useRealTimers(); }
 });

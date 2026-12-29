@@ -104,28 +104,19 @@ async function migrate(call: Call, ref: string, all: Sources['migrations']): Pro
   return missing.length;
 }
 
-async function deployAccounts(call: Call, ref: string, source: string) {
-  const form = new FormData();
-  form.append('metadata', JSON.stringify({ name: 'accounts', entrypoint_path: 'index.ts', verify_jwt: false })); // hàm tự kiểm tra người gọi
-  form.append('file', new Blob([source], { type: 'application/typescript' }), 'index.ts');
-  await call('POST', `/v1/projects/${ref}/functions/deploy?slug=accounts`, form);
-}
-
-/** Kết nối Claude, xem docs/mcp.md. Hàm tự kiểm token của mình nên tắt bước kiểm JWT của Supabase. */
-export async function deployMcp(call: Call, ref: string, source: string) {
-  const form = new FormData();
-  form.append('metadata', JSON.stringify({ name: 'mcp', entrypoint_path: 'index.js', verify_jwt: false }));
-  form.append('file', new Blob([source], { type: 'application/javascript' }), 'index.js');
-  await call('POST', `/v1/projects/${ref}/functions/deploy?slug=mcp`, form);
+export type Fn = 'accounts' | 'mcp' | 'push';
+/** Đưa một hàm lên Supabase. Hàm tự kiểm người gọi nên tắt bước kiểm JWT của Supabase. Chỉ cần quyền sửa hàm (Edge Functions). */
+export async function deploy(call: Call, ref: string, fn: Fn, source: string) {
+  const [file, type] = fn === 'accounts' ? ['index.ts', 'application/typescript'] : ['index.js', 'application/javascript'], form = new FormData();
+  form.append('metadata', JSON.stringify({ name: fn, entrypoint_path: file, verify_jwt: false }));
+  form.append('file', new Blob([source], { type }), file);
+  await call('POST', `/v1/projects/${ref}/functions/deploy?slug=${fn}`, form);
 }
 
 /** Thông báo đẩy tới điện thoại, xem docs/thong-bao.md: đưa hàm push lên, tạo khoá VAPID nếu chưa có, đặt lịch chạy mỗi 15 phút.
     Khoá riêng chỉ nằm trong biến bí mật của Supabase. Mã cho lịch chạy được tạo mới mỗi lần, nên chạy lại bao nhiêu lần cũng được. */
 export async function setUpPush(call: Call, ref: string, source: string) {
-  const form = new FormData();
-  form.append('metadata', JSON.stringify({ name: 'push', entrypoint_path: 'index.js', verify_jwt: false })); // hàm tự kiểm người gọi
-  form.append('file', new Blob([source], { type: 'application/javascript' }), 'index.js');
-  await call('POST', `/v1/projects/${ref}/functions/deploy?slug=push`, form);
+  await deploy(call, ref, 'push', source);
   const names = new Set(((await call('GET', `/v1/projects/${ref}/secrets`)) as { name: string }[] ?? []).map(x => x.name));
   const [{ have }] = await query(call, ref, 'select exists (select from private.push_key) as have');
   const cron = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -220,8 +211,8 @@ export async function setUp(plan: Plan, { call, sources, send, on, wait = ms => 
   on('tables');
   await migrate(call, ref, sources.migrations);
   on('accounts');
-  await deployAccounts(call, ref, sources.accounts);
-  if (sources.mcp) await deployMcp(call, ref, sources.mcp);
+  await deploy(call, ref, 'accounts', sources.accounts);
+  if (sources.mcp) await deploy(call, ref, 'mcp', sources.mcp);
   if (sources.push) await setUpPush(call, ref, sources.push).catch(() => {}); // hỏng thì trang Bản web của Gantto Admin cho bật lại
   const link = await publicLink(call, ref);
 
@@ -262,8 +253,8 @@ export async function setUp(plan: Plan, { call, sources, send, on, wait = ms => 
 export async function upgrade(call: Call, ref: string, sources: Sources): Promise<number> {
   await call('PATCH', `/v1/projects/${ref}/config/auth`, PASSWORDS);
   const n = await migrate(call, ref, sources.migrations);
-  await deployAccounts(call, ref, sources.accounts);
-  if (sources.mcp) await deployMcp(call, ref, sources.mcp);
+  await deploy(call, ref, 'accounts', sources.accounts);
+  if (sources.mcp) await deploy(call, ref, 'mcp', sources.mcp);
   if (sources.push) await setUpPush(call, ref, sources.push).catch(() => {});
   await call('PATCH', `/v1/projects/${ref}/config/realtime`, { private_only: true }).catch(() => {}); // nơi cài bằng tay trước đây có thể chưa đặt
   return n;

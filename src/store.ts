@@ -171,7 +171,15 @@ function offline(next: Partial<State> = { online: false }) {
   void backend.then(b => b.asleep()).then(asleep => { if (!state.online || state.phase === 'unreachable') set({ asleep }); }, () => {});
 }
 
-const signedOut = (other = '') => { turn++; clearTimeout(sitesDue); stop?.(); stop = null; void forget(); set({ phase: 'login', user: null, other }); };
+const signedOut = (other = '') => {
+  turn++;
+  clearTimeout(sitesDue);
+  stop?.();
+  stop = null;
+  void forget();
+  set({ phase: 'login', user: null, other });
+  if (!other) void backend.then(b => { const by = b.takenBy?.(); if (by && state.phase === 'login') set({ other: by }); });
+};
 
 /** Một thay đổi lẻ mà quá giờ là do database đang bận việc khác, nên thử lại chừng này lần rồi mới bỏ. */
 const PATIENCE = 5;
@@ -299,7 +307,7 @@ export async function connect() {
     if (user.mustChange) return set({ user, phase: 'ready' });
     await pull();
     if (mine !== turn) return;
-    set({ user, phase: 'ready', online: true });
+    set({ user, phase: 'ready', online: true, other: '' });
     recent(); // lần tải ngay lúc mở chưa biết là của ai
     await listen();
     void flush();
@@ -321,9 +329,9 @@ export async function connect() {
 export async function logout() {
   await (await backend).logout();
   signedOut();
-  if (__WEB__) await forget(); // xoá xong mới báo là đã đăng xuất
   // Máy dùng chung: không để dữ liệu của người vừa thoát nằm lại trong bộ nhớ.
   if (!queue.length) { landed = []; goal = null; base = EMPTY; seq = -1; owner = ''; set({ db: EMPTY, others: [], history: [] }); }
+  if (__WEB__) await forget(); // để sau cùng: chờ ở giữa thì người đăng nhập kế tiếp có thể bị xoá mất dữ liệu vừa tải
 }
 
 if (CLOUD?.url) {

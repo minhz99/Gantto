@@ -7,6 +7,7 @@ import { DEFAULTS, dutyOpen, EARLIER, oldExtra, settingsError } from '../src/set
 import { chunks, diff, same, type Change, type Item } from '../src/changes';
 import { ACCOUNTS, demoData, noticesFor, surveysOf, visible } from '../src/demo';
 import { mayChange } from '../src/access';
+import { addDays } from '../src/logic';
 import { makeSeed } from '../src/seed';
 import { rightsOf } from '../src/units';
 import { revive } from '../src/revive';
@@ -1293,6 +1294,9 @@ const KEY = 'B'.repeat(87), sub = (n: number) => ({ endpoint: `https://fcm.googl
 const join = (who: Who, jwt: object, s = sub(1), morning = 7, remind = false) =>
   as(who, 'select public.push_join($1, $2, $3, $4, $5)', [s.endpoint, s.p256dh, s.auth, morning, remind], jwt);
 const work = async () => (await server('select public.push_work() as r', []))[0].r;
+/** Đặt giờ Việt Nam cho lượt gửi thông báo, vì chỉ những điện thoại có thể nhận tin lúc đó mới được trả về. */
+const clock = (hhmm: string) => pg.exec(`create or replace function private.vn_now() returns timestamp language sql stable set search_path = '' as $$ select private.vn_today() + time '${hhmm}' $$`);
+beforeAll(() => clock('08:00'));
 
 test('thông báo đẩy: chỉ điện thoại đã nối mới đăng ký được, chỉ thấy đăng ký của mình, gỡ điện thoại là mất đăng ký', async () => {
   await clean();
@@ -1423,4 +1427,74 @@ test('tình trạng chạy nền: chỉ quản trị xem được, báo trễ đ
   assert.isTrue((await health()).push.late);
   await work();
   assert.isFalse((await health()).push.late);
+});
+
+// ---------- Dung lượng và băng thông ----------
+
+test('một dòng quá lớn thì không lưu được, dòng lớn sẵn vẫn sửa nhỏ đi được', async () => {
+  const p = seed.projects.find(x => x.tech === me)!, rows = async () => Number((await pg.query<{ n: number }>('select count(*)::int as n from private.log')).rows[0].n);
+  await pg.query('update public.projects x set (note, deadline) = (r.note, r.deadline) from jsonb_populate_record(null::public.projects, $2) r where x.id = $1', [p.id, JSON.stringify(p)]);
+  const was = (await pg.query<{ r: typeof p }>('select to_jsonb(x) as r from public.projects x where id = $1', [p.id])).rows[0].r, n = await rows();
+  const note = (text: string, from = was) => save('dieuphoi', [{ table: 'projects', id: p.id, before: from, after: { ...from, note: text } } as unknown as Change]);
+  assert.match(await note('ă'.repeat(150_000)).then(() => '', (e: Error) => e.message), /quá dài/);
+  assert.match(await as('nhanvien', 'update public.projects set note = $1 where id = $2', ['x'.repeat(300_000), p.id]).then(() => '', (e: Error) => e.message), /quá dài/, 'ghi thẳng vào bảng cũng bị chặn');
+  assert.equal(await rows(), n);
+  assert.equal(await code(note('x'.repeat(20_000))), '', 'dài hết mức ô Ghi chú cho gõ thì được');
+  // Dòng lớn có từ trước khi có giới hạn.
+  await pg.query("set session_replication_role = replica");
+  await pg.query('update public.projects set note = $1 where id = $2', ['x'.repeat(400_000), p.id]);
+  await pg.query('set session_replication_role = default');
+  const huge = { ...was, note: 'x'.repeat(400_000) };
+  assert.equal(await code(note('x'.repeat(399_000), huge)), '');
+  assert.equal(await code(note(p.note, { ...was, note: 'x'.repeat(399_000) })), '');
+  assert.equal(await code(as('nhanvien', 'insert into public.duties values ($1, $2, private.x(), $3, $4)'.replace('private.x()', "'2026-12-01'"), ['i'.repeat(6000), me, 'VP', 'S'])), '22023', 'mã dòng dài vô lý');
+});
+
+test('nhân viên không tự chấm công vô hạn về sau, quản lý thì không bị giới hạn', async () => {
+  const [{ now }] = (await pg.query<{ now: string }>('select private.vn_today()::text as now')).rows, why = (p: Promise<unknown>) => p.then(() => '', (e: Error) => e.message);
+  const punch = (who: Who, id: string, n: number) => why(as(who, "insert into public.duties values ($1, $2, $3, 'VP', 'S')", [id, me, addDays(now, n)])), far = /tối đa một năm/;
+  const { rows: [{ rules }] } = await pg.query<{ rules: object }>('select rules from public.settings');
+  await pg.exec("update public.settings set rules = '{}' where true"); // bài trước có thể đã tắt quyền tự chấm hoặc khoá công
+  assert.match(await punch('nhanvien', 'xa-1', 401), far);
+  assert.match(await punch('nhanvien', 'xa-2', -3651), far);
+  assert.match(await why(as('nhanvien', "insert into public.duties values ('xa-3', $1, '9999-12-31', 'VP', 'S')", [me])), far);
+  assert.equal(await punch('nhanvien', 'xa-4', 399), '');
+  assert.match(await why(as('nhanvien', "update public.duties set date = '3000-01-01' where id = 'xa-4'")), far);
+  assert.equal(await punch('dieuphoi', 'xa-5', 401), '');
+  await pg.exec("delete from public.duties where id like 'xa-%'");
+  await pg.query('update public.settings set rules = $1 where true', [JSON.stringify(rules)]);
+});
+
+test('hỏi lại danh sách đang có thì chỉ nhận dấu, có đổi mới nhận lại, mỗi người theo quyền của mình', async () => {
+  const ask = async (who: Who, what: string, known = '') => (await as(who, 'select public.fresh($1, $2) as r', [what, known]))[0].r as { mark: string; list?: unknown };
+  for (const [what, fn] of [['files', 'files'], ['notices', 'notices'], ['surveys', 'surveys']]) for (const who of ['dieuphoi', 'nhanvien'] as const) {
+    const first = await ask(who, what);
+    assert.deepEqual(first.list, (await as(who, `select public.${fn}() as r`))[0].r, `${what} ${who}`);
+    assert.deepEqual(await ask(who, what, first.mark), { mark: first.mark });
+  }
+  const { mark } = await ask('dieuphoi', 'files');
+  await pg.query("insert into private.files (project, kind, name, size, who) values ($1, 'nop', 'moi.pdf', 1, 'A')", [seed.projects[0].id]);
+  assert.isDefined((await ask('dieuphoi', 'files', mark)).list);
+  await pg.exec("delete from private.files where name = 'moi.pdf'");
+  assert.equal(await code(ask('dieuphoi', 'accounts')), '22023');
+  for (const who of ['anon', 'khoa'] as const) assert.equal(await code(ask(who, 'files')), '42501', who);
+});
+
+test('thông báo đẩy chỉ đọc dữ liệu khi có thể có tin để gửi', async () => {
+  await clean();
+  await pg.exec('delete from private.push_key');
+  await pg.query('insert into private.push_key (public) values ($1)', [KEY]);
+  const a = await joined('nhanvien', 8);
+  await join('nhanvien', a.jwt, sub(1), 7, true);
+  const at = async (hhmm: string, set = '') => { await clock(hhmm); if (set) await pg.exec(`update private.push_subs set ${set} where true`); const w = await work(); assert.equal(w.db.projects.length > 0, w.subs.length > 0); return w.subs.length; };
+  const today = 'private.vn_today()';
+  assert.deepEqual([await at('03:00'), await at('06:45'), await at('07:00'), await at('11:45'), await at('12:00')], [0, 0, 1, 1, 0], 'buổi sáng, từ giờ đã chọn');
+  assert.equal(await at('07:15', `morning_on = ${today}`), 0, 'đã báo sáng nay');
+  assert.deepEqual([await at('17:15'), await at('17:30'), await at('21:30')], [0, 1, 0], 'nhắc chấm công');
+  assert.deepEqual([await at('17:45', `remind_on = ${today}`), await at('18:00'), await at('18:15', `evening_on = ${today}`)], [0, 1, 0], 'chuyến ngày mai');
+  const p = seed.projects.find(x => x.tech === me)!;
+  await pg.exec("select set_config('test.uid', '', false)");
+  await pg.query("update public.projects set deadline = '2027-03-03' where id = $1", [p.id]);
+  assert.deepEqual([await at('02:00'), await at('10:00'), await at('10:00', 'last_at = now()'), await at('10:00', "last_at = now() - interval '4 hours'"), await at('21:00')], [0, 1, 0, 1, 0], 'có thay đổi thì báo trong giờ, cách nhau ba tiếng');
+  await clock('08:00');
 });

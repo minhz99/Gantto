@@ -5,6 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { afterAll, assert, beforeAll, test } from 'vitest';
 // @ts-expect-error script thuần JavaScript, không có khai báo kiểu
 import { BASE, BY_HAND, message, read, signAll } from '../scripts/sign-db.mjs';
+import { versionIn } from '../src/functions';
 import { selfSteps, type Step } from '../src/install';
 import { makeSeed } from '../src/seed';
 import { STUBS } from './stubs';
@@ -129,10 +130,11 @@ test('biết lúc nào phải dán mã truy cập', () => {
   assert.match(message('a', 'b', 'c').toString(), /^gantto-nang-cap\na\nb\n[0-9a-f]{64}$/);
 });
 
-/* Database không tự cài lại hàm accounts được. Sửa hàm đó thì thêm một file nâng cấp có dòng `-- @can-ma-truy-cap` ở đầu, rồi ghi mã mới vào đây. */
-test('hàm accounts không đổi mà quên bắt quản trị dán mã', () => {
+/* Gantto Admin so số bản để biết hàm accounts đang chạy là bản cũ. Sửa hàm đó thì tăng VERSION rồi ghi mã mới vào đây.
+   Bản cũ của hàm phải chạy được với database mới. Không giữ được như vậy thì thêm file nâng cấp có dòng `-- @can-ma-truy-cap`. */
+test('hàm accounts không đổi mà quên tăng số bản', () => {
   const code = fs.readFileSync(new URL('./functions/accounts/index.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-  assert.equal(createHash('sha256').update(code).digest('hex'), '71afe2d7e94b980fecc0410c0e2e8a00901a6dc72d1541d5e58eec2247ac9879');
+  assert.deepEqual([versionIn(code), createHash('sha256').update(code).digest('hex')], ['2', '539d21cb55094dd8e814f509ce679c98d6d84cf7c52042bfda7bf894d1cfc462']);
 });
 
 /* Lệnh gọi qua API của Supabase bị chặn nếu sửa hoặc xoá mà không có `where` (phần mở rộng safeupdate), kể cả trong file nâng cấp đã ký. Muốn sửa mọi dòng thì viết `where true`. */

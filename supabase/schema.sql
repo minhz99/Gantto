@@ -1300,11 +1300,14 @@ CREATE OR REPLACE FUNCTION private.nightly()
  SET search_path TO ''
 AS $function$
 begin
-  perform private.snapshot('auto');
-  perform private.beat('sao-luu');
-exception when others then
-  perform private.beat('sao-luu', sqlerrm);
-  raise warning 'Sao lưu đêm hỏng: %', sqlerrm;
+  begin
+    perform private.snapshot('auto');
+    perform private.beat('sao-luu');
+  exception when others then
+    perform private.beat('sao-luu', sqlerrm);
+    raise warning 'Sao lưu đêm hỏng: %', sqlerrm;
+  end;
+  perform private.tidy();
 end $function$;
 
 -- gọi được: chỉ database
@@ -1680,6 +1683,9 @@ begin
   if not private.staff_may('cong') then
     raise exception 'Công do người quản lý dự án chấm.' using errcode = '42501';
   end if;
+  if tg_op <> 'DELETE' and new.date not between (private.vn_today() - 3650)::text and (private.vn_today() + 400)::text then
+    raise exception 'Chỉ chấm công trước được tối đa một năm. Xem lại ngày.' using errcode = '42501';
+  end if;
   open := private.duty_open();
   if open is not null and ((tg_op <> 'INSERT' and old.date::date < open) or (tg_op <> 'DELETE' and new.date::date < open)) then
     raise exception 'Công ngày này đã khoá. Báo người quản lý dự án sửa.' using errcode = '42501';
@@ -1726,16 +1732,36 @@ begin
 end $function$;
 
 -- gọi được: chỉ database
+CREATE OR REPLACE FUNCTION private.tidy()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  delete from private.calls c where c.at < now() - interval '1 day';
+  delete from private.pairings p where p.at < now() - interval '1 day';
+  if to_regclass('cron.job_run_details') is not null then
+    execute 'delete from cron.job_run_details d where coalesce(d.end_time, d.start_time) < now() - interval ''7 days''';
+  end if;
+exception when others then raise warning 'Không dọn được sổ chạy nền: %', sqlerrm;
+end $function$;
+
+-- gọi được: chỉ database
 CREATE OR REPLACE FUNCTION private.track()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
+declare was jsonb := case when tg_op <> 'INSERT' then to_jsonb(old) end; made jsonb := case when tg_op <> 'DELETE' then to_jsonb(new) end;
+  most int := case tg_table_name when 'settings' then 1000000 when 'projects' then 200000 when 'trips' then 50000 when 'groups' then 50000 else 5000 end;
 begin
+  if made is not null and octet_length(made::text) > greatest(most, coalesce(octet_length(was::text), 0)) then
+    raise exception 'Nội dung quá dài nên chưa lưu được. Hãy rút ngắn lại, phần dài thì để trong file hồ sơ.' using errcode = '22023';
+  end if;
   perform private.lock_writes();
-  insert into private.log (who, tbl, id, before, after) values ((select auth.uid()), tg_table_name, coalesce(new.id, old.id),
-    case when tg_op <> 'INSERT' then to_jsonb(old) end, case when tg_op <> 'DELETE' then to_jsonb(new) end);
+  insert into private.log (who, tbl, id, before, after) values ((select auth.uid()), tg_table_name, coalesce(new.id, old.id), was, made);
   return null;
 end $function$;
 
@@ -1841,6 +1867,14 @@ AS $function$
   select case when jsonb_typeof(v) <> 'array' then false else
     coalesce((select bool_and(jsonb_typeof(x) = 'string') from jsonb_array_elements(v) x), true) end
 $function$;
+
+-- gọi được: chỉ database
+CREATE OR REPLACE FUNCTION private.vn_now()
+ RETURNS timestamp without time zone
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$ select pg_catalog.timezone('UTC', now()) + interval '7 hours' $function$;
 
 -- gọi được: chỉ database
 CREATE OR REPLACE FUNCTION private.vn_today()
@@ -2192,6 +2226,21 @@ begin
         'who', f.who, 'mine', f.sender is not distinct from (select auth.uid()), 'at', f.at, 'path', case when private.role() = 'admin' then f.path else '' end) order by f.at desc), '[]')
       from private.files f
       where (private.manages() or f.project in (select private.my_projects())) and (f.ready or private.manages() or f.sender = (select auth.uid()))));
+end $function$;
+
+-- gọi được: authenticated, service_role
+CREATE OR REPLACE FUNCTION public.fresh(what text, known text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+AS $function$
+declare list jsonb; mark text;
+begin
+  case what when 'files' then list := public.files(); when 'notices' then list := public.notices(); when 'surveys' then list := public.surveys();
+    else raise exception 'Yêu cầu không hợp lệ.' using errcode = '22023'; end case;
+  mark := md5(list::text);
+  return case when mark = known then jsonb_build_object('mark', mark) else jsonb_build_object('mark', mark, 'list', list) end;
 end $function$;
 
 -- gọi được: authenticated, service_role
@@ -2664,17 +2713,21 @@ CREATE OR REPLACE FUNCTION public.push_work()
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare head jsonb; nobody boolean;
+declare head jsonb; t timestamp := private.vn_now(); d date := t::date; h numeric := extract(hour from t) + extract(minute from t) / 60;
 begin
   delete from private.push_subs s where not exists (select from private.phones p join auth.sessions x on x.id = p.session where p.id = s.phone);
   select jsonb_build_object('key', coalesce((select k.public from private.push_key k), ''), 'site', coalesce((select x.url from private.site x), ''), 'seq', private.latest(),
     'subs', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth, 'morning', s.morning, 'remind', s.remind,
         'seq', s.seq, 'day', s.day, 'count', s.count, 'morning_on', s.morning_on, 'evening_on', s.evening_on, 'remind_on', s.remind_on, 'last_at', s.last_at, 'person', a.person,
-        'notices', private.push_notices(a.id, a.person, s.seq), 'trips', private.push_trips(a.id, a.person, s.seq))), '[]')
+        'notices', w.notices, 'trips', w.trips)), '[]')
       from private.push_subs s join private.phones p on p.id = s.phone join public.accounts a on a.id = p.account
-      where a.active and not a.must_change and a.role in ('nhanvien', 'dieuphoi') and a.person <> '')) into head;
-  nobody := head -> 'subs' = '[]';
-  if nobody then
+      cross join lateral (select private.push_notices(a.id, a.person, s.seq) as notices, private.push_trips(a.id, a.person, s.seq) as trips) w
+      where a.active and not a.must_change and a.role in ('nhanvien', 'dieuphoi') and a.person <> ''
+        and ((h >= s.morning and h < 12 and s.morning_on is distinct from d)
+          or (h >= 18 and h < 21.5 and s.evening_on is distinct from d)
+          or (s.remind and h >= 17.5 and h < 21.5 and s.remind_on is distinct from d)
+          or (h >= 7 and h < 21 and (w.notices <> '[]' or w.trips <> '[]') and (s.last_at is null or s.last_at <= now() - interval '3 hours'))))) into head;
+  if head -> 'subs' = '[]' then
     perform private.beat('thong-bao'); -- không có gì để gửi thì lượt này đã xong
     return head || '{"db": {"version": 2, "people": [], "projects": [], "assignments": [], "duties": [], "trips": [], "settings": [], "groups": [], "customers": []}}';
   end if;

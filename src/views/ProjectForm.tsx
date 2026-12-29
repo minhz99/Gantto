@@ -197,7 +197,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
               const { [f.key]: _, ...rest } = p.extra;
               set('extra', v ? { ...rest, [f.key]: v } : rest);
             }} />)}
-            <Field label="Ghi chú" wide><textarea rows={3} disabled={!canInfo} value={p.note} onChange={e => set('note', e.target.value)} /></Field>
+            <Field label="Ghi chú" wide><textarea rows={3} maxLength={20000} disabled={!canInfo} value={p.note} onChange={e => set('note', e.target.value)} /></Field>
             {access.edit && initial.id && <details className="wide danger-zone"><summary>Xoá dự án</summary><div className="danger-body">
               <p className="hint">Xoá hẳn dự án này{work > 0 && ` cùng ${work} lượt lịch`}. Gõ đúng tên dự án “{initial.company}” để xác nhận.</p>
               <Field label="Tên dự án"><input value={typedName} autoComplete="off" spellCheck={false} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} onChange={e => setTypedName(e.target.value)} /></Field>

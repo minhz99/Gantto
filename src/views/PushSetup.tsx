@@ -1,25 +1,16 @@
-// Phần Thông báo đẩy trong trang Bản web của Gantto Admin: bật hoặc cập nhật hàm push trên Supabase bằng một lần dán mã truy cập.
-// Cài mới công ty hay nâng cấp bằng mã truy cập thì đã tự bật, phần này cho những lúc database tự nâng cấp hoặc bật bị hỏng. Xem docs/thong-bao.md.
-import { useEffect, useState } from 'react';
+// Phần Thông báo đẩy trong trang Bản web của Gantto Admin: bật lần đầu bằng mã toàn quyền, vì phải tạo khoá và đặt lịch chạy trong database.
+// Cài mới công ty hay nâng cấp bằng mã truy cập thì đã tự bật. Từ đó cập nhật hàm ở phần Hàm trên Supabase. Xem docs/thong-bao.md.
+import { useState } from 'react';
 import { CLOUD } from '../backend';
 import { refOf } from '../connection';
 import { caller } from '../external';
+import { isOld, type Row } from '../functions';
 import * as I from '../install';
 import { useSubmit } from './Gate';
 import { TokenField, TokenGuide } from './NewCompany';
 
-interface State { version: string; ready: boolean }
-/** Bản đang chạy trên Supabase. Rỗng là chưa cài. */
-async function running(): Promise<State> {
-  const r = await fetch(`${CLOUD?.url ?? ''}/functions/v1/push/version`).catch(() => null);
-  if (!r) throw new Error('Không kết nối được Supabase.');
-  const data = r.ok ? await r.json().catch(() => null) as Partial<State> | null : null;
-  return { version: typeof data?.version === 'string' ? data.version : '', ready: data?.ready === true };
-}
-
-export function PushSetup({ site }: { site: boolean }) {
-  const [state, setState] = useState<State | null>(null), [token, setToken] = useState(''), [asking, setAsking] = useState(false);
-  useEffect(() => { void running().then(setState, () => setState(null)); }, []);
+export function PushSetup({ site, row, reload }: { site: boolean; row?: Row; reload: () => Promise<Row[]> }) {
+  const [token, setToken] = useState(''), [asking, setAsking] = useState(false);
   const send = useSubmit(async () => {
     const source = (await I.sources()).push;
     if (!source) throw new Error('Bản Gantto Admin này không mang theo phần thông báo đẩy.');
@@ -27,14 +18,13 @@ export function PushSetup({ site }: { site: boolean }) {
     setToken('');
     setAsking(false);
     // Supabase cần vài giây mới chạy bản vừa đưa lên và đọc biến bí mật mới.
-    for (let i = 0; i < 10; i++) { const v = await running().catch(() => null); setState(v); if (v?.ready && v.version === __VERSION__) break; await new Promise(r => setTimeout(r, 3000)); }
+    for (let i = 0; i < 10; i++) { if ((await reload().catch(() => null))?.some(r => r.fn === 'push' && r.ready)) break; await new Promise(r => setTimeout(r, 3000)); }
   });
-  const fresh = !!state?.ready && state.version === __VERSION__;
   return (
     <section className="panel site">
-      <div className="panel-head"><h2>Thông báo đẩy</h2><span className={fresh ? 'tag on' : 'tag near'}>{send.busy ? 'Đang bật' : state === null ? 'Đang kiểm tra' : fresh ? `Đang chạy, bản ${state.version}` : state.ready ? `Chờ lên bản ${__VERSION__}` : 'Chưa bật'}</span></div>
+      <div className="panel-head"><h2>Thông báo đẩy</h2><span className={row?.ready && !isOld(row) ? 'tag on' : 'tag near'}>{send.busy ? 'Đang bật' : !row ? 'Đang kiểm tra' : !row.ready ? 'Chưa bật' : isOld(row) ? `Chờ lên bản ${row.want}` : `Đang chạy, bản ${row.have}`}</span></div>
       {!site && <p className="warn">Đưa bản web lên trước, vì thông báo đi tới bản web trên điện thoại.</p>}
-      {!fresh && !asking && state !== null && <div className="row"><button type="button" className="primary" onClick={() => setAsking(true)}>{state.ready ? 'Cập nhật' : 'Bật thông báo đẩy'}</button></div>}
+      {row && !asking && <div className="row"><button type="button" className={row.ready ? undefined : 'primary'} onClick={() => setAsking(true)}>{row.ready ? 'Cài lại' : 'Bật thông báo đẩy'}</button></div>}
       {asking && <form onSubmit={send.submit}>
         <TokenGuide />
         <TokenField value={token} onChange={setToken} />

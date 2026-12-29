@@ -36,9 +36,22 @@ Database đã có `20261227010000_tu_nang_cap` thì từ đó Gantto Admin tự 
 
 - Đặt tên theo ngày giờ, lớn hơn mọi file đã phát hành. Chữ ký gắn với file đứng ngay trước, nên không chen file vào giữa.
 - Mọi lệnh `update`, `delete` phải có `where`, viết `where true` nếu muốn mọi dòng.
-- Sửa `supabase/functions/accounts` thì phải kèm một file SQL có dòng đầu `-- @can-ma-truy-cap`. Bản đó quản trị phải dán mã, vì database không tự cài lại hàm này được. Hàm `mcp` và hàm `push` thì không cần: phần **Kết nối MCP** và **Thông báo đẩy** trong mục **Bản web** báo khi hàm còn bản cũ và cài lại bằng một lần dán mã.
+- Sửa `supabase/functions/accounts` thì tăng `VERSION` trong file đó. Bản cũ của hàm phải chạy được với database mới. Không giữ được như vậy thì mới kèm một file SQL có dòng đầu `-- @can-ma-truy-cap`: bản phát hành đó bắt mọi quản trị dán mã.
 
 Chữ ký tạo lúc phát hành bằng khoá ký bộ cài (`scripts/sign-db.mjs`), bản dựng thử không có. Ai giữ khoá đó vừa phát hành được bộ cài, vừa đưa được SQL vào database của mọi công ty khi máy quản trị cập nhật, nên phải giữ thật kín.
+
+### Hàm trên Supabase
+
+Database không tự cài lại được ba hàm `accounts`, `mcp`, `push`. Bản cũ của chúng vẫn chạy với database mới, nên chưa cập nhật thì không ai bị chặn. Mở **Bản web**, phần **Hàm trên Supabase**, bấm **Bật tự cập nhật** và dán một mã quyền hẹp. Từ đó Gantto Admin lên bản mới thì các hàm tự lên theo (`src/functions.ts`).
+
+Tạo mã ở trang mã truy cập của Supabase: **Resource access** chọn **Project** và đúng dự án của công ty, **Permissions** chỉ mở **Edge Functions** với **Read and write**, hạn tối đa một năm. Hết hạn thì Gantto Admin báo để dán mã mới.
+
+- Mã nằm trên máy quản trị, Windows mã hoá theo tài khoản Windows đang dùng. File bị chép sang máy khác thì không mở được. Phần mềm độc hại chạy trong chính tài khoản đó thì đọc được.
+- Mã không đụng được dự án khác hay tài khoản Supabase, nhưng ai có mã thì cài được hàm riêng và qua đó đọc, sửa dữ liệu của công ty. Phải giữ như giữ mật khẩu quản trị.
+- Gantto chỉ giữ mã khi đã dùng nó đưa hàm lên được, và Supabase từ chối mã đó ở bốn chỗ: cài đặt đăng nhập, khoá của dự án, biến bí mật và chạy SQL. Mã toàn quyền vẫn dùng được một lần, không bao giờ được giữ.
+- Thay máy hoặc nghi lộ thì xoá mã trên trang Supabase. Bấm **Ngừng tự cập nhật** chỉ xoá khỏi máy.
+
+Vẫn cần mã toàn quyền khi cài công ty mới, tìm lại mã công ty, quản trị quên mật khẩu, bật thông báo đẩy lần đầu hoặc cài lại, và khi database tự nâng cấp bị hỏng.
 
 ### Xem database hiện hành
 
@@ -61,6 +74,12 @@ Công ty bỏ qua bản ở bước 2 thì phải cài tay bộ cài mới, và 
 ### Việc chạy nền
 
 Sao lưu đêm và lượt gửi thông báo đẩy ghi lại lần chạy gần nhất vào `private.beats`. Trang **Lưu trữ** của Gantto Admin cho xem, và báo ở mọi trang khi sao lưu hỏng hoặc quá 48 giờ không chạy, hay thông báo đẩy quá 1 giờ không chạy. Giờ tính theo database (`public.health()`). Hàm `accounts` và `push` ghi bước hỏng và mã lỗi vào log của Supabase, không ghi email, mật khẩu, địa chỉ đăng ký, khoá hay nội dung thông báo.
+
+### Giới hạn để database không đầy
+
+Mỗi lần sửa ghi hai bản của cả dòng vào lịch sử, nên database từ chối dòng quá lớn: 200 KB cho một dự án, 50 KB cho một chuyến hoặc nhóm, 5 KB cho người, phân công, chấm công và khách hàng, 1 MB cho cài đặt. Dòng đã lớn hơn từ trước vẫn sửa được nếu không lớn thêm. Nhân viên chỉ tự chấm công trước tối đa 400 ngày. Sổ chạy của `pg_cron` giữ 7 ngày, dọn sau mỗi lần sao lưu đêm.
+
+Danh sách hồ sơ, thông báo và mốc khảo sát hỏi lại qua `public.fresh()`: máy gửi dấu của bản đang có, còn đúng thì database chỉ trả lại dấu. Thêm danh sách nào phải hỏi đều đặn thì dùng cách này. Giờ và khoảng cách gửi thông báo đẩy nằm ở cả `src/push/plan.ts` lẫn `public.push_work()`, đổi thì đổi cả hai.
 
 ## Sao lưu
 

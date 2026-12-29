@@ -42,6 +42,15 @@ async function pair<T>(body: object, fn = 'accounts'): Promise<T> {
   throw new ApiError(r.status, said?.error ?? 'Supabase gặp lỗi.');
 }
 
+/** Những danh sách phải hỏi lại đều đặn: giữ bản vừa tải cùng dấu của nó, database thấy dấu còn đúng thì không gửi lại. */
+const had = new Map<string, { mark: string; list: unknown }>();
+async function fresh<T>(what: 'files' | 'notices' | 'surveys'): Promise<T> {
+  const was = had.get(what), r = await run<{ mark: string; list?: T }>(db.rpc('fresh', { what, known: was?.mark ?? '' }));
+  if (r.list === undefined && was) return was.list as T;
+  had.set(what, { mark: r.mark, list: r.list });
+  return r.list as T;
+}
+
 interface AccountRow { id: string; username: string; name: string; role: Role; person: string; active: boolean; must_change: boolean; heir?: boolean; temp_until?: string | null }
 const account = ({ must_change, temp_until, ...u }: AccountRow): Account => ({ ...u, mustChange: must_change, expired: must_change && !!temp_until && Date.parse(temp_until) < Date.now() });
 
@@ -78,11 +87,15 @@ async function upToDate(): Promise<boolean> {
   }
 }
 
+/** Xem Backend.takenBy. */
+let taken = '';
+
 export const cloud: Backend = {
+  takenBy: () => taken,
   async me() {
     const user = await self();
     // Phiên đã bị đóng từ nơi khác (vừa lấy lại tài khoản, điện thoại vừa bị gỡ) thì token cũ vẫn trông như còn dùng được: đăng nhập lại từ đầu.
-    const out = async (other = '') => { await db.auth.signOut({ scope: 'local' }); return { user: null, upgrade: false, other }; };
+    const out = async (other = '') => { taken = other || taken; await db.auth.signOut({ scope: 'local' }); return { user: null, upgrade: false, other }; };
     if (!__WEB__ && user?.role === 'admin' && !user.mustChange) {
       // Gantto chỉ giao phiên lại cho Gantto Admin nên không nhận chỗ.
       const s = await seat(__EDITION__ === 'staff' ? 'look' : 'claim').catch(e => { if (e instanceof ApiError && e.status === 422) return null; throw e; });
@@ -98,7 +111,7 @@ export const cloud: Backend = {
     const r = await run<{ seq: number } & Received>(db.rpc('pull', since < 0 ? {} : { since }));
     return { seq: r.seq, db: received(base, r) };
   },
-  surveys: () => run<Site[]>(db.rpc('surveys')),
+  surveys: () => fresh<Site[]>('surveys'),
   save: changes => run<{ from: number; seq: number; saved: Change[] }>(db.rpc('save', { changes })),
   asleep: () => isAsleep(CLOUD?.url ?? '', DESKTOP),
   listen(on) {
@@ -138,12 +151,13 @@ export const cloud: Backend = {
       if (isAuthRetryableFetchError(error)) throw new ApiError(0, await cloud.asleep() ? ASLEEP : OFFLINE);
       throw new ApiError(error.status ?? 400, error.status === 429 ? 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.' : 'Email hoặc mật khẩu không đúng.');
     }
+    taken = '';
     const user = await self();
     if (user && !user.expired) return;
     await db.auth.signOut({ scope: 'local' });
     throw new ApiError(403, user ? 'Mật khẩu tạm đã hết hạn. Nhờ người quản trị cấp lại.' : 'Tài khoản chưa được cấp quyền hoặc đã bị khoá.');
   },
-  async logout() { await db.auth.signOut({ scope: 'local' }); },
+  async logout() { had.clear(); taken = ''; await db.auth.signOut({ scope: 'local' }); },
   async password(current, next) {
     // Lần trước đổi xong mà rớt mạng trước khi ghi nhận: mật khẩu mới đã là mật khẩu hiện tại, chỉ còn phải ghi nhận.
     let changed = false;
@@ -162,7 +176,7 @@ export const cloud: Backend = {
     const { error: kept } = await db.auth.signOut({ scope: 'others' });
     if (kept) throw new ApiError(isAuthRetryableFetchError(kept) ? 0 : 422, 'Đã đổi mật khẩu, nhưng chưa đăng xuất được các máy khác. Bấm Đổi mật khẩu lại với đúng mật khẩu mới để thử lại.');
   },
-  async takeSeat() { await seat('take'); },
+  async takeSeat() { await seat('take'); taken = ''; },
   async check(password) { await (await again(password)).auth.signOut({ scope: 'local' }); },
   async leaveOthers() {
     const { error } = await db.auth.signOut({ scope: 'others' });
@@ -177,7 +191,7 @@ export const cloud: Backend = {
   createUser: u => manage({ username: u.username, name: u.name, role: u.role, person: u.person }),
   async updateUser(u) { await run(db.from('accounts').update({ name: u.name.trim(), role: u.role, person: u.person, active: u.active }).eq('id', u.id)); },
   resetPassword: id => manage({ reset: id }),
-  notices: () => run<Notices>(db.rpc('notices')),
+  notices: () => fresh<Notices>('notices'),
   async seen(upto) { await run(db.rpc('seen', { upto })); },
   snapshots: () => run<Snapshot[]>(db.rpc('snapshots')),
   async takeSnapshot(before) { await run(db.rpc('take_snapshot', { before })); },
@@ -221,7 +235,7 @@ export const cloud: Backend = {
   async pushJoin(t, { morning, remind }) { await run(db.rpc('push_join', { endpoint: t.endpoint, p256dh: t.p256dh, auth: t.auth, morning, remind })); },
   async pushLeave() { await run(db.rpc('push_leave')); },
   async pushTest() { await pair<{ sent: boolean }>({}, 'push/test'); },
-  docs: () => run<Docs>(db.rpc('files')),
+  docs: () => fresh<Docs>('files'),
   offerFile: (project, name, size) => run<string>(db.rpc('offer_file', { project, name, size })),
   async linkFile(device, project, name, size, path) { await run(db.rpc('link_file', { device, project, name, size, path })); },
   async dropFile(file) { await run(db.rpc('drop_file', { file })); },
