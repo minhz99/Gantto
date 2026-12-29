@@ -18,7 +18,8 @@ import { CustomerPicker } from './CustomerPicker';
 import { PeoplePicker, Picker } from './PeoplePicker';
 import { DataList } from './DataList';
 import { ProjectFacts } from './ProjectFacts';
-import { AfterSigned, cleanStep, missingSteps, openStep, StepDates } from './StepForm';
+import { pastSteps } from '../stepcolor';
+import { AfterSigned, cleanStep, missingSteps, openStep, pickStep, StepColor, StepDates, StepOptions } from './StepForm';
 
 /** Ô nhập của một mục công ty tự đặt. Giá trị cũ không hợp với kiểu mới thì vẫn hiện như chữ, để không bị giấu mất. */
 function OwnInput({ field, value, off, onChange }: { field: OwnField; value: string; off: boolean; onChange: (v: string) => void }) {
@@ -120,7 +121,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
   /** Các mốc chung của dự án, hoặc mốc riêng của một sản phẩm. */
   const steps = (product = '') => {
     const list = p.milestones.filter(m => (m.product ?? '') === product);
-    const types = missingSteps(p, s, product);
+    const types = missingSteps(p, s, product), past = pastSteps(db.projects, s, list);
     const add = () => set('milestones', [...p.milestones, { key: newId('m'), name: '', ...(product ? { product } : {}), plan: '', done: '' }]);
     return (
       <>
@@ -129,16 +130,17 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
             <li key={m.key}>
               <input type="checkbox" className="tick" disabled={!canDone} checked={!!m.done} aria-label={`Đã xong ${m.name}`} title={m.done ? `Xong ngày ${dmy(m.done)}` : 'Đánh dấu đã xong'} onChange={e => setStep(m, { ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />
               <Field label="Tên mốc"><input required value={m.name} disabled={!canDate} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
+              <StepColor value={m} off={!canDate} onChange={v => setStep(m, v)} />
               <StepDates value={m} off={!canDate} tick={canDone} onChange={v => setStep(m, v)} />
               {canDate && <button type="button" className="danger" aria-label={`Xoá mốc ${m.name}`} title="Xoá mốc" onClick={() => set('milestones', p.milestones.filter(x => x !== m))}>✕</button>}
             </li>
           ))}
         </ul>
         {canDate && <div className="add-steps"><button type="button" className="add-step" onClick={add}>Thêm mốc</button>
-          {types.length > 0 && <select aria-label="Thêm mốc có sẵn" value="" onChange={e => {
-            const t = types.find(x => x.key === e.target.value);
-            if (t) set('milestones', [...p.milestones, openStep(L.newStep({ kind: t.key, name: t.name }, product), s)]);
-          }}><option value="">Thêm mốc có sẵn</option>{types.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</select>}</div>}
+          {types.length + past.length > 0 && <select aria-label="Thêm mốc có sẵn" value="" onChange={e => {
+            const own = newId('m'), { key, ...m } = pickStep(e.target.value, s, past, own);
+            if (m.name) set('milestones', [...p.milestones, openStep({ key: product && key !== own ? `${key}@${product}` : key, ...m, ...(product ? { product } : {}) }, s)]);
+          }}><option value="">Thêm mốc có sẵn</option><StepOptions types={types} past={past} /></select>}</div>}
       </>
     );
   };

@@ -166,7 +166,10 @@ export function addProduct(p: Project, id: () => string, own: Settings['steps'] 
     milestones = milestones.map(m => (standard(m)?.each ? { ...m, key: `${m.key}@${first}`, product: first } : m));
   }
   const next = id(), used = new Set(milestones.filter(m => m.product).map(kindOf));
-  const steps = KNOWN.filter(s => s.each && (used.size ? used.has(s.kind) : own.some(x => x.key === s.kind))).map(s => newStep({ ...s, name: milestones.find(m => kindOf(m) === s.kind)?.name ?? own.find(x => x.key === s.kind)?.name ?? s.name }, next));
+  const steps = KNOWN.filter(s => s.each && (used.size ? used.has(s.kind) : own.some(x => x.key === s.kind))).map(s => {
+    const like = milestones.find(m => kindOf(m) === s.kind);
+    return { ...newStep({ ...s, name: like?.name ?? own.find(x => x.key === s.kind)?.name ?? s.name }, next), ...(like?.color ? { color: like.color, ...(like.tint ? { tint: like.tint } : {}) } : {}) };
+  });
   return { ...p, deadline: p.products.length ? p.deadline : '', copies: 0, products: [...products, { id: next, name: partsOf(p.type).find(x => !products.some(y => y.name.trim() === x)) ?? '', deadline: '', copies: 0 }], milestones: [...milestones, ...steps] };
 }
 /** Khoá mốc chưa ai dùng, cùng loại với `key`. */
@@ -213,7 +216,7 @@ export const deadlineState = (p: Project, now: string, s: Settings): '' | 'qua' 
 };
 
 /** `from` khác rỗng là một khoảng, kết thúc ở `plan`. */
-export interface Step { key: string; name: string; product: string; from: string; plan: string; done: string; state: 'done' | 'late' | 'todo' }
+export interface Step { key: string; name: string; product: string; from: string; plan: string; done: string; state: 'done' | 'late' | 'todo'; color?: number; tint?: number }
 
 /** Những ngày một mốc chiếm: đến ngày xong nếu đã xong, không thì đến ngày dự kiến. */
 export const extent = (s: { from?: string; plan: string; done: string }) => {
@@ -336,12 +339,13 @@ function findSteps(db: Db, p: Project, now: string): Step[] {
   const printed = (id = '') => { const hard = p.milestones.filter(m => kindOf(m) === 'cung' && (!id || m.product === id)); return hard.length > 0 && hard.every(m => m.done); };
   /** Chuyến chính thức gắn với mốc này đã đi xong ngày nào. */
   const went = (m: Milestone) => (m.done || m.key === 'khaosat' ? '' : ofProject(db.trips, p.id).filter(t => t.firm && boundTo(t) === boundKey(m) && stepAt(p, boundTo(t)) === m).map(t => tripAt(t, [p]).to).find(d => d && d < now) ?? '');
-  const middle = p.milestones.map((m): Step => {
+  const middle = p.milestones.map((m): Step => ({ ...middleStep(m), ...(m.color ? { color: m.color, tint: m.tint } : {}) }));
+  function middleStep(m: Milestone): Step {
     const s = step(m.key, label(m.name, m.product), m.plan, m.done || went(m), m.from, m.product);
     // Đã giao bản cứng thì những việc phụ trước đó coi như đã qua, không báo trễ nữa.
     if (m.key !== 'khaosat') return s.state !== 'done' && standard(m)?.optional && printed(m.product) ? { ...s, state: 'done' } : s;
     return step(m.key, m.name, m.plan || surveys.find(d => d >= now) || '', m.done || surveys.findLast(d => d < now) || '', m.from);
-  });
+  }
   const signed = p.signed && p.signed <= now, set = settingsOf(db);
   return [
     step('ky', 'Ký hợp đồng', p.signed, signed ? p.signed : ''),

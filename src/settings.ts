@@ -310,6 +310,15 @@ export const stepLook = (s: Settings, m: { key: string }) => {
   const kind = kindOf(m), own = s.steps.find(x => x.key === kind);
   return { name: own?.name ?? '', color: own?.color ? hueOf(own) : STEP_COLOR[kind] ?? 0 };
 };
+type Tinted = Pick<Milestone, 'key' | 'color' | 'tint'>;
+/** Màu của một mốc trong dự án: màu riêng, không có thì theo loại mốc. */
+export const stepColor = (s: Settings, m: Tinted) => hueOf(m) || stepLook(s, m).color;
+/** Chọn đúng màu của loại mốc thì không lưu màu riêng, để sau này đổi trong Cài đặt là đổi theo. */
+export function paintStep<T extends Tinted>(s: Settings, { color: _, tint: __, ...m }: T, n: number): Omit<T, 'color' | 'tint'> & Tinted {
+  if (!n || n === stepLook(s, m as Tinted).color) return m as Omit<T, 'color' | 'tint'> & Tinted;
+  const { color, tint } = paint(n);
+  return { ...m, color, ...(tint ? { tint } : {}) } as Omit<T, 'color' | 'tint'> & Tinted;
+}
 
 /** Trước khi lưu: loại mới tên VP1, VP2 nhận luôn các ca VP1, VP2 nhập từ Excel, và bốn mức công cũ theo kịp cho máy chưa cập nhật. */
 export function settle(s: Settings, before: Settings, places: Set<string>): Settings {
@@ -385,7 +394,7 @@ export const newSteps = (s: Settings, types: string[] = []): Milestone[] =>
 /** Dự án mới đổi loại hình thì đổi theo các mốc riêng của loại hình. Mốc đã có ngày, đã đổi tên hoặc thêm tay thì giữ. */
 export function stepsFor(list: Milestone[], s: Settings, types: string[]): Milestone[] {
   const want = newSteps(s, types), own = (key: string) => s.steps.find(x => x.key === key && x.types?.length);
-  const kept = list.filter(m => want.some(w => w.key === m.key) || m.from || m.plan || m.done || own(m.key)?.name !== m.name);
+  const kept = list.filter(m => want.some(w => w.key === m.key) || m.from || m.plan || m.done || m.color || own(m.key)?.name !== m.name);
   const added = want.filter(w => own(w.key) && !kept.some(m => m.key === w.key));
   if (!added.length) return kept.length === list.length ? list : kept;
   const at = (m: Milestone) => { const i = s.steps.findIndex(x => x.key === m.key); return i < 0 ? s.steps.length : i; };
