@@ -41,6 +41,7 @@ for (const seed of seeds) test(`lượt ${seed}`, async () => {
       try { const saved = p.app.blend(p.find('projects', f.was.id), f.was, f.next); p.app.update(d => ({ ...d, projects: d.projects.map(x => (x.id === saved.id ? saved : x)) })); } catch { /* biểu mẫu hiện "Người khác vừa sửa đúng phần này" */ }
     },
     (p: Player) => p.app.undo(),
+    (p: Player) => p.app.autoDuties(!rnd(2)),
   ];
   const manager = [
     ...shared, ...shared,
@@ -60,7 +61,8 @@ for (const seed of seeds) test(`lượt ${seed}`, async () => {
   ];
   const staff = [...shared, (p: Player) => p.app.update(d => p.app.setMarks(d, [{ person: own(p), date: L.addDays(L.today(), -rnd(5)) }], one([['S'], ['C'], ['S', 'C']]), one(['VP1', 'CT', '']), id(p, 'd')))];
   const boss = [(p: Player) => { const x = one(p.db.people); if (x) p.edit('people', x.id, { short: mark() }); }, (p: Player) => p.app.update(d => ({ ...d, people: [...d.people, { id: p.app.newId('n'), name: mark(), short: 'M', dept: 'KT', team: '', active: true }] })),
-    (p: Player) => { const s = p.db.settings[0]; p.edit('settings', 'company', { rules: { ...s.rules, openDuties: !s.rules.openDuties } }); }, (p: Player) => p.app.undo()];
+    (p: Player) => { const s = p.db.settings[0]; p.edit('settings', 'company', { rules: { ...s.rules, openDuties: !s.rules.openDuties } }); },
+    (p: Player) => { const s = p.db.settings[0]; p.edit('settings', 'company', { rules: { ...s.rules, auto: s.rules.auto ? undefined : { from: L.addDays(L.today(), -rnd(5)), plan: { thuong: 'VP', di: '*' }, open: { thuong: 'CT' } } } }); }, (p: Player) => p.app.undo()];
 
   for (let i = 0; i < 500; i++) {
     const p = one(players), list = p.name === 'quantri' ? boss : p.name.startsWith('ql') ? manager : staff;

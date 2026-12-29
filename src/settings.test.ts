@@ -6,7 +6,7 @@ import { addProduct, blankProject, newProject, validate } from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
 import { DEFAULTS, EARLIER, isOver, jobName, jobShort, markAt, markOfJob, markOfStep, marksOf, newSteps, openMarks, settingsError, settingsOf, settle, setTask, setUse, tasksOf, typesFrom, hueOf, paint, TINTS, useOf, usesOf, dropTask, canDrop, worksOf } from './settings';
-import type { Duty, Project, Settings } from './types';
+import type { AutoDuty, Duty, Project, Settings } from './types';
 
 const seed = makeSeed('2026-12-24');
 const duty = (date: string, place: string): Duty => ({ id: 'd', person: 'a', date, place, shift: 'S' });
@@ -147,4 +147,12 @@ test('bảng màu: database và máy bản cũ vẫn thấy một trong 6 màu, 
   }
   assert.equal(hueOf({ ...paint(7), color: 2 }), 2);
   assert.notEqual(settingsError({ ...DEFAULTS, works: [{ ...worksOf(DEFAULTS)[0], tint: 7 + TINTS }] }), '');
+});
+
+test('tự động chấm công: kiểm tra khi lưu, đổi mã loại chấm công thì đổi theo', () => {
+  const at = (auto: unknown): Settings => ({ ...DEFAULTS, rules: { auto: auto as AutoDuty } });
+  assert.equal(settingsError(at({ from: '2026-12-29', plan: { thuong: 'VP', di: '*' }, open: { le: 'VP' } })), '');
+  for (const bad of [null, {}, { from: 'x' }, { from: '2026-12-29', plan: { le: 'VP' } }, { from: '2026-12-29', open: { thuong: 1 } }]) assert.notEqual(settingsError(at(bad)), '', JSON.stringify(bad));
+  const s: Settings = { ...at({ from: '2026-12-29', plan: { thuong: 'l1', di: '*' } }), marks: [...DEFAULTS.marks, { ...DEFAULTS.marks[0], key: 'l1', name: 'VP1' }] };
+  assert.deepEqual(settle(s, DEFAULTS, new Set(['VP1'])).rules.auto, { from: '2026-12-29', plan: { thuong: 'VP1', di: '*' } });
 });

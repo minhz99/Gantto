@@ -1,5 +1,5 @@
 // Quy tắc nghiệp vụ. Không đụng tới giao diện hay nơi lưu dữ liệu, nên kiểm thử được bằng máy.
-import { goersOf, rightsOk, DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, allStages, setStage, settingsError, settingsOf, stageAfter, stepLook, tabOn, usedStage, worksOf } from './settings';
+import { BLANK, goersOf, rightsOk, DEFAULTS, isOff, jobName, markAt, markOfJob, markOfStep, markOfWorks, nearOf, newSteps, ownWork, allStages, setStage, settingsError, settingsOf, stageAfter, stepLook, tabOn, usedStage, worksOf } from './settings';
 import { isTask, leadsIn, leadsOf, newUnits } from './units';
 import type { Assignment, Conflict, Db, Duty, Kind, Mark, Milestone, Project, Settings, Site, Stage, Status, Trip } from './types';
 
@@ -431,7 +431,7 @@ function findConflicts(db: Db): Conflict[] {
     return days ? { ...p, milestones: p.milestones.filter(m => { const { from, to } = extent(m); return boundKey(m) !== 'khaosat' || !days.some(a => a.date >= from && a.date <= to); }) } : p;
   });
   surveyWork(sites, assigned, '1000-01-01', '9000-01-01', set).forEach(a => slot(a.person, a.date).steps.push(a));
-  if (tabOn(set, 'cham-cong')) db.duties.forEach(d => slot(d.person, d.date).duty.push(d));
+  if (tabOn(set, 'cham-cong')) db.duties.forEach(d => { if (d.place !== BLANK) slot(d.person, d.date).duty.push(d); });
   const out: Conflict[] = [];
   for (const s of by.values()) {
     const all = [...s.work, ...s.steps], work = all.some((a, i) => all.slice(i + 1).some(b => clash(set, a, b)));

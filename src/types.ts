@@ -147,6 +147,12 @@ export type Right = 'thongtin' | 'moc' | 'xong' | 'han' | 'khach' | 'hotro' | 'h
 export type StaffJob = 'cong';
 /** 'ngay': công cũ hơn `n` ngày thì khoá. 'thang': từ ngày `n` hằng tháng thì khoá công các tháng trước. */
 export interface DutyLock { by: 'ngay' | 'thang'; n: number }
+/** Ngày thường, ngày đi công tác, ngày nghỉ cuối tuần hoặc lễ, và đi công tác vào ngày nghỉ đó. */
+export type AutoCase = 'thuong' | 'di' | 'le' | 'dile';
+/** Mỗi trường hợp ghi loại chấm công nào, không có là không chấm, xem BY_WORK trong settings.ts. */
+export type AutoMarks = Partial<Record<AutoCase, string>>;
+/** Tự chấm công từ ngày `from`: `plan` là theo lịch, `open` là khi người đó mở máy, xem autoFill trong attendance.ts. */
+export interface AutoDuty { from: string; plan?: AutoMarks; open?: AutoMarks }
 export type OwnTab = 'cham-cong' | 'ho-so';
 /** Quy tắc riêng của công ty. Mục nào không có thì theo mặc định, nên thêm mục mới không phải đổi database. */
 export interface Rules {
@@ -177,6 +183,8 @@ export interface Rules {
   deny?: StaffJob[];
   /** Khoá công cũ với nhân viên, không có là không khoá. */
   lock?: DutyLock;
+  /** Không có là không tự chấm công. */
+  auto?: AutoDuty;
   /** Những thẻ công ty không dùng. */
   tabsOff?: OwnTab[];
   /** Dự án mới chỉ người liên quan xem được, không có là mọi nhân viên đều xem được. */
