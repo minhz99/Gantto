@@ -22,6 +22,10 @@ const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const TABLES = ['people', 'projects', 'assignments', 'duties', 'trips', 'groups', 'settings', 'customers'] as const;
 
 const SESSION = '00000000-0000-4000-9000-000000000001';
+/** Mỗi người một phiên đang mở. Phiên của quản trị là SESSION. */
+const sessionOf = (who: keyof typeof ids) => `00000000-0000-4000-9000-00000000000${ids[who]}`;
+const openSessions = () => pg.query(`insert into auth.sessions (id, user_id) select ('00000000-0000-4000-9000-00000000000' || n)::uuid, ('00000000-0000-4000-8000-00000000000' || n)::uuid
+  from unnest($1::int[]) n on conflict do nothing`, [Object.values(ids)]);
 
 let pg: PGlite;
 let before: object[], installed: object[]; // cài đặt ngay sau khi nâng cấp, và ngay sau khi cài mới
@@ -29,7 +33,9 @@ const me = seed.projects.find(p => p.tech)!.tech;
 /** Chạy một câu lệnh dưới quyền của một người, như khi gọi qua API. */
 async function as<T = any>(who: Who, sql: string, args: unknown[] = [], jwt: object = { session_id: SESSION }): Promise<T[]> {
   return pg.transaction(async tx => {
-    await tx.query("select set_config('test.uid', $1, true), set_config('test.topic', 'qlda', true), set_config('test.jwt', $2, true)", [who === 'anon' ? '' : uuid(ids[who]), JSON.stringify(jwt)]);
+    // Lời gọi không nói rõ phiên nào thì dùng phiên đang mở của chính người đó.
+    const mine = who !== 'anon' && (jwt as { session_id?: string }).session_id === SESSION ? { ...jwt, session_id: sessionOf(who) } : jwt;
+    await tx.query("select set_config('test.uid', $1, true), set_config('test.topic', 'qlda', true), set_config('test.jwt', $2, true)", [who === 'anon' ? '' : uuid(ids[who]), JSON.stringify(mine)]);
     await tx.exec(`set local role ${who === 'anon' ? 'anon' : 'authenticated'}`);
     return (await tx.query<T>(sql, args)).rows;
   });
@@ -64,7 +70,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(() => pg.close());
 beforeEach(async () => {
-  await pg.query('insert into auth.sessions values ($1, $2) on conflict do nothing', [SESSION, uuid(ids.admin)]);
+  await openSessions();
   await pg.exec('truncate public.people, public.projects, public.assignments, public.duties, public.trips, public.groups, public.settings, public.customers, private.log restart identity cascade');
   await save('admin', diff(EMPTY, seed));
 });
@@ -690,7 +696,9 @@ test('mật khẩu tạm chưa đổi hoặc quá hạn thì không vào đượ
   };
   await pg.query('insert into auth.sessions (user_id) values ($1), ($2)', [id, uuid(ids.admin)]);
   await issue('tam-1');
-  assert.deepEqual((await pg.query('select distinct user_id from auth.sessions')).rows, [{ user_id: uuid(ids.admin) }], 'phiên cũ của người này bị đóng');
+  assert.isEmpty((await pg.query('select from auth.sessions where user_id = $1', [id])).rows, 'phiên cũ của người này bị đóng');
+  assert.isNotEmpty((await pg.query('select from auth.sessions where user_id = $1', [uuid(ids.admin)])).rows, 'phiên của người khác còn nguyên');
+  await openSessions(); // người này đăng nhập lại bằng mật khẩu tạm
   await blocked();
   assert.equal(await code(as('nhanvien', 'select public.password_changed()')), '42501', 'chưa đổi thật');
   assert.equal(await code(as('nhanvien', 'update public.accounts set must_change = false')), '42501');
@@ -700,6 +708,7 @@ test('mật khẩu tạm chưa đổi hoặc quá hạn thì không vào đượ
   assert.equal(await code(as('nhanvien', 'select public.password_changed()')), '42501', 'quá hạn');
   await blocked();
   await issue('tam-2'); // cấp lại khi vẫn đang giữ mật khẩu tạm
+  await openSessions();
   assert.equal(await code(as('nhanvien', 'select public.password_changed()')), '42501');
   await pg.query("update auth.users set encrypted_password = 'moi-2' where id = $1", [id]);
   await as('nhanvien', 'select public.password_changed()');
@@ -865,7 +874,7 @@ test('dựng lại công ty từ file: đủ dữ liệu, chạy lại lần hai
   await pg.exec('delete from private.backup_key');
 });
 
-test('quản trị bị đóng phiên thì token cũ hết quyền ngay, người khác không bị ảnh hưởng', async () => {
+test('phiên bị đóng thì token cũ hết quyền ngay, của quản trị cũng như của người khác', async () => {
   const gone = { session_id: uuid(9) };
   assert.equal((await as('admin', 'select public.my_role() as r'))[0].r, 'admin', 'chỉ cần mật khẩu');
   assert.isNull((await as('admin', 'select public.my_role() as r', [], gone))[0].r);
@@ -873,7 +882,11 @@ test('quản trị bị đóng phiên thì token cũ hết quyền ngay, ngườ
   for (const sql of ['select public.pull(null)', 'select public.snapshots()', 'select public.take_snapshot()', 'select public.backup_key()', 'select public.backup_accounts()', `select public.hand_over('${uuid(ids.dieuphoi)}')`]) assert.equal(await code(as('admin', sql, [], gone)), '42501', sql);
   assert.lengthOf(await as('admin', 'select * from public.accounts', [], gone), 1, 'chỉ thấy dòng của mình');
   assert.lengthOf(await as('admin', "update public.accounts set role = 'admin' where role = 'nhanvien' returning id", [], gone), 0);
-  assert.equal((await as('nhanvien', 'select public.my_role() as r', [], gone))[0].r, 'nhanvien');
+  for (const who of ['nhanvien', 'dieuphoi'] as const) {
+    assert.isNull((await as(who, 'select public.my_role() as r', [], gone))[0].r, who);
+    assert.equal(await code(as(who, 'select public.pull(null)', [], gone)), '42501', who);
+    assert.equal((await as(who, 'select public.my_role() as r'))[0].r, who, 'phiên đang mở vẫn dùng được');
+  }
   const role = async () => (await as('admin', 'select public.my_role() as r'))[0].r;
   await pg.query("update auth.sessions set not_after = now() - interval '1 minute' where id = $1", [SESSION]);
   assert.isNull(await role(), 'phiên hết hạn');
@@ -884,6 +897,63 @@ test('quản trị bị đóng phiên thì token cũ hết quyền ngay, ngườ
   await pg.query('update public.accounts set active = false where id = $1', [uuid(ids.nhanvien)]);
   assert.lengthOf((await pg.query('select from auth.sessions where user_id = $1', [uuid(ids.nhanvien)])).rows, 0);
   await pg.query('update public.accounts set active = true where id = $1', [uuid(ids.nhanvien)]);
+});
+
+test('hai điều kiện cùng có hiệu lực: phiên phải còn mở với mọi tài khoản, và quản trị phải ở đúng máy', async () => {
+  const other = '00000000-0000-4000-9000-000000000120', closed = '00000000-0000-4000-9000-000000000121';
+  const role = async (who: Who, session: string) => (await as(who, 'select public.my_role() as r', [], { session_id: session }))[0].r;
+  await as('admin', "select public.admin_seat('ma-rieng-cua-may-van-phong', 'VAN-PHONG', 'claim')");
+  for (const who of ['admin', 'dieuphoi', 'nhanvien'] as const) {
+    await pg.query('insert into auth.sessions (id, user_id) values ($1, $2)', [other, uuid(ids[who])]);
+    assert.deepEqual([await role(who, sessionOf(who)), await role(who, other), await role(who, closed)], [who, who === 'admin' ? null : who, null], who);
+    await pg.query('delete from auth.sessions where id = $1', [other]);
+  }
+  await pg.exec('delete from private.admin_machine');
+});
+
+test('quản trị chỉ dùng được trên một máy: máy thứ hai bị chặn, chuyển sang thì máy trước bị đăng xuất', async () => {
+  const s = (n: number) => `00000000-0000-4000-9000-00000000010${n}`, jwt = (n: number) => ({ session_id: s(n), amr: [{ method: 'password', timestamp: Math.round(Date.now() / 1000) }] });
+  const open = (n: number, who: keyof typeof ids = 'admin') => pg.query('insert into auth.sessions values ($1, $2) on conflict do nothing', [s(n), uuid(ids[who])]);
+  const seat = async (n: number, op: string, pc = n) => (await as('admin', 'select public.admin_seat($1, $2, $3) as r', [`ma-rieng-cua-may-so-${pc}`, `MAY-${pc}`, op], jwt(n)))[0].r;
+  const role = async (n: number) => (await as('admin', 'select public.my_role() as r', [], jwt(n)))[0].r;
+  const live = async () => (await pg.query<{ id: string }>('select id from auth.sessions where user_id = $1 order by id', [uuid(ids.admin)])).rows.map(r => r.id);
+  const IN = { state: 'in', name: '' };
+  await pg.exec('delete from auth.sessions');
+  await open(1);
+  assert.deepEqual([await role(1), await seat(1, 'look')], ['admin', IN], 'chưa máy nào nhận chỗ thì như trước');
+  assert.deepEqual([await seat(1, 'claim'), await seat(1, 'claim'), await role(1)], [IN, IN, 'admin']);
+
+  await open(2);
+  assert.deepEqual([await seat(2, 'look'), await seat(2, 'claim'), await role(2)], [{ state: 'busy', name: 'MAY-1' }, { state: 'busy', name: 'MAY-1' }, null]);
+  for (const sql of ['select public.pull(null)', 'select public.snapshots()', 'select public.upgrade($$[]$$::jsonb)', 'select public.storage_use()']) assert.equal(await code(as('admin', sql, [], jwt(2))), '42501', sql);
+  assert.lengthOf(await as('admin', "update public.accounts set name = 'x' where role = 'nhanvien' returning id", [], jwt(2)), 0);
+  assert.equal(await role(1), 'admin', 'máy đang dùng không bị ảnh hưởng');
+
+  // Nhập lại mật khẩu trên chính máy đang giữ thì mở thêm một phiên phụ. Máy khác không nhận phiên phụ được.
+  assert.equal((await seat(2, 'join')).state, 'busy');
+  assert.deepEqual([await seat(2, 'join', 1), await role(2), await role(1)], [IN, 'admin', 'admin']);
+  await pg.query('delete from auth.sessions where id = $1', [s(2)]);
+
+  await open(3);
+  await pg.exec('truncate realtime.messages');
+  assert.deepEqual([await seat(3, 'take'), await role(3), await role(1), await live()], [IN, 'admin', null, [s(3)]]);
+  assert.lengthOf((await pg.query("select from realtime.messages where event = 'db'")).rows, 1, 'máy trước biết ngay');
+  assert.deepEqual(await seat(1, 'claim'), { state: 'gone', name: 'MAY-3' });
+  assert.equal((await seat(1, 'take')).state, 'gone', 'phiên đã đóng không giành lại được');
+
+  // Cùng một máy đăng nhập lại thì vào thẳng, phiên cũ bị đóng. Máy đang giữ đăng xuất rồi thì máy khác vào thẳng.
+  await open(4);
+  assert.deepEqual([await seat(4, 'claim', 3), await live()], [IN, [s(4)]]);
+  await pg.query('delete from auth.sessions where id = $1', [s(4)]);
+  await open(5);
+  assert.deepEqual([await role(5), await seat(5, 'claim'), await role(5)], ['admin', IN, 'admin']);
+
+  await open(6, 'dieuphoi');
+  const ask = "select public.admin_seat('ma-rieng-cua-may-so-6', 'MAY-6', 'take')";
+  for (const who of ['dieuphoi', 'nhanvien', 'anon'] as const) assert.equal(await code(as(who, ask, [], jwt(6))), '42501', who);
+  assert.equal(await code(as('admin', ask.replace('take', 'khac'), [], jwt(5))), '22023');
+  assert.equal((await as('dieuphoi', 'select public.my_role() as r', [], jwt(6)))[0].r, 'dieuphoi', 'tài khoản khác dùng được nhiều máy');
+  await pg.exec('delete from private.admin_machine; delete from auth.sessions');
 });
 
 test('chuyển quyền quản trị: chỉ sang tài khoản mới, và chỉ khi người đó đặt xong mật khẩu', async () => {
@@ -927,7 +997,7 @@ test('chuyển quyền quản trị: chỉ sang tài khoản mới, và chỉ kh
   assert.deepEqual([await row('admin'), await row('la')], [{ role: 'admin', active: false, heir: false }, { role: 'admin', active: true, heir: false }]);
   assert.lengthOf((await pg.query('select from auth.sessions where user_id = $1', [uid('admin')])).rows, 0, 'phiên của quản trị trước bị đóng');
   assert.equal(await code(as('admin', 'select public.pull()')), '42501');
-  const own = '00000000-0000-4000-9000-000000000002';
+  const own = '00000000-0000-4000-9000-000000000099';
   await pg.query('insert into auth.sessions values ($1, $2)', [own, uid('la')]);
   assert.equal((await as('la', 'select public.my_role() as r', [], { session_id: own }))[0].r, 'admin');
 
@@ -1068,7 +1138,7 @@ async function joined(who: 'nhanvien' | 'dieuphoi', n: number, ready = true) {
   if (ready) await as(who, 'select public.phone_ready($1)', [phone], phoneJwt(session));
   return { session, phone, jwt: phoneJwt(session) };
 }
-const clean = () => pg.exec('delete from private.pairings; delete from private.phones; delete from auth.sessions');
+const clean = async () => { await pg.exec('delete from private.pairings; delete from private.phones; delete from auth.sessions'); await openSessions(); };
 
 test('nối điện thoại: mã dùng một lần, máy quét đầu tiên giữ mã, chỉ chủ tài khoản cho vào được', async () => {
   await clean();
@@ -1157,12 +1227,12 @@ test('còn điện thoại đang nối thì không đổi được mật khẩu,
   await as('nhanvien', 'select public.drop_phones()', [], { ...pcJwt, session_id: pc });
   assert.equal(await code(change('encrypted_password')), '');
   assert.equal(await code(as('nhanvien', 'select public.pull(null)', [], jwt)), '42501');
-  assert.deepEqual((await pg.query('select id from auth.sessions where user_id = $1', [id])).rows, [{ id: pc }], 'phiên trên máy tính còn nguyên');
+  assert.sameMembers((await pg.query<{ id: string }>('select id from auth.sessions where user_id = $1', [id])).rows.map(r => r.id), [pc, sessionOf('nhanvien')], 'phiên trên máy tính còn nguyên');
 });
 
 test('địa chỉ bản web: chỉ quản trị đặt, chỉ nhận https', async () => {
   await clean();
-  await pg.query('insert into auth.sessions values ($1, $2)', [SESSION, uuid(ids.admin)]);
+  await openSessions();
   const put = (who: Who, url: string) => as(who, 'select public.set_site_address($1)', [url]);
   await put('admin', 'https://gantto.cong-ty-a.workers.dev/');
   for (const who of ['nhanvien', 'dieuphoi', 'khoa'] as const) assert.equal(await code(put(who, 'https://ke-xau.vn/')), '42501', who);
@@ -1233,7 +1303,12 @@ test('thông báo đẩy: chỉ điện thoại đã nối mới đăng ký đư
   await pg.query('insert into private.push_key (public) values ($1)', [KEY]);
   assert.equal((await as('nhanvien', 'select public.push_key() as r', [], a.jwt))[0].r, KEY);
   for (const [who, jwt] of [['nhanvien', pcJwt], ['admin', pcJwt], ['anon', a.jwt], ['dieuphoi', a.jwt]] as const) assert.equal(await code(join(who, jwt)), '42501', `${who} ${JSON.stringify(jwt).slice(0, 30)}`);
-  for (const bad of [{ ...sub(1), endpoint: 'http://fcm.googleapis.com/x' }, { ...sub(1), p256dh: 'ngắn' }, { ...sub(1), auth: 'A'.repeat(23) }]) assert.equal(await code(join('nhanvien', a.jwt, bad)), '23514');
+  for (const bad of ['http://fcm.googleapis.com/x', 'https://ke-xau.vn/fcm.googleapis.com/x', 'https://fcm.googleapis.com.ke-xau.vn/x', 'https://127.0.0.1/x', 'https://push.apple.com.vn/x'])
+    assert.equal(await code(join('nhanvien', a.jwt, { ...sub(1), endpoint: bad })), '22023', `chỉ máy chủ thông báo của trình duyệt: ${bad}`);
+  for (const [i, good] of ['https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/x', 'https://wns2-par02p.notify.windows.com/w/?token=x'].entries()) {
+    await join('nhanvien', a.jwt, { ...sub(1), endpoint: good + i });
+  }
+  for (const bad of [{ ...sub(1), p256dh: 'ngắn' }, { ...sub(1), auth: 'A'.repeat(23) }]) assert.equal(await code(join('nhanvien', a.jwt, bad)), '23514');
   assert.equal(await code(join('nhanvien', a.jwt, sub(1), 12)), '23514', 'giờ báo buổi sáng');
   await join('nhanvien', a.jwt);
   await join('nhanvien', a.jwt, sub(2), 8, true); // trình duyệt đổi đăng ký thì thay, không thêm

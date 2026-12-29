@@ -9,6 +9,11 @@ export function codeIn(text: string, here: string): string | null {
   if (page && page.replace(/\/$/, '') !== here.split('#')[0].replace(/\/$/, '')) return null;
   return /^noi=([\w-]{43})$/.exec(hash)?.[1] ?? null;
 }
+/** Mã QR nối điện thoại, nhưng của một địa chỉ khác trang đang mở: ví dụ bản web vừa đổi tên miền mà Gantto trên màn hình chính vẫn mở địa chỉ cũ. */
+export function elsewhere(text: string, here: string): boolean {
+  const hash = text.split('#')[1] ?? '';
+  return /^https:\/\//.test(text) && /^noi=[\w-]{43}$/.test(hash) && codeIn(text, here) === null;
+}
 /** Lấy mã trên thanh địa chỉ rồi xoá đi, để không nằm lại trong lịch sử duyệt web. */
 export function takeCode(): string | null {
   const code = codeIn(location.hash, location.href);

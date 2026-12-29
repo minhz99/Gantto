@@ -1,4 +1,4 @@
-// Hai câu hỏi giao diện không tự trả lời được: Supabase có đang tạm dừng không, và máy này đã từng đặt mở cùng Windows chưa.
+// Những câu hỏi giao diện không tự trả lời được: Supabase có đang tạm dừng không, máy này tên gì, và đã từng đặt mở cùng Windows chưa.
 use std::time::Duration;
 
 /// Dự án đang tạm dừng thì Supabase trả mã 540. Trình duyệt nhúng có thể giấu mã này vì CORS.
@@ -13,6 +13,12 @@ async fn status(url: &str) -> Option<u16> {
     let _ = rustls::crypto::ring::default_provider().install_default(); // đã có thì thôi
     let client = reqwest::Client::builder().timeout(Duration::from_secs(15)).build().ok()?;
     Some(client.get(url).send().await.ok()?.status().as_u16())
+}
+
+/// Tên máy trong Windows, để quản trị biết tài khoản đang mở ở máy nào.
+#[tauri::command]
+pub fn machine() -> String {
+    std::env::var("COMPUTERNAME").unwrap_or_default()
 }
 
 /// Windows còn giữ dấu ở StartupApproved sau khi người dùng tắt, dù tắt trong ứng dụng hay trong Task Manager.

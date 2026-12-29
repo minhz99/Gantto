@@ -253,6 +253,8 @@ describe('Ngắt kết nối Claude', () => {
     const r = await tool('nhanvien', 'tong_quan');
     assert.isTrue(r.error);
     assert.match(r.text, /không còn dùng được/);
+    assert.equal(await as('nhanvien', 'select public.pull()').then(() => '', (e: { code?: string }) => e.code ?? ''), '42501', 'token cũ của Claude hết quyền ngay');
+    await pg.query('insert into auth.sessions values ($1, $2)', [session('nhanvien'), uuid(ids.nhanvien)]); // đăng nhập lại trên máy tính
     assert.deepEqual(await as('nhanvien', 'select public.my_claude() as n'), [{ n: 0 }], 'phiên đã ngắt không được ghi lại');
     assert.isEmpty((await pg.query('select from private.claude_sessions where session = $1', [session('nhanvien')])).rows);
     assert.isFalse((await tool('dieuphoi', 'tong_quan')).error, 'người khác vẫn dùng được');

@@ -9,13 +9,13 @@ import type { Db } from '../src/types';
 import { STUBS } from './stubs';
 
 type Got = Received & { seq: number };
-const seed = makeSeed('2026-12-24'), uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`, SESSION = '00000000-0000-4000-9000-000000000001';
+const seed = makeSeed('2026-12-24'), uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const STAFF = [2, 3, 4], WHO = seed.people.slice(0, 5).map(p => p.id);
 let pg: PGlite;
 const row = (t: string, r: object) => pg.query(`insert into public.${t} select * from jsonb_populate_record(null::public.${t}, $1)`, [JSON.stringify(r)]);
 const put = (t: string, id: string, over: object) => pg.query(`update public.${t} x set (${Object.keys(over).join(', ')}) = row(${Object.keys(over).map(k => `r.${k}`).join(', ')}) from jsonb_populate_record(null::public.${t}, $2) r where x.id = $1`, [id, JSON.stringify(over)]);
 const pull = (n: number, since: number | null): Promise<Got> => pg.transaction(async tx => {
-  await tx.query("select set_config('test.uid', $1, true), set_config('test.jwt', $2, true)", [uuid(n), JSON.stringify({ session_id: SESSION })]);
+  await tx.query("select set_config('test.uid', $1, true), set_config('test.jwt', $2, true)", [uuid(n), JSON.stringify({ session_id: `00000000-0000-4000-9000-00000000000${n}` })]);
   await tx.exec('set local role authenticated');
   return (await tx.query<{ r: Got }>('select public.pull($1) as r', [since])).rows[0].r;
 });
@@ -35,7 +35,7 @@ beforeAll(async () => {
   }
   await row('groups', { id: 'g', name: 'Nhóm', members: [], people: [] });
   await pg.exec('update public.accounts set temp_until = null; delete from private.temporary');
-  await pg.query('insert into auth.sessions values ($1, $2)', [SESSION, uuid(1)]);
+  for (const n of [1, 2, 3, 4]) await pg.query('insert into auth.sessions values ($1, $2)', [`00000000-0000-4000-9000-00000000000${n}`, uuid(n)]); // mỗi người một phiên đang mở
 }, 60_000);
 afterAll(() => pg.close());
 

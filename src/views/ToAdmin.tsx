@@ -61,9 +61,9 @@ function Buttons({ app: { have, part, error, install, open }, label, main }: { a
 /** Tài khoản quản trị vừa vào Gantto. */
 export function ToAdmin() {
   const { user, phase, unsaved } = useStore();
-  const app = useAdminApp(DESKTOP, unsaved === 0);
+  const app = useAdminApp(DESKTOP && phase !== 'busy', unsaved === 0); // máy khác đang giữ tài khoản thì không tự cài, không giao phiên
   // Trong lúc chưa có Gantto Admin, máy lưu hồ sơ vẫn phải nhận file và tự sao lưu như trước.
-  const alone = app.have === false && !!user && !user.mustChange;
+  const alone = phase !== 'busy' && app.have === false && !!user && !user.mustChange;
   useHubMeanwhile(alone ? user : null);
   useEffect(() => { if (app.have !== null) void leaveSettings().catch(() => {}); }, [app.have]);
   return (

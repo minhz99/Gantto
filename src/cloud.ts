@@ -10,6 +10,7 @@ import { today } from './logic';
 import type { Notices } from './notices';
 import { sessionStore } from './personal';
 import type { HistoryState, Pack } from './history';
+import { machine } from './machine';
 import type { Step } from './install';
 import type { Use } from './storage';
 import type { Call, Docs } from './transfer';
@@ -60,6 +61,10 @@ async function again(password: string) {
   return aside;
 }
 
+/** Tài khoản quản trị chỉ dùng được trên một máy, xem 20261228010000_quan_tri_mot_may.sql. */
+interface Seat { state: 'in' | 'busy' | 'gone'; /** Máy đang giữ tài khoản. */ name: string }
+const seat = async (op: 'look' | 'claim' | 'take' | 'join', as = db) => run<Seat>(as.rpc('admin_seat', { ...(await machine()), op }));
+
 /** Bản nâng cấp mới nhất mà database đã có. */
 export const schemaVersion = () => run<string>(db.rpc('schema_version'));
 /** Database tự kiểm chữ ký, tự sao lưu rồi chạy, xem public.upgrade(). */
@@ -75,12 +80,17 @@ async function upToDate(): Promise<boolean> {
 export const cloud: Backend = {
   async me() {
     const user = await self();
-    if (user && !(await upToDate())) return { user, upgrade: true };
-    if (user && (__WEB__ || (user.role === 'admin' && !user.mustChange)) && !(await run<Role | null>(db.rpc('my_role')))) {
-      // Phiên đã bị đóng từ nơi khác (vừa lấy lại tài khoản, điện thoại vừa bị gỡ) thì token cũ vẫn trông như còn dùng được: đăng nhập lại từ đầu.
-      await db.auth.signOut({ scope: 'local' });
-      return { user: null, upgrade: false };
+    // Phiên đã bị đóng từ nơi khác (vừa lấy lại tài khoản, điện thoại vừa bị gỡ) thì token cũ vẫn trông như còn dùng được: đăng nhập lại từ đầu.
+    const out = async (other = '') => { await db.auth.signOut({ scope: 'local' }); return { user: null, upgrade: false, other }; };
+    if (!__WEB__ && user?.role === 'admin' && !user.mustChange) {
+      // Gantto chỉ giao phiên lại cho Gantto Admin nên không nhận chỗ.
+      const s = await seat(__EDITION__ === 'staff' ? 'look' : 'claim').catch(e => { if (e instanceof ApiError && e.status === 422) return null; throw e; });
+      if (!s) return { user, upgrade: true }; // database chưa có hàm này
+      if (s.state === 'gone') return out(s.name);
+      if (s.state === 'busy') return { user, upgrade: false, other: s.name };
     }
+    if (user && !(await upToDate())) return { user, upgrade: true };
+    if (user && (__WEB__ || !user.mustChange) && !(await run<Role | null>(db.rpc('my_role')))) return out();
     return { user, upgrade: false };
   },
   async load(since, base) {
@@ -151,6 +161,7 @@ export const cloud: Backend = {
     const { error: kept } = await db.auth.signOut({ scope: 'others' });
     if (kept) throw new ApiError(isAuthRetryableFetchError(kept) ? 0 : 422, 'Đã đổi mật khẩu, nhưng chưa đăng xuất được các máy khác. Bấm Đổi mật khẩu lại với đúng mật khẩu mới để thử lại.');
   },
+  async takeSeat() { await seat('take'); },
   async check(password) { await (await again(password)).auth.signOut({ scope: 'local' }); },
   async leaveOthers() {
     const { error } = await db.auth.signOut({ scope: 'others' });
@@ -158,7 +169,7 @@ export const cloud: Backend = {
   },
   async handOver(to, password) {
     const aside = await again(password);
-    try { return await manage({ heir: true, username: to.username, name: to.name }, aside); } finally { await aside.auth.signOut({ scope: 'local' }); }
+    try { await seat('join', aside); return await manage({ heir: true, username: to.username, name: to.name }, aside); } finally { await aside.auth.signOut({ scope: 'local' }); }
   },
   async cancelHandOver() { await run(db.rpc('cancel_hand_over')); },
   users: async () => (await run<AccountRow[]>(db.from('accounts').select('*').order('name'))).map(account),
@@ -174,7 +185,7 @@ export const cloud: Backend = {
   async setBackupKey(k, password) {
     if (password === undefined) return void await run(db.rpc('set_backup_key', k));
     const aside = await again(password);
-    try { await run(aside.rpc('set_backup_key', k)); } finally { await aside.auth.signOut({ scope: 'local' }); }
+    try { await seat('join', aside); await run(aside.rpc('set_backup_key', k)); } finally { await aside.auth.signOut({ scope: 'local' }); }
   },
   backupStaff: () => run<Staff[]>(db.rpc('backup_accounts')),
   storageUse: () => run<Use>(db.rpc('storage_use')),

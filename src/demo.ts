@@ -126,6 +126,7 @@ export const demo: Backend = {
   password: off,
   check: async () => {},
   leaveOthers: async () => {},
+  takeSeat: async () => {},
   async handOver(to) {
     admin();
     const username = to.username.trim().toLowerCase(), old = accounts.find(a => a.username === username);

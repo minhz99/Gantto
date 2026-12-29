@@ -12,12 +12,14 @@ const HOST = 'https://bo-thu.invalid', here = (f: string) => fileURLToPath(new U
 const FASTER = 60;
 
 const bundles = new Map<string, Promise<vm.Script>>();
-function bundle(mode: 'app' | 'web') {
+/** 'admin' là Gantto Admin, không kèm bản web để khỏi phải dựng trước. */
+type Mode = 'app' | 'admin' | 'web';
+function bundle(mode: Mode) {
   const make = async () => {
     process.env.QLDA_SUPABASE_URL = HOST;
     process.env.QLDA_SUPABASE_KEY = 'sb_publishable_bo_thu_tu_dong';
     const [out] = await build({
-      mode, configFile: here('../vite.config.ts'), logLevel: 'error', resolve: { alias: [{ find: /^react$/, replacement: here('./react.ts') }] },
+      mode: mode === 'admin' ? 'app' : mode, ...(mode === 'admin' ? { define: { __EDITION__: '"admin"' } } : {}), configFile: here('../vite.config.ts'), logLevel: 'error', resolve: { alias: [{ find: /^react$/, replacement: here('./react.ts') }] },
       build: { write: false, minify: false, lib: { entry: here('./client.ts'), name: 'GANTTO', formats: ['iife'] } },
     }) as Rollup.RollupOutput[];
     const code = out.output.find(f => f.type === 'chunk')!.code;
@@ -69,8 +71,8 @@ export class Player {
   private wake: (() => void)[] = [];
   private get!: () => State;
   readonly name: string; readonly email: string;
-  private stack: Stack; private rnd: () => number; private mode: 'app' | 'web';
-  constructor(stack: Stack, email: string, { rnd = Math.random, mode = 'app' as 'app' | 'web', name = email } = {}) {
+  private stack: Stack; private rnd: () => number; private mode: Mode;
+  constructor(stack: Stack, email: string, { rnd = Math.random, mode = 'app' as Mode, name = email } = {}) {
     this.stack = stack; this.email = email; this.rnd = rnd; this.mode = mode; this.name = name;
     const seen = new Map<string, Change[][]>();
     this.disk.onWrite = (key, value) => {

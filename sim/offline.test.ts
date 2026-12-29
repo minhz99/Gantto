@@ -2,8 +2,8 @@
 import { afterAll, assert, beforeAll, beforeEach, test } from 'vitest';
 import { addDays, monthDays, today } from '../src/logic';
 import { audit, authors } from './audit';
-import { GOOD } from './player';
-import { quote, sleep, until } from './stack';
+import { GOOD, Player } from './player';
+import { quote, sleep, until, USER_PASSWORD } from './stack';
 import { World } from './world';
 
 let world: World;
@@ -79,6 +79,51 @@ test('phiên đăng nhập bị đóng từ xa: về màn hình đăng nhập, v
   await boss.login();
   await audit(world);
   assert.equal((await world.data()).people.find(p => p.id === 'kt1')?.short, 'Bảo mới');
+});
+
+test('nhân viên bị đăng xuất từ xa: về màn hình đăng nhập chứ không báo mất mạng, vào lại thì gửi tiếp', async () => {
+  const staff = await world.join('nv1');
+  staff.net.down = true;
+  staff.edit('projects', 'p1', { note: 'sửa trước khi bị đăng xuất' });
+  await world.stack.exec(`delete from auth.sessions where user_id = ${quote(world.ids.nv1)}`);
+  staff.net.down = false;
+  await until('máy hỏi đăng nhập lại', () => { staff.nudge(); return staff.state.phase === 'login'; }, 20_000);
+  await staff.login();
+  assert.deepInclude(await audit(world), { saved: 1, refused: 0 });
+  // Đóng phần mềm lúc phiên còn, mở lại khi phiên đã bị đóng.
+  await world.stack.exec(`delete from auth.sessions where user_id = ${quote(world.ids.nv1)}`);
+  await staff.open();
+  assert.equal(staff.state.phase, 'login');
+});
+
+test('quản trị mở ở máy thứ hai: bị chặn, chuyển sang thì máy trước bị đăng xuất, việc chưa gửi vẫn giữ', async () => {
+  const office = await world.join('quantri', { name: 'máy văn phòng', mode: 'admin' }), home = new Player(world.stack, office.email, { name: 'máy ở nhà', mode: 'admin' });
+  world.players.push(home);
+  const enter = async (p: Player) => { await (await p.app.backend).login(p.email, USER_PASSWORD); await p.app.connect(); };
+  await home.open();
+  await enter(home);
+  assert.deepEqual([home.state.phase, home.state.other], ['busy', 'Máy khác']);
+  assert.lengthOf(home.db.people, 0, 'máy bị chặn không tải được gì');
+  await office.open();
+  assert.equal(office.state.phase, 'ready', 'máy đang dùng mở lại vẫn vào thẳng');
+  // Nhập lại mật khẩu mở một phiên phụ, vẫn là máy này.
+  await (await office.app.backend).setBackupKey({ pub: 'p'.repeat(90), wrapped: 'w'.repeat(200) }, USER_PASSWORD);
+  office.net.down = true;
+  office.edit('people', 'kt1', { short: 'Bảo mới' });
+  await (await home.app.backend).takeSeat();
+  await home.app.connect();
+  assert.equal(home.state.phase, 'ready');
+  office.net.down = false;
+  await until('máy trước về màn hình đăng nhập', () => { office.nudge(); return office.state.phase === 'login'; }, 20_000);
+  assert.deepEqual([office.state.other, waiting(office)], ['Máy khác', 1]);
+  await enter(office);
+  assert.equal(office.state.phase, 'busy');
+  await (await home.app.backend).logout();
+  await office.app.connect();
+  assert.equal(office.state.phase, 'ready', 'máy kia đăng xuất thì vào thẳng');
+  await office.settled();
+  assert.equal((await world.data()).people.find(p => p.id === 'kt1')?.short, 'Bảo mới');
+  await world.stack.exec('delete from private.backup_key where true;');
 });
 
 test('phiên bị đóng từ xa mà máy chưa biết, sửa tiếp: giữ thay đổi, hỏi đăng nhập, vào lại thì gửi', async () => {
