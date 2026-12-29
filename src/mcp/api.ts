@@ -55,7 +55,8 @@ export function rest(url: string, key: string, jwt: string, send: typeof fetch =
   return {
     me: async () => (await rpc('claude_me') as Me | null) ?? null,
     async begin() { await rpc('claude_begin'); },
-    pull: () => rpc('pull'),
+    // Không tải chấm công vì không công cụ nào dùng. Database chưa nâng cấp thì chưa có hàm này, tải như cũ.
+    pull: () => rpc('claude_pull').catch(e => { if (e instanceof ApiError && e.code === 'PGRST202') return rpc('pull'); throw e; }),
     save: changes => rpc('save', { changes }),
     company: () => rpc('claude_company') as Promise<Company>,
     saveCompany: (before, after, types) => rpc('claude_settings', { before, after, types }),

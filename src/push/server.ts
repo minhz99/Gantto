@@ -14,6 +14,10 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 /** So sánh không lộ độ dài khớp qua thời gian chạy. */
 const same = (a: string, b: string) => { let d = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return d === 0; };
 
+/** Chỉ ghi bước và mã lỗi. Không ghi địa chỉ đăng ký, khoá hay nội dung thông báo. */
+const log = (step: string, code: unknown) => console.error(`push: ${step}`, code);
+const nameOf = (e: unknown) => (e instanceof Error ? e.name : 'lỗi lạ');
+
 export function handler(env: Env) {
   const send = env.send ?? fetch, now = env.now ?? (() => new Date());
   const ready = () => { try { return !!env.cron && !!publicOf(env.vapid); } catch { return false; } };
@@ -26,9 +30,9 @@ export function handler(env: Env) {
 
   async function run() {
     const r = await rpc<Work>('push_work', {});
-    if (!r.ok) return json({ error: 'Không đọc được dữ liệu.' }, 502);
+    if (!r.ok) { log('đọc dữ liệu', r.status); return json({ error: 'Không đọc được dữ liệu.' }, 502); }
     const w = { ...r.body, db: (migrate(r.body.db) ?? r.body.db) as Db }, at = now(), v = vapid(), sub = w.site || `${env.url}/`;
-    let sent = 0;
+    let sent = 0, failed = 0;
     /** Một điện thoại hỏng (khoá sai, mạng lỗi) không được làm hỏng lượt của người khác. */
     const one = async (s: Sub): Promise<Next | { id: string; gone: true }> => {
       let last = pick(s);
@@ -38,18 +42,20 @@ export function handler(env: Env) {
           const result = await push(s, m, v, sub, send);
           if (result === 'gone') return { id: s.id, gone: true };
           // Gửi hỏng thì lượt sau gửi lại từ tin này, các tin trước đã tới nơi.
-          if (result === 'fail') return last;
+          if (result === 'fail') { failed++; return last; }
           sent++;
           last = p.sent[i];
         }
         return p.next;
-      } catch { return last; }
+      } catch (e) { failed++; log('soạn hoặc gửi', nameOf(e)); return last; }
     };
     // Ghi sau mỗi nhóm, để hàm bị ngắt giữa chừng thì người đã nhận không bị báo lại.
     for (let i = 0; i < w.subs.length; i += TOGETHER) {
       const results = await Promise.all(w.subs.slice(i, i + TOGETHER).map(one));
-      if (!(await rpc('push_done', { results })).ok) return json({ error: 'Không ghi được đã báo tới đâu.' }, 502);
+      const done = await rpc('push_done', { results });
+      if (!done.ok) { log('ghi đã báo tới đâu', done.status); return json({ error: 'Không ghi được đã báo tới đâu.' }, 502); }
     }
+    if (failed) log('số điện thoại gửi hỏng', failed);
     return json({ subs: w.subs.length, sent });
   }
   const pick = ({ id, seq, day, count, morning_on, evening_on, remind_on, last_at }: Next): Next => ({ id, seq, day, count, morning_on, evening_on, remind_on, last_at });
@@ -72,6 +78,6 @@ export function handler(env: Env) {
       if (req.method === 'POST' && path.endsWith('/run')) return same(req.headers.get('x-gantto-cron') ?? '', env.cron) ? await run() : json({ error: 'Không đúng mã.' }, 403);
       if (req.method === 'POST' && path.endsWith('/test')) return await test(req);
       return json({ error: 'Không có.' }, 404);
-    } catch { return json({ error: 'Hàm push gặp lỗi.' }, 500); }
+    } catch (e) { log('lỗi bất ngờ', nameOf(e)); return json({ error: 'Hàm push gặp lỗi.' }, 500); }
   };
 }

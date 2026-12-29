@@ -4,6 +4,7 @@ import '../storage.css';
 import { sameDrive } from '../disk';
 import { HAS_DOCS, useDocs } from '../docs';
 import { folder } from '../folder';
+import { JOBS, moodOf, troubles, type Health } from '../health';
 import { KEEP_DAYS, type HistoryState } from '../history';
 import { auto, AUTO_KEY, move, setAuto, useMoving } from '../hub';
 import { today } from '../logic';
@@ -15,7 +16,7 @@ import { useHere } from './Docs';
 import { useSubmit } from './Gate';
 
 export function Storage() {
-  return <>{HAS_DOCS && <History />}<Space /></>;
+  return <>{HAS_DOCS && <History />}<Space /><Running /></>;
 }
 
 const day = (at: string) => dmy(today(new Date(at)));
@@ -105,7 +106,58 @@ function Space() {
   );
 }
 
+const clock = (at: string) => `${day(at)} ${new Date(at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+/** Những việc Supabase tự chạy. */
+function Running() {
+  const [h, setHealth] = useState<Health | null>(null);
+  const first = useSubmit(useCallback(async () => setHealth(await (await backend).health()), []));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void first.submit(); }, []);
+  const bad = h ? troubles(h) : [];
+  return (
+    <section className="panel space">
+      <div className="panel-head"><h2>Việc chạy nền</h2>{h && <span className={bad.length ? 'tag bad' : 'tag on'}>{bad.length ? 'Có lỗi' : 'Bình thường'}</span>}</div>
+      {h && <table><tbody>
+        {(['backup', 'push'] as const).map(j => {
+          const b = h[j], mood = moodOf(j, b);
+          return <tr key={j}><td>{JOBS[j]}</td><td className="num">{mood === 'off' ? 'Chưa bật' : b?.ok ? `Lần gần nhất ${clock(b.ok)}` : 'Chưa chạy lần nào'}</td></tr>;
+        })}
+        <tr><td>Một lần tải toàn bộ dữ liệu</td><td className="num">{megabytes(h.pull)}</td></tr>
+      </tbody></table>}
+      {bad.map(j => <p key={j} className="warn" role="alert">{HELP[j]}{h?.[j]?.note && ` Lỗi: ${h[j].note}`}</p>)}
+      {first.error}
+    </section>
+  );
+}
+const HELP = {
+  backup: 'Database không tự sao lưu được. Bấm Sao lưu ngay trong phần Sao lưu để có bản mới. Supabase vừa được bật lại sau khi tạm dừng thì đợi tới sáng mai xem lại.',
+  push: 'Thông báo đẩy đã ngừng chạy. Supabase vừa được bật lại thì đợi 15 phút, vẫn còn lỗi thì vào Bản web, phần Thông báo đẩy, cài lại.',
+};
+
 const EVERY = 6 * 3_600_000;
+/** Báo cho quản trị ở mọi trang khi việc chạy nền hỏng. */
+export function HealthAlert() {
+  const access = useAccess(), { online } = useStore();
+  const [h, setHealth] = useState<Health | null>(null);
+  const may = REMOTE && access.admin && online;
+  useEffect(() => {
+    if (!may) return;
+    let live = true;
+    const ask = () => void backend.then(b => b.health()).then(x => { if (live) setHealth(x); }, () => {});
+    ask();
+    const t = setInterval(ask, EVERY);
+    return () => { live = false; clearInterval(t); };
+  }, [may]);
+  const bad = h && access.admin ? troubles(h) : [];
+  if (!bad.length) return null;
+  return (
+    <div className="warn no-manager" role="alert">
+      <span>Không chạy được: {bad.map(j => JOBS[j].toLowerCase()).join(', ')}.</span>
+      <button type="button" className="primary" onClick={() => { location.hash = 'luu-tru'; }}>Xem chi tiết</button>
+    </div>
+  );
+}
+
 /** Báo cho quản trị ở mọi trang khi database gần đầy. */
 export function SpaceAlert() {
   const access = useAccess(), { online } = useStore();

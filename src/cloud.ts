@@ -9,6 +9,7 @@ import { OFFLINE, problem, type Failure } from './failure';
 import { today } from './logic';
 import type { Notices } from './notices';
 import { sessionStore } from './personal';
+import type { Health } from './health';
 import type { HistoryState, Pack } from './history';
 import { machine } from './machine';
 import type { Step } from './install';
@@ -189,6 +190,7 @@ export const cloud: Backend = {
   },
   backupStaff: () => run<Staff[]>(db.rpc('backup_accounts')),
   storageUse: () => run<Use>(db.rpc('storage_use')),
+  health: () => run<Health>(db.rpc('health')),
   async setQuota(bytes) { await run(db.rpc('set_quota', { bytes })); },
   siteAddress: () => run<string>(db.rpc('site_address')),
   async setSiteAddress(url) { await run(db.rpc('set_site_address', { url })); },

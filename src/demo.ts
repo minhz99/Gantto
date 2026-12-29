@@ -159,6 +159,7 @@ export const demo: Backend = {
   setBackupKey: async k => { admin(); key = k; },
   backupStaff: async () => accounts.filter(a => a.active).map(({ username, name, role, person }) => ({ username, name, role, person })),
   storageUse: async () => { admin(); return { total: moved ? 88_000_000 : 142_000_000, quota, parts: { history: moved ? 7_000_000 : 61_000_000, snapshots: 43_000_000, projects: 9_000_000, duties: 6_000_000, other: 23_000_000 } }; },
+  health: async () => { admin(); return { backup: { ok: ago(12).toISOString(), fail: null, note: '', late: false }, push: null, pull: 1_100_000, size: 142_000_000, waiting: 0 }; },
   siteAddress: async () => (stored('quan-ly-du-an/ban-web') || who().role !== 'admin' ? 'https://gantto.cong-ty-mau.workers.dev/' : ''),
   setSiteAddress: async () => {},
   pairStart: async () => { paired = Date.now(); return 'mau'; },

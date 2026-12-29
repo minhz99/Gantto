@@ -40,6 +40,28 @@ Database đã có `20261227010000_tu_nang_cap` thì từ đó Gantto Admin tự 
 
 Chữ ký tạo lúc phát hành bằng khoá ký bộ cài (`scripts/sign-db.mjs`), bản dựng thử không có. Ai giữ khoá đó vừa phát hành được bộ cài, vừa đưa được SQL vào database của mọi công ty khi máy quản trị cập nhật, nên phải giữ thật kín.
 
+### Xem database hiện hành
+
+`supabase/schema.sql` là database sau khi chạy hết các file nâng cấp: bảng, ràng buộc, chỉ mục, phân quyền, thân hàm và ai gọi được hàm nào. Thêm file SQL mới thì chạy `npm run schema` rồi đọc phần khác đi trong file này. Quên chạy thì `npm test` báo đỏ. File này chỉ để đọc, không chạy lên Supabase.
+
+`supabase/size.test.ts` chặn khi một lượt tải của công ty 30 người sau một năm lớn hơn ngưỡng.
+
+### Thay khoá ký
+
+Database giữ khoá công khai trong `private.release_key()`, bộ cài giữ khoá công khai trong `src-tauri/tauri.conf.json`. Hai nơi dùng chung một khoá. Cất một bản khoá riêng và mật khẩu của nó ở nơi không nối mạng: mất khoá thì không phát hành được bản cập nhật tự động nào nữa.
+
+Cần đổi khoá thì làm khi khoá cũ còn dùng được:
+
+1. Tạo cặp khoá mới bằng `npx @tauri-apps/cli signer generate`.
+2. Phát hành một bản **ký bằng khoá cũ**, trong đó `pubkey` ở `tauri.conf.json` là khoá mới và có thêm một file SQL cuối cùng chỉ gồm `create or replace function private.release_key()` trả về khoá mới. Bước kiểm khoá lúc phát hành đang đòi hai khoá trùng nhau, nên phải sửa bước đó cho riêng bản này.
+3. Từ bản sau, ký bằng khoá mới.
+
+Công ty bỏ qua bản ở bước 2 thì phải cài tay bộ cài mới, và nâng cấp database bằng mã truy cập, vì database của họ chưa biết khoá mới. Khoá cũ đã lộ thì làm ngay các bước này và báo mọi quản trị cập nhật: tới lúc cập nhật xong, database của họ vẫn nhận file ký bằng khoá cũ. `supabase/upgrade.test.ts` thử việc đổi khoá trong database.
+
+### Việc chạy nền
+
+Sao lưu đêm và lượt gửi thông báo đẩy ghi lại lần chạy gần nhất vào `private.beats`. Trang **Lưu trữ** của Gantto Admin cho xem, và báo ở mọi trang khi sao lưu hỏng hoặc quá 48 giờ không chạy, hay thông báo đẩy quá 1 giờ không chạy. Giờ tính theo database (`public.health()`). Hàm `push` ghi bước hỏng và mã lỗi vào log của Supabase, không ghi địa chỉ đăng ký, khoá hay nội dung thông báo.
+
 ## Sao lưu
 
 - Database tự chụp một bản lúc 1 giờ sáng giờ Việt Nam nếu có thay đổi, giữ 30 bản gần nhất. Trước mỗi lần khôi phục cũng chụp một bản.

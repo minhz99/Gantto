@@ -35,7 +35,7 @@ async function as<T = any>(who: Who, sql: string, args: unknown[] = []): Promise
 const sqlApi = (who: Who): Api => ({
   me: async () => (await as(who, 'select public.claude_me() as r'))[0].r,
   async begin() { await as(who, 'select public.claude_begin()'); },
-  pull: async () => (await as(who, 'select public.pull() as r'))[0].r,
+  pull: async () => (await as(who, 'select public.claude_pull() as r'))[0].r,
   company: async () => (await as(who, 'select public.claude_company() as r'))[0].r,
   async saveCompany(before, after, types) {
     try { await as(who, 'select public.claude_settings($1::jsonb, $2::jsonb, $3::jsonb)', [JSON.stringify(before), JSON.stringify(after), JSON.stringify(types)]); } catch (e) { throw new ApiError((e as Error).message, (e as { code?: string }).code); }
@@ -262,7 +262,7 @@ describe('Quản trị sửa cài đặt', () => {
   });
   test('phiên MCP của quản trị không vượt được quy tắc một máy: ngoài cài đặt thì không đọc, không ghi được gì', async () => {
     await heldElsewhere();
-    assert.equal(await code(as('admin', 'select public.pull()')), '42501');
+    for (const f of ['pull', 'claude_pull']) assert.equal(await code(as('admin', `select public.${f}()`)), '42501', f);
     assert.equal(await code(as('admin', "select public.save('[]'::jsonb)")), '42501');
     assert.isEmpty(await as('admin', 'select id from public.projects'));
     assert.isEmpty(await as('admin', 'select id from public.settings'));
@@ -344,4 +344,15 @@ describe('Ngắt kết nối Claude', () => {
     }).then(() => '', (e: { code?: string }) => e.code ?? '');
     assert.equal(phone, '42501');
   });
+});
+
+test('claude_pull thấy đúng những gì pull thấy, chỉ thiếu chấm công', async () => {
+  for (const who of ['dieuphoi', 'nhanvien', 'nhanvien2'] as const) {
+    const full = (await as(who, 'select public.pull() as r'))[0].r, light = (await as(who, 'select public.claude_pull() as r'))[0].r;
+    assert.isAbove(full.rows.projects.length, 0, who);
+    assert.deepEqual(light, { ...full, rows: { ...full.rows, duties: [] } }, who);
+  }
+  const code = (who: Who, f: string) => as(who, `select public.${f}()`).then(() => '', (e: { code?: string }) => e.code);
+  assert.equal(await code('khoa', 'claude_pull'), '42501');
+  assert.equal(await code('admin', 'claude_pull'), await code('admin', 'pull'));
 });

@@ -135,7 +135,7 @@ function rebase(extra: Partial<State> = {}) {
 const SITES_MS = 5 * 60_000;
 let sites: Site[] = [], sitesAt = 0, sitesDue: ReturnType<typeof setTimeout> | undefined;
 /** Bản web giữ bản vừa tải để mở được lúc mất mạng. */
-const recent = () => { if (__WEB__ && state.user) remember({ user: state.user, seq, db: base, others: state.others }); };
+const recent = () => { if (__WEB__ && state.user) void remember({ user: state.user, seq, db: base, others: state.others }); };
 async function pull() {
   const mine = turn, b = await backend, first = seq < 0, ask = () => (partial ? b.surveys() : []);
   const [r, early] = await Promise.all([b.load(seq, base), first ? ask() : null]);
@@ -171,7 +171,7 @@ function offline(next: Partial<State> = { online: false }) {
   void backend.then(b => b.asleep()).then(asleep => { if (!state.online || state.phase === 'unreachable') set({ asleep }); }, () => {});
 }
 
-const signedOut = (other = '') => { turn++; clearTimeout(sitesDue); stop?.(); stop = null; forget(); set({ phase: 'login', user: null, other }); };
+const signedOut = (other = '') => { turn++; clearTimeout(sitesDue); stop?.(); stop = null; void forget(); set({ phase: 'login', user: null, other }); };
 
 /** Một thay đổi lẻ mà quá giờ là do database đang bận việc khác, nên thử lại chừng này lần rồi mới bỏ. */
 const PATIENCE = 5;
@@ -307,7 +307,8 @@ export async function connect() {
     if (mine !== turn) return;
     if (state.phase === 'loading' || state.phase === 'unreachable') {
       // Điện thoại mở lúc mất mạng: hiện bản lần trước, chấm công vẫn được, có mạng lại thì tự gửi.
-      const last = __WEB__ ? recall() : null;
+      const last = __WEB__ ? await recall() : null;
+      if (mine !== turn) return;
       if (last) {
         owner = last.user.id; partial = last.user.role === 'nhanvien'; base = last.db; seq = last.seq; landed = []; queue = kept(owner);
         rebase({ user: last.user, others: last.others, phase: 'ready' });
@@ -320,6 +321,7 @@ export async function connect() {
 export async function logout() {
   await (await backend).logout();
   signedOut();
+  if (__WEB__) await forget(); // xoá xong mới báo là đã đăng xuất
   // Máy dùng chung: không để dữ liệu của người vừa thoát nằm lại trong bộ nhớ.
   if (!queue.length) { landed = []; goal = null; base = EMPTY; seq = -1; owner = ''; set({ db: EMPTY, others: [], history: [] }); }
 }

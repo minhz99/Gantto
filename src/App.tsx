@@ -29,7 +29,7 @@ import { Projects } from './views/Projects';
 import { Schedule } from './views/Schedule';
 import { Settings } from './views/Settings';
 import { ShotButton } from './views/Shot';
-import { HubWork, SpaceAlert, Storage } from './views/Storage';
+import { HealthAlert, HubWork, SpaceAlert, Storage } from './views/Storage';
 import { UpdateButton } from './views/Update';
 import { SiteWork, WebSite } from './views/WebSite';
 
@@ -163,7 +163,7 @@ export function App() {
         </p>}
         {__EDITION__ !== 'admin' && <AutoDuty />}
         {__EDITION__ === 'staff' ? <AutoBackup /> : <AutoBackup open={backup} onOpen={() => setBackup(true)} />}
-        {__EDITION__ !== 'staff' && shown[0] !== 'luu-tru' && <SpaceAlert />}
+        {__EDITION__ !== 'staff' && shown[0] !== 'luu-tru' && <><SpaceAlert /><HealthAlert /></>}
         {__EDITION__ !== 'staff' && access.admin && DESKTOP && <HubWork />}
         {__EDITION__ !== 'staff' && access.admin && DESKTOP && <SiteWork at={shown[0]} />}
         {/* Bộ lọc của trang Dự án nằm trong địa chỉ, đổi địa chỉ thì phải đọc lại. */}

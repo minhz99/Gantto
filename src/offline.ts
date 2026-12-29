@@ -1,21 +1,77 @@
 // Bản web giữ lại dữ liệu lần tải gần nhất, để mở lúc mất mạng vẫn thấy lịch và chấm công được.
 // Chỉ một bản cho người đang dùng điện thoại này. Đăng xuất hoặc bị gỡ điện thoại là xoá.
+// Nằm trong IndexedDB vì dữ liệu nhiều năm vượt quá chỗ của localStorage, nơi còn phải chứa hàng chờ chưa gửi (outbox.ts) và phiên đăng nhập.
 import type { User } from './access';
 import { TABLES } from './changes';
 import type { Db, Site } from './types';
 
-const KEY = 'quan-ly-du-an/ban-gan-nhat';
+/** Chỗ của các bản web trước đây. Còn thì đọc một lần, lưu được vào chỗ mới là xoá. */
+const OLD = 'quan-ly-du-an/ban-gan-nhat';
+/** Có dấu này là đã đăng xuất mà bản đã lưu có thể chưa kịp xoá: không được dùng bản đó. */
+const GONE = 'quan-ly-du-an/ban-gan-nhat-bo';
+const WAIT_MS = 4000;
 interface Last { user: User; seq: number; db: Db; others: Site[] }
+export interface Disk { get(): Promise<unknown>; put(v: unknown): Promise<void>; drop(): Promise<void> }
 
-export function remember(v: Last) {
-  try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* đầy chỗ thì thôi, lần sau mở lúc có mạng */ }
+let opened: Promise<IDBDatabase> | null = null;
+const open = () => (opened ??= new Promise<IDBDatabase>((ok, no) => {
+  const r = indexedDB.open('gantto', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('ban-gan-nhat');
+  r.onsuccess = () => {
+    // Trình duyệt tự đóng, hoặc thẻ khác cần nâng cấp: lần sau mở lại.
+    r.result.onclose = () => { opened = null; };
+    r.result.onversionchange = () => { r.result.close(); opened = null; };
+    ok(r.result);
+  };
+  r.onerror = () => no(r.error);
+}).catch(e => { opened = null; throw e; }));
+async function run(mode: IDBTransactionMode, ask: (s: IDBObjectStore) => IDBRequest): Promise<unknown> {
+  const t = (await open()).transaction('ban-gan-nhat', mode), r = ask(t.objectStore('ban-gan-nhat'));
+  return new Promise((ok, no) => { t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); });
 }
-export function recall(): Last | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Last> | null;
-    if (!v?.user || typeof v.user.id !== 'string' || typeof v.seq !== 'number' || !Array.isArray(v.others)) return null;
-    const db = v.db as Db | undefined;
-    return db?.version === 2 && TABLES.every(t => Array.isArray(db[t])) ? { user: v.user, seq: v.seq, db, others: v.others } : null;
-  } catch { return null; }
+const browser: Disk = {
+  get: () => run('readonly', s => s.get('1')),
+  put: async v => { await run('readwrite', s => s.put(v, '1')); },
+  drop: async () => { await run('readwrite', s => s.delete('1')); },
+};
+
+const quiet = <T>(f: () => T): T | null => { try { return f(); } catch { return null; } };
+const good = (x: unknown): Last | null => {
+  const v = x as Partial<Last> | null | undefined, db = v?.db as Db | undefined;
+  if (!v?.user || typeof v.user.id !== 'string' || typeof v.seq !== 'number' || !Array.isArray(v.others)) return null;
+  return db?.version === 2 && TABLES.every(t => Array.isArray(db[t])) ? { user: v.user, seq: v.seq, db, others: v.others } : null;
+};
+
+export function keeper(disk: Disk) {
+  // Mọi lượt ghi và xoá nối đuôi nhau, nên lượt xoá luôn đến sau những lượt ghi bắt đầu trước nó.
+  let line: Promise<unknown> = Promise.resolve(), next: Last | null = null, turn = 0;
+  const add = (job: () => Promise<void>) => { const done = line.then(job).catch(() => {}); line = done; return done; }; // không ghi được thì thôi, lần sau mở lúc có mạng
+  return {
+    /** Gọi dồn dập thì chỉ ghi bản cuối. */
+    remember(v: Last): Promise<void> {
+      const mine = turn;
+      next = v;
+      return add(async () => {
+        if (next !== v) return; // có bản mới hơn đang chờ, hoặc đã đăng xuất
+        await disk.put(v);
+        if (mine === turn) quiet(() => { localStorage.removeItem(OLD); localStorage.removeItem(GONE); });
+      });
+    },
+    async recall(): Promise<Last | null> {
+      if (quiet(() => localStorage.getItem(GONE))) return null;
+      // Có trình duyệt mở IndexedDB mà không bao giờ trả lời. Khi đó coi như không có bản nào, để màn hình không đứng.
+      const late = new Promise<null>(r => { setTimeout(() => r(null), WAIT_MS); });
+      const kept = good(await Promise.race([line.then(() => disk.get()).catch(() => null), late]));
+      return kept ?? quiet(() => good(JSON.parse(localStorage.getItem(OLD) ?? 'null')));
+    },
+    /** Từ lúc gọi là không đọc lại được nữa, kể cả khi trang bị đóng trước lúc xoá xong. */
+    forget(): Promise<void> {
+      turn++;
+      next = null;
+      quiet(() => { localStorage.removeItem(OLD); localStorage.setItem(GONE, '1'); });
+      const mine = turn;
+      return add(async () => { await disk.drop(); if (mine === turn) quiet(() => localStorage.removeItem(GONE)); });
+    },
+  };
 }
-export const forget = () => { try { localStorage.removeItem(KEY); } catch { /* không có gì để xoá */ } };
+export const { remember, recall, forget } = keeper(browser);

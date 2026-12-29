@@ -84,3 +84,29 @@ test('khai báo cho phép chuỗi rỗng ở đúng những ngày bỏ được'
   }
   assert.isFalse(pattern('luu_chuyen_cong_tac', 'tu').test(''));
 });
+
+/* Hàm mcp không tải chấm công, xem claude_pull(). Công cụ mới cần tới chấm công thì test này đỏ. */
+test('không công cụ nào cho kết quả khác đi khi thiếu chấm công', async () => {
+  const p = one.id, who = seed.people[0].name, me = one.tech || seed.people[0].id;
+  const asks: Record<string, object[]> = {
+    tong_quan: [{}], danh_sach_du_an: [{}, { ca_da_xong: true }, { nguoi: who }], chi_tiet_du_an: seed.projects.map(x => ({ du_an: x.id })), viec_cua_toi: [{}, { so_ngay: 60 }],
+    lich_cong_tac: [{}, { tu: '2026-11-01', den: '2027-03-01' }, { nguoi: who }], danh_muc: [{}], cai_dat: [{}],
+    tao_du_an: [{ khach_hang: 'Công ty Mới', phu_trach: who }], cap_nhat_du_an: [{ du_an: p, ghi_chu: 'Mới', nguoi_ho_tro: [who] }], cap_nhat_moc: [{ du_an: p, moc: 'khaosat', da_xong: true, ngay_xong: '2026-12-20' }],
+    luu_chuyen_cong_tac: [{ du_an: p, tu: '2026-12-28', den: '2026-12-30', nguoi: [{ nguoi: who }] }],
+  };
+  assert.isAbove(seed.duties.length, 0);
+  assert.sameMembers(Object.keys(asks), TOOLS.filter(t => t.name !== 'sua_cai_dat').map(t => t.name), 'công cụ mới phải có mặt ở đây');
+  const plain = (x: unknown) => JSON.stringify(x).replace(/"id":"[a-z]+[a-z0-9]{15,}"/g, '"id":"mới"');
+  for (const [name, list] of Object.entries(asks)) for (const args of list) {
+    const go = async (duties: typeof seed.duties) => {
+      const sent: Change[] = [], projects = seed.projects.map(x => (x.id === p ? one : x));
+      const api: Api = { me: async () => null, begin: async () => {}, save: async c => { sent.push(...c); return {}; }, pull: async () => ({ seq: 1, whole: true, touched: [], rows: { ...seed, projects, duties } }), company: async () => { throw new Error('không được gọi'); }, saveCompany: async () => { throw new Error('không được gọi'); } };
+      const said = await callTool({ api, me: { name: 'Lan', person: me, role: 'dieuphoi' }, now: '2026-12-24', db: () => load(api) }, name, { ...args });
+      return { said, sent };
+    };
+    const full = await go(seed.duties), light = await go([]);
+    assert.equal(light.sent.length > 0, ['tao_du_an', 'cap_nhat_du_an', 'cap_nhat_moc', 'luu_chuyen_cong_tac'].includes(name), name);
+    if (light.sent.length) assert.deepEqual(light.sent.map(c => c.table), full.sent.map(c => c.table), name); else assert.equal(plain(light.said), plain(full.said), name);
+    if (name.startsWith('cap_nhat')) assert.deepEqual(light, full, name);
+  }
+});

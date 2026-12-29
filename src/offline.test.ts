@@ -1,21 +1,64 @@
 import { assert, beforeEach, test } from 'vitest';
-import { forget, recall, remember } from './offline';
+import { keeper, type Disk } from './offline';
 import { makeSeed } from './seed';
 
-const mem = new Map<string, string>();
+const mem = new Map<string, string>(), OLD = 'quan-ly-du-an/ban-gan-nhat';
 beforeEach(() => {
   mem.clear();
   (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
 });
+const user = { id: 'u1', username: 'a@b.vn', name: 'A', role: 'nhanvien' as const, person: 'kt1', mustChange: false }, db = makeSeed('2026-12-27');
+const last = (seq: number) => ({ user, seq, db, others: [] });
+/** Mỗi lượt đọc hay ghi mất một nhịp, như trên máy thật. */
+function slow() {
+  const d = { now: undefined as unknown, puts: 0, broken: false };
+  const beat = async () => { await new Promise(r => setTimeout(r, 1)); if (d.broken) throw new Error('bị chặn'); };
+  const disk: Disk = { get: async () => { await beat(); return d.now; }, put: async v => { await beat(); d.puts++; d.now = structuredClone(v); }, drop: async () => { await beat(); d.now = undefined; } };
+  return { d, disk };
+}
 
-test('bản web nhớ lần tải gần nhất để mở lúc mất mạng, đăng xuất là xoá', () => {
-  const user = { id: 'u1', username: 'a@b.vn', name: 'A', role: 'nhanvien' as const, person: 'kt1', mustChange: false }, db = makeSeed('2026-12-27');
-  assert.isNull(recall());
-  remember({ user, seq: 42, db, others: [] });
-  assert.deepEqual(recall(), { user, seq: 42, db, others: [] });
-  mem.set('quan-ly-du-an/ban-gan-nhat', JSON.stringify({ user, seq: 1, db: { ...db, duties: null }, others: [] }));
-  assert.isNull(recall(), 'bản hỏng thì không dùng');
-  remember({ user, seq: 42, db, others: [] });
-  forget();
-  assert.isNull(recall());
+test('bản web nhớ lần tải gần nhất để mở lúc mất mạng, đăng xuất là xoá', async () => {
+  const { d, disk } = slow(), k = keeper(disk);
+  assert.isNull(await k.recall());
+  await k.remember(last(42));
+  assert.deepEqual(await k.recall(), last(42));
+  d.now = { ...last(1), db: { ...db, duties: null } };
+  assert.isNull(await k.recall(), 'bản hỏng thì không dùng');
+  await k.remember(last(43));
+  await k.forget();
+  assert.isNull(await k.recall());
+  assert.equal(mem.size, 0);
+});
+
+test('đăng xuất lúc đang ghi thì không để lại gì, đóng trang trước khi xoá xong cũng không đọc lại được', async () => {
+  const { d, disk } = slow(), k = keeper(disk);
+  await k.remember(last(1));
+  const writing = k.remember(last(2)), gone = k.forget();
+  assert.isNull(await keeper(disk).recall(), 'mở lại ngay khi chưa xoá xong');
+  await Promise.all([writing, gone]);
+  assert.isUndefined(d.now);
+  // Người sau đăng nhập ngay trong lúc còn đang xoá.
+  void k.remember(last(3)); void k.forget();
+  await k.remember(last(4));
+  assert.equal((await k.recall())?.seq, 4);
+  assert.equal((await keeper(disk).recall())?.seq, 4, 'dấu đã xoá không ở lại');
+});
+
+test('ghi dồn dập thì chỉ ghi bản cuối', async () => {
+  const { d, disk } = slow(), k = keeper(disk);
+  await Promise.all([1, 2, 3, 4].map(n => k.remember(last(n))));
+  assert.deepEqual([(d.now as { seq: number }).seq, d.puts], [4, 1]);
+});
+
+test('bản của phiên bản trước đọc được, lưu được vào chỗ mới mới xoá', async () => {
+  const { d, disk } = slow(), k = keeper(disk);
+  mem.set(OLD, JSON.stringify(last(7)));
+  assert.equal((await k.recall())?.seq, 7);
+  d.broken = true;
+  await k.remember(last(8));
+  assert.isTrue(mem.has(OLD));
+  assert.equal((await k.recall())?.seq, 7, 'trình duyệt chặn IndexedDB thì không hỏng');
+  d.broken = false;
+  await k.remember(last(9));
+  assert.deepEqual([mem.size, (await k.recall())?.seq], [0, 9]);
 });
