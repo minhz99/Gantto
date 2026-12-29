@@ -7,7 +7,7 @@ import { dropMenu, openMenu } from '../menu';
 import type { Span } from '../period';
 import { store, useStored } from '../personal';
 import { allStages, inText, nearOf, roleOr, settingsOf, stageName, stageTone, waitName } from '../settings';
-import { ownColors, stepHue } from '../stepcolor';
+import { stepHue, stepKeys } from '../stepcolor';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, lanes, num, zoom, type View } from '../timeline';
 import { dm, dmy, leftText } from '../ui';
@@ -153,10 +153,11 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
       row.sort((a, b) => a.x - b.x);
       let used = 0;
       return row.map((i, n) => {
-        const x = Math.max(0, i.x), w = Math.min(width, i.x + i.w) - x, end = x + w, next = row[n + 1]?.x ?? Infinity;
+        // Chỉ thanh dài mới cắt theo mép khung, chấm tròn mà cắt thì méo.
+        const x = i.isRange ? Math.max(0, i.x) : i.x, w = i.isRange ? Math.min(width, i.x + i.w) - x : i.w, end = x + w, next = row[n + 1]?.x ?? Infinity;
         const right = (t: string) => end + textWidth(t) <= Math.min(width, next), left = (t: string) => next === Infinity && x - textWidth(t) >= used;
         const short = shared(i.s) ? [i.full] : [i.full, i.when];
-        const label = short.find(t => right(t) || left(t)) ?? '', flip = !!label && !right(label);
+        const label = short.find(t => right(t) || left(t)) ?? '', flip = label ? !right(label) : end + textWidth(i.full) + 16 > width;
         used = label && !flip ? end + textWidth(label) : end;
         return { ...i, x, w, label, flip, lane: place.lane.get(i.s.key) ?? 0 };
       });
@@ -178,14 +179,14 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
             onPointerDown={e => onDown(e, r, due)} onPointerMove={onMove} onPointerUp={() => onUp(r, due)} onPointerCancel={() => setDrag(null)}
             onKeyDown={e => onKey(e, r, due)} onKeyUp={() => offKey(r, due)} onBlur={() => offKey(r, due)} onClick={() => onClick(r, due)}><i /><span>{dueText}</span></button>
         )}
-        {marks.map(({ s, x, w, isRange, from, to, label, flip, lane }) => {
+        {marks.map(({ s, x, w, isRange, from, to, full, label, flip, lane }) => {
           const said = `${s.name}, ${s.done ? 'xong' : s.state === 'late' ? 'trễ, dự kiến' : 'dự kiến'} ${isRange ? `${dmy(from)} đến ` : ''}${dmy(to)}`;
           return (
             <button type="button" key={s.key} data-step={s.key} disabled={!open} className={`pg-step c-${hue(s)} ${s.state}${isRange ? ' range' : ''}${can(r, s) ? ' can' : ''}${isDragged(r, s) ? ' on' : ''}${flip ? ' flip' : ''}`}
               style={{ top: HEAD + lane * LANE, ...(flip ? { right: width - x - w } : { left: x }) }} title={said} aria-label={`${r.company}: ${said}`}
               onPointerDown={e => onDown(e, r, s)} onPointerMove={onMove} onPointerUp={() => onUp(r, s)} onPointerCancel={() => setDrag(null)}
               onKeyDown={e => onKey(e, r, s)} onKeyUp={() => offKey(r, s)} onBlur={() => offKey(r, s)} onClick={() => onClick(r, s)}>
-              <i style={{ width: w }} /><span>{label}</span>
+              <i style={{ width: w }} /><span data-full={full}>{label}</span>
             </button>
           );
         })}
@@ -253,9 +254,9 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
       </TimeBar>
       {key && <div className="pg-tools">
         <p className="legend">
-          <span><i className="pg-key" />Ký đến thời hạn</span><span><i className="pg-key over" />Quá hạn</span>
-          {set.steps.filter(x => hue(x) !== 'khac').map(x => <span key={x.key}><i className={`c-${hue(x)}`} />{x.name}</span>)}{rows.some(r => r.milestones.some(m => hue(m) === 'duyet')) && !set.steps.some(x => hue(x) === 'duyet') && <span><i className="c-duyet" />Nghiệm thu</span>}{ownColors(rows).map(x => <span key={`${x.hue} ${x.name}`}><i className={`c-n${x.hue}`} />{x.name}</span>)}<span><i className="c-khac" />Mốc khác</span>
-          <span><i className="c-khac done" />Đã xong</span><span><i className="c-khac todo" />Chưa xong</span><span><i className="late" />Trễ</span>
+          {stepKeys(rows, set).map(x => <span key={x.hue} title={x.title}><i className={`mark c-${x.hue}`} />{x.label}</span>)}
+          <span className="cut"><i className="mark c-khac" />Chưa xong</span><span><i className="mark c-khac done" />Đã xong</span><span><i className="mark c-khac late" />Trễ</span><span><i className="mark c-khac long" />Kéo dài nhiều ngày</span>
+          <span className="cut"><i className="pg-key" />Từ ngày ký đến hạn</span><span><i className="pg-key over" />Quá hạn</span>{rows.some(r => r.stage === 'tamdung') && <span><i className="pg-key paused" />Tạm dừng</span>}
         </p>
       </div>}
       <div className="scroll" tabIndex={0} role="region" aria-label="Tiến độ dự án" hidden={!rows.length}>

@@ -31,11 +31,12 @@
 
 .pg-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px }
 .pg-tools select { width: auto }
-.pg-tools .legend i { background: var(--c) }
-.pg-tools .legend .todo { background: color-mix(in srgb, var(--c) 22%, var(--card)); border: 2px solid var(--c) }
-.pg-tools .legend .late { background: var(--redbg); border: 2px solid var(--red) }
-.pg-tools .legend .pg-key { background: light-dark(#d5dce2, #3a444f) }
-.pg-tools .legend .pg-key.over { background: repeating-linear-gradient(135deg, var(--red) 0 3px, var(--redbg) 3px 6px) }
+/* Chú giải vẽ đúng hình của mốc và thanh trong biểu đồ. Vạch ngăn: loại mốc, trạng thái, thời hạn. */
+.pg-tools .legend .long { width: 24px; border-radius: 4px }
+.pg-tools .legend .pg-key { width: 26px; height: 14px; border-radius: 4px 0 0 4px; border-right: 4px solid var(--ink); background: light-dark(#d5dce2, #3a444f) }
+.pg-tools .legend .pg-key.over { border-right: 0; border-left: 4px solid var(--red); border-radius: 0 4px 4px 0; background: repeating-linear-gradient(135deg, var(--red) 0 4px, var(--redbg) 4px 8px) }
+.pg-tools .legend .pg-key.paused { border: 0; border-radius: 4px; background: repeating-linear-gradient(135deg, light-dark(#c4ccd3, #46515d) 0 6px, transparent 6px 12px) }
+.pg-tools .legend .cut::before { content: ''; width: 1px; height: 16px; margin-right: 10px; background: light-dark(#c2cad1, #4b5662) }
 
 @media (pointer: coarse) { .tl-side button, .tl-side select { min-height: 40px } }
 /* Điện thoại: các nút chung một hàng, hàng ngày tháng của biểu đồ đã ghi khoảng đang xem. Chú giải cuộn ngang. */
@@ -82,13 +83,14 @@
 
 .pg-step, .pg-due { position: absolute; z-index: 3; min-width: 24px; min-height: 0; height: 24px; padding: 0; border: 0; background: none; display: flex; align-items: center; gap: 4px; font-size: var(--fs-sm); font-weight: 500; white-space: nowrap }
 .pg-step.flip, .pg-due.flip { flex-direction: row-reverse }
-.pg-step > i { flex: none; height: 14px; border: 2px solid var(--c); border-radius: 50%; background: color-mix(in srgb, var(--c) 22%, var(--card)) }
+.pg-step > i { flex: none; height: 14px; border: 2px solid var(--edge); transition: box-shadow .15s ease; border-radius: 50%; background: color-mix(in srgb, var(--c) 22%, var(--card)) }
 .pg-step.range > i { height: 16px; border-radius: 4px }
-.pg-step.done > i { background: var(--c); display: grid; place-content: center }
+/* Chấm luôn nằm trên thanh dài và có viền nền, để hai mốc sát ngày nhau vẫn tách bạch. */
+.pg-step:not(.range) { z-index: 4 }
+.pg-step:not(.range) > i { box-shadow: 0 0 0 1.5px var(--card) }
+.pg-step.done > i { background: var(--edge); display: grid; place-content: center }
 /* Dấu tích ở mốc đã xong. */
-.pg-step.done > i::after, .legend .done::after { content: ''; width: 4px; height: 7px; margin-top: -2px; border: solid var(--card); border-width: 0 2px 2px 0; transform: rotate(45deg) }
-.pg-tools .legend .done { display: inline-grid; place-content: center }
-.pg-step.late > i { border-color: var(--red); background: var(--redbg) }
+.pg-step.done > i::after { content: ''; width: 4px; height: 7px; margin-top: -2px; border: solid var(--card); border-width: 0 2px 2px 0; transform: rotate(45deg) }
 .pg-step.late span, .pg-due.late span { color: var(--red); font-weight: 600 }
 .pg-step span, .pg-due span { border-radius: 4px; padding: 0 2px; background: color-mix(in srgb, var(--card) 85%, transparent) }
 .pg-due.late span { background: var(--card) }
@@ -98,6 +100,10 @@
 .pg-step.can, .pg-due.can { cursor: ew-resize; touch-action: none }
 .pg-step:hover:not(:disabled), .pg-step.on, .pg-step:focus-visible, .pg-due.on, .pg-due:focus-visible { z-index: 5 }
 .pg-step.on span, .pg-due.on span { background: var(--ink); color: var(--card) }
+.pg-step:hover:not(:disabled) > i, .pg-step.on > i { box-shadow: 0 0 0 1.5px var(--card), 0 0 0 4px color-mix(in srgb, var(--edge) 45%, transparent) }
+/* Mốc chật chỗ không có nhãn: rê chuột, chọn bằng phím hoặc đang kéo thì hiện tên và ngày. Nhãn không chặn chuột tới mốc bên cạnh. */
+.pg-step:is(:hover, :focus-visible, .on) span:empty::before { content: attr(data-full); position: absolute; top: 2px; left: calc(100% - 2px); padding: 0 6px; border-radius: 4px; background: var(--ink); color: var(--card); line-height: 20px; pointer-events: none }
+.pg-step.flip:is(:hover, :focus-visible, .on) span:empty::before { left: auto; right: calc(100% - 2px) }
 .pg-step:disabled, .pg-due:disabled { opacity: 1 }
 
 .gantt .ghead .gtrack { overflow: hidden }

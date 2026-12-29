@@ -34,6 +34,7 @@
 /* Điện thoại, xem phone.ts: mọi góc nhìn vừa bề ngang, chỉ cuộn dọc. */
 .phone main > :is(.legend, .pg-tools, .heat-legend) { order: 1 } /* biểu đồ trước, chú giải sau */
 .phone .legend { flex-wrap: wrap; overflow: visible; white-space: normal; gap: 4px 14px; font-size: var(--fs-sm) }
+.phone .pg-tools .legend .cut::before { content: none } /* xuống dòng thì vạch ngăn nằm trơ ở đầu dòng */
 .phone main > :is(.tools, .plan-tools) > .seg { flex: 1 0 100%; flex-wrap: nowrap; gap: 2px }
 .phone main > :is(.tools, .plan-tools) > .seg button { flex: 1 1 auto; padding-inline: 4px; white-space: nowrap }
 .phone main > .scroll { overflow: visible; max-height: none }
