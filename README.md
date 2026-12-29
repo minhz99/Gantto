@@ -145,14 +145,14 @@ When an administrator account is signed in to Gantto, the application installs G
 The web edition is a companion for phones, shared screens, and TV dashboards: it shows projects and the schedule, lets people record attendance for today and yesterday, and delivers push notifications. Each organization hosts its own copy on its own Cloudflare account:
 
 - The administrator pastes a Cloudflare API token once on the **Web edition** page (labelled "Bản web") in Gantto Admin, which publishes the site and keeps it on the same version as the application.
-- Employees do not sign in to the dashboard with a password. An employee clicks their name in Gantto, chooses **Phone** (labelled "Điện thoại"), scans the one-time QR code, and types the number shown on the phone into Gantto. Gantto does not show that number, so someone who photographs the QR code and scans it first cannot be let in by a careless click. The site's only password form is the sign-in page of the Claude connector, which sends the password to the organization's own Supabase project.
+- Employees do not sign in to the dashboard with a password. An employee clicks their name in Gantto, chooses **Phone** (labelled "Điện thoại"), scans the one-time QR code, and types the number shown on the phone into Gantto. Gantto does not show that number, so someone who photographs the QR code and scans it first cannot be let in by a careless click. The site's only password form is the sign-in page of the MCP connector, which sends the password to the organization's own Supabase project.
 - Phone sessions can write only attendance, only for today and yesterday (Vietnam time), and only what the account's role allows; they cannot change projects, settings, or the account password. This is enforced in the database. Paired phones can be removed from Gantto at any time.
 - Attendance works offline: the site keeps the last data and unsent marks on the phone and sends them when the connection returns. If two devices record the same half-day, the later one is rejected as a conflict.
 - Push notifications: due and overdue milestones each morning at the chosen hour, changes other people make to one's own projects, being added to a trip and the evening before it, and an optional reminder at 17:30 when the day has no attendance. At most three a day, none at night. Android receives them in Chrome; iPhone needs iOS 16.4 or later with the site added to the Home Screen. Gantto Admin sets this up with the Supabase access token; details in [`docs/thong-bao.md`](docs/thong-bao.md).
 
-### Claude connector
+### MCP connector
 
-Claude can read and edit Gantto data through a remote MCP connector that runs as a Supabase Edge Function (`mcp`), which Gantto Admin installs alongside the `accounts` function. Each person signs in with their own Gantto account on the organization's web dashboard, so Claude sees and changes only what that account can in Gantto, and every write goes through the same database policies and history. Setup and usage: [`docs/claude.md`](docs/claude.md).
+Claude and ChatGPT can read and edit Gantto data through a remote MCP connector that runs as a Supabase Edge Function (`mcp`), which Gantto Admin installs alongside the `accounts` function. Each person signs in with their own Gantto account on the organization's web dashboard, so the AI app sees and changes only what that account can in Gantto, and every write goes through the same database policies and history. Setup and usage: [`docs/mcp.md`](docs/mcp.md).
 
 ### Demo
 
@@ -211,7 +211,7 @@ Each organization uses its own Supabase project. The desktop application is dist
     PostgreSQL         Realtime        Edge Functions
         |                               accounts, mcp
     RLS policies                              |
-                                       Claude connector
+                                       MCP connector
 ```
 
 ### Repository layout
@@ -225,7 +225,7 @@ Gantto/
 ├── docs/                # Project and deployment documentation
 ├── scripts/             # Build, versioning, and release scripts
 ├── src/                 # Frontend and application logic
-│   └── mcp/             # Claude connector (MCP server and OAuth)
+│   └── mcp/             # MCP connector (server and OAuth)
 ├── src-tauri/           # Tauri desktop application
 ├── supabase/
 │   ├── functions/       # Edge Function `accounts`
@@ -296,7 +296,7 @@ The repository defines scripts for development, testing, and multiple build targ
 | `npm run build:web` | Build the web dashboard |
 | `npm run build:xemthu` | Build the demo edition |
 | `npm run build:vai` | Build the role-based demo edition |
-| `npm run mcp` | Build the Claude connector function; with `--ref`, deploy it (Gantto Admin normally does this, see `docs/claude.md`) |
+| `npm run mcp` | Build the MCP connector function; with `--ref`, deploy it (Gantto Admin normally does this, see `docs/mcp.md`) |
 | `npm run preview` | Preview a production build |
 | `npm test` | Run the test suite |
 | `npm run test:sim` | Run the multi-user simulation (needs Docker) |

@@ -2,7 +2,8 @@ import { CLOUD, DESKTOP } from './backend';
 import { refOf } from './connection';
 import { apiCall, type Call } from './install';
 
-export const TOKENS = 'https://supabase.com/dashboard/account/tokens', SIGN_UP = 'https://supabase.com/dashboard/sign-up', DASHBOARD = 'https://supabase.com/dashboard';
+export const TOKENS = 'https://supabase.com/dashboard/account/tokens', SIGN_UP = 'https://supabase.com/dashboard/sign-up';
+const DASHBOARD = 'https://supabase.com/dashboard';
 /** Nơi tải bộ cài, để gửi kèm lời mời nhân viên. */
 export const RELEASES = 'https://github.com/minhz99/Gantto/releases/latest';
 

@@ -294,7 +294,9 @@ td.name { min-width: 230px }
 .card.join { background: none; border: 1px dashed var(--mute) }
 .ms { display: grid; gap: 12px }
 .steps { display: grid; gap: 6px }
-.steps > li { display: grid; grid-template-columns: 24px minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 6px; align-items: end }
+.steps > li { display: grid; grid-template-columns: 24px minmax(0, 1.8fr) 44px minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 6px; align-items: end }
+.step-color { width: 44px } .step-color .color-pick > button { padding: 0; min-height: var(--ctl) }
+.step-name { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: end } .step-name > .step-color:first-child .palette { right: auto; left: 0 }
 .steps .tick { width: 20px; height: 20px; min-height: 0; margin: 0 0 8px; padding: 0; accent-color: var(--green) }
 .steps > li > .warn { grid-column: 1/-1 }
 .steps input, .steps select { padding-inline: 8px; min-height: var(--ctl); font-size: var(--fs-md) }
@@ -381,11 +383,12 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .gname { font-size: var(--fs-sm); padding: 6px }
   .member .gname { padding-left: 14px }
   .grid { grid-template-columns: minmax(0, 1fr) }
-  .steps > li { grid-template-columns: 24px minmax(0, 1fr) calc(50% - 64px) 40px; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
+  .steps > li { grid-template-columns: 24px minmax(0, 1fr) calc(50% - 114px) 44px 40px; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
   .steps > li > .field:nth-child(2) { grid-column: 2/4 }
-  .steps > li > .field:nth-child(3) { grid-column: 1/3 }
-  .steps > li > .field:nth-child(4) { grid-column: 3/-1 }
-  .steps > li > .danger { grid-area: 1/4 }
+  .steps > li > .field:nth-child(3) { grid-column: 4 }
+  .steps > li > .field:nth-child(4) { grid-column: 1/3 }
+  .steps > li > .field:nth-child(5) { grid-column: 3/-1 }
+  .steps > li > .danger { grid-area: 1/5 }
   .steps .gap { display: none !important }
   .product-head { grid-template-columns: 1fr 1fr }
   .product-head > .field:first-child { grid-column: 1/-1 }
@@ -439,7 +442,8 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 .color-pick > button { display: grid; place-items: center; width: 100% } .color-pick > button .dot { width: 22px; height: 22px; border-radius: 5px }
 .palette { position: absolute; z-index: 7; top: calc(100% + 4px); right: 0; display: grid; gap: 4px; width: 366px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-md) }
 .palette > div { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px } .palette > div:first-child { margin-bottom: 6px }
-.palette button { min-height: 28px; border: 0; border-radius: 5px; background: var(--s, var(--c)) }
+dialog .palette { scroll-margin-bottom: 104px } .body:has(.step-name .palette) { padding-bottom: 250px }
+.palette button { min-width: 0; min-height: 28px; padding: 0; border: 0; border-radius: 5px; background: var(--s, var(--c)) }
 .palette button:hover { transform: scale(1.12) }
 .palette [aria-pressed=true] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink) }
 .own-steps .row { grid-column: 1/-1 }
@@ -470,7 +474,8 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .own-steps.roles .blank { display: none } .own-steps.roles .narrow { display: inline }
   .settings-part .seg { flex-wrap: wrap }
   .own-steps > li.heads { display: none }
-  .color-pick { position: static } .palette { top: 100%; left: 0; width: auto } .palette button { min-height: 34px }
+  .steps > li, .step-name { position: relative } .color-pick { position: static } .palette { top: 100%; left: 0; width: auto } .palette button { min-height: 34px }
+  .step-name > .step-color:first-child .palette { right: 0 }
 }
 
 /* Menu chuột phải */
@@ -529,6 +534,9 @@ details.danger-zone { border: 1px solid var(--line); border-radius: 8px; padding
 .period-at .period-now { min-width: 124px; font-weight: 600; font-variant-numeric: tabular-nums; border-inline: 1px solid var(--line) }
 .view-row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between }
 
+@media (min-width: 521px) and (max-width: 620px) {
+  .steps > li { grid-template-columns: 24px minmax(0, 1fr) 44px 132px 132px 40px }
+}
 /* Các dòng mốc thẳng cột với nhau nên tên cột chỉ cần ở dòng đầu. */
 @media (min-width: 521px) {
   .steps > li:not(:first-child) > .field > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
@@ -547,4 +555,15 @@ details.danger-zone { border: 1px solid var(--line); border-radius: 8px; padding
   .tools > .filters { display: none }
   .tools > .filters.on { display: flex; flex-wrap: wrap; gap: 8px; order: 1; flex: 1 0 100% }
   .filters select { flex: 1 1 150px; max-width: none }
+}
+.settings .auto-duty { width: 100%; max-width: 760px; border-collapse: separate; border-spacing: 0 8px }
+.settings .auto-duty :is(th, td) { height: auto; padding: 0 12px 0 0; border: 0; background: none; font-size: inherit; font-weight: 400; text-align: left }
+.settings .auto-duty thead :is(th, td) { font-size: var(--fs-sm); color: var(--mute) }
+.settings .auto-duty tbody th { width: 34% }
+.settings .auto-duty select { width: 100%; min-width: 0 }
+@media (max-width: 640px) {
+  .settings .auto-duty, .auto-duty tbody { display: block } .auto-duty thead { display: none }
+  .auto-duty tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line) }
+  .settings .auto-duty tbody :is(th, td) { width: auto; padding: 0 } .auto-duty tbody th { grid-column: 1/-1 }
+  .auto-duty tbody td:not(:empty)::before { content: attr(data-how); display: block; font-size: var(--fs-sm); color: var(--mute) }
 }

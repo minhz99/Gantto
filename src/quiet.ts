@@ -3,7 +3,7 @@
 /** Không chạm chuột, bàn phím bấy lâu thì coi là đang rảnh. */
 export const QUIET_MS = 5 * 60_000;
 /** Hai lần xem cách nhau quá xa nghĩa là máy vừa ngủ dậy, người dùng đang ngồi trước máy. Trình duyệt chỉ giãn hẹn giờ của cửa sổ ẩn tới một phút. */
-const SLEPT_MS = 3 * 60_000;
+export const SLEPT_MS = 3 * 60_000;
 export const EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
 
 /** Đồng hồ đo lúc rảnh. `look` gọi đều đặn, trả về true khi đã rảnh đủ lâu. */

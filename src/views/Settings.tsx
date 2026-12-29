@@ -6,10 +6,10 @@ import { useKept } from '../kept';
 import { moveTo } from '../order';
 import { newId, updateSaying, useAccess, useStore } from '../store';
 import { fromTemplate, TEMPLATES } from '../templates';
-import { BASES, canDrop, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, nameKey, openMarks, paint, retype, settingsError, settingsOf, setTask, settle, setUse, stepLook, tasksOf, typesOf, useOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, RECENT, PARTS, stagesOf, teamsOf, HELPERS, HOLIDAYS, holidayIn, holidaysOf, LOCK_MAX, OWN_TABS, allRoles, allStages, leadRoles, roleAt, roleName, roleUnit, setStage, STAFF_JOBS, stageAfter, stageName, usualCan, usualGoers, usualRoles, staffMay, tabOn, unitOf, unitsOf } from '../settings';
+import { AUTO_CASES, AUTO_HOW, autoOf, BASES, BY_WORK, canDrop, relinkAuto, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, nameKey, openMarks, paint, retype, settingsError, settingsOf, setTask, settle, setUse, stepLook, tasksOf, typesOf, useOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, RECENT, PARTS, stagesOf, teamsOf, HELPERS, HOLIDAYS, holidayIn, holidaysOf, LOCK_MAX, OWN_TABS, allRoles, allStages, leadRoles, roleAt, roleName, roleUnit, setStage, STAFF_JOBS, stageAfter, stageName, usualCan, usualGoers, usualRoles, staffMay, tabOn, unitOf, unitsOf } from '../settings';
 import { baseOf, canOf, stepUnits, unitRows, usualUnits } from '../units';
 import { kindOf, STAGE, today } from '../logic';
-import type { Base, DutyLock, Holiday, Mark, OwnField, OwnTab, Part as ProjectPart, ProjectType, Role, Rules, Settings as Values, Stage, StaffJob, Use, Wait, Work } from '../types';
+import type { AutoCase, AutoDuty, AutoMarks, Base, DutyLock, Holiday, Mark, OwnField, OwnTab, Part as ProjectPart, ProjectType, Role, Rules, Settings as Values, Stage, StaffJob, Use, Wait, Work } from '../types';
 import { ColorPick, DateInput, Field } from '../ui';
 import { Picker } from './PeoplePicker';
 import { AddRow, Drop, Grip, List } from './Rows';
@@ -71,6 +71,7 @@ function tidy(v: Values): Rules {
     ...(r.gone?.length ? { gone: r.gone } : {}),
     ...(r.deny?.length ? { deny: r.deny } : {}),
     ...(r.lock ? { lock: r.lock } : {}),
+    ...(r.auto && [r.auto.plan, r.auto.open].some(m => Object.keys(m ?? {}).length) ? { auto: r.auto } : {}),
     ...(r.tabsOff?.length ? { tabsOff: r.tabsOff } : {}),
     ...(r.closed ? { closed: true } : {}),
   };
@@ -136,6 +137,8 @@ function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staf
   const stage = (k: Stage, part: { name?: string; off?: boolean }) => rule({ stages: { ...r.stages, [k]: { ...r.stages?.[k], ...part } } });
   const phases = r.phases ?? [], stages = allStages(v), setPhase = (k: string, part: Partial<Wait>) => rule({ phases: phases.map(x => (x.key === k ? { ...x, ...part } : x)) });
   const works = worksOf(v), setWorks = (list: Work[]) => set({ works: list });
+  /** Nhân viên không được tự chấm công thì cũng không tự chấm khi mở máy. */
+  const autoHows = (['plan', 'open'] as const).filter(how => how === 'plan' || staffMay(v, 'cong'));
   const marks = marksOf(v), live = openMarks(v), setMark = (m: Mark, part: Partial<Mark>) => set({ marks: marks.map(x => (x === m ? { ...m, ...part } : x)) });
   const marked = useMemo(() => new Set([...places].map(p => markAt(now, p).key)), [places, now]);
   const setType = (t: ProjectType, part: Partial<ProjectType>) => set({ types: v.types.map(x => (x === t ? { ...t, ...part } : x)) });
@@ -144,7 +147,12 @@ function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staf
   const retire = (m: Mark, next: Mark[]) => {
     const spare = next.find(x => x.base === m.base && !x.off && x.key !== m.key)?.key;
     const link = <T extends { mark?: string }>(x: T): T => { if (x.mark !== m.key) return x; const { mark: _, ...rest } = x; return (spare ? { ...rest, mark: spare } : rest) as T; };
-    set({ marks: next, steps: v.steps.map(link), works: v.works.map(link), jobs: v.jobs.map(link) });
+    set({ ...(r.auto ? { rules: { ...r, auto: relinkAuto(r.auto, k => (k === m.key ? spare ?? '' : k)) } } : {}), marks: next, steps: v.steps.map(link), works: v.works.map(link), jobs: v.jobs.map(link) });
+  };
+  /** Chọn loại công tự chấm. Chưa chấm trường hợp nào thì bỏ hẳn cột đó. */
+  const setAuto = (how: 'plan' | 'open', k: AutoCase, mark: string) => {
+    const { [k]: _, ...rest } = r.auto?.[how] ?? {}, own: AutoMarks = mark ? { ...rest, [k]: mark } : rest, { [how]: __, ...other } = r.auto ?? { from: today() };
+    rule({ auto: { ...other, ...(Object.keys(own).length ? { [how]: own } : {}) } as AutoDuty });
   };
   const field = (i: number, part: Partial<OwnField>) => set({ fields: v.fields.map((x, k) => (k === i ? { ...x, ...part } : x)) });
   const shift = <T extends { key: string }>(list: T[], key: string, to: string) => moveTo(list, x => x.key, key, to);
@@ -164,7 +172,9 @@ function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staf
     e.preventDefault();
     const wrong = settingsError(next) || twice(next, now);
     if (wrong) return setError(wrong);
-    updateSaying('Đã lưu cài đặt', d => ({ ...d, settings: [settle(next, now, places)], projects: retype(d.projects, now, next) }));
+    // Đổi cách tự chấm thì chỉ áp dụng từ hôm nay, không điền lại những ngày trước.
+    const { auto } = next.rules, fresh = auto && !same(autoOf(next), autoOf(now)) ? { ...next, rules: { ...next.rules, auto: { ...auto, from: today() } } } : next;
+    updateSaying('Đã lưu cài đặt', d => ({ ...d, settings: [settle(fresh, now, places)], projects: retype(d.projects, now, next) }));
   };
   /** Enter ở tên của một dòng thì thêm dòng tiếp theo, không lưu cả trang. */
   const onEnter = (e: KeyboardEvent) => {
@@ -410,6 +420,21 @@ function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staf
           <Field label="Khoá công của nhân viên"><select value={r.lock?.by ?? ''} onChange={e => { const by = e.target.value as DutyLock['by'] | ''; rule({ lock: by ? { by, n: by === 'ngay' ? 7 : 5 } : undefined }); }}><option value="">Không khoá</option><option value="ngay">Sau một số ngày</option><option value="thang">Chốt theo tháng</option></select></Field>
           {r.lock && <Field label={r.lock.by === 'ngay' ? 'Khoá công cũ hơn (ngày)' : 'Khoá công tháng trước từ ngày'}><input required type="number" min={1} max={LOCK_MAX[r.lock.by]} step={1} value={r.lock.n || ''} onChange={e => rule({ lock: { ...r.lock!, n: Math.trunc(Number(e.target.value)) } })} /></Field>}
         </div>}
+      </section>}
+      {punches && <section className="panel wide">
+        <h2>Tự động chấm công</h2>
+        <table className="auto-duty">
+          <thead><tr><td />{autoHows.map(how => <th key={how} scope="col">{AUTO_HOW[how].name}</th>)}</tr></thead>
+          <tbody>{(Object.entries(AUTO_CASES) as [AutoCase, string][]).filter(([k]) => autoHows.some(how => AUTO_HOW[how].cases.includes(k))).map(([k, name]) => (
+            <tr key={k}><th scope="row">{name}</th>{autoHows.map(how => <td key={how} data-how={AUTO_HOW[how].name}>{AUTO_HOW[how].cases.includes(k) && (
+              <select aria-label={`${name}, ${AUTO_HOW[how].name.toLowerCase()}`} value={r.auto?.[how]?.[k] ?? ''} onChange={e => setAuto(how, k, e.target.value)}>
+                <option value="">Không tự chấm</option>
+                {(k === 'di' || k === 'dile') && <option value={BY_WORK}>Theo loại việc</option>}
+                {live.map(m => <option key={m.key} value={m.key}>{m.name || '…'}</option>)}
+              </select>
+            )}</td>)}</tr>
+          ))}</tbody>
+        </table>
       </section>}
       </div>
       {dirty && <div className="save-row">

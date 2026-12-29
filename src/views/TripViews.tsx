@@ -14,7 +14,7 @@ import { openTrip, whenOf } from './TripForm';
 const GROUPS: [State, string][] = [['done', 'Đã thực hiện'], ['firm', 'Kế hoạch chính thức'], ['plan', 'Kế hoạch dự kiến']];
 
 /** Mọi chuyến kèm người bị trùng lịch, lọc theo chữ tìm. */
-function useVisits(find: string) {
+export function useVisits(find: string) {
   const { db, others } = useStore();
   const all = useMemo(() => visitsOf(db, others), [db, others]);
   const bad = useMemo(() => new Map(all.map(v => [v.id, new Set(v.people.filter(c => busyWith(db, all, c.person, v)).map(c => c.person))])), [db, all]);
@@ -24,7 +24,7 @@ function useVisits(find: string) {
   return { db, shown, bad, names };
 }
 type Names = ReturnType<typeof useVisits>['names'];
-const crew = (v: Visit, names: Names, bad?: Set<string>) => v.people.flatMap(c => {
+export const crew = (v: Visit, names: Names, bad?: Set<string>) => v.people.flatMap(c => {
   const p = names.get(c.person);
   return p ? [<span key={c.person} className={bad?.has(c.person) ? 'red' : ''}>{p.short}{c.role && ` (${c.role})`}</span>] : [];
 }).flatMap((x, i): ReactNode[] => (i ? [', ', x] : [x]));
@@ -35,7 +35,15 @@ const party = (v: Visit, names: Names, leads: string[], bad?: Set<string>) => v.
   return p ? [<span key={c.person} title={c.role || undefined} className={`${leads.includes(c.person) ? 'lead' : ''}${bad?.has(c.person) ? ' red' : ''}`}>{p.short}</span>] : [];
 }).flatMap((x, i): ReactNode[] => (i ? [', ', x] : [x]));
 
-const isMine = (v: Visit, me: string) => !!me && v.people.some(c => c.person === me);
+export const isMine = (v: Visit, me: string) => !!me && v.people.some(c => c.person === me);
+
+/** Các chuyến của tuần bắt đầu từ `w`: chiếm từ ngày thứ `a` tới ngày thứ `b`, nằm ở làn nào. */
+export function weekOf(shown: Visit[], w: string) {
+  const last = L.addDays(w, 6);
+  const list = shown.filter(v => v.from && v.from <= last && v.to >= w).map(v => ({ v, a: Math.max(0, L.diffDays(w, v.from)), b: Math.min(6, L.diffDays(w, v.to)) })).sort((x, y) => x.a - y.a || y.b - x.b);
+  const lane = lanes(list.map(x => ({ left: x.a, right: x.b + 1 })));
+  return { list: list.map((x, i) => ({ ...x, lane: lane[i] })), count: Math.max(0, ...lane.map(n => n + 1)) };
+}
 
 const press = (run: () => void) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(); } };
 
@@ -75,16 +83,14 @@ export function TripCalendar({ span: { start, end }, find }: { span: Span; find:
         <div className={live ? 'trip-cal dragging' : 'trip-cal'}>
           <div className="trip-days">{['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'].map(d => <span key={d}>{d}</span>)}</div>
           {weeks.map(w => {
-            const last = L.addDays(w, 6);
-            const list = shown.filter(v => v.from && v.from <= last && v.to >= w).map(v => ({ v, a: Math.max(0, L.diffDays(w, v.from)), b: Math.min(6, L.diffDays(w, v.to)) })).sort((x, y) => x.a - y.a || y.b - x.b);
-            const lane = lanes(list.map(x => ({ left: x.a, right: x.b + 1 })));
+            const last = L.addDays(w, 6), { list, count } = weekOf(shown, w);
             return (
-              <div className="trip-week" key={w} style={{ gridTemplateRows: `28px repeat(${Math.max(1, ...lane.map(n => n + 1))}, auto) 14px` }}>
+              <div className="trip-week" key={w} style={{ gridTemplateRows: `28px repeat(${Math.max(1, count)}, auto) 14px` }}>
                 {L.range(w, last).map((d, i) => (
                   <button type="button" key={d} data-day={d} disabled={!access.edit} aria-label={`Thêm chuyến ngày ${dm(d)}`} title={holidayOn(s, d) || undefined} style={{ gridColumn: i + 1 }} onClick={() => openTrip(blankTrip(d))}
                     className={`trip-day${isOff(s, d) ? ' off' : ''}${d === now ? ' now' : d < now ? ' past' : ''}${over(d) ? ' over' : ''}`}><span>{!i || d.endsWith('-01') ? dm(d) : Number(d.slice(8))}</span></button>
                 ))}
-                {list.map(({ v, a, b }, i) => chip(v, `${v.from < w ? ' cut-l' : ''}${v.to > last ? ' cut-r' : ''}`, { gridColumn: `${a + 1} / ${b + 2}`, gridRow: lane[i] + 2 }))}
+                {list.map(({ v, a, b, lane }) => chip(v, `${v.from < w ? ' cut-l' : ''}${v.to > last ? ' cut-r' : ''}`, { gridColumn: `${a + 1} / ${b + 2}`, gridRow: lane + 2 }))}
               </div>
             );
           })}

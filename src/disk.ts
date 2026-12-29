@@ -1,7 +1,7 @@
 // Đọc ghi file trên máy qua Tauri. Chỉ tới được những chỗ người dùng tự chọn, thư mục Gantto trong Tải xuống
 // và ngăn chờ gửi của ứng dụng, xem src-tauri/capabilities/default.json.
 export interface Source { size: number; read(at: number, length: number): Promise<Uint8Array>; close(): Promise<void> }
-export interface Entry { name: string; dir: boolean }
+interface Entry { name: string; dir: boolean }
 export interface Disk {
   sep: string;
   open(path: string): Promise<Source>;

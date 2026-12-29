@@ -2,7 +2,7 @@
 // nên chép phần đó cùng kiểu chữ và màu vào một ảnh SVG rồi vẽ ra. Không gửi gì ra ngoài máy.
 import { pageZoom } from './personal';
 
-export interface Area { x: number; y: number; w: number; h: number }
+interface Area { x: number; y: number; w: number; h: number }
 /** Một góc của vùng chọn, tính trong nội dung của khung, kèm chỗ khung đang cuộn tới lúc đó. */
 export interface Corner { x: number; y: number; left: number; top: number }
 /** Vùng cần chụp. `left`, `top` là chỗ cuộn, để cột tên và dòng tiêu đề ghim nằm đúng chỗ người dùng nhìn thấy. */

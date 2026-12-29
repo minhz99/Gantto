@@ -2,7 +2,7 @@
 import type { Db } from './types';
 
 export const TABLES = ['people', 'projects', 'assignments', 'duties', 'trips', 'groups', 'settings', 'customers'] as const;
-export type Table = (typeof TABLES)[number];
+type Table = (typeof TABLES)[number];
 export type Item = { id: string } & Record<string, unknown>;
 /** `before` là bản người dùng nhìn thấy lúc sửa, null là thêm mới. `after` null là xoá. */
 export interface Change { table: Table; id: string; before: Item | null; after: Item | null }

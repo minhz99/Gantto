@@ -9,3 +9,8 @@ test('database đầy hoặc lần lưu chạy quá lâu thì báo bằng tiến
   assert.deepEqual([slow.message, slow.code, slow.status], [SLOW, '57014', 500]);
   assert.equal(problem({ code: 'XX000', message: 'boom' }, 500).code, '');
 });
+
+test('database đứt giữa chừng thì là mất kết nối, thay đổi được giữ để gửi lại', () => {
+  assert.equal(problem({ code: '', message: '' }, 400).status, 0);
+  assert.equal(problem({ code: '22P02', message: 'invalid input' }, 400).status, 422, 'bị từ chối thật thì vẫn báo');
+});

@@ -2,7 +2,7 @@
 import { addDays, diffDays, KINDS, kindOf, partsOf, STAGE, WAITING, weekday } from './logic';
 import { fromLunar, tet, toLunar } from './lunar';
 import { baseOf, leadsIn, unitRows } from './units';
-import type { Assignment, Base, Db, Dept, DutyLock, Holiday, Job, Kind, Mark, Milestone, OwnField, OwnTab, Part, Person, Project, ProjectType, Right, Role, Settings, Stage, StaffJob, Status, StepType, Team, Use, Site, Wait, Work } from './types';
+import type { Assignment, AutoCase, AutoDuty, Base, Db, Dept, DutyLock, Holiday, Job, Kind, Mark, Milestone, OwnField, OwnTab, Part, Person, Project, ProjectType, Right, Role, Settings, Stage, StaffJob, Status, StepType, Team, Use, Site, Wait, Work } from './types';
 
 const SETTINGS_ID = 'company';
 export const DEFAULTS: Settings = {
@@ -54,9 +54,12 @@ export const marksOf = (s: Settings): Mark[] => (s.marks.length ? s.marks : [
 ]);
 export const openMarks = (s: Settings) => marksOf(s).filter(m => !m.off);
 const OLD_OFFICE = /^VP[12]$/;
+/** Buổi người dùng đã xoá công lúc đang bật tự chấm: để trống hẳn, tự chấm không điền lại. */
+export const BLANK = '-';
 /** Loại của một buổi đã chấm. VP1, VP2 là hai văn phòng của ca thứ 7 nhập từ trước, chưa đặt thành loại riêng thì tính như văn phòng. */
 export function markAt(s: Settings, key: string): Mark {
   const all = marksOf(s), find = (k: string) => all.find(m => m.key === k);
+  if (key === BLANK) return { key, name: 'Để trống', short: '–', base: 'lam', day: 0, sat: 0, off: true };
   return find(key) ?? (OLD_OFFICE.test(key) ? find('VP') : undefined) ?? { key, name: 'Loại đã bỏ', short: '?', base: 'lam', day: 0, sat: 0, off: true };
 }
 /** Loại được gán, đã bỏ hoặc ngừng dùng thì lấy loại đầu tiên cùng nhóm. */
@@ -194,6 +197,20 @@ export function dutyOpen(s: Settings, now: string): string {
   const first = `${now.slice(0, 7)}-01`;
   return Number(now.slice(8)) >= k.n ? first : `${addDays(first, -1).slice(0, 7)}-01`;
 }
+/** Tự chấm theo loại chấm công của việc trên lịch. */
+export const BY_WORK = '*';
+export const AUTO_CASES: Record<AutoCase, string> = { thuong: 'Ngày thường', di: 'Ngày đi công tác', le: 'Cuối tuần, ngày lễ', dile: 'Công tác vào cuối tuần, ngày lễ' };
+export const AUTO_HOW: Record<'plan' | 'open', { name: string; cases: AutoCase[] }> = {
+  plan: { name: 'Theo lịch', cases: ['thuong', 'di', 'dile'] },
+  open: { name: 'Khi mở máy', cases: ['thuong', 'di', 'le', 'dile'] },
+};
+/** Cách tự chấm công đang dùng. Công ty không dùng thẻ Chấm công thì cũng không tự chấm. */
+export const autoOf = (s: Settings): AutoDuty | undefined => (tabOn(s, 'cham-cong') ? s.rules.auto : undefined);
+/** Đổi loại đang gán trong phần tự chấm, `to` rỗng là thôi không chấm. */
+export const relinkAuto = (auto: AutoDuty, swap: (key: string) => string): AutoDuty => {
+  const each = (m: AutoDuty['plan']) => Object.fromEntries(Object.entries(m ?? {}).map(([k, x]) => [k, x === BY_WORK ? x : swap(x)]).filter(x => x[1]));
+  return { from: auto.from, ...(auto.plan ? { plan: each(auto.plan) } : {}), ...(auto.open ? { open: each(auto.open) } : {}) };
+};
 export const LOCK_MAX: Record<DutyLock['by'], number> = { ngay: 90, thang: 28 };
 
 export const OWN_TABS: Record<OwnTab, string> = { 'cham-cong': 'Chấm công', 'ho-so': 'Hồ sơ' };
@@ -204,7 +221,7 @@ export const nearOf = (s: Settings) => s.rules.near ?? NEAR;
 export const RECENT = 7;
 export const recentOf = (s: Settings) => s.rules.recent ?? RECENT;
 const phasesOf = (s: Settings) => s.rules.phases ?? [];
-export const isPhase = (s: Settings, k: string) => phasesOf(s).some(x => x.key === k);
+const isPhase = (s: Settings, k: string) => phasesOf(s).some(x => x.key === k);
 export const stageName = (s: Settings, k: string) => (Object.hasOwn(STAGE, k) ? s.rules.stages?.[k as Stage]?.name ?? STAGE[k as Stage] : phasesOf(s).find(x => x.key === k)?.name ?? STAGE.lam);
 /** Giai đoạn "Sắp làm", "Đang làm", "Hoàn thành" luôn có, vì phần mềm phải suy ra được. */
 export const FIXED: Stage[] = ['sap', 'lam', 'xong'];
@@ -293,6 +310,15 @@ export const stepLook = (s: Settings, m: { key: string }) => {
   const kind = kindOf(m), own = s.steps.find(x => x.key === kind);
   return { name: own?.name ?? '', color: own?.color ? hueOf(own) : STEP_COLOR[kind] ?? 0 };
 };
+type Tinted = Pick<Milestone, 'key' | 'color' | 'tint'>;
+/** Màu của một mốc trong dự án: màu riêng, không có thì theo loại mốc. */
+export const stepColor = (s: Settings, m: Tinted) => hueOf(m) || stepLook(s, m).color;
+/** Chọn đúng màu của loại mốc thì không lưu màu riêng, để sau này đổi trong Cài đặt là đổi theo. */
+export function paintStep<T extends Tinted>(s: Settings, { color: _, tint: __, ...m }: T, n: number): Omit<T, 'color' | 'tint'> & Tinted {
+  if (!n || n === stepLook(s, m as Tinted).color) return m as Omit<T, 'color' | 'tint'> & Tinted;
+  const { color, tint } = paint(n);
+  return { ...m, color, ...(tint ? { tint } : {}) } as Omit<T, 'color' | 'tint'> & Tinted;
+}
 
 /** Trước khi lưu: loại mới tên VP1, VP2 nhận luôn các ca VP1, VP2 nhập từ Excel, và bốn mức công cũ theo kịp cho máy chưa cập nhật. */
 export function settle(s: Settings, before: Settings, places: Set<string>): Settings {
@@ -304,7 +330,8 @@ export function settle(s: Settings, before: Settings, places: Set<string>): Sett
   }
   const link = <T extends { mark?: string }>(x: T): T => (x.mark && to.has(x.mark) ? { ...x, mark: to.get(x.mark) } : x);
   const marks = s.marks.map(m => ({ ...m, key: to.get(m.key) ?? m.key })), office = marks.find(m => m.key === 'VP'), trip = marks.find(m => m.key === 'CT');
-  return { ...s, marks, steps: s.steps.map(link), works: s.works.map(link), jobs: s.jobs.map(link),
+  const { auto } = s.rules;
+  return { ...s, ...(auto && to.size ? { rules: { ...s.rules, auto: relinkAuto(auto, k => to.get(k) ?? k) } } : {}), marks, steps: s.steps.map(link), works: s.works.map(link), jobs: s.jobs.map(link),
     ...(office ? { office: office.day, satOffice: office.sat } : {}), ...(trip ? { trip: trip.day, satTrip: trip.sat } : {}) };
 }
 
@@ -367,7 +394,7 @@ export const newSteps = (s: Settings, types: string[] = []): Milestone[] =>
 /** Dự án mới đổi loại hình thì đổi theo các mốc riêng của loại hình. Mốc đã có ngày, đã đổi tên hoặc thêm tay thì giữ. */
 export function stepsFor(list: Milestone[], s: Settings, types: string[]): Milestone[] {
   const want = newSteps(s, types), own = (key: string) => s.steps.find(x => x.key === key && x.types?.length);
-  const kept = list.filter(m => want.some(w => w.key === m.key) || m.from || m.plan || m.done || own(m.key)?.name !== m.name);
+  const kept = list.filter(m => want.some(w => w.key === m.key) || m.from || m.plan || m.done || m.color || own(m.key)?.name !== m.name);
   const added = want.filter(w => own(w.key) && !kept.some(m => m.key === w.key));
   if (!added.length) return kept.length === list.length ? list : kept;
   const at = (m: Milestone) => { const i = s.steps.findIndex(x => x.key === m.key); return i < 0 ? s.steps.length : i; };
@@ -405,6 +432,8 @@ function rulesError(s: Settings): string {
   const some = (v: unknown, of: object) => v === undefined || (Array.isArray(v) && new Set(v).size === v.length && v.every(k => Object.hasOwn(of, k)));
   if (!some(r.deny, STAFF_JOBS) || !some(r.tabsOff, OWN_TABS) || (r.closed !== undefined && typeof r.closed !== 'boolean')) return 'Cài đặt không hợp lệ.';
   if (r.lock !== undefined && (!r.lock || !Object.hasOwn(LOCK_MAX, r.lock.by) || !Number.isInteger(r.lock.n) || r.lock.n < 1 || r.lock.n > LOCK_MAX[r.lock.by])) return 'Khoá công không hợp lệ.';
+  const picks = (how: 'plan' | 'open') => r.auto?.[how] === undefined || (!!r.auto[how] && typeof r.auto[how] === 'object' && Object.entries(r.auto[how]).every(([k, v]) => AUTO_HOW[how].cases.includes(k as AutoCase) && text(v, 60)));
+  if (r.auto !== undefined && (!r.auto || !day(r.auto.from) || !picks('plan') || !picks('open'))) return 'Tự động chấm công không hợp lệ.';
   return rolesError(s);
 }
 

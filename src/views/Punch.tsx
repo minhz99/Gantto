@@ -39,7 +39,7 @@ export function Punch() {
 function Day({ person, date, label, pending }: { person: string; date: string; label: string; pending: Set<string> }) {
   const { db } = useStore();
   const s = settingsOf(db), marks = openMarks(s);
-  const list = db.duties.filter(d => d.person === person && d.date === date);
+  const list = A.punched(db.duties).filter(d => d.person === person && d.date === date);
   const put = (shifts: Shift[], mark: string) => update(d => A.setMarks(d, [{ person, date }], shifts, mark, () => newId('d')));
   const hint = markAt(s, A.suggest(db, { person, date }));
   return (
@@ -66,7 +66,7 @@ function Day({ person, date, label, pending }: { person: string; date: string; l
 function Month({ person, month }: { person: string; month: string }) {
   const { db } = useStore();
   const s = settingsOf(db), t = A.totals(db, month).get(person), days = L.monthDays(month);
-  const by = L.groupBy(db.duties.filter(d => d.person === person && d.date.startsWith(month)), d => d.date);
+  const by = L.groupBy(A.punched(db.duties).filter(d => d.person === person && d.date.startsWith(month)), d => d.date);
   const lead = (L.weekday(days[0]) + 6) % 7;
   return (
     <section className="panel punch-month">

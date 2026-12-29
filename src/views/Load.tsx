@@ -1,17 +1,19 @@
 import * as L from '../logic';
 import { monthsIn, weeksIn, type Span } from '../period';
+import { usePhone } from '../phone';
 import { useAccess, useStore } from '../store';
 import { isOver, settingsOf, unitName } from '../settings';
 import type { Db } from '../types';
 import { dm, useNowShown } from '../ui';
+import type { CSSProperties } from 'react';
 
 /** Mức bận của từng người theo tuần hoặc theo tháng. Bấm một ô để mở lịch của tuần hoặc tháng đó. */
 export function Load({ span, by, find = '', onPick }: { span: Span; by: 'week' | 'month'; find?: string; onPick: (day: string) => void }) {
   const { db, others } = useStore();
-  const { sees } = useAccess();
+  const { sees } = useAccess(), phone = usePhone();
   const s = settingsOf(db), now = L.today(), month = by === 'month';
   const cols = month ? monthsIn(span).map(m => ({ start: `${m}-01`, end: L.monthDays(m).at(-1)!, head: `T${Number(m.slice(5))}`, sub: m.slice(0, 4), said: `tháng ${Number(m.slice(5))}/${m.slice(0, 4)}` }))
-    : weeksIn(span).map(d => ({ start: d, end: L.addDays(d, 6), head: 'Tuần', sub: dm(d), said: `tuần ${dm(d)}` }));
+    : weeksIn(span).map(d => ({ start: d, end: L.addDays(d, 6), head: phone ? d.slice(8) : 'Tuần', sub: phone ? `T${Number(d.slice(5, 7))}` : dm(d), said: `tuần ${dm(d)}` }));
   const full = L.withTrips(db);
   const work: Db = { ...full, assignments: [...full.assignments, ...L.surveyWork([...db.projects, ...others], full.assignments, span.start, L.addDays(span.end, 6), s)] };
   // Ngày đã qua không còn nhận việc được nên không tính là trống. Xem một kỳ cũ thì đếm cả kỳ.
@@ -32,14 +34,14 @@ export function Load({ span, by, find = '', onPick }: { span: Span; by: 'week' |
         <span className="swatch-row"><i className="h4" />Kín hoặc nghỉ</span>
       </div>
       <div className="scroll" ref={box} tabIndex={0} role="region" aria-label={month ? 'Bảng tải công việc theo tháng' : 'Bảng tải công việc theo tuần'}>
-        <table className="plan heat">
-          <thead><tr><th className="name">{s.tech}</th><th>Ngày trống</th><th>Dự án</th>
+        <table className="plan heat" style={{ '--cols': cols.length } as CSSProperties}>
+          <thead><tr><th className="name">{s.tech}</th>{!phone && <><th>Ngày trống</th><th>Dự án</th></>}
             {cols.map(c => <th key={c.start} className={now >= c.start && now <= c.end ? 'now' : ''}>{c.head}<small>{c.sub}</small></th>)}</tr></thead>
           <tbody>{rows.map(p => (
             <tr key={p.id} data-person={p.id}>
-              <th className="name" scope="row">{p.name}</th>
-              <td><b>{p.free}</b></td>
-              <td className={isOver(s, p.projects) ? 'red' : ''}>{p.projects}{isOver(s, p.projects) ? ' !' : ''}</td>
+              <th className="name" scope="row">{p.name}{phone && <small>{p.free} ngày trống, <span className={isOver(s, p.projects) ? 'red' : ''}>{p.projects} dự án{isOver(s, p.projects) ? ' !' : ''}</span></small>}</th>
+              {!phone && <><td><b>{p.free}</b></td>
+              <td className={isOver(s, p.projects) ? 'red' : ''}>{p.projects}{isOver(s, p.projects) ? ' !' : ''}</td></>}
               {p.load.map((w, i) => {
                 const ratio = w.capacity ? w.used / w.capacity : 1;
                 const level = w.capacity && w.used === 0 ? 0 : ratio >= 1 ? 4 : Math.min(3, Math.ceil(ratio * 4));
@@ -47,7 +49,7 @@ export function Load({ span, by, find = '', onPick }: { span: Span; by: 'week' |
                   <td key={cols[i].start}>
                     <button type="button" className={'h' + level} onClick={() => onPick(cols[i].start)}
                       aria-label={`${p.name}, ${cols[i].said}: ${w.capacity ? `bận ${w.used} trên ${w.capacity} ngày` : 'nghỉ cả kỳ'}${w.weekend ? `, thêm ${w.weekend} ngày cuối tuần` : ''}`}>
-                      {w.capacity ? `${w.used}/${w.capacity}` : 'Nghỉ'}{w.weekend > 0 && <small>+{w.weekend} cuối tuần</small>}
+                      {!w.capacity ? 'Nghỉ' : phone ? <span>{w.used}<wbr />/{w.capacity}</span> : `${w.used}/${w.capacity}`}{w.weekend > 0 && <small>+{w.weekend}{!phone && ' cuối tuần'}</small>}
                     </button>
                   </td>
                 );

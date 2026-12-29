@@ -17,7 +17,8 @@ export interface DataItem { name: string; state: 'thieu' | 'co' | 'khong' }
 /** Có `from` là một khoảng thời gian từ `from` đến `plan`, không có là một ngày.
     `product` là mốc riêng của một sản phẩm bàn giao, không có là mốc chung của dự án.
     `key` của mốc chuẩn là loại mốc trong STANDARD (logic.ts), mốc của sản phẩm thêm "@" và id sản phẩm cho khỏi trùng. */
-export interface Milestone { key: string; name: string; product?: string; from?: string; plan: string; done: string }
+/** `color` và `tint` là màu riêng của mốc trong dự án này, như của Work. Không có thì theo loại mốc. */
+export interface Milestone { key: string; name: string; product?: string; from?: string; plan: string; done: string; color?: number; tint?: number }
 /** Một sản phẩm bàn giao có hạn và số quyển riêng. */
 export interface Product { id: string; name: string; deadline: string; copies: number }
 
@@ -87,7 +88,7 @@ export interface Trip {
   /** Thiết bị mang theo, không bắt buộc. */
   gear: Gear[];
 }
-export interface Crew { person: string; role: string }
+interface Crew { person: string; role: string }
 /** Một loại thiết bị mang theo chuyến đi, `count` từ 1 đến 999. */
 export interface Gear { name: string; count: number }
 /** Loại việc của chuyến đi, công ty tự đặt. `color` là số màu từ 1 đến 6, `tint` là màu chọn trong bảng màu, xem hueOf trong settings.ts. */
@@ -147,6 +148,12 @@ export type Right = 'thongtin' | 'moc' | 'xong' | 'han' | 'khach' | 'hotro' | 'h
 export type StaffJob = 'cong';
 /** 'ngay': công cũ hơn `n` ngày thì khoá. 'thang': từ ngày `n` hằng tháng thì khoá công các tháng trước. */
 export interface DutyLock { by: 'ngay' | 'thang'; n: number }
+/** Ngày thường, ngày đi công tác, ngày nghỉ cuối tuần hoặc lễ, và đi công tác vào ngày nghỉ đó. */
+export type AutoCase = 'thuong' | 'di' | 'le' | 'dile';
+/** Mỗi trường hợp ghi loại chấm công nào, không có là không chấm, xem BY_WORK trong settings.ts. */
+export type AutoMarks = Partial<Record<AutoCase, string>>;
+/** Tự chấm công từ ngày `from`: `plan` là theo lịch, `open` là khi người đó mở máy, xem autoFill trong attendance.ts. */
+export interface AutoDuty { from: string; plan?: AutoMarks; open?: AutoMarks }
 export type OwnTab = 'cham-cong' | 'ho-so';
 /** Quy tắc riêng của công ty. Mục nào không có thì theo mặc định, nên thêm mục mới không phải đổi database. */
 export interface Rules {
@@ -177,6 +184,8 @@ export interface Rules {
   deny?: StaffJob[];
   /** Khoá công cũ với nhân viên, không có là không khoá. */
   lock?: DutyLock;
+  /** Không có là không tự chấm công. */
+  auto?: AutoDuty;
   /** Những thẻ công ty không dùng. */
   tabsOff?: OwnTab[];
   /** Dự án mới chỉ người liên quan xem được, không có là mọi nhân viên đều xem được. */

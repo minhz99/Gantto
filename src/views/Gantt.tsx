@@ -7,7 +7,7 @@ import { dropMenu, openMenu } from '../menu';
 import type { Span } from '../period';
 import { store, useStored } from '../personal';
 import { allStages, inText, nearOf, roleOr, settingsOf, stageName, stageTone, waitName } from '../settings';
-import { stepHue } from '../stepcolor';
+import { ownColors, stepHue } from '../stepcolor';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, lanes, num, zoom, type View } from '../timeline';
 import { dm, dmy, leftText } from '../ui';
@@ -254,12 +254,12 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
       {key && <div className="pg-tools">
         <p className="legend">
           <span><i className="pg-key" />Ký đến thời hạn</span><span><i className="pg-key over" />Quá hạn</span>
-          {set.steps.filter(x => hue(x) !== 'khac').map(x => <span key={x.key}><i className={`c-${hue(x)}`} />{x.name}</span>)}{rows.some(r => r.milestones.some(m => hue(m) === 'duyet')) && !set.steps.some(x => hue(x) === 'duyet') && <span><i className="c-duyet" />Nghiệm thu</span>}<span><i className="c-khac" />Mốc khác</span>
+          {set.steps.filter(x => hue(x) !== 'khac').map(x => <span key={x.key}><i className={`c-${hue(x)}`} />{x.name}</span>)}{rows.some(r => r.milestones.some(m => hue(m) === 'duyet')) && !set.steps.some(x => hue(x) === 'duyet') && <span><i className="c-duyet" />Nghiệm thu</span>}{ownColors(rows).map(x => <span key={`${x.hue} ${x.name}`}><i className={`c-n${x.hue}`} />{x.name}</span>)}<span><i className="c-khac" />Mốc khác</span>
           <span><i className="c-khac done" />Đã xong</span><span><i className="c-khac todo" />Chưa xong</span><span><i className="late" />Trễ</span>
         </p>
       </div>}
       <div className="scroll" tabIndex={0} role="region" aria-label="Tiến độ dự án" hidden={!rows.length}>
-        <div className={dense ? 'gantt pan dense' : 'gantt pan'} style={{ minWidth: 860 }} {...pan} onContextMenu={onMenu}>
+        <div className={dense ? 'gantt pan dense' : 'gantt pan'} style={{ minWidth: __WEB__ ? undefined : 860 }} {...pan} onContextMenu={onMenu}>
           <div className="grow ghead">
             <div className="gname">Dự án</div>
             <TimeHead at={head} view={view} width={width} />

@@ -60,4 +60,5 @@ async function write(backend: Backend, db: Db): Promise<Folder | null> {
     return remember({ ...f, error: e instanceof Error ? e.message : String(e) });
   }
 }
-export const isDue = (f: Folder | null, now = Date.now()) => !!f && !(now - Date.parse(f.at) < EVERY);
+/** Lần lưu trước nằm ở tương lai là lúc đó đồng hồ máy chạy sai, nên lưu lại ngay thay vì chờ tới ngày ấy. */
+export const isDue = (f: Pick<Folder, 'at'> | null, now = Date.now()) => { const age = f ? now - Date.parse(f.at) : 0; return !!f && !(age >= 0 && age < EVERY); };

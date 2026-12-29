@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { APP, DESKTOP } from './backend';
 import { openByDefault } from './desktop';
 import { useDraft } from './draft';
+import { AutoDuty } from './present';
 import { HAS_DOCS, startDocs } from './docs';
 import { browse, projectPage } from './external';
 import { personMenu, projectMenu } from './actions';
@@ -144,7 +145,7 @@ export function App() {
             {!user || access.admin ? <button type="button" onClick={() => setSettings('man-hinh')}>Cài đặt</button>
               : <button type="button" className="me" title={user.name} aria-haspopup="menu" onClick={e => dropMenu(e, user.name, [
                 REMOTE && site && { label: 'Điện thoại', run: () => openDialog(close => <Phones site={site} onClose={close} />) },
-                REMOTE && site && { label: 'Claude', run: () => openDialog(close => <ClaudeHelp onClose={close} />) },
+                REMOTE && site && { label: 'MCP', run: () => openDialog(close => <ClaudeHelp onClose={close} />) },
                 bar.length < tabs.length && { label: 'Nhân sự', checked: shown[0] === 'nhan-su', run: () => { location.hash = 'nhan-su'; } },
                 { label: 'Cài đặt', run: () => setSettings('man-hinh') },
                 '-',
@@ -160,6 +161,7 @@ export function App() {
             : `${asleep ? `Supabase đang tạm dừng, dữ liệu vẫn còn.${__EDITION__ === 'staff' ? ' Báo người quản trị bật lại.' : ''}` : 'Mất kết nối máy chủ, đang thử lại.'}${unsaved ? safe ? ` ${unsaved} thay đổi đã giữ trên máy, có mạng sẽ tự gửi.` : ` Còn ${unsaved} thay đổi chưa lưu, đừng đóng phần mềm.` : ''}`}
           {!online && asleep && __EDITION__ !== 'staff' && access.admin && <button type="button" onClick={() => void browse(projectPage())}>Mở trang Supabase</button>}
         </p>}
+        {__EDITION__ !== 'admin' && <AutoDuty />}
         {__EDITION__ === 'staff' ? <AutoBackup /> : <AutoBackup open={backup} onOpen={() => setBackup(true)} />}
         {__EDITION__ !== 'staff' && shown[0] !== 'luu-tru' && <SpaceAlert />}
         {__EDITION__ !== 'staff' && access.admin && DESKTOP && <HubWork />}

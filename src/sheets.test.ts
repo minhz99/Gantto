@@ -3,6 +3,7 @@ import { companyOf, openBackup } from './backup';
 import { blankProject } from './logic';
 import { isZip, unzip, zip } from './plainzip';
 import { makeSeed } from './seed';
+import { BLANK } from './settings';
 import { csv, readableBackup, sheetsOf, xlsx } from './sheets';
 
 const db = makeSeed('2026-12-27');
@@ -73,4 +74,10 @@ test('CSV: ô bắt đầu như công thức thì thêm dấu nháy, số và s�
   const cell = (v: string) => csv({ head: ['a'], rows: [[v]] }).split('\r\n')[1];
   for (const v of ['=1+1', '@SUM(A1)', '+1+1', "-2+3+cmd|' /C calc'!A0", '\t=1+1']) assert.equal(cell(v), `'${v}`);
   for (const v of ['+84 912 345 678', '-5', '-1.250', '0912', 'A=B']) assert.equal(cell(v), v);
+});
+
+test('buổi công đã xoá tay không thành một dòng công trong file sao lưu', () => {
+  const rows = (duties: typeof db.duties) => sheetsOf({ ...db, duties }, staff).find(s => s.name === 'Chấm công')!.rows.map(r => r[0]);
+  const one = { id: 'c1', person: db.people[0].id, date: '2026-12-24', place: 'VP', shift: 'S' as const };
+  assert.deepEqual(rows([one, { ...one, id: 'c2', shift: 'C', place: BLANK }]), ['c1']);
 });

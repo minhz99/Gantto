@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
-import { isOff, settingsOf } from '../settings';
+import { isOff, nameKey, paintStep, settingsOf, stepColor } from '../settings';
+import { pastSteps } from '../stepcolor';
 import type { Milestone, Project, Settings } from '../types';
 import { swapProject } from '../trips';
 import { blend } from '../changes';
-import { Clash, DateInput, dm, Field, Modal, unlessClash } from '../ui';
+import { Clash, ColorPick, DateInput, dm, Field, Modal, unlessClash } from '../ui';
 
 /** Chỉ giữ `from` khi mốc kéo dài nhiều ngày. */
 export const cleanStep = ({ from, ...m }: Milestone): Milestone => (from && from !== m.plan ? { ...m, from } : m);
@@ -47,6 +48,24 @@ export function StepDates({ value: m, off, tick, onChange }: { value: Milestone;
   );
 }
 
+/** Ô chọn màu của mốc, kèm tên cột. */
+export function StepColor({ value: m, off, onChange }: { value: Milestone; off?: boolean; onChange: (m: Milestone) => void }) {
+  const s = settingsOf(useStore().db);
+  return <div className="field step-color"><span>Màu</span><ColorPick label={`Màu của mốc ${m.name}`.trim()} disabled={off} value={stepColor(s, m)} onChange={n => onChange(paintStep(s, m, n))} /></div>;
+}
+
+/** Danh sách chọn mốc: các loại mốc trong Cài đặt, rồi tới các mốc đã tạo ở những dự án khác. */
+export const StepOptions = ({ types, past }: { types: Settings['steps']; past: { name: string }[] }) => <>
+  {types.length > 0 && <optgroup label="Loại mốc">{types.map(x => <option key={x.key} value={`loai ${x.key}`}>{x.name}</option>)}</optgroup>}
+  {past.length > 0 && <optgroup label="Đã tạo">{past.map(x => <option key={x.name} value={`cu ${x.name}`}>{x.name}</option>)}</optgroup>}
+</>;
+/** Mốc mới từ một mục của StepOptions, chưa có ngày. */
+export function pickStep(value: string, s: Settings, past: { name: string; color: number }[], own: string): Milestone {
+  const type = s.steps.find(x => value === `loai ${x.key}`), old = past.find(x => value === `cu ${x.name}`);
+  const m: Milestone = { key: type?.key ?? own, name: type?.name ?? old?.name ?? '', plan: '', done: '' };
+  return old ? paintStep(s, m, old.color) : m;
+}
+
 export function StepForm({ project, step, onClose }: { project: string; step: L.Step; onClose: () => void }) {
   const { db } = useStore();
   const access = useAccess();
@@ -68,6 +87,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
         <fieldset className="locked" disabled={!can}><div className="body grid">
           <p className="wide">{p?.company}</p>
           <StepDates value={m} off={!dates} tick={tick} onChange={setM} />
+          <div className="wide step-name"><StepColor value={m} off={!dates} onChange={setM} /></div>
           <label className="check wide"><input type="checkbox" checked={!!m.done} disabled={!tick} onChange={e => setM({ ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />Đã xong</label>
           {m.done && <Field label="Ngày xong"><DateInput required disabled={!tick} value={m.done} onChange={done => done && setM({ ...m, done })} /></Field>}
           <Clash on={clash} />
@@ -87,9 +107,11 @@ export const missingSteps = (p: Pick<Project, 'milestones'> | undefined, s: Sett
 
 /** Thêm một mốc có sẵn trong Cài đặt hoặc tự đặt tên, `day` là ngày dự kiến điền sẵn. */
 export function AddStep({ project, day, onClose }: { project: string; day: string; onClose: () => void }) {
-  const { db } = useStore(), p = db.projects.find(x => x.id === project), types = missingSteps(p, settingsOf(db));
+  const { db } = useStore(), p = db.projects.find(x => x.id === project), s = settingsOf(db), types = missingSteps(p, s);
+  const past = pastSteps(db.projects, s, p?.milestones.filter(x => !x.product) ?? []);
   const [own] = useState(() => newId('m'));
   const [m, setM] = useState<Milestone>(() => ({ key: own, name: '', plan: day, done: '' }));
+  const again = past.find(x => nameKey(x.name) === nameKey(m.name)), chosen = m.key !== own ? `loai ${m.key}` : again ? `cu ${again.name}` : '';
   const save = (e: FormEvent) => {
     e.preventDefault();
     const name = m.name.trim();
@@ -104,8 +126,11 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
       <form onSubmit={save}>
         <div className="body grid">
           <p className="wide">{p?.company}</p>
-          {types.length > 0 && <Field label="Loại mốc" wide><select value={m.key === own ? '' : m.key} onChange={e => { const t = types.find(x => x.key === e.target.value); setM({ ...m, key: t?.key ?? own, name: t?.name ?? '' }); }}><option value="">Mốc khác</option>{types.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</select></Field>}
-          <Field label="Tên mốc" wide><input required data-first value={m.name} onChange={e => setM({ ...m, name: e.target.value })} /></Field>
+          {types.length + past.length > 0 && <Field label="Mốc có sẵn" wide><select value={chosen} onChange={e => { const { from, plan, done } = m; setM({ ...pickStep(e.target.value, s, past, own), ...(from === undefined ? {} : { from }), plan, done }); }}><option value="">Mốc mới</option><StepOptions types={types} past={past} /></select></Field>}
+          <div className="wide step-name">
+            <Field label="Tên mốc"><input required data-first value={m.name} onChange={e => setM({ ...m, name: e.target.value })} /></Field>
+            <StepColor value={m} onChange={setM} />
+          </div>
           <StepDates value={m} tick onChange={setM} />
         </div>
         <footer><button className="primary">Lưu</button></footer>

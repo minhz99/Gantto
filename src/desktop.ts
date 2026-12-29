@@ -3,7 +3,7 @@
 import { APP, DESKTOP } from './backend';
 import { store, stored, useWindowZoom } from './personal';
 
-const BACK = 'quan-ly-du-an/chay-nen', SMALL = 'quan-ly-du-an/mo-thu-nho', AFTER = 'quan-ly-du-an/hien-sau-cap-nhat', DEMO_AUTO = 'quan-ly-du-an/xem-thu-mo-cung', CHOSEN = 'quan-ly-du-an/da-chon-mo-cung', TRAY = 'chinh';
+const BACK = 'quan-ly-du-an/chay-nen', SMALL = 'quan-ly-du-an/mo-thu-nho', AFTER = 'quan-ly-du-an/hien-sau-cap-nhat', INSTALLED = 'quan-ly-du-an/vua-cap-nhat', DEMO_AUTO = 'quan-ly-du-an/xem-thu-mo-cung', CHOSEN = 'quan-ly-du-an/da-chon-mo-cung', TRAY = 'chinh';
 /** Đóng cửa sổ thì ẩn xuống khay thay vì thoát. Đặt theo máy vì khay có từ trước khi đăng nhập. */
 export const inBackground = () => stored(BACK) === '1';
 /** Mở cùng Windows thì nằm sẵn ở khay, không bật cửa sổ. */
@@ -58,8 +58,11 @@ export async function startDesktop() {
   sessionStorage.setItem(SMALL, '1'); // tải lại trang lúc đang ở khay thì không bật cửa sổ
 }
 
+/** Phần mềm vừa tự mở lại sau khi cài bản mới, chưa chắc có ai ngồi trước máy. */
+export const justUpdated = (now = Date.now()) => { const gap = now - Number(stored(INSTALLED)); return gap >= 0 && gap < 15 * 60_000; };
 /** Gọi ngay trước khi cài bản mới: cửa sổ đang hiện thì mở lại vẫn hiện, đang ở khay thì vẫn ở khay. */
 export async function rememberWindow() {
+  store(INSTALLED, String(Date.now()));
   const w = (await import('@tauri-apps/api/window')).getCurrentWindow();
   store(AFTER, await w.isVisible() && !await w.isMinimized() ? '1' : '0');
 }

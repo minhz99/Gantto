@@ -111,12 +111,13 @@ function Calendar({ month, value, min, onMonth, onPick, onClose }: { month: stri
 }
 
 /** Ô màu, bấm vào thì mở bảng màu. Hàng đầu là 6 màu có sẵn, dưới là bảng màu đầy đủ, phím mũi tên để đi giữa các ô. */
-export function ColorPick({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+export function ColorPick({ label, value, disabled, onChange }: { label: string; value: number; disabled?: boolean; onChange: (n: number) => void }) {
   const [open, setOpen] = useState(false), box = useRef<HTMLSpanElement>(null), first = COLORS.length + 1;
   const close = () => { setOpen(false); box.current?.querySelector('button')?.focus(); };
   useEffect(() => {
     if (!open) return;
     box.current?.querySelector<HTMLElement>('.palette [tabindex="0"]')?.focus();
+    box.current?.querySelector('.palette')?.scrollIntoView({ block: 'nearest' });
     const f = (e: globalThis.PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener('pointerdown', f);
     return () => document.removeEventListener('pointerdown', f);
@@ -132,7 +133,7 @@ export function ColorPick({ label, value, onChange }: { label: string; value: nu
   };
   return (
     <span className="color-pick" ref={box}>
-      <button type="button" aria-label={`${label}: ${hueName(value)}`} aria-expanded={open} onClick={() => setOpen(!open)}><i className={`dot w-${value}`} /></button>
+      <button type="button" disabled={disabled} aria-label={`${label}: ${hueName(value)}`} aria-expanded={open} onClick={() => setOpen(!open)}><i className={`dot w-${value}`} /></button>
       {open && <div className="palette" role="group" aria-label={label} onKeyDown={move}>{rows.map((row, r) => (
         <div key={r}>{row.map(n => <button key={n} type="button" data-n={n} className={`w-${n}`} aria-label={hueName(n)} aria-pressed={n === value} tabIndex={n === (value || 1) ? 0 : -1} onClick={() => { onChange(n); close(); }} />)}</div>
       ))}</div>}
