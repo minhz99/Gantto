@@ -72,7 +72,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
   const p = db.projects.find(x => x.id === project);
   // Chỉ ghi ngày người dùng nhập, không chép ngày suy ra từ lịch vào mốc.
   const [m, setM] = useState<Milestone>(() => openStep(p?.milestones.find(x => x.key === step.key) ?? { key: step.key, name: step.name, plan: '', done: '' }, settingsOf(db)));
-  const [was] = useState(() => cleanStep(m)), [clash, setClash] = useState(false);
+  const [first] = useState(m), [was] = useState(() => cleanStep(m)), [clash, setClash] = useState(false);
   const save = (next: Milestone) => {
     if (L.badRange(next) || L.tooLong(cleanStep(next), was)) return;
     const done = unlessClash(() => blend(p?.milestones.find(o => o.key === step.key), was, cleanStep(next)));
@@ -82,7 +82,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
   };
   const dates = !!p && access.can(p, 'moc'), tick = !!p && access.can(p, 'xong'), can = dates || tick;
   return (
-    <Modal guard title={step.name} onClose={onClose}>
+    <Modal guard dirty={m !== first} title={step.name} onClose={onClose}>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); save(m); }}>
         <fieldset className="locked" disabled={!can}><div className="body grid">
           <p className="wide">{p?.company}</p>
@@ -110,7 +110,7 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
   const { db } = useStore(), p = db.projects.find(x => x.id === project), s = settingsOf(db), types = missingSteps(p, s);
   const past = pastSteps(db.projects, s, p?.milestones.filter(x => !x.product) ?? []);
   const [own] = useState(() => newId('m'));
-  const [m, setM] = useState<Milestone>(() => ({ key: own, name: '', plan: day, done: '' }));
+  const [m, setM] = useState<Milestone>(() => ({ key: own, name: '', plan: day, done: '' })), [first] = useState(m);
   const again = past.find(x => nameKey(x.name) === nameKey(m.name)), chosen = m.key !== own ? `loai ${m.key}` : again ? `cu ${again.name}` : '';
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -122,7 +122,7 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
     onClose();
   };
   return (
-    <Modal guard title="Thêm mốc" onClose={onClose}>
+    <Modal guard dirty={m !== first} title="Thêm mốc" onClose={onClose}>
       <form onSubmit={save}>
         <div className="body grid">
           <p className="wide">{p?.company}</p>

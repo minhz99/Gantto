@@ -11,7 +11,7 @@ export function CustomerPicker({ value, onChange, onAdd, disabled, first }: { va
   useOutside(box, open, () => setOpen(false));
   const words = plain(q.trim()), now = findClient(db, value);
   const found = clientsOf(db).filter(c => plain(`${c.name} ${c.short}`).includes(words));
-  const take = (called: string) => { onChange(called); setOpen(false); setQ(''); };
+  const take = (called: string) => { onChange(called); setOpen(false); setQ(''); box.current?.querySelector<HTMLElement>('.pick-open')?.focus(); };
   return (
     <div className="field pick" ref={box}>
       <span>Khách hàng</span>

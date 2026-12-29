@@ -89,7 +89,7 @@ function HandOver({ heir, onClose }: { heir?: Account; onClose: () => void }) {
     </Modal>
   );
   return (
-    <Modal title="Chuyển quyền quản trị" onClose={onClose}>
+    <Modal guard title="Chuyển quyền quản trị" onClose={onClose}>
       <form onSubmit={submit}>
         <div className="body">
           <Field label="Họ tên quản trị mới"><input required maxLength={200} value={to.name} onChange={e => setTo({ ...to, name: e.target.value })} /></Field>
@@ -123,7 +123,7 @@ function AccountForm({ initial, only, onClose }: { initial: Account; /** Quản 
     </Modal>
   );
   return (
-    <Modal title={u.id ? 'Sửa tài khoản' : 'Thêm tài khoản'} onClose={onClose}>
+    <Modal guard title={u.id ? 'Sửa tài khoản' : 'Thêm tài khoản'} onClose={onClose}>
       <form onSubmit={save.submit}>
         <div className="body grid">
           <Field label="Là ai trong Nhân sự" wide><select value={u.person} onChange={e => {

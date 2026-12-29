@@ -6,6 +6,7 @@ import { reveal } from '../docs';
 import { pageZoom } from '../personal';
 import { pickShots, saveShot, shotsDir } from '../pictures';
 import { between, scrolls, shoot, whole, type Corner, type Shot } from '../shot';
+import { useReturn } from '../ui';
 
 /** Những khung chụp riêng được. Ngoài các khung này thì tính là cả trang. */
 const BLOCKS = '.scroll, .trip-scroll, .trip-tray, .panel, .board, .stats, .legend';
@@ -107,6 +108,7 @@ function Picker({ onTake, onClose }: { onTake: Take; onClose: () => void }) {
   };
   const now = useRef({ draw, roll, under, onClose });
   useEffect(() => { now.current = { draw, roll, under, onClose }; });
+  useReturn();
 
   useEffect(() => {
     const el = cover.current!;

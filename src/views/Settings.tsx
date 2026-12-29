@@ -142,8 +142,8 @@ function Form({ now, draftKey, fresh, usage, part, setPart }: {
           return (
             <li key={x.key} data-key={x.key}>
               <input data-name required maxLength={60} aria-label="Tên ngày lễ" value={x.name} onChange={e => put({ name: e.target.value })} />
-              <DateInput required value={at.from} onChange={d => d && put({ from: d, to: at.to < d ? d : at.to })} />
-              <DateInput required min={at.from} value={at.to} onChange={d => d && put({ from: at.from, to: d })} />
+              <DateInput label={`Từ ngày của ${x.name}`} required value={at.from} onChange={d => d && put({ from: d, to: at.to < d ? d : at.to })} />
+              <DateInput label={`Đến ngày của ${x.name}`} required min={at.from} value={at.to} onChange={d => d && put({ from: at.from, to: d })} />
               <select aria-label={`Lặp lại ${x.name}`} value={x.lunar ? 'am' : x.yearly ? 'duong' : ''} onChange={e => { const { lunar: _, ...rest } = x, how = e.target.value; rule({ holidays: holidays.map(y => (y === x ? { ...rest, from: at.from, to: at.to, yearly: how === 'duong', ...(how === 'am' ? { lunar: true } : {}) } : y)) }); }}><option value="">Một lần</option><option value="duong">Hằng năm</option><option value="am">Hằng năm, âm lịch</option></select>
               <button type="button" className="danger" aria-label={`Xoá ngày lễ ${x.name}`} title="Xoá ngày lễ" onClick={() => rule({ holidays: holidays.filter(y => y !== x) })}>✕</button>
             </li>

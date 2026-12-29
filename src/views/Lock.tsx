@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isIdle, touch, usePersonal } from '../personal';
 import { EVENTS } from '../quiet';
 import { backend, logout } from '../store';
-import { Field } from '../ui';
+import { Field, useReturn } from '../ui';
 import { useSubmit } from './Gate';
 
 /** Lâu không dùng thì che màn hình và hỏi lại mật khẩu. Biểu mẫu đang nhập dở vẫn còn sau khi mở. */
@@ -27,6 +27,7 @@ function Screen({ name, unsaved, onOpen }: { name: string; unsaved: boolean; onO
   const [password, setPassword] = useState('');
   const { submit, busy, error } = useSubmit(async () => { await (await backend).check(password); onOpen(); });
   const show = () => { if (ref.current && !ref.current.open) ref.current.showModal(); };
+  useReturn();
   useEffect(show, []);
   return (
     <dialog ref={ref} className="lock" aria-label="Đã khóa" onCancel={e => e.preventDefault()} onClose={show} onKeyDown={e => { if (e.key === 'Escape') e.preventDefault(); }}>

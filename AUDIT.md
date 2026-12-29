@@ -33,19 +33,19 @@ Không tìm thấy vấn đề P0.
 | Mã | Vấn đề | Chỗ | Bằng chứng | Trạng thái |
 |---|---|---|---|---|
 | L-01 | Để phần mềm mở qua đêm thì màn hình vẫn coi hôm qua là "hôm nay", vì không có gì vẽ lại khi sang ngày mới. Trên điện thoại, chấm ở ô "Hôm nay" là **ghi công cho ngày hôm qua** | `src/views/Punch.tsx:22,32`, `src/views/Web.tsx:51`, `src/App.tsx:55` | Trình duyệt, đồng hồ giả: mở lúc 23:50 ngày 30/12, quay lại lúc 07:50 ngày 31/12 vẫn thấy "Hôm nay T4 30/12". Bấm "Chấm cả ngày" xong mới hiện "Hôm nay T5 31/12, Chưa chấm", còn công đã vào ngày 30 | **Đã sửa**, vòng 1 |
-| U-01 | Đóng hộp thoại nào cũng mất vị trí con trỏ: focus rơi về `body`, người dùng bàn phím và trình đọc màn hình phải đi lại từ đầu trang (WCAG 2.4.3, mức A) | `src/ui.tsx:21-27`, `src/views/Finder.tsx:44`, `src/views/Lock.tsx:29` | Trình duyệt: Enter ở tên dự án, Esc, `document.activeElement` là `body`. Giống hệt với Cài đặt, tìm nhanh, và trên bản web | Chưa sửa |
-| U-02 | Đổi ngày bằng lịch hoặc đổi màu rồi bấm Esc thì **mất thay đổi mà không hỏi**, dù hộp thoại có khai `guard`. Biểu mẫu nhóm người xem, tài khoản và chuyển quyền thì không khai `guard` nên gõ dở cũng mất | `src/views/StepForm.tsx:85,125`, `src/views/AssignForm.tsx:49`, `src/views/GroupsForm.tsx:23`, `src/views/Accounts.tsx:92,126` | Trình duyệt: mốc 30/12 đổi thành 10/12 bằng lịch, Esc, hộp thoại đóng, không có câu hỏi. Lặp lại được với màu mốc, phân công nhóm, nhóm người xem, thêm tài khoản. Nguyên nhân: `Modal` chỉ nhận biết sửa đổi qua sự kiện `input`, còn lịch và bảng màu là nút bấm nên phải truyền `dirty` | Chưa sửa |
+| U-01 | Đóng hộp thoại nào cũng mất vị trí con trỏ: focus rơi về `body`, người dùng bàn phím và trình đọc màn hình phải đi lại từ đầu trang (WCAG 2.4.3, mức A) | `src/ui.tsx:21-27`, `src/views/Finder.tsx:44`, `src/views/Lock.tsx:29` | Trình duyệt: Enter ở tên dự án, Esc, `document.activeElement` là `body`. Giống hệt với Cài đặt, tìm nhanh, và trên bản web | **Đã sửa**, vòng 2 |
+| U-02 | Đổi ngày bằng lịch hoặc đổi màu rồi bấm Esc thì **mất thay đổi mà không hỏi**, dù hộp thoại có khai `guard`. Biểu mẫu nhóm người xem, tài khoản và chuyển quyền thì không khai `guard` nên gõ dở cũng mất | `src/views/StepForm.tsx:85,125`, `src/views/AssignForm.tsx:49`, `src/views/GroupsForm.tsx:23`, `src/views/Accounts.tsx:92,126` | Trình duyệt: mốc 30/12 đổi thành 10/12 bằng lịch, Esc, hộp thoại đóng, không có câu hỏi. Lặp lại được với màu mốc, phân công nhóm, nhóm người xem, thêm tài khoản. Nguyên nhân: `Modal` chỉ nhận biết sửa đổi qua sự kiện `input`, còn lịch và bảng màu là nút bấm nên phải truyền `dirty` | **Đã sửa**, vòng 3 |
 
 ### P2
 
 | Mã | Vấn đề | Chỗ | Bằng chứng | Trạng thái |
 |---|---|---|---|---|
-| U-03 | Đang mở lịch chọn ngày mà bấm Esc thì đóng luôn cả biểu mẫu, không phải chỉ đóng lịch | `src/ui.tsx:104` | Trình duyệt: mở lịch trong hộp Mốc, Esc, không còn hộp thoại nào. Chỉ `.cal` nghe Esc, còn focus đang ở nút mở lịch | Chưa sửa |
-| U-04 | Nút vừa bấm biến mất thì focus rơi về `body`: "Sửa tiếp", "Giữ lại", chọn khách hàng, đánh dấu xong ở Việc cần theo dõi, xoá một dòng mốc | `src/ui.tsx:45,66`, `src/views/CustomerPicker.tsx:14`, `src/views/Work.tsx:34`, `src/views/ProjectForm.tsx:135` | Trình duyệt, cả năm trường hợp | Chưa sửa |
+| U-03 | Đang mở lịch chọn ngày mà bấm Esc thì đóng luôn cả biểu mẫu, không phải chỉ đóng lịch | `src/ui.tsx:104` | Trình duyệt: mở lịch trong hộp Mốc, Esc, không còn hộp thoại nào. Chỉ `.cal` nghe Esc, còn focus đang ở nút mở lịch | **Đã sửa**, vòng 3 |
+| U-04 | Nút vừa bấm biến mất thì focus rơi về `body`: "Sửa tiếp", "Giữ lại", chọn khách hàng, đánh dấu xong ở Việc cần theo dõi, xoá một dòng mốc | `src/ui.tsx:45,66`, `src/views/CustomerPicker.tsx:14`, `src/views/Work.tsx:34`, `src/views/ProjectForm.tsx:135` | Trình duyệt, cả năm trường hợp | **Đã sửa**, vòng 2. Phần xoá một dòng trong danh sách tách ra U-20 |
 | U-05 | Mất mạng bị báo thành chưa cài: "Người quản trị chưa bật thông báo đẩy", "Công ty chưa cài kết nối MCP". Người dùng đi báo quản trị nhầm | `src/views/Notify.tsx:41`, `src/views/Claude.tsx:14` | Đọc mã: mọi lỗi của `pushKey()` thành khoá rỗng, `fetch` hỏng thành danh sách rỗng, và rỗng nghĩa là chưa cài | **Đã sửa**, vòng 1 |
 | U-06 | Trạng thái rỗng nói sai hoặc không nói gì: công ty chưa có dự án thì báo "không khớp bộ lọc", tìm không ra chuyến thì báo "Chưa có chuyến nào", trang Hồ sơ và Lịch tìm không ra thì để trống | `src/views/Projects.tsx:168`, `src/views/People.tsx:62`, `src/views/Customers.tsx:25`, `src/views/TripViews.tsx:67,124`, `src/views/Docs.tsx:51`, `src/views/Attendance.tsx:159` | Trình duyệt, với dữ liệu trống và với chữ tìm `zzzzqq` | Chưa sửa |
 | U-07 | Lúc đang tải không có dấu hiệu gì. Riêng trang Hồ sơ hiện mọi dự án như thể chưa có hồ sơ nào | `src/views/Accounts.tsx:43`, `src/views/Docs.tsx:51`, `src/views/Storage.tsx:32,91`, `src/views/Backup.tsx:41` | Đọc mã: `users`, `use`, `list` là `null` thì không vẽ gì, `d` rỗng thì danh sách là `[]` | Chưa sửa |
-| U-08 | Hai ô ngày của ngày lễ không có tên, trình đọc màn hình đọc cả hai là "dd/mm/yyyy" (WCAG 4.1.2, 3.3.2) | `src/views/Settings.tsx:145-146` | Trình duyệt: `labels.length = 0`, không có `aria-label`. Tên cột nằm trong phần `aria-hidden` | Chưa sửa |
+| U-08 | Hai ô ngày của ngày lễ không có tên, trình đọc màn hình đọc cả hai là "dd/mm/yyyy" (WCAG 4.1.2, 3.3.2) | `src/views/Settings.tsx:145-146` | Trình duyệt: `labels.length = 0`, không có `aria-label`. Tên cột nằm trong phần `aria-hidden` | **Đã sửa**, vòng 3 |
 | U-09 | Viền ô nhập nhạt hơn mức cần: 1,37:1 ở nền sáng, 1,53:1 ở nền tối, chuẩn là 3:1 (WCAG 1.4.11, mức AA) | `src/styles.css:10,52` | Tính từ mã màu `--line` trên `--card` | Chưa sửa, cần chủ dự án quyết vì đổi vẻ ngoài của mọi trang |
 | L-02 | Ghi được ngày xong ở tương lai trên giao diện, trong khi công cụ MCP từ chối | `src/views/StepForm.tsx:92`, `src/mcp/tools.ts:375` | Trình duyệt: ghi xong ngày 01/01/2030, lưu được. Mốc thành "Đã xong" và kéo tới năm 2030 | Chưa sửa |
 | T-01 | Không có test nào cho giao diện: 0 file test trong `src/views`, `ui.tsx`, `menu.tsx` (phần hiển thị), `App.tsx`. Các lỗi P1 ở trên vì vậy không bị phát hiện | `src/views/` | Liệt kê file. Dự án chưa có thư viện giả lập DOM | Chưa sửa, cần chủ dự án đồng ý thêm thư viện |
@@ -65,6 +65,7 @@ Không tìm thấy vấn đề P0.
 | U-17 | Tên của mọi ô ngày bị lẫn chữ của nút lịch: "Từ ngày Chọn trên lịch", mở lịch thì thêm "Chọn ngày" | `src/ui.tsx:95,186` | Cây trợ năng của trình duyệt |
 | U-18 | Chép không được thì không báo gì | `src/ui.tsx:204`, `src/actions.tsx:25` | Đọc mã |
 | U-19 | Xoá việc trong hộp Phân công không hỏi lại như nơi khác, "Điền ngày trống theo lịch" không báo đã điền bao nhiêu. Cả hai còn Hoàn tác được | `src/views/AssignForm.tsx:52`, `src/views/Attendance.tsx:140` | Đọc mã |
+| U-20 | Xoá một dòng trong danh sách sửa được (mốc, thiết bị, số liệu, các dòng trong Cài đặt) thì focus rơi về đầu hộp thoại hoặc đầu trang | `src/views/ProjectForm.tsx:135`, `src/views/DataList.tsx:16`, `src/views/TripForm.tsx:104`, `src/views/Rows.tsx:51` | Trình duyệt với dòng mốc, đọc mã với các chỗ còn lại |
 | C-01 | Hai hàm chép y nguyên: `initials`, `cleanStep`. Ngoài ra mã gần như không trùng (jscpd 0,17% số dòng) | `src/views/ByPerson.tsx:18` và `src/settings.ts:89`, `src/views/StepForm.tsx:12` và `src/mcp/tools.ts:101` | jscpd, đọc mã |
 | C-02 | Mọi trang nằm trong một gói: bản web 496 kB (162 kB nén) phải tải trước khi thấy gì | `vite.config.ts` | Kết quả dựng |
 | S-01 | CI chạy `deno@2` không ghim phiên bản đủ. Bước này không có secret nào | `.github/workflows/test.yml:20` | Đọc cấu hình |
@@ -72,7 +73,7 @@ Không tìm thấy vấn đề P0.
 ### Đã kiểm và không thấy vấn đề
 
 - **Bảo mật**: CSP chặt ở cả ứng dụng và bản web, quyền file của Tauri giới hạn theo thư mục, hàm `accounts`, `mcp`, `push` kiểm quyền trước khi làm, tên file từ máy khác được làm sạch, thông báo đẩy chỉ gửi tới máy chủ đã biết. Quét mã nguồn không thấy secret thật, chỉ có khoá mẫu trong bộ thử và khoá công khai.
-- **Hiệu năng**: với 600 dự án, 60 người, 4.000 lượt lịch, 12.000 buổi công, mở trang chậm nhất 257 ms, gõ tìm 62 ms, co giãn biểu đồ 83 ms.
+- **Hiệu năng**: với 600 dự án, 60 người, 4.000 lượt lịch, 12.000 buổi công, mở trang chậm nhất 257 ms (đo một lần, lúc trang mở lần đầu), gõ tìm 62 ms, co giãn biểu đồ 83 ms.
 - **Responsive**: 320, 390 và 420 px không trang nào cuộn ngang. Tên khách hàng dài hơn 190 chữ không khoảng trắng không làm vỡ trang.
 - **Số liệu**: sáu con số đầu trang Tổng quan khớp với danh sách mở ra, ở cả hai vai trò.
 
@@ -84,3 +85,40 @@ Không tìm thấy vấn đề P0.
 - `src/views/Notify.tsx`, `src/views/Claude.tsx`: hỏi không được thì báo lỗi kết nối, chỉ khi máy chủ trả lời rõ ràng mới nói là chưa cài.
 - Trình duyệt: mở lại lúc 07:50 ngày 31/12 thấy "Hôm nay T5 31/12", bấm chấm thì công vào đúng ngày 31. Biểu mẫu đang gõ dở qua nửa đêm vẫn còn nguyên chữ. Mất mạng thì thấy "Không kết nối được Supabase", có nút Thử lại ở phần Thông báo.
 - Kiểm tra: type-check, 6 bản dựng, `mcp`, `deno check` đạt. 416/416 test (thêm 2).
+
+### Vòng 2: U-01, U-04
+
+- `src/ui.tsx`: hook `useReturn()` nhớ chỗ đứng trước khi mở và đưa con trỏ về đó. Dùng cho mọi hộp thoại qua `Modal`, và cho tìm nhanh, màn hình khoá, khung chụp ảnh.
+- "Sửa tiếp" về đúng ô đang gõ, "Giữ lại" về nút xoá, chọn khách hàng xong về ô khách hàng.
+- `src/views/Work.tsx`: đánh dấu xong thì con trỏ sang việc kế tiếp. Giữ phím Enter không đánh dấu hàng loạt.
+- Trình duyệt: 16 kịch bản bằng bàn phím và cảm ứng đều đạt, gồm hộp thoại lồng nhau, mở từ menu, mở khoá màn hình. Các kịch bản vòng 1 vẫn đạt, axe không có lỗi mới.
+- Kiểm tra: type-check, 6 bản dựng, `mcp`, `deno check` đạt. 416/416 test.
+- Bộ mô phỏng nhiều người dùng: lần đầu hỏng 1/37 test vì quá 60 giây, đúng lúc máy đang chạy cùng lúc bộ kiểm tra và ba trình duyệt. Chạy lại một mình trên mã của vòng 1 và 2 thì 37/37, test đó mất 33 giây.
+
+### Vòng 3: U-02, U-03, U-08
+
+- Các biểu mẫu Mốc, Thêm mốc, Phân công, Nhóm người xem truyền `dirty` như biểu mẫu dự án vẫn làm. Biểu mẫu nhóm, tài khoản, chuyển quyền khai thêm `guard`. Chưa sửa gì thì vẫn đóng luôn, không hỏi thừa.
+- `src/ui.tsx`: Esc khi lịch đang mở chỉ đóng lịch, con trỏ về ô ngày. Bấm Esc lần nữa mới đóng hộp thoại.
+- `DateInput` nhận `label`, dùng cho hai ô ngày của ngày lễ trong Cài đặt.
+- Trình duyệt: 23 kịch bản đều đạt, gồm cả trường hợp ngược (chưa sửa thì không hỏi, lưu xong không hỏi). Kịch bản của vòng 1 và 2 vẫn đạt.
+- Kiểm tra: type-check, 6 bản dựng, `mcp`, `deno check` đạt. 416/416 test.
+
+## Kết quả
+
+Dừng sau 3 vòng vì đã hết P0 và P1. Không vòng nào phải hoàn tác.
+
+| | Mốc ban đầu | Sau vòng 3 |
+|---|---|---|
+| Vấn đề P0 / P1 còn lại | 0 / 3 | 0 / 0 |
+| Vấn đề P2 còn lại | 10 | 6 |
+| Type-check, 6 bản dựng, `mcp`, `deno check` | Đạt | Đạt |
+| `npm test` | 414/414 | 416/416, không sửa hay bỏ test nào |
+| axe-core, 108 lượt trang | Mốc | Không có loại lỗi mới, số lỗi không tăng |
+| Mở trang với 600 dự án (trung vị 4 lần, chạy xen kẽ hai bản) | 74 đến 134 ms | 75 đến 138 ms, trong khoảng dao động đo |
+
+### Rủi ro còn lại
+
+- **Phần giao diện vẫn chưa có test tự động** (T-01). Ba lỗi P1 được kiểm bằng kịch bản trình duyệt chạy ngoài repo, chỉ riêng phần sang ngày mới có test trong repo. Sửa `Modal` hay `DateInput` sau này có thể làm lỗi trở lại mà CI không báo.
+- **Chưa thử trên ứng dụng Windows thật, iPhone, Android và trình đọc màn hình thật.** Mọi kiểm tra giao diện chạy bằng Chromium với dữ liệu mẫu.
+- **Các file SQL chưa được đọc từng dòng**, chỉ dựa vào bộ test phân quyền.
+- P2 còn lại nên làm tiếp: U-06 và U-07 (trạng thái rỗng và đang tải), L-02 (ngày xong ở tương lai). U-09, T-01, T-02 cần chủ dự án quyết vì đổi vẻ ngoài hoặc thêm thư viện.

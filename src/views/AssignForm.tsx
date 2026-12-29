@@ -46,7 +46,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   };
   const label = (a: Assignment) => [workName(s, a), [...db.projects, ...others].find(p => p.id === a.project)?.company].filter(Boolean).join(': ');
   return (
-    <Modal guard title={single ? `${single.name}, ${wd(draft.from)} ${dm(draft.from)}` : 'Phân công nhóm'} onClose={onClose}>
+    <Modal guard dirty={from !== draft.from || to !== draft.to} title={single ? `${single.name}, ${wd(draft.from)} ${dm(draft.from)}` : 'Phân công nhóm'} onClose={onClose}>
       {existing.length + surveys.length + trips.length > 0 && <ul className="list body">{existing.map(a => (
         <li key={a.id}><b>{label(a)}</b>
           {access.edit && <button type="button" className="danger" onClick={() => update(d => ({ ...d, assignments: d.assignments.filter(x => x.id !== a.id) }))}>Xoá</button>}</li>

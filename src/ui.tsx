@@ -11,6 +11,14 @@ export { dm, dmy, wd, leftText } from './dates';
 /** Bỏ chữ đầu giống nhau của tên khách hàng, để thanh ngắn vẫn đọc được. */
 export const briefName = (name: string) => name.replace(/^(Nhà máy|Công ty TNHH|Công ty CP|Công ty|Toà nhà|Bệnh viện|Khách sạn|Trung tâm)\s+/i, '');
 
+/** Lớp nổi trên trang đóng lại thì đưa con trỏ về chỗ đứng trước khi mở. React gỡ hẳn hộp thoại khỏi trang nên trình duyệt không tự làm việc này. Gọi trước khi con trỏ vào lớp nổi. */
+export function useReturn() {
+  const before = useRef<Element | null>(null);
+  useEffect(() => {
+    before.current ??= document.activeElement;
+    return () => { const at = before.current; if (at instanceof HTMLElement && at.isConnected && document.activeElement === document.body) at.focus({ preventScroll: true }); };
+  }, []);
+}
 
 /** `guard` là hộp thoại có gì để mất: đã sửa mà đóng thì hỏi lại. `dirty` báo thêm những thay đổi không qua ô nhập. */
 export function Modal({ title, onClose, children, guard, dirty }: { title: string; onClose: () => void; children: ReactNode; guard?: boolean; dirty?: boolean }) {
@@ -18,6 +26,9 @@ export function Modal({ title, onClose, children, guard, dirty }: { title: strin
   const id = useId();
   const [touched, setTouched] = useState(false);
   const [asking, setAsking] = useState(false);
+  /** Chỗ đang sửa lúc bị hỏi có bỏ thay đổi không. */
+  const stood = useRef<Element | null>(null);
+  useReturn();
   useEffect(() => {
     const el = ref.current;
     if (!el || el.open) return;
@@ -25,7 +36,14 @@ export function Modal({ title, onClose, children, guard, dirty }: { title: strin
     // Trình duyệt tự chọn nút "Đóng" vì nó đứng đầu. Ô cần nhập trước thì tiện hơn.
     el.querySelector<HTMLElement>('[data-first]')?.focus();
   }, []);
-  const leave = () => { if (guard && (touched || dirty)) setAsking(true); else onClose(); };
+  const leave = () => { if (guard && (touched || dirty)) { stood.current = document.activeElement; setAsking(true); } else onClose(); };
+  // Chọn sửa tiếp thì về đúng chỗ đang sửa. Đã bấm nút "Đóng" thì nút đó vừa được vẽ lại.
+  useEffect(() => {
+    const at = stood.current;
+    if (asking || !at) return;
+    stood.current = null;
+    (at.isConnected ? at as HTMLElement : ref.current?.querySelector<HTMLElement>('header button'))?.focus();
+  }, [asking]);
   const escape = () => {
     // Esc đóng danh sách đang thả xuống trước, rồi mới tới hộp thoại.
     const list = ref.current?.querySelector<HTMLElement>('.pick-open[aria-expanded=true]');
@@ -61,13 +79,14 @@ export function unlessClash<T>(make: () => T): T | null {
 
 /** Nút xoá hỏi lại ngay tại chỗ. */
 export function DeleteButton({ label, sure, onDelete }: { label: string; sure: string; onDelete: () => void }) {
-  const [ask, setAsk] = useState(false);
-  if (!ask) return <button type="button" className="danger" onClick={() => setAsk(true)}>{label}</button>;
+  /** null là chưa hỏi lần nào. Giữ lại thì con trỏ về nút xoá. */
+  const [ask, setAsk] = useState<boolean | null>(null);
+  if (!ask) return <button type="button" className="danger" autoFocus={ask === false} onClick={() => setAsk(true)}>{label}</button>;
   return <div className="row"><button type="button" className="danger solid" onClick={onDelete}>{sure}</button><button type="button" autoFocus onClick={() => setAsk(false)}>Giữ lại</button></div>;
 }
 
-/** Ô ngày luôn hiện ngày/tháng/năm. Ô có sẵn của trình duyệt theo ngôn ngữ của Windows, máy tiếng Anh sẽ hiện tháng trước ngày. */
-export function DateInput({ value, onChange, min = '', required, disabled }: { value: string; onChange: (d: string) => void; min?: string; required?: boolean; disabled?: boolean }) {
+/** Ô ngày luôn hiện ngày/tháng/năm. Ô có sẵn của trình duyệt theo ngôn ngữ của Windows, máy tiếng Anh sẽ hiện tháng trước ngày. `label` là tên cho trình đọc màn hình khi ô không nằm trong Field. */
+export function DateInput({ label, value, onChange, min = '', required, disabled }: { label?: string; value: string; onChange: (d: string) => void; min?: string; required?: boolean; disabled?: boolean }) {
   const [typed, setTyped] = useState<string | null>(null);
   /** Tháng đang mở trên lịch, null là lịch đang đóng. */
   const [month, setMonth] = useState<string | null>(null);
@@ -83,8 +102,8 @@ export function DateInput({ value, onChange, min = '', required, disabled }: { v
   }, [month]);
   const finish = () => { if (typed !== null && read !== null) { if (read !== value) onChange(read); setTyped(null); } };
   return (
-    <span className="date" ref={box}>
-      <input ref={text} disabled={disabled} inputMode="numeric" autoComplete="off" placeholder="dd/mm/yyyy" required={required} aria-invalid={error ? true : undefined} value={typed ?? dmy(value)}
+    <span className="date" ref={box} onKeyDown={e => { if (e.key === 'Escape' && month) { e.preventDefault(); e.stopPropagation(); setMonth(null); text.current?.focus(); } }}>
+      <input ref={text} aria-label={label} disabled={disabled} inputMode="numeric" autoComplete="off" placeholder="dd/mm/yyyy" required={required} aria-invalid={error ? true : undefined} value={typed ?? dmy(value)}
         onChange={e => {
           setTyped(e.target.value);
           // Gõ đủ năm thì ghi ngay, gõ tắt thì đợi rời ô.
@@ -93,15 +112,15 @@ export function DateInput({ value, onChange, min = '', required, disabled }: { v
         }}
         onBlur={finish} onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' && read !== null && read !== value) { e.preventDefault(); finish(); } }} />
       <button type="button" disabled={disabled} tabIndex={-1} aria-label="Chọn trên lịch" aria-expanded={!!month} onClick={() => setMonth(month ? null : (value || today()).slice(0, 7))}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v9.5h-11zM2.5 7h11M5.5 2v3M10.5 2v3" /></svg></button>
-      {month && <Calendar month={month} value={value} min={min} onMonth={setMonth} onPick={d => { setTyped(null); onChange(d); setMonth(null); text.current?.focus(); }} onClose={() => setMonth(null)} />}
+      {month && <Calendar month={month} value={value} min={min} onMonth={setMonth} onPick={d => { setTyped(null); onChange(d); setMonth(null); text.current?.focus(); }} />}
     </span>
   );
 }
 
-function Calendar({ month, value, min, onMonth, onPick, onClose }: { month: string; value: string; min: string; onMonth: (m: string) => void; onPick: (d: string) => void; onClose: () => void }) {
+function Calendar({ month, value, min, onMonth, onPick }: { month: string; value: string; min: string; onMonth: (m: string) => void; onPick: (d: string) => void }) {
   const days = monthDays(month), now = today();
   return (
-    <div className="cal" role="group" aria-label="Chọn ngày" onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
+    <div className="cal" role="group" aria-label="Chọn ngày">
       <div className="cal-head">
         <button type="button" aria-label="Tháng trước" onClick={() => onMonth(addMonths(month, -1))}>‹</button>
         <b>Tháng {Number(month.slice(5))}/{month.slice(0, 4)}</b>

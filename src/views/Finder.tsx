@@ -12,6 +12,7 @@ import { openClient } from './Customers';
 import { VIEW as PROJECT_VIEW, viewsOf as projectViews } from './Projects';
 import { VIEW as PLAN_VIEW, viewsOf as planViews } from './Schedule';
 import { openTrip } from './TripForm';
+import { useReturn } from '../ui';
 
 interface Row { key: string; group: string; label: string; more?: string; run: () => void }
 
@@ -41,6 +42,7 @@ function Finding({ tabs, onClose }: { tabs: { id: string; label: string }[]; onC
   const { db } = useStore(), access = useAccess(), s = settingsOf(db), now = L.today();
   const box = useRef<HTMLDialogElement>(null), list = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState(''), [at, setAt] = useState(0);
+  useReturn();
   useEffect(() => { if (!box.current?.open) box.current?.showModal(); }, []);
   useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [at, q]);
 

@@ -10,7 +10,7 @@ export function GroupsForm({ picked, onClose }: { picked: string[]; onClose: () 
   const { db } = useStore();
   const blank = (members: string[]): Group => ({ id: newId('g'), name: '', members });
   const [was] = useState(db.groups), [clash, setClash] = useState(false);
-  const [list, setList] = useState<Group[]>(() => (picked.length || !db.groups.length ? [...db.groups, blank(picked)] : db.groups));
+  const [list, setList] = useState<Group[]>(() => (picked.length || !db.groups.length ? [...db.groups, blank(picked)] : db.groups)), [first] = useState(list);
   const set = (id: string, v: Partial<Group>) => setList(list.map(g => (g.id === id ? { ...g, ...v } : g)));
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -20,7 +20,7 @@ export function GroupsForm({ picked, onClose }: { picked: string[]; onClose: () 
     onClose();
   };
   return (
-    <Modal title="Nhóm người xem" onClose={onClose}>
+    <Modal guard dirty={list !== first} title="Nhóm người xem" onClose={onClose}>
       <form onSubmit={save}>
         <div className="body">
           <ul className="ms">{list.map(g => (

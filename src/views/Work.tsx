@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import '../track.css';
 import { editProject, finish, finishable, stepMenu } from '../actions';
 import * as L from '../logic';
@@ -26,12 +26,19 @@ export function Work({ who, onWho, day, onDay }: { who: string; onWho: (id: stri
   const groups = jobsByTime(db, mine, now, who), names = whenNames(settingsOf(db));
   const total = Object.values(groups).reduce((n, g) => n + g.length, 0);
   const others = db.people.filter(p => p.id !== me && db.projects.some(x => L.isOpen(x) && isMine(set, x, p.id)));
+  const box = useRef<HTMLElement>(null);
+  /** Việc vừa xong rời khỏi danh sách thì con trỏ sang việc kế tiếp, kẻo người dùng bàn phím phải đi lại từ đầu trang. */
+  const tick = (e: MouseEvent<HTMLButtonElement>, { project, step }: Job) => {
+    const ticks = () => [...box.current?.querySelectorAll<HTMLElement>('.tick') ?? []], at = ticks().indexOf(e.currentTarget);
+    finish(project, step);
+    requestAnimationFrame(() => { if (document.activeElement === document.body) ticks()[Math.min(at, ticks().length - 1)]?.focus({ preventScroll: true }); });
+  };
   const rows = (list: Job[]) => (
-    <ul>{list.map(({ project: p, step: s }, i) => {
-      const again = list[i - 1]?.project.id === p.id, can = finishable(access, p, s);
+    <ul>{list.map((job, i) => {
+      const { project: p, step: s } = job, again = list[i - 1]?.project.id === p.id, can = finishable(access, p, s);
       return (
         <li key={p.id + s.key} data-project={p.id} className={again ? 'again' : ''}>
-          {can ? <button type="button" className="tick" title={`Đã xong ngày ${dm(L.doneDay(p.milestones.find(m => m.key === s.key)!, now))}`} aria-label={`Đã xong: ${s.name}, ${p.company}`} onClick={() => finish(p, s)} /> : <span />}
+          {can ? <button type="button" className="tick" title={`Đã xong ngày ${dm(L.doneDay(p.milestones.find(m => m.key === s.key)!, now))}`} aria-label={`Đã xong: ${s.name}, ${p.company}`} onKeyDown={e => { if (e.repeat) e.preventDefault(); }} onClick={e => tick(e, job)} /> : <span />}
           <span className="work-step" onContextMenu={e => { e.stopPropagation(); openMenu(e, `${s.name}, ${dm(s.plan)}`, stepMenu(access, p, s)); }}>{s.name}</span>
           <span className="work-of">{!again && <><button type="button" className="link" title={p.company} onClick={() => editProject(p)}>{p.company}</button><small>{name(p.tech)}</small></>}</span>
           <time dateTime={s.plan}>{dm(s.plan)}</time>
@@ -45,7 +52,7 @@ export function Work({ who, onWho, day, onDay }: { who: string; onWho: (id: stri
     const list = mine.flatMap(project => L.dueSteps(db, project, now, Math.max(0, L.diffDays(now, day))).filter(s => s.plan === day && (!who || isTask(set, project, s, who))).map(step => ({ project, step })));
     const trips = visitsOf(db, hidden).filter(v => v.from && v.from <= day && v.to >= day && (!who || v.people.some(c => c.person === who)));
     return (
-      <section className="panel work" aria-label={`Ngày ${dm(day)}`}>
+      <section className="panel work" ref={box} aria-label={`Ngày ${dm(day)}`}>
         <div className="panel-head"><h2>{wd(day)} {dm(day)}</h2><button type="button" onClick={() => onDay('')}>Xem mọi việc</button></div>
         {list.length > 0 && <div className="work-group"><p className="work-head">Mốc đến hạn<b>{list.length}</b></p>{rows(list)}</div>}
         {trips.length > 0 && <div className="work-group"><p className="work-head">Đi công tác<b>{trips.length}</b></p>
@@ -61,7 +68,7 @@ export function Work({ who, onWho, day, onDay }: { who: string; onWho: (id: stri
     );
   }
   return (
-    <section className="panel work" aria-label="Việc cần theo dõi">
+    <section className="panel work" ref={box} aria-label="Việc cần theo dõi">
       <div className="panel-head">
         <h2>Việc cần theo dõi</h2>
         <select aria-label="Việc của ai" value={who} onChange={e => onWho(e.target.value)}>
