@@ -136,10 +136,10 @@ test('phiên bị đóng từ xa mà máy chưa biết, sửa tiếp: giữ thay
   assert.equal((await world.data()).people.find(p => p.id === 'kt1')?.short, 'Bảo mới');
 });
 
-test('điện thoại chấm công lúc mất mạng, đóng rồi mở lại vẫn thấy, có mạng thì gửi', async () => {
+test.each([['', false], [' (trình duyệt chặn IndexedDB)', true]])('điện thoại chấm công lúc mất mạng, đóng rồi mở lại vẫn thấy, có mạng thì gửi%s', async (_, blocked) => {
   const pc = await world.join('nv1'), day = today();
   await world.stack.exec(`delete from public.duties where person = 'kt1' and date >= ${quote(addDays(day, -1))} and date <= ${quote(day)}`);
-  const phone = await world.phone(pc);
+  const phone = await world.phone(pc, { blocked });
   phone.net.down = true;
   phone.app.update(d => phone.app.setMarks(d, [{ person: 'kt1', date: day }, { person: 'kt1', date: addDays(day, -1) }], ['S', 'C'], 'CT', () => phone.app.newId('d')));
   phone.app.update(d => phone.app.setMarks(d, [{ person: 'kt1', date: addDays(day, -3) }], ['S'], 'VP2', () => phone.app.newId('d')));

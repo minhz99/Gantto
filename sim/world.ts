@@ -34,8 +34,9 @@ export class World {
     Object.assign(p.net, o.net);
     return p;
   }
-  async phone(owner: Player) {
+  async phone(owner: Player, { blocked = false } = {}) {
     const p = new Player(this.stack, owner.email, { name: `điện thoại của ${owner.name}`, mode: 'web' });
+    if (blocked) p.idb = null;
     this.players.push(p);
     await p.open();
     await p.pair(owner);

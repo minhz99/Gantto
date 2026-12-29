@@ -5,7 +5,7 @@ import type { User } from './access';
 import { TABLES } from './changes';
 import type { Db, Site } from './types';
 
-/** Chỗ của các bản web trước đây. Còn thì đọc một lần, lưu được vào chỗ mới là xoá. */
+/** Chỗ của các bản web trước đây, và là chỗ dự phòng khi trình duyệt chặn IndexedDB. Ghi được vào IndexedDB là xoá, nên còn bản nào ở đây thì bản đó mới nhất. */
 const OLD = 'quan-ly-du-an/ban-gan-nhat';
 /** Có dấu này là đã đăng xuất mà bản đã lưu có thể chưa kịp xoá: không được dùng bản đó. */
 const GONE = 'quan-ly-du-an/ban-gan-nhat-bo';
@@ -53,16 +53,19 @@ export function keeper(disk: Disk) {
       next = v;
       return add(async () => {
         if (next !== v) return; // có bản mới hơn đang chờ, hoặc đã đăng xuất
-        await disk.put(v);
-        if (mine === turn) quiet(() => { localStorage.removeItem(OLD); localStorage.removeItem(GONE); });
+        const saved = await disk.put(v).then(() => true, () => false);
+        if (mine !== turn) return;
+        if (saved) quiet(() => { localStorage.removeItem(OLD); localStorage.removeItem(GONE); });
+        else quiet(() => { localStorage.setItem(OLD, JSON.stringify(v)); localStorage.removeItem(GONE); });
       });
     },
     async recall(): Promise<Last | null> {
       if (quiet(() => localStorage.getItem(GONE))) return null;
+      const spare = quiet(() => good(JSON.parse(localStorage.getItem(OLD) ?? 'null')));
+      if (spare) return spare;
       // Có trình duyệt mở IndexedDB mà không bao giờ trả lời. Khi đó coi như không có bản nào, để màn hình không đứng.
       const late = new Promise<null>(r => { setTimeout(() => r(null), WAIT_MS); });
-      const kept = good(await Promise.race([line.then(() => disk.get()).catch(() => null), late]));
-      return kept ?? quiet(() => good(JSON.parse(localStorage.getItem(OLD) ?? 'null')));
+      return good(await Promise.race([line.then(() => disk.get()).catch(() => null), late]));
     },
     /** Từ lúc gọi là không đọc lại được nữa, kể cả khi trang bị đóng trước lúc xoá xong. */
     forget(): Promise<void> {

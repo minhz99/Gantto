@@ -1,5 +1,6 @@
 import { assert, beforeEach, test } from 'vitest';
-import { keeper, type Disk } from './offline';
+import { fakeIndexedDB } from '../sim/idb';
+import { forget, keeper, recall, remember, type Disk } from './offline';
 import { makeSeed } from './seed';
 
 const mem = new Map<string, string>(), OLD = 'quan-ly-du-an/ban-gan-nhat';
@@ -56,9 +57,32 @@ test('bản của phiên bản trước đọc được, lưu được vào ch�
   assert.equal((await k.recall())?.seq, 7);
   d.broken = true;
   await k.remember(last(8));
-  assert.isTrue(mem.has(OLD));
-  assert.equal((await k.recall())?.seq, 7, 'trình duyệt chặn IndexedDB thì không hỏng');
+  assert.equal((await k.recall())?.seq, 8, 'chưa ghi được vào chỗ mới thì vẫn giữ ở chỗ cũ');
   d.broken = false;
   await k.remember(last(9));
   assert.deepEqual([mem.size, (await k.recall())?.seq], [0, 9]);
+});
+
+test('trình duyệt chặn IndexedDB thì giữ ở localStorage như trước, đăng xuất vẫn sạch', async () => {
+  const { d, disk } = slow(), k = keeper(disk);
+  await k.remember(last(1));
+  d.broken = true;
+  await k.remember(last(2));
+  assert.equal((await keeper(disk).recall())?.seq, 2, 'bản dự phòng mới hơn bản còn trong IndexedDB');
+  await k.forget();
+  d.broken = false;
+  assert.isNull(await keeper(disk).recall(), 'chưa xoá được bản cũ thì cũng không đọc lại');
+  await k.remember(last(3));
+  assert.deepEqual([(await k.recall())?.seq, mem.size], [3, 0]);
+});
+
+test('đường ghi thật qua IndexedDB', async () => {
+  assert.isUndefined((globalThis as { indexedDB?: unknown }).indexedDB);
+  await remember(last(1));
+  assert.isTrue(mem.has(OLD), 'không có IndexedDB');
+  (globalThis as { indexedDB?: unknown }).indexedDB = fakeIndexedDB();
+  await remember(last(2));
+  assert.deepEqual([mem.size, await recall()], [0, last(2)]);
+  await forget();
+  assert.deepEqual([mem.size, await recall()], [0, null]);
 });
