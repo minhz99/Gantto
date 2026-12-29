@@ -54,7 +54,7 @@ export function ClaudeLogin({ request }: { request: string }) {
   if (leaving) return <Panel title="Đã kết nối"><p>Đang quay lại {ask.app}. Có thể đóng trang này nếu trình duyệt không tự chuyển.</p></Panel>;
   return (
     <Panel title="Kết nối MCP">
-      <p><b>{ask.app}</b> sẽ xem và sửa dự án, mốc và lịch công tác bằng tài khoản của bạn, đúng như bạn làm trong Gantto. Muốn dừng, bấm tên mình trong Gantto, chọn MCP, bấm Ngắt mọi kết nối MCP.</p>
+      <p><b>{ask.app}</b> sẽ xem và sửa dự án, mốc và lịch công tác bằng tài khoản của bạn, đúng như bạn làm trong Gantto. Tài khoản Quản trị thì chỉ xem và sửa cài đặt công ty. Muốn dừng, bấm tên mình trong Gantto, chọn MCP, bấm Ngắt mọi kết nối MCP.</p>
       <p>Xong sẽ quay về <b>{ask.host}</b>.</p>
       {ask.local && <p className="warn">Yêu cầu này từ Claude Code trên chính máy này. Chỉ tiếp tục nếu bạn vừa bấm kết nối trong Claude Code.</p>}
       <form onSubmit={submit}>

@@ -12,6 +12,7 @@ Claude và ChatGPT đọc và sửa được dữ liệu Gantto qua một connec
 - **viec_cua_toi**: dự án mình phụ trách hoặc hỗ trợ, mốc cần lo, chuyến đi và lịch những ngày tới.
 - **lich_cong_tac**: chuyến công tác trong một khoảng ngày, kể cả chuyến chưa chốt ngày.
 - **danh_muc**: nhân sự, loại hình, loại mốc, giai đoạn, loại việc, lý do chờ của công ty.
+- **cai_dat**: mọi cài đặt đang áp dụng của công ty, theo đúng các mục trong **Cài đặt công ty**: chung, dự án, mốc, lịch, chấm công.
 
 Sửa:
 
@@ -19,8 +20,9 @@ Sửa:
 - **cap_nhat_du_an**: giai đoạn, hạn, người phụ trách, ghi chú, đang chờ ai...
 - **cap_nhat_moc**: ngày dự kiến, ngày bắt đầu, đánh dấu xong.
 - **luu_chuyen_cong_tac**: thêm hoặc sửa chuyến công tác.
+- **sua_cai_dat**: thêm, sửa, xoá mọi mục trong **Cài đặt công ty**, chỉ tài khoản Quản trị. Xem trước được những gì sẽ đổi mà chưa lưu.
 
-Kết nối MCP chưa xoá được dự án hay chuyến đi, chưa đụng tới chấm công, lịch xếp theo ngày, cài đặt và tài khoản.
+Kết nối MCP chưa xoá được dự án hay chuyến đi, chưa đụng tới chấm công, lịch xếp theo ngày và tài khoản.
 
 Ví dụ hỏi: "Dự án nào quá hạn tuần này?", "Đánh dấu xong mốc Gửi BC của Thép Đại Thành", "Xếp chuyến khảo sát Nhà máy Bia Mùa Vàng ngày 5 đến 6/1 cho Phúc và Nam".
 
@@ -30,10 +32,14 @@ Ví dụ hỏi: "Dự án nào quá hạn tuần này?", "Đánh dấu xong mố
 |---|---|---|
 | Quản lý dự án | Mọi dự án | Tạo, sửa dự án, mốc, chuyến công tác |
 | Nhân viên | Dự án được chia sẻ, dự án của mình | Mốc và thông tin của dự án mình phụ trách, trừ tên khách hàng, người phụ trách, ngày ký và hạn đã đặt |
-| Quản trị, tài khoản bị khoá, còn mật khẩu tạm | Không kết nối được | |
+| Quản trị | Cài đặt công ty | Cài đặt công ty |
+| Tài khoản bị khoá, còn mật khẩu tạm | Không kết nối được | |
 
 - Mọi thay đổi đi qua đúng hàm `save` mà Gantto dùng, nên database kiểm lại bằng RLS, lịch sử ghi đúng tên người, và hai người sửa cùng lúc không đè nhau.
 - Các công cụ sửa được đánh dấu là có thay đổi dữ liệu, nên Claude và ChatGPT hỏi trước khi gọi, trừ khi người dùng đã cho phép luôn trong ứng dụng đó.
+- Kết nối của Quản trị không có quyền quản trị trong database: chỉ gọi được `claude_company` và `claude_settings`, không đọc được dự án, tài khoản hay bản sao lưu. Quy tắc một máy vì vậy vẫn giữ nguyên, Gantto Admin đang mở ở máy khác cũng không bị ảnh hưởng.
+- Quản trị đăng nhập lại Gantto Admin hoặc chuyển sang máy khác thì kết nối MCP của Quản trị bị ngắt, phải kết nối lại.
+- Cài đặt sửa qua MCP áp dụng ngay cho cả công ty, gồm cả quyền của nhân viên và cách tính công. Ứng dụng AI được dặn cho xem trước và chờ đồng ý, nhưng ai cho phép sẵn mọi công cụ trong ứng dụng đó thì bỏ qua bước này.
 - Quản trị khoá tài khoản hoặc cấp lại mật khẩu tạm thì kết nối MCP của người đó mất quyền ngay ở lần gọi sau.
 - Mỗi người tự ngắt được mọi kết nối MCP của mình trong Gantto, bấm tên mình ở góc trên, chọn **MCP**, bấm **Ngắt mọi kết nối MCP**. Claude và ChatGPT mất quyền ngay ở lần gọi sau.
 
@@ -100,7 +106,7 @@ Trong Gantto, bấm tên mình, chọn **MCP**, bấm **Ngắt mọi kết nối
 - **Trang mở ra là màn hình quét mã QR:** bản web còn là bản cũ. Mở Gantto Admin, mục **Bản web**, để đưa bản mới lên.
 - **"Yêu cầu kết nối đã hết hạn":** trang đăng nhập chỉ dùng được 10 phút. Quay lại Claude hoặc ChatGPT và bấm kết nối lại.
 - **"Gantto chỉ nhận kết nối từ Claude" khi thêm vào ChatGPT:** hàm `mcp` còn bản cũ, bấm **Cập nhật** ở phần **Kết nối MCP** trong Gantto Admin.
-- **Tài khoản bị từ chối:** tài khoản quản trị không có phần dự án, hãy dùng tài khoản quản lý dự án hoặc nhân viên. Tài khoản còn mật khẩu tạm thì đăng nhập Gantto, đặt mật khẩu mới trước.
+- **Tài khoản bị từ chối:** tài khoản bị khoá, hoặc là tài khoản Quản trị mà database chưa nâng cấp lên bản nhận Quản trị (mở Gantto Admin bản mới để nâng cấp). Quản trị chỉ dùng được phần cài đặt, việc của dự án thì kết nối bằng tài khoản quản lý dự án hoặc nhân viên. Tài khoản còn mật khẩu tạm thì đăng nhập Gantto, đặt mật khẩu mới trước.
 - **Đổi khoá bí mật của dự án Supabase:** mọi người phải kết nối lại, vì token được mã hoá bằng khoá suy ra từ khoá đó.
 
 ## Cách làm việc

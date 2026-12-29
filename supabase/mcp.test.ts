@@ -2,7 +2,7 @@
 // Mỗi vai dùng token của chính mình, nên thấy và sửa được gì là do RLS quyết định, không phải do hàm mcp.
 import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
-import { afterAll, assert, beforeAll, beforeEach, describe, test } from 'vitest';
+import { afterAll, afterEach, assert, beforeAll, beforeEach, describe, test } from 'vitest';
 import { diff, type Change } from '../src/changes';
 import { ApiError, type Api } from '../src/mcp/api';
 import { b64url, keyFrom, seal } from '../src/mcp/seal';
@@ -36,6 +36,10 @@ const sqlApi = (who: Who): Api => ({
   me: async () => (await as(who, 'select public.claude_me() as r'))[0].r,
   async begin() { await as(who, 'select public.claude_begin()'); },
   pull: async () => (await as(who, 'select public.pull() as r'))[0].r,
+  company: async () => (await as(who, 'select public.claude_company() as r'))[0].r,
+  async saveCompany(before, after, types) {
+    try { await as(who, 'select public.claude_settings($1::jsonb, $2::jsonb, $3::jsonb)', [JSON.stringify(before), JSON.stringify(after), JSON.stringify(types)]); } catch (e) { throw new ApiError((e as Error).message, (e as { code?: string }).code); }
+  },
   async save(changes: Change[]) {
     try { return (await as(who, 'select public.save($1::jsonb) as r', [JSON.stringify(changes)]))[0].r; } catch (e) { throw new ApiError((e as Error).message, (e as { code?: string }).code); }
   },
@@ -226,12 +230,79 @@ describe('Nhân viên', () => {
 });
 
 describe('Tài khoản không dùng được', () => {
-  test('quản trị và tài khoản bị khoá bị từ chối, không đọc được gì', async () => {
-    for (const who of ['admin', 'khoa'] as const) {
-      const r = await tool(who, 'tong_quan');
-      assert.isTrue(r.error, who);
-      assert.match(r.text, /không còn dùng được/);
+  test('tài khoản bị khoá bị từ chối, không đọc được gì', async () => {
+    const r = await tool('khoa', 'tong_quan');
+    assert.isTrue(r.error);
+    assert.match(r.text, /không còn dùng được/);
+  });
+});
+
+describe('Quản trị sửa cài đặt', () => {
+  const code = (p: Promise<unknown>) => p.then(() => '', (e: { code?: string }) => e.code ?? '');
+  const company = async () => (await pg.query<{ s: Db['settings'][number] }>('select to_jsonb(x) as s from public.settings x')).rows[0].s;
+  /** Một máy khác đang giữ tài khoản quản trị, như khi Gantto Admin đang mở. */
+  const heldElsewhere = async () => {
+    await pg.query('insert into auth.sessions values ($1, $2) on conflict do nothing', ['00000000-0000-4000-9000-0000000000aa', uuid(ids.admin)]);
+    await pg.exec("insert into private.admin_machine (session, device, name) values ('00000000-0000-4000-9000-0000000000aa', 'ma-rieng-cua-may-van-phong', 'VAN-PHONG')");
+  };
+  afterEach(async () => { await pg.exec("delete from private.admin_machine; delete from auth.sessions where id = '00000000-0000-4000-9000-0000000000aa'"); });
+
+  test('sửa được khi Gantto Admin đang mở ở máy khác, lịch sử ghi đúng người, dự án đổi tên loại hình theo', async () => {
+    await heldElsewhere();
+    const typed = seed.projects.filter(p => p.type.includes('Tư vấn')).length;
+    const r = await tool('admin', 'sua_cai_dat', { bao_sap_den_han_truoc_ngay: 5, loai_hinh: [{ khoa: 'tuvan', ten: 'Tư vấn mới' }], loai_moc: [{ ten: 'Đào tạo', keo_dai: true }] });
+    assert.isFalse(r.error, r.text);
+    const s = await company();
+    assert.equal(s.rules.near, 5);
+    assert.equal(s.steps.at(-1)!.name, 'Đào tạo');
+    assert.lengthOf((await pg.query("select from public.projects where type like '%Tư vấn mới%'")).rows, typed);
+    const [log] = (await pg.query<{ who: string }>("select who from private.log where tbl = 'settings' order by seq desc limit 1")).rows;
+    assert.equal(log.who, uuid(ids.admin));
+    assert.equal((await tool('dieuphoi', 'cai_dat', { phan: 'du_an' })).data.du_an.bao_sap_den_han_truoc_ngay, 5);
+  });
+  test('phiên MCP của quản trị không vượt được quy tắc một máy: ngoài cài đặt thì không đọc, không ghi được gì', async () => {
+    await heldElsewhere();
+    assert.equal(await code(as('admin', 'select public.pull()')), '42501');
+    assert.equal(await code(as('admin', "select public.save('[]'::jsonb)")), '42501');
+    assert.isEmpty(await as('admin', 'select id from public.projects'));
+    assert.isEmpty(await as('admin', 'select id from public.settings'));
+    const p = seed.projects[0];
+    await pg.query("update public.projects set contact = 'Chị Liên Hệ', phone = '0900000001', address = 'Số 1 Đường Thử', note = 'Ghi chú riêng' where id = $1", [p.id]);
+    const text = JSON.stringify(await sqlApi('admin').company());
+    assert.include(text, p.id);
+    for (const secret of [p.company, 'Chị Liên Hệ', '0900000001', 'Số 1 Đường Thử', 'Ghi chú riêng', seed.people[0].name]) assert.notInclude(text, secret);
+  });
+  test('người khác, và phiên quản trị không phải phiên MCP, không gọi thẳng được', async () => {
+    const s = await company();
+    for (const who of ['dieuphoi', 'nhanvien', 'khoa'] as const) {
+      assert.equal(await code(as(who, 'select public.claude_company()')), '42501', who);
+      assert.equal(await code(sqlApi(who).saveCompany(s, { ...s, max: 9 }, [])), '42501', who);
+      assert.isTrue((await tool(who, 'sua_cai_dat', { so_du_an_toi_da_moi_nguoi: 9 })).error, who);
     }
+    await pg.exec('delete from private.claude_sessions');
+    assert.equal(await code(as('admin', 'select public.claude_company()')), '42501');
+    assert.equal((await company()).max, s.max);
+  });
+  test('ai vừa sửa thì báo trùng, không ghi đè; dữ liệu sai thì database không nhận', async () => {
+    const s = await company();
+    assert.equal(await code(sqlApi('admin').saveCompany({ ...s, max: 99 }, { ...s, max: 9 }, [])), 'PT409');
+    assert.equal(await code(sqlApi('admin').saveCompany(s, { ...s, max: 9 }, [{ id: seed.projects[0].id, before: 'không đúng', after: 'X' }])), 'PT409');
+    assert.equal(await code(sqlApi('admin').saveCompany(s, { ...s, max: 5000 }, [])), '23514');
+    assert.equal(await code(sqlApi('admin').saveCompany(s, { ...s, id: 'khac' }, [])), '22023');
+    assert.deepEqual(await company(), s, 'hỏng thì cả lượt bị huỷ');
+  });
+  test('công ty chưa lưu cài đặt lần nào', async () => {
+    await pg.exec('delete from public.settings where true');
+    const r = await tool('admin', 'sua_cai_dat', { bao_sap_den_han_truoc_ngay: 7 });
+    assert.isFalse(r.error, r.text);
+    assert.equal((await company()).rules.near, 7);
+  });
+  test('ngắt kết nối, mất quyền quản trị hoặc phải đổi mật khẩu thì mất quyền ngay', async () => {
+    await pg.exec("alter table public.accounts disable trigger user; update public.accounts set must_change = true where role = 'admin'");
+    try { assert.isTrue((await tool('admin', 'cai_dat')).error); } finally { await pg.exec("update public.accounts set must_change = false where role = 'admin'; alter table public.accounts enable trigger user"); }
+    assert.isFalse((await tool('admin', 'cai_dat')).error);
+    await as('admin', 'select public.drop_claude()');
+    assert.match((await tool('admin', 'cai_dat')).text, /không còn dùng được/);
   });
 });
 

@@ -33,6 +33,8 @@ const api = (token: string): Api => {
     pull: async () => ({ seq: 1, whole: true, touched: [], rows: { people: seed.people, projects: seed.projects, assignments: [], duties: [], trips: seed.trips, groups: [], settings: seed.settings, customers: [] } }),
     save: async () => ({}),
     begin: async () => {},
+    company: async () => ({ settings: seed.settings[0], projects: seed.projects, people: seed.people, places: [], works: [] }),
+    saveCompany: async () => ({}),
   };
 };
 const serve = handler({ url: 'https://abc.supabase.co', key: 'sb_publishable_x', secret: 'bi-mat', web: WEB, version: '9.9.9', send, api, today: () => '2026-12-24' });
@@ -132,12 +134,18 @@ test('ChatGPT đăng ký, đăng nhập, đổi mã rồi gọi được công c
   }
 });
 
-test('tài khoản quản trị hoặc bị khoá không kết nối được, phiên vừa mở bị đóng', async () => {
-  for (const email of ['qt@cty.vn', 'khoa@cty.vn']) {
-    const r = await login(email);
-    assert.equal(r.status, 403, email);
-  }
-  assert.equal(loggedOut, 2);
+test('tài khoản bị khoá không kết nối được, phiên vừa mở bị đóng', async () => {
+  assert.equal((await login('khoa@cty.vn')).status, 403);
+  assert.equal(loggedOut, 1);
+});
+
+test('quản trị kết nối được, chỉ dùng được phần cài đặt', async () => {
+  const { access_token } = await (await exchange(await codeOf(await login('qt@cty.vn')))).json();
+  const call = async (name: string) => (await (await rpc(access_token, 'tools/call', { name, arguments: {} })).json()).result;
+  assert.isUndefined((await call('cai_dat')).isError);
+  const r = await call('tong_quan');
+  assert.isTrue(r.isError);
+  assert.match(r.content[0].text, /chỉ dùng được cai_dat/);
 });
 
 test('mã một lần cần đúng PKCE, dùng một lần, rồi làm mới được token', async () => {
@@ -166,7 +174,7 @@ test('gọi được công cụ bằng token, token hết hạn thì 401', async
   const list = await (await rpc(access_token, 'tools/list')).json();
   const names = list.result.tools.map((t: { name: string }) => t.name);
   assert.includeMembers(names, ['tong_quan', 'danh_sach_du_an', 'chi_tiet_du_an', 'tao_du_an', 'cap_nhat_moc', 'luu_chuyen_cong_tac']);
-  for (const t of list.result.tools) assert.equal(t.annotations.readOnlyHint, !/^(tao|cap_nhat|luu)_/.test(t.name), t.name);
+  for (const t of list.result.tools) assert.equal(t.annotations.readOnlyHint, !/^(tao|cap_nhat|luu|sua)_/.test(t.name), t.name);
   const call = await (await rpc(access_token, 'tools/call', { name: 'tong_quan', arguments: {} })).json();
   assert.isUndefined(call.result.isError);
   assert.equal(call.result.structuredContent.hom_nay, '2026-12-24');
