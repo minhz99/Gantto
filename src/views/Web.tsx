@@ -2,6 +2,7 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import '../web.css';
 import { CLOUD } from '../backend';
+import { usePhone } from '../phone';
 import { takeCode } from '../pairing';
 import { settingsOf, tabOn } from '../settings';
 import { dismiss, logout, useAccess, useStore } from '../store';
@@ -47,7 +48,7 @@ export function WebGate() {
 }
 
 function Web() {
-  const { db, user, online, asleep, notice } = useStore(), { me } = useAccess();
+  const { db, user, online, asleep, notice } = useStore(), { me } = useAccess(), phone = usePhone();
   const tabs = TABS.filter(t => tabOn(settingsOf(db), t[0]));
   const [hash, setHash] = useState(at), [full, setFull] = useState(location.hash);
   useEffect(() => {
@@ -59,7 +60,7 @@ function Web() {
   const [id, , View] = tabs.find(t => t[0] === hash) ?? tabs[0];
   const project = () => { location.hash = 'tv'; void document.documentElement.requestFullscreen?.().catch(() => {}); };
   return (
-    <div className="web">
+    <div className={phone ? 'web phone' : 'web'}>
       <div className="top"><div className="bar">
         <h1>{document.title}</h1>
         <nav aria-label="Các phần">{tabs.map(([key, label, , icon]) => (

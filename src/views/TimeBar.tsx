@@ -3,6 +3,7 @@ import { today } from '../logic';
 import type { Span } from '../period';
 import { useKept } from '../kept';
 import { usePersonal } from '../personal';
+import { usePhone } from '../phone';
 import { around, dayOf, fit, follow, MIN_DAYS, num, ticks, zoom, type View } from '../timeline';
 import { dm, dmy } from '../ui';
 
@@ -21,7 +22,7 @@ export function useWidth(ref: RefObject<HTMLElement | null>, fallback: number) {
 
 /** Khung đang xem, `name` để nhớ riêng cho từng biểu đồ. Chọn tháng, quý, năm thì khung nhảy tới đó, sau đó vẫn kéo và co giãn tự do. */
 export function useSpanView(name: string, span: Span | null, today: number) {
-  const { span: days } = usePersonal();
+  const { span: usual } = usePersonal(), days = usePhone() ? Math.min(usual, 84) : usual; // điện thoại hẹp, 12 tuần thì vạch tuần còn đọc được
   const home: View = span ? { at: num(span.start), days: num(span.end) + 1 - num(span.start) } : { at: today - days / 4, days };
   const [chosen, setChosen] = useKept<View | null>(name, null);
   const spanKey = span ? span.start + span.end : '', [shownSpan, setShownSpan] = useState(spanKey);
@@ -56,14 +57,16 @@ export function useWheel(ref: RefObject<HTMLElement | null>, view: View, onChang
   }, [ref]);
 }
 
-/** Nắm chỗ trống của biểu đồ để kéo cả dòng thời gian, như kéo lịch. Trên màn cảm ứng thì kéo ở hàng ngày tháng, phần còn lại để cuộn trang. */
+/** Nắm chỗ trống của biểu đồ để kéo cả dòng thời gian, như kéo lịch. Trên màn cảm ứng thì kéo ở hàng ngày tháng, phần còn lại để cuộn trang.
+    Bản web chỉ xem, không có mốc nào để kéo, nên vuốt ngang ở đâu trong biểu đồ cũng được. */
 export function usePan(view: View, width: number, onChange: (v: View) => void) {
   const pan = useRef<{ x: number; at: number; on: boolean } | null>(null);
   const end = () => { pan.current = null; };
   return {
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
       const el = e.target as HTMLElement;
-      if (e.button !== 0 || !el.closest('.gtrack') || el.closest('button') || (e.pointerType !== 'mouse' && !el.closest('.ghead'))) return;
+      const touch = e.pointerType !== 'mouse';
+      if (e.button !== 0 || !el.closest('.gtrack') || (el.closest('button') && !(__WEB__ && touch)) || (touch && !__WEB__ && !el.closest('.ghead'))) return;
       pan.current = { x: e.clientX, at: view.at, on: false };
     },
     onPointerMove: (e: PointerEvent<HTMLElement>) => {
