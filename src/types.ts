@@ -212,4 +212,4 @@ export interface Settings {
 export interface Db {
   version: 2; people: Person[]; projects: Project[]; assignments: Assignment[]; duties: Duty[]; trips: Trip[]; groups: Group[]; settings: Settings[]; customers: Customer[];
 }
-export interface Conflict { person: string; date: string; reason: 'work' | 'duty' | 'shift' }
+export interface Conflict { person: string; date: string; reason: 'work' | 'duty' | 'shift'; /** Những việc vướng nhau, rỗng khi vướng vì chấm công. */ works: Assignment[] }

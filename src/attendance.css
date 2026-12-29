@@ -5,10 +5,10 @@
 .att .off { background: var(--zone) }
 .att .now, .att .now button, .att .now small { background: var(--brand); color: #fff }
 .att .clash { box-shadow: inset 0 0 0 2px var(--red) }
-.att th button, .att td button, .att th > span, .att td > span { display: grid; gap: 1px; align-content: center; width: 100%; min-width: 32px; min-height: 34px; height: 100%; padding: 2px; border: 0; border-radius: 4px; background: none; font-size: var(--fs-xs); font-weight: 600 }
+.att th button, .att td button, .att th > span, .att td > span { display: grid; gap: 1px; align-content: center; width: 100%; min-width: 32px; min-height: 34px; height: 100%; padding: 2px; border: 0; border-radius: var(--r-sm); background: none; font-size: var(--fs-xs); font-weight: 600 }
 .att th button:hover, .att td button:hover { background: var(--zone) }
 .att .now button:hover { background: var(--brand); text-decoration: underline }
-.att i, .att-key i { display: block; padding: 4px 0; border-radius: 4px; font-size: var(--fs-xs); font-style: normal; font-weight: 600; line-height: 1.2 }
+.att i, .att-key i { display: block; padding: 4px 0; border-radius: var(--r-sm); font-size: var(--fs-xs); font-style: normal; font-weight: 600; line-height: 1.2 }
 .att i.half { padding: 0; font-size: var(--fs-xs); line-height: 15px }
 .att-VP { background: light-dark(#dfe5ea, #323c46); color: var(--ink) }
 .att-CT { background: var(--greenbg); color: var(--green) }
@@ -20,7 +20,7 @@
 @media (max-width: 700px) { .att .name { min-width: 104px; max-width: 104px; white-space: normal; font-size: var(--fs-sm) } }
 
 .switch { display: inline-flex; align-items: center; gap: 9px }
-.switch i { width: 34px; height: 20px; border-radius: 10px; background: light-dark(#a3adb7, #5c6874); position: relative; transition: background-color .15s ease }
+.switch i { width: 34px; height: 20px; border-radius: var(--r-lg); background: light-dark(#a3adb7, #5c6874); position: relative; transition: background-color .15s ease }
 .switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s ease }
 .switch[aria-checked='true'] { border-color: light-dark(#c98a00, #d99a10); background: light-dark(#fff1cc, #4a3a0c); font-weight: 600 }
 .switch[aria-checked='true'] i { background: light-dark(#b87e00, #e0a92a) }
@@ -40,7 +40,7 @@
 .places td.off { background: var(--zone-soft) }
 .places td > b { display: block; margin-bottom: 4px; font-size: var(--fs-sm); font-weight: 500; color: var(--mute) }
 .places ul { display: flex; flex-wrap: wrap; gap: 4px }
-.places li { display: flex; align-items: baseline; gap: 5px; padding: 2px 8px; border-radius: 5px; background: var(--b); font-weight: 500 }
+.places li { display: flex; align-items: baseline; gap: 5px; padding: 2px 8px; border-radius: var(--r-sm); background: var(--b); font-weight: 500 }
 .places li.mine { box-shadow: inset 0 0 0 1.5px var(--link) }
 .places li small { font-size: var(--fs-xs); color: var(--ink) }
 .at-lam0 { --b: light-dark(#dfe5ea, #323c46); --c: light-dark(#76828e, #929eaa) }

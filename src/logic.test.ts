@@ -27,6 +27,12 @@ test('ngày tháng', () => {
   assert.deepEqual(L.saturdays('2026-05'), ['2026-05-02', '2026-05-09', '2026-05-16', '2026-05-23', '2026-05-30']);
 });
 
+test('lượt trùng nêu đúng những việc vướng nhau', () => {
+  const [c] = L.conflicts(base([work('hientruong', 'p'), work('khaosat', 'q'), work('baocao', 'r')]));
+  assert.deepEqual(c.works.map(a => a.project), ['p', 'q']);
+  assert.deepEqual(L.conflicts(base([work('hientruong', 'p')], [duty('VP', 'S'), duty('VP', 'C')])).map(x => x.works), [[]]);
+});
+
 test('trùng lịch', () => {
   const n = (...a: Assignment[]) => L.conflicts(base(a)).length;
   assert.equal(n(work('hientruong', 'p1'), work('hientruong', 'p2')), 1);

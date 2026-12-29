@@ -439,10 +439,10 @@ function findConflicts(db: Db): Conflict[] {
   if (tabOn(set, 'cham-cong')) db.duties.forEach(d => { if (d.place !== BLANK) slot(d.person, d.date).duty.push(d); });
   const out: Conflict[] = [];
   for (const s of by.values()) {
-    const all = [...s.work, ...s.steps], work = all.some((a, i) => all.slice(i + 1).some(b => clash(set, a, b)));
+    const all = [...s.work, ...s.steps], works = all.filter(a => all.some(b => a !== b && clash(set, a, b))), work = works.length > 0;
     const duty = s.duty.length > 0 && s.work.some(a => markClash(set, s.duty, a));
     const shift = s.duty.some((d, i) => s.duty.slice(i + 1).some(e => e.shift === d.shift));
-    if (work || duty || shift) out.push({ person: s.person, date: s.date, reason: work ? 'work' : duty ? 'duty' : 'shift' });
+    if (work || duty || shift) out.push({ person: s.person, date: s.date, reason: work ? 'work' : duty ? 'duty' : 'shift', works });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }

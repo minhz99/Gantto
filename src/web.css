@@ -5,7 +5,7 @@
   .web .bar h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block }
   .web .to-tv { display: none }
   .web .actions { flex: none }
-  .web nav { position: fixed; inset: auto 0 0; z-index: 20; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; margin: 0; padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line) }
+  .web nav { position: fixed; inset: auto 0 0; z-index: var(--z-nav); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; margin: 0; padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line) }
   .web nav a { display: grid; justify-items: center; gap: 1px; padding: 7px 4px 6px; border-radius: 0; color: var(--mute); font-size: var(--fs-sm) }
   .web nav a[aria-current] { background: none; color: var(--link) }
   .web nav a:focus-visible { outline-color: var(--link) }
@@ -48,13 +48,13 @@
 .tp-date { grid-row: 1 / -1; display: flex; justify-content: center; align-items: flex-start; min-height: 58px; padding: 4px 0; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; font-size: var(--fs-sm); font-variant-numeric: tabular-nums }
 .tp-date:first-child { border-left: 0 }
 .tp-date.off { background: var(--zone-soft) } .tp-date.off, .tp-date.past { color: var(--mute) }
-.tp-date span { padding: 0 clamp(1px, 1.2vw, 6px); border-radius: 20px }
+.tp-date span { padding: 0 clamp(1px, 1.2vw, 6px); border-radius: var(--r-pill) }
 .tp-date.now span { background: var(--brand); color: #fff }
 .tp-date[aria-expanded=true] { background: var(--brand-soft); box-shadow: inset 0 0 0 2px var(--link) }
 .tp-date:focus-visible { outline-offset: -3px }
-.tp-week .trip { z-index: 1; pointer-events: none; margin-inline: 2px; padding: 0 3px; border-width: 1px; border-radius: 4px; font-size: var(--fs-xs); font-weight: 600; line-height: 18px; white-space: nowrap }
+.tp-week .trip { z-index: 1; pointer-events: none; margin-inline: 2px; padding: 0 3px; border-width: 1px; border-radius: var(--r-sm); font-size: var(--fs-xs); font-weight: 600; line-height: 18px; white-space: nowrap }
 .tp-week .trip.mine { border-left-width: 4px }
-.tp-week .trip.cut-l { margin-left: 0; border-left: 0; border-radius: 0 4px 4px 0 } .tp-week .trip.cut-r { margin-right: 0; border-right: 0; border-radius: 4px 0 0 4px } .tp-week .trip.cut-l.cut-r { border-radius: 0 }
+.tp-week .trip.cut-l { margin-left: 0; border-left: 0; border-radius: 0 var(--r-sm) var(--r-sm) 0 } .tp-week .trip.cut-r { margin-right: 0; border-right: 0; border-radius: var(--r-sm) 0 0 var(--r-sm) } .tp-week .trip.cut-l.cut-r { border-radius: 0 }
 .tp-day { display: grid; gap: 8px; padding: 10px }
 section > .tp-day { border-top: 1px solid var(--line); background: var(--zone-soft) }
 .tp-day h3 { padding: 0 } .tp-day h3 small { display: inline; margin-left: 8px }
@@ -78,7 +78,7 @@ section > .tp-day { border-top: 1px solid var(--line); background: var(--zone-so
 .phone .heat .name small { flex: none }
 .phone .heat :is(td, thead th:not(.name)) { padding: 1px; border-right: 0; font-size: var(--fs-xs); font-variant-numeric: tabular-nums }
 .phone .heat thead small { font-size: var(--fs-xs) }
-.phone .heat td button { min-height: 44px; padding: 0; border-radius: 4px; font-size: var(--fs-xs); line-height: 1.25; gap: 0 }
+.phone .heat td button { min-height: 44px; padding: 0; border-radius: var(--r-sm); font-size: var(--fs-xs); line-height: 1.25; gap: 0 }
 
 /* Tiến độ dự án và Theo dự án: tên nằm trên, thanh thời gian rộng hết màn hình. */
 .phone .grow { grid-template-columns: minmax(0, 1fr) }
@@ -122,7 +122,7 @@ section > .tp-day { border-top: 1px solid var(--line); background: var(--zone-so
 .phone.phone .period-at button { min-width: 44px; min-height: 44px }
 .phone.phone :is(.tl-side, .work .panel-head) :is(button, select) { min-height: 44px }
 .phone.phone :is(.work-head, .work .more, .toast button) { min-height: 44px }
-.phone.phone .expand { width: 44px; min-height: 44px; margin-left: -7px; border: 7px solid transparent; border-radius: 13px; background: var(--zone) padding-box } /* nhìn thấy 30px, chạm được 44px */
+.phone.phone .expand { width: 44px; min-height: 44px; margin-left: -7px; border: 7px solid transparent; border-radius: var(--r-pill); background: var(--zone) padding-box } /* nhìn thấy 30px, chạm được 44px */
 .phone.phone .punch-all { min-height: 52px }
 .phone.phone .load li { min-height: 44px; padding-block: 0 }
 
@@ -159,13 +159,13 @@ section > .tp-day { border-top: 1px solid var(--line); background: var(--zone-so
 
 /* Hộp thoại và menu trượt lên từ đáy màn hình, trong tầm ngón cái. */
 @keyframes sheet { from { transform: translateY(40%); opacity: 0 } }
-.phone.phone dialog[open] { width: 100%; max-width: 640px; max-height: calc(100dvh - 40px - env(safe-area-inset-top)); margin: auto auto 0; border-width: 1px 0 0; border-radius: 16px 16px 0 0; overscroll-behavior: contain; animation: sheet .2s ease-out }
+.phone.phone dialog[open] { width: 100%; max-width: 640px; max-height: calc(100dvh - 40px - env(safe-area-inset-top)); margin: auto auto 0; border-width: 1px 0 0; border-radius: var(--r-sheet) var(--r-sheet) 0 0; overscroll-behavior: contain; animation: sheet .2s ease-out }
 .phone.phone dialog > header { padding-block: 8px }
 .phone.phone dialog > :last-child { padding-bottom: calc(20px + env(safe-area-inset-bottom)) }
 .phone.phone .facts .call { display: flex; min-height: 48px }
 html:has(.phone :is(dialog[open], .menu-shade)) { overflow: hidden }
-.menu-shade { position: fixed; inset: 0; z-index: 49; background: rgba(15, 19, 23, .5); touch-action: none }
-.phone.phone .menu { inset: auto 0 0 !important; width: auto; max-width: 640px; margin-inline: auto; max-height: calc(100dvh - 40px - env(safe-area-inset-top)); padding: 8px 8px calc(12px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; animation: sheet .2s ease-out }
+.menu-shade { position: fixed; inset: 0; z-index: var(--z-shade); background: rgba(15, 19, 23, .5); touch-action: none }
+.phone.phone .menu { inset: auto 0 0 !important; width: auto; max-width: 640px; margin-inline: auto; max-height: calc(100dvh - 40px - env(safe-area-inset-top)); padding: 8px 8px calc(12px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: var(--r-sheet) var(--r-sheet) 0 0; animation: sheet .2s ease-out }
 .phone.phone .menu button { min-height: 48px; padding-inline: 12px; font-size: var(--fs-base) }
 .phone.phone .menu-title { padding: 10px 12px }
 

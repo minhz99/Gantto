@@ -12,9 +12,9 @@
 .legend i.s-plan { border-style: dashed; background: none }
 .legend i.s-done { border-color: transparent; background: var(--line) }
 .legend i.s-mine { border-color: transparent; border-left: 5px solid var(--ink); background: var(--zone) }
-.dot { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px }
+.dot { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: var(--r-sm) }
 
-.trip { background: var(--b); border: 1.5px solid var(--s, var(--c)); border-radius: 6px; padding: 4px 8px; font-size: var(--fs-sm); line-height: 1.35; cursor: pointer; overflow: hidden; user-select: none }
+.trip { background: var(--b); border: 1.5px solid var(--s, var(--c)); border-radius: var(--r-md); padding: 4px 8px; font-size: var(--fs-sm); line-height: 1.35; cursor: pointer; overflow: hidden; user-select: none }
 .trip b, .trip > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .trip > span { min-height: 1.35em }
 .trip b { font-weight: 600 } .trip em { font-style: normal; font-weight: 400; color: var(--mute) }
@@ -24,7 +24,7 @@
 .trip.mine { border-left: 5px solid var(--ink) }
 .trips tr.mine td:first-child { box-shadow: inset 4px 0 0 var(--ink) }
 .trip.held { opacity: .5 }
-.trip.cut-l { border-left: 0; border-radius: 0 6px 6px 0 } .trip.cut-r { border-right: 0; border-radius: 6px 0 0 6px } .trip.cut-l.cut-r { border-radius: 0 }
+.trip.cut-l { border-left: 0; border-radius: 0 var(--r-md) var(--r-md) 0 } .trip.cut-r { border-right: 0; border-radius: var(--r-md) 0 0 var(--r-md) } .trip.cut-l.cut-r { border-radius: 0 }
 
 .trip-tray { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font-size: var(--fs-md) }
 .trip-tray .trip { max-width: 300px }
@@ -37,7 +37,7 @@
 .trip-day:first-child { border-left: 0 } .trip-day:disabled { opacity: 1 }
 .trip-day.off { background: var(--zone-soft) } .trip-day.off, .trip-day.past { color: var(--mute) }
 .trip-day:hover:not(:disabled) { background: var(--zone) }
-.trip-day.now span { background: var(--brand); color: #fff; border-radius: 20px; padding: 0 8px }
+.trip-day.now span { background: var(--brand); color: #fff; border-radius: var(--r-pill); padding: 0 8px }
 .trip-day.over.over, .runs td.over.over { background: var(--brand-soft); box-shadow: inset 0 0 0 1.5px var(--link) }
 
 .trip-lists { display: grid; gap: 12px }
@@ -49,7 +49,7 @@
 .trip-list td { overflow-wrap: anywhere } .trip-list td .red { font-weight: 400 } .trip-list td .lead { font-weight: 700 }
 .trip-list .panel-head button { margin-left: auto } .trip-list .panel-head { justify-content: flex-start }
 .t-done { color: light-dark(#0a6fc2, #5db4ff) } .t-firm { color: light-dark(#147a4b, #4ade97) } .t-plan { color: light-dark(#7132a8, #c79bf2) }
-.trip-tag { display: inline-block; background: var(--b); color: var(--c); font-weight: 600; font-size: var(--fs-sm); border-radius: 5px; padding: 2px 9px }
+.trip-tag { display: inline-block; background: var(--b); color: var(--c); font-weight: 600; font-size: var(--fs-sm); border-radius: var(--r-sm); padding: 2px 9px }
 
 .trip-checks { display: flex; flex-wrap: wrap; gap: 4px 20px }
 fieldset.trip-box { display: block }

@@ -38,7 +38,7 @@ export function Ahead({ who, day, onDay }: { who: string; day: string; onDay: (d
                   {list.slice(0, list.length > MOST ? MOST - 1 : MOST).map((s, i) => <i key={i} className={`${L.kindOf(s) === 'han' ? 'ahead-due' : 'ahead-step'}${s.state === 'late' ? ' late' : ''}`} />)}
                 </span>
                 <span className="ahead-out">{out > 0 && out}</span>
-                <span className="ahead-date"><small>{wd(d)}</small><b>{d.endsWith('-01') || d === start ? dm(d) : Number(d.slice(8))}</b></span>
+                <span className="ahead-date"><small>{wd(d)}</small>{d.endsWith('-01') || d === start ? <b className="full">{dm(d)}</b> : <b>{Number(d.slice(8))}</b>}</span>
               </button>
             );
           })}

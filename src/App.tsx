@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { APP, DESKTOP } from './backend';
 import { openByDefault } from './desktop';
 import { useDraft } from './draft';
@@ -46,6 +46,8 @@ const TABS: (readonly [id: string, label: string, view: ComponentType])[] = [
   ['nhan-su', 'Nhân sự', People],
   ...(__EDITION__ === 'staff' ? [] : [['luu-tru', 'Lưu trữ', Storage], ['ban-web', 'Bản web', WebSite], ['cai-dat', 'Cài đặt công ty', Settings]] as const),
 ];
+/** Các trang không có tiêu đề nào trên màn hình. Trình đọc màn hình vẫn cần tên trang. */
+const UNTITLED = ['du-an', 'dieu-phoi', 'cham-cong', 'nhan-su', 'tai-khoan'];
 const current = () => TABS.find(t => t[0] === (location.hash.slice(1).split('/')[0] || personal().start)) ?? TABS[0];
 
 export function App() {
@@ -60,7 +62,7 @@ export function App() {
     return () => document.documentElement.classList.remove('admin');
   }, [admin]);
   const [tab, setTab] = useState(current), [hash, setHash] = useState(location.hash);
-  const site = useSite();
+  const site = useSite(), main = useRef<HTMLElement>(null);
   const [backup, setBackup] = useState(false);
   /** Nhóm đang mở trong cài đặt cá nhân. */
   const [settings, setSettings] = useState<Group | null>(null);
@@ -126,6 +128,8 @@ export function App() {
   });
   return (
     <>
+      {/* Là nút chứ không phải liên kết, vì phần sau dấu # của địa chỉ là trang đang mở. */}
+      <button type="button" className="skip" onClick={() => main.current?.focus()}>Tới nội dung</button>
       <div className="top">
         <div className="bar">
           <h1><svg viewBox="0 0 22 18" aria-hidden="true"><rect width="14" height="4" rx="2" fill="#fff" /><rect x="6" y="7" width="16" height="4" rx="2" fill="#9db4ff" /><rect x="3" y="14" width="14" height="4" rx="2" fill="#fff" /></svg>{__EDITION__ === 'all' && access.admin ? 'Gantto Admin' : APP}</h1>
@@ -154,7 +158,8 @@ export function App() {
           </div>
         </div>
       </div>
-      <main>
+      <main ref={main} tabIndex={-1}>
+        {UNTITLED.includes(shown[0]) && <h2 className="sr">{shown[1]}</h2>}
         {(!online || !persistent) && <p className="notice bad" role="status">
           <span aria-hidden="true" className="notice-dot" />
           {online ? 'Trình duyệt không cho lưu. Thay đổi sẽ mất khi bạn đóng trang.'

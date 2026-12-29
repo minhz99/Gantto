@@ -4,10 +4,10 @@ import { useKept } from '../kept';
 import * as L from '../logic';
 import { during, labelOf, spanOf, type Period } from '../period';
 import { useAccess, useStore } from '../store';
-import { allStages, hueOf, inText, isMine, isOver, jobName, nearOf, ownWork, roleOr, settingsOf, stageName, stageTone, waitName, worksOf } from '../settings';
+import { allStages, hueOf, inText, isMine, isOver, jobName, nearOf, ownWork, roleOr, settingsOf, stageName, stageTone, waitName, workName, worksOf } from '../settings';
 import { isTask, leadsIn } from '../units';
-import type { Kind, Stage } from '../types';
-import { dm, wd } from '../ui';
+import type { Assignment, Kind, Stage } from '../types';
+import { briefName, dm, wd } from '../ui';
 import { Ahead } from './Ahead';
 import { PeriodPicker } from './PeriodPicker';
 import { Team } from './Team';
@@ -29,7 +29,7 @@ const STAGE_COLOR: Record<Stage, string> = {
 };
 
 export function Overview() {
-  const { db } = useStore();
+  const { db, others } = useStore();
   const { sees, me } = useAccess();
   /** Ngày đang chọn trên dải 5 tuần, rỗng là xem mọi việc. */
   const [day, setDay] = useState('');
@@ -52,6 +52,10 @@ export function Overview() {
   const dueSoon = due.length - late;
   const waiting = open.flatMap(p => { const days = L.waited(p, now); return days === null || !p.waiting ? [] : [{ ...p, who: waitName(set, p.waiting), days }]; }).sort((a, b) => b.days - a.days);
   const clashes = L.conflicts(db).filter(c => c.date >= weekStart && (!me || c.person === me));
+
+  /** Tên của một việc trong lượt trùng: dự án, không có thì tên chuyến, cuối cùng là loại việc. */
+  const called = (a: Assignment) => briefName((db.projects.find(p => p.id === a.project) ?? others.find(p => p.id === a.project))?.company
+    || (L.isTrip(a) && db.trips.find(t => t.id === L.tripId(a))?.title) || workName(set, a));
 
   const inPeriod = span ? db.projects.filter(p => during(db, p, span, now)) : db.projects;
   const load = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id))
@@ -128,7 +132,7 @@ export function Overview() {
             </div>
             <ul className="list">{clashes.slice(0, 8).map(c => (
               <li data-person={c.person} key={c.person + c.date}>
-                <div><button type="button" className="link" onClick={() => plan(c.person, c.date)}>{name(c.person)}</button><small>{REASON[c.reason]}</small></div>
+                <div><button type="button" className="link" onClick={() => plan(c.person, c.date)}>{name(c.person)}</button><small title={REASON[c.reason]}>{[...new Set(c.works.map(called))].join(', ') || REASON[c.reason]}</small></div>
                 <span className="tag bad">{wd(c.date)} {dm(c.date)}</span>
               </li>
             ))}</ul>

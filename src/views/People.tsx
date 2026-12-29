@@ -1,5 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useDeferredValue, useState, type FormEvent } from 'react';
+import '../people.css';
+import { useKept } from '../kept';
 import * as L from '../logic';
+import { pickPeople, type PersonKey, type PersonSort } from '../people';
 import { newId, update, useAccess, useStore } from '../store';
 import { isOver, settingsOf, unitName, unitOf, unitsOf } from '../settings';
 import { leadsOf } from '../units';
@@ -15,29 +18,49 @@ export function People() {
   const month = L.today().slice(0, 7);
   const days = L.monthDays(month), all = L.withTrips(db).assignments;
   const trips = [...all, ...L.surveyWork(db.projects, all, days[0], days.at(-1)!, s)].filter(a => a.date.startsWith(month) && L.onTrip(s, a));
+  const [q, setQ] = useKept('nhan-su/tim', ''), [unit, setUnit] = useKept('nhan-su/bo-phan', ''), [sort, setSort] = useKept<PersonSort>('nhan-su/xep', null);
+  const words = useDeferredValue(q);
+  const list = db.people.map(p => ({
+    p, unit: unitOf(s, p), unitName: unitName(s, p),
+    open: db.projects.filter(x => L.isOpen(x) && leadsOf(x).includes(p.id)).length,
+    away: new Set(trips.filter(a => a.person === p.id).map(a => a.date)).size,
+  }));
+  const units = [...new Map(list.map(r => [r.unit, r.unitName]))];
+  // Bộ phận đang lọc có thể vừa bị xoá hoặc hết người.
+  const at = units.some(u => u[0] === unit) ? unit : '';
+  const rows = pickPeople(list, words, at, sort);
+  const head = (by: PersonKey, label: string, n?: boolean) => {
+    const on = sort?.by === by;
+    return <th className={n ? 'n' : undefined} aria-sort={on ? (sort.down ? 'descending' : 'ascending') : undefined}>
+      <button type="button" className="sort" onClick={() => setSort({ by, down: on && !sort.down })}>{label}<i aria-hidden="true">{on ? (sort.down ? '↓' : '↑') : ''}</i></button></th>;
+  };
   return (
     <>
-      {access.admin && <div className="tools">
-        <button type="button" className="primary" onClick={() => setEdit({ id: '', name: '', short: '', ...place(s, unitsOf(s)[0].key), active: true })}>Thêm người</button>
-      </div>}
-      <div className="scroll" tabIndex={0} role="region" aria-label="Danh sách nhân sự">
-        <table>
-          <thead><tr><th>Họ tên</th><th>Bộ phận</th>{access.projects && <><th>Dự án đang phụ trách</th><th>Ngày đi trong tháng</th></>}<th>Tình trạng</th></tr></thead>
-          <tbody>{db.people.map(p => {
-            const n = db.projects.filter(x => L.isOpen(x) && leadsOf(x).includes(p.id)).length;
-            const away = new Set(trips.filter(a => a.person === p.id).map(a => a.date)).size;
+      <div className="tools">
+        <input type="search" aria-label="Tìm người" placeholder="Tìm người" value={q} onChange={e => setQ(e.target.value)} />
+        {units.length > 1 && <select aria-label="Bộ phận" value={at} onChange={e => setUnit(e.target.value)}>
+          <option value="">Mọi bộ phận</option>
+          {units.map(([key, name]) => <option key={key} value={key}>{name} ({list.filter(r => r.unit === key).length})</option>)}
+        </select>}
+        {access.admin && <button type="button" className="primary" onClick={() => setEdit({ id: '', name: '', short: '', ...place(s, unitsOf(s)[0].key), active: true })}>Thêm người</button>}
+      </div>
+      {rows.length > 0 ? <div className="scroll" tabIndex={0} role="region" aria-label="Danh sách nhân sự">
+        <table className="people">
+          <thead><tr>{head('name', 'Họ tên')}{head('unit', 'Bộ phận')}{access.projects && <>{head('open', 'Dự án đang phụ trách', true)}{head('away', 'Ngày đi trong tháng', true)}</>}<th>Tình trạng</th></tr></thead>
+          <tbody>{rows.map(({ p, open: n, away }) => {
             return (
-              <tr key={p.id} data-person={p.id}>
+              <tr key={p.id} data-person={p.id} className={p.active ? undefined : 'gone'}>
                 <td className="name">{access.admin ? <button type="button" className="link" onClick={() => setEdit(p)}>{p.name}</button> : p.name}</td>
                 <td>{unitName(s, p)}</td>
-                {access.projects && <><td className={p.dept === 'KT' && isOver(s, n) ? 'red' : ''}>{n ? <a href={`#du-an/open/${p.id}`}>{n}</a> : n}</td>
-                <td>{p.dept === 'KT' || away ? away : ''}</td></>}
+                {access.projects && <><td className={p.dept === 'KT' && isOver(s, L.openCount(db, p.id)) ? 'n red' : 'n'}>{n ? <a href={`#du-an/open/${p.id}`}>{n}</a> : n}</td>
+                <td className="n">{p.dept === 'KT' || away ? away : ''}</td></>}
                 <td>{p.active ? 'Đang làm' : 'Đã nghỉ việc'}</td>
               </tr>
             );
           })}</tbody>
         </table>
-      </div>
+      </div> : <p className="empty-note people-none">Không có ai khớp
+        {(q || at) && <button type="button" onClick={() => { setQ(''); setUnit(''); }}>Xoá lọc</button>}</p>}
       {edit && <PersonForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}
     </>
   );

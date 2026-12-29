@@ -28,12 +28,12 @@
 .team table { font-size: var(--fs-md); table-layout: fixed }
 .team th, .team td { padding: 5px 8px; height: 38px }
 .team thead th { position: static; height: 32px; font-size: var(--fs-sm) }
-.team thead th:first-child { width: 27%; border-radius: 7px 0 0 7px } .team thead th:last-child { border-radius: 0 7px 7px 0 }
+.team thead th:first-child { width: 27%; border-radius: var(--r-md) 0 0 var(--r-md) } .team thead th:last-child { border-radius: 0 var(--r-md) var(--r-md) 0 }
 .team .n { width: 74px; text-align: right; font-variant-numeric: tabular-nums }
 .team tbody th { font-weight: 500 }
 .team .link { min-height: 0; color: inherit; font-weight: 500 }
 .team .link:hover { color: var(--link) }
-.team .n a { color: inherit; text-decoration: none } .team .n a:hover { text-decoration: underline; text-underline-offset: 3px }
+.team .n a { display: inline-block; min-width: 24px; min-height: 24px; line-height: 24px; margin-block: -2px; color: inherit; text-decoration: none } .team .n a.tag { padding-block: 0; text-align: center } .team .n a:hover { text-decoration: underline; text-underline-offset: 3px }
 .team .n .tag { color: var(--red) }
 .team .n small { display: inline }
 .team-job { display: flex; align-items: center; gap: 8px } .team-job + .team-job { margin-top: 4px }
@@ -63,7 +63,7 @@
 .projects .link { min-height: 0 }
 .next-cell { display: flex; align-items: center; justify-content: space-between; gap: 10px }
 .meter { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--mute); font-variant-numeric: tabular-nums }
-.meter i { width: 64px; height: 7px; border-radius: 4px; background: light-dark(#d5dce2, #3a444f); overflow: hidden }
+.meter i { width: 64px; height: 7px; border-radius: var(--r-sm); background: light-dark(#d5dce2, #3a444f); overflow: hidden }
 .meter b { display: block; height: 100%; background: var(--green) }
 
 .work p.work-head { cursor: default }
