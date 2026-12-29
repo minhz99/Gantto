@@ -1,7 +1,7 @@
 import { assert, test } from 'vitest';
 import * as L from './logic';
 import { DEFAULTS, newSteps, paintStep, stepColor, stepsFor } from './settings';
-import { ownColors, pastSteps, stepHue } from './stepcolor';
+import { pastSteps, stepHue, stepKeys } from './stepcolor';
 import type { Db, Milestone, Project } from './types';
 
 const step = (name: string, over: Partial<Milestone> = {}): Milestone => ({ key: `m-${name}`, name, plan: '', done: '', ...over });
@@ -31,7 +31,6 @@ test('mốc đã tạo: bỏ loại mốc và mốc đang có, gộp cùng tên,
     project('c', [step('Nghiệm thu nội bộ', { plan: '2027-05-05' })]),
   ];
   assert.deepEqual(pastSteps(list, DEFAULTS, [step('bàn giao')]), [{ name: 'Đào tạo', color: 0 }, { name: 'nghiệm thu  nội bộ', color: 4 }]);
-  assert.deepEqual(ownColors(list).map(x => x.hue), [5, 4, 2]);
 });
 
 test('nhân bản, thêm sản phẩm và đổi loại hình không làm mất màu', () => {
@@ -39,4 +38,16 @@ test('nhân bản, thêm sản phẩm và đổi loại hình không làm mất 
   assert.deepEqual(p.milestones.filter(m => L.kindOf(m) === 'mem').map(m => stepColor(DEFAULTS, m)), [50, 50]);
   const s = { ...DEFAULTS, types: [{ key: 't', name: 'T' }], steps: [...DEFAULTS.steps, { key: 'x', name: 'X', range: false, types: ['t'] }] };
   assert.include(stepsFor(newSteps(s, ['T']).map(m => (m.key === 'x' ? { ...m, color: 2 } : m)), s, []).map(m => m.key), 'x');
+});
+
+test('chú giải: mỗi màu một ô, đúng các mốc có trên biểu đồ', () => {
+  const at = { plan: '2027-01-05' };
+  const list = [
+    project('a', [step('KS', { key: 'khaosat' }), step('BC', { key: 'mem', ...at }), step('Viết báo cáo', at), step('Họp', { color: 6, ...at })]),
+    project('b', [step('In', { key: 'cung' }), step('viết  báo cáo', at), step('Đào tạo', { color: 2, ...at })]),
+  ];
+  // Màu 6 trùng màu Gửi BC nên chung ô. In BC chưa có ngày thì không vẽ, cũng không có trong chú giải.
+  assert.deepEqual(stepKeys(list, DEFAULTS).map(x => [x.hue, x.label]), [['khaosat', 'Khảo sát'], ['mem', 'Gửi BC, Họp'], ['n2', 'Đào tạo'], ['khac', 'Viết báo cáo']]);
+  const many = stepKeys([project('c', ['A', 'B', 'C'].flatMap(n => [step(n, at), step(`${n}2`, { color: 2, ...at })]))], DEFAULTS);
+  assert.deepEqual(many.map(x => [x.label, x.title]), [['A2, B2 và 1 mốc khác', 'A2, B2, C2'], ['Mốc khác', 'A, B, C']]);
 });

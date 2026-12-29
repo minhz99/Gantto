@@ -1,15 +1,16 @@
 import '../trips.css';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { same } from '../changes';
+import { dropPhase, dropRole, dropType, dropUnit, moveRole, ready, retireMark, sealed, setAuto, usageOf, withRoles, wrongWith, type Usage } from '../company';
 import { draftFor, keepDraft } from '../draft';
 import { useKept } from '../kept';
 import { moveTo } from '../order';
 import { newId, updateSaying, useAccess, useStore } from '../store';
 import { fromTemplate, TEMPLATES } from '../templates';
-import { AUTO_CASES, AUTO_HOW, autoOf, BASES, BY_WORK, canDrop, relinkAuto, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, nameKey, openMarks, paint, retype, settingsError, settingsOf, setTask, settle, setUse, stepLook, tasksOf, typesOf, useOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, RECENT, PARTS, stagesOf, teamsOf, HELPERS, HOLIDAYS, holidayIn, holidaysOf, LOCK_MAX, OWN_TABS, allRoles, allStages, leadRoles, roleAt, roleName, roleUnit, setStage, STAFF_JOBS, stageAfter, stageName, usualCan, usualGoers, usualRoles, staffMay, tabOn, unitOf, unitsOf } from '../settings';
-import { baseOf, canOf, stepUnits, unitRows, usualUnits } from '../units';
-import { kindOf, STAGE, today } from '../logic';
-import type { AutoCase, AutoDuty, AutoMarks, Base, DutyLock, Holiday, Mark, OwnField, OwnTab, Part as ProjectPart, ProjectType, Role, Rules, Settings as Values, Stage, StaffJob, Use, Wait, Work } from '../types';
+import { AUTO_CASES, AUTO_HOW, BASES, BY_WORK, canDrop, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, openMarks, paint, retype, settingsOf, setTask, setUse, stepLook, tasksOf, useOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, RECENT, PARTS, stagesOf, teamsOf, HELPERS, HOLIDAYS, holidayIn, holidaysOf, LOCK_MAX, OWN_TABS, allRoles, allStages, leadRoles, roleAt, roleName, roleUnit, STAFF_JOBS, stageAfter, stageName, usualGoers, staffMay, tabOn, unitsOf } from '../settings';
+import { canOf, stepUnits, usualUnits } from '../units';
+import { STAGE, today } from '../logic';
+import type { AutoCase, Base, DutyLock, Holiday, Mark, OwnField, OwnTab, Part as ProjectPart, ProjectType, Role, Rules, Settings as Values, Stage, StaffJob, Use, Wait, Work } from '../types';
 import { ColorPick, DateInput, Field } from '../ui';
 import { Picker } from './PeoplePicker';
 import { AddRow, Drop, Grip, List } from './Rows';
@@ -20,25 +21,15 @@ export function Settings() {
   const { db, user } = useStore();
   const access = useAccess();
   const now = settingsOf(db), at = JSON.stringify(now), draftKey = `${user?.id ?? ''} ${at}`;
-  /** Bao nhiêu dự án đang có giá trị ở mục này. */
-  const used = (key: string) => db.projects.filter(p => p.extra[key]).length;
-  const places = useMemo(() => new Set(db.duties.map(d => d.place)), [db.duties]);
-  /** Bao nhiêu dự án thuộc loại hình này. */
-  const typed = (name: string) => db.projects.filter(p => typesOf(now, p.type).includes(name)).length;
-  /** Việc tự đặt đang có trong lịch. */
-  const worked = useMemo(() => new Set([...db.assignments.flatMap(a => a.work || []), ...db.trips.flatMap(t => t.works)]), [db.assignments, db.trips]);
-  const waiting = (key: string) => db.projects.filter(p => p.waiting === key).length;
-  const staffed = (key: string) => db.people.filter(p => unitOf(now, p) === key).length;
-  /** Vai trò, giai đoạn, loại mốc đang có trong dự án thì chỉ ngừng dùng chứ không xoá. */
-  const inUse = useMemo(() => new Set(db.projects.flatMap(p => [
-    ...unitRows(now, p).filter(u => p.units.length || u.people.length).map(u => `vai ${u.key}`), `giai-doan ${setStage(now, p)}`, ...p.milestones.map(m => `moc ${kindOf(m)}`)])), [db.projects, now]);
+  const usage = useMemo(() => usageOf(now, { projects: db.projects, people: db.people, places: db.duties.map(d => d.place), works: [...db.assignments.flatMap(a => a.work || []), ...db.trips.flatMap(t => t.works)] }),
+    [now, db.projects, db.people, db.duties, db.assignments, db.trips]);
   // Nằm ngoài biểu mẫu để lưu xong vẫn ở nguyên phần đang sửa.
   const [part, setPart] = useKept<Part>('cai-dat/phan', 'chung');
   return access.admin && <>
     <div className="tools"><div className="seg" role="group" aria-label="Phần cài đặt">
       {(Object.entries(PARTS_OF) as [Part, string][]).map(([k, label]) => <button type="button" key={k} aria-pressed={k === part} onClick={() => setPart(k)}>{label}</button>)}
     </div></div>
-    <Form key={at} fresh={!db.projects.length} {...{ draftKey, now, used, typed, places, worked, waiting, staffed, inUse, part, setPart }} />
+    <Form key={at} fresh={!db.projects.length} {...{ draftKey, now, usage, part, setPart }} />
   </>;
 }
 
@@ -46,59 +37,12 @@ type Part = 'chung' | 'du-an' | 'moc' | 'lich';
 const PARTS_OF: Record<Part, string> = { chung: 'Chung', 'du-an': 'Dự án', moc: 'Mốc và giai đoạn', lich: 'Lịch và chấm công' };
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
 
-/** Chỉ ghi những gì khác mặc định. */
-function tidy(v: Values): Rules {
-  const r = v.rules;
-  const roles = r.roles?.map(({ name, can, quiet, off, ...x }): Role => ({ ...x, ...(name?.trim() ? { name: name.replace(/\s+/g, ' ').trim() } : {}), ...(can && !same([...can].sort(), usualCan(x.key).sort()) ? { can } : {}), ...(quiet ? { quiet } : {}), ...(off ? { off } : {}) }));
-  const stages = Object.fromEntries((Object.entries(r.stages ?? {}) as [Stage, { name?: string; off?: boolean }][]).flatMap(([k, x]) => {
-    const name = x.name?.trim(), own = { ...(name !== undefined && name !== STAGE[k] ? { name } : {}), ...(x.off ? { off: true } : {}) };
-    return Object.keys(own).length ? [[k, own]] : [];
-  }));
-  const named = <T extends { name: string }>(list: T[]) => list.map(x => ({ ...x, name: x.name.trim() }));
-  return {
-    ...(r.week && !same([...r.week].sort(), [1, 2, 3, 4, 5]) ? { week: [...r.week].sort() } : {}),
-    ...(r.holidays && !same(r.holidays, HOLIDAYS) ? { holidays: named(r.holidays) } : {}),
-    ...(r.openDuties ? { openDuties: true } : {}),
-    ...(Object.keys(stages).length ? { stages } : {}),
-    ...(r.phases?.length ? { phases: named(r.phases) } : {}),
-    ...(r.stageOrder && !same(allStages(v), allStages({ ...v, rules: { ...r, stageOrder: undefined } })) ? { stageOrder: allStages(v) } : {}),
-    ...(r.waits ? { waits: named(r.waits) } : {}),
-    ...(r.near !== undefined && r.near !== NEAR ? { near: r.near } : {}),
-    ...(r.recent !== undefined && r.recent !== RECENT ? { recent: r.recent } : {}),
-    ...(r.teams?.length ? { teams: named(r.teams) } : {}),
-    ...(r.hide?.length ? { hide: r.hide } : {}),
-    ...(roles && !same(roles, usualRoles(v)) ? { roles } : {}),
-    ...(r.gone?.length ? { gone: r.gone } : {}),
-    ...(r.deny?.length ? { deny: r.deny } : {}),
-    ...(r.lock ? { lock: r.lock } : {}),
-    ...(r.auto && [r.auto.plan, r.auto.open].some(m => Object.keys(m ?? {}).length) ? { auto: r.auto } : {}),
-    ...(r.tabsOff?.length ? { tabsOff: r.tabsOff } : {}),
-    ...(r.closed ? { closed: true } : {}),
-  };
-}
-
-/** Hai mục cùng tên trong một danh sách thì không phân biệt được khi chọn. Tên trùng có từ trước thì vẫn cho lưu. */
-function twice(s: Values, before: Values): string {
-  const lists = (x: Values): [string, string[]][] => [
-    ['Bộ phận', unitsOf(x).map(u => u.name)], ['Vai trò', allRoles(x).filter(y => !y.off).map(y => roleName(x, y.key))], ['Loại mốc', x.steps.filter(y => !y.off).map(y => y.name)],
-    ['Giai đoạn', stagesOf(x).map(y => y[1])], ['Lý do chờ', waitsOf(x).filter(y => !y.off).map(y => y.name)], ['Thông tin thêm', x.fields.filter(y => !y.off).map(y => y.name)],
-    ['Loại chấm công', openMarks(x).map(y => y.name)], ['Loại việc', tasksOf(x).filter(useOf).map(y => y.name)],
-  ];
-  const had = lists(before);
-  for (const [i, [what, names]] of lists(s).entries()) {
-    const name = names.find((n, k) => names.findIndex(m => nameKey(m) === nameKey(n)) < k);
-    if (name && had[i][1].filter(n => nameKey(n) === nameKey(name)).length < 2) return `${what} “${name}” đang bị trùng tên.`;
-  }
-  return '';
-}
-
-/** `places` là các loại chấm công đang có trong bảng chấm công. */
-function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staffed, inUse, part, setPart }: {
+function Form({ now, draftKey, fresh, usage, part, setPart }: {
   /** Công ty chưa có dự án nào thì chọn được bộ cài đặt mẫu. */
   fresh: boolean; draftKey: string;
-  now: Values; used: (key: string) => number; typed: (name: string) => number; places: Set<string>; worked: Set<string>;
-  waiting: (key: string) => number; staffed: (key: string) => number; inUse: Set<string>; part: Part; setPart: (p: Part) => void;
+  now: Values; usage: Usage; part: Part; setPart: (p: Part) => void;
 }) {
+  const { places, worked, typed, waiting, staffed, inUse, field: used } = usage;
   const [v, setV] = useState(() => draftFor(draftKey) ?? now);
   /** Các loại mốc đang mở phần chi tiết. */
   const [wide, setWide] = useState<string[]>([]);
@@ -110,29 +54,8 @@ function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staf
   const r = v.rules, rule = (part: Partial<Rules>, more: Partial<Values> = {}) => set({ ...more, rules: { ...r, ...part } });
   const roles = allRoles(v), leads = leadRoles(v), punches = tabOn(v, 'cham-cong'), one = (x: Role) => ({ id: x.key, name: roleName(v, x.key) || '…' });
   const waits = waitsOf(v), teams = teamsOf(v), units = unitsOf(v), holidays = holidaysOf(v), year = Number(today().slice(0, 4));
-  /** Máy bản cũ biết vai trò kinh doanh, hỗ trợ có dùng hay không qua `hide`. */
-  const hideFor = (list: Role[]): ProjectPart[] => {
-    const at = { ...v, rules: { ...r, roles: list } };
-    return [...(r.hide ?? []).filter(k => k !== 'banhang' && k !== 'hotro'), ...(leadRoles(at).some(x => baseOf(at, x.key) === 'KD') ? [] : ['banhang' as const]), ...(list.some(x => x.key === HELPERS && !x.off) ? [] : ['hotro' as const])];
-  };
-  const setRoles = (list: Role[], more?: Partial<Values>) => rule({ roles: list, hide: hideFor(list) }, more);
+  const setRoles = (list: Role[]) => set(withRoles(v, list));
   const setRole = (x: Role, part: Partial<Role>) => setRoles(roles.map(y => (y === x ? { ...x, ...part } : y)));
-  /** Đổi `key` của một vai trò trong các mốc, không có `to` là bỏ. */
-  const relink = (key: string, to?: string): Values['steps'] => v.steps.map(x => {
-    const swap = (list?: string[]) => list?.flatMap(k => (k !== key ? [k] : to ? [to] : [])), who = swap(x.who);
-    return x.units?.includes(key) || x.who?.includes(key) ? { ...x, units: swap(x.units), who: who?.length ? who : undefined } : x;
-  });
-  /** Đổi bộ phận thì thành vai trò khác. Vai trò đầu tiên của một bộ phận mang `key` của bộ phận đó. */
-  const moveRole = (x: Role, unit: string) => {
-    const { unit: _, ...rest } = x, key = unit && !roles.some(y => y.key === unit) ? unit : newId('v');
-    setRoles(roles.map(y => (y === x ? { ...rest, key, ...(key === unit ? {} : { unit }), ...(unit || x.name ? {} : { name: '' }) } : y)), { steps: relink(x.key, key) });
-  };
-  const dropRole = (x: Role) => setRoles(roles.filter(y => y !== x), { steps: relink(x.key) });
-  /** Xoá bộ phận thì vai trò của bộ phận đó cũng thôi, dự án đang dùng thì vẫn giữ tên. */
-  const dropUnit = (key: string) => {
-    const list = roles.flatMap(x => (x.key === HELPERS || roleUnit(v, x.key) !== key ? [x] : inUse.has(`vai ${x.key}`) ? [{ ...x, name: roleName(v, x.key), off: true }] : []));
-    rule({ ...(key === 'KT' || key === 'KD' ? { gone: [...(r.gone ?? []), key] } : { teams: teams.filter(t => t.key !== key) }), ...(same(list, roles) ? {} : { roles: list, hide: hideFor(list) }) });
-  };
   const allow = (k: StaffJob, on: boolean) => rule({ deny: on ? r.deny?.filter(x => x !== k) : [...(r.deny ?? []), k] });
   const stage = (k: Stage, part: { name?: string; off?: boolean }) => rule({ stages: { ...r.stages, [k]: { ...r.stages?.[k], ...part } } });
   const phases = r.phases ?? [], stages = allStages(v), setPhase = (k: string, part: Partial<Wait>) => rule({ phases: phases.map(x => (x.key === k ? { ...x, ...part } : x)) });
@@ -143,20 +66,9 @@ function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staf
   const marked = useMemo(() => new Set([...places].map(p => markAt(now, p).key)), [places, now]);
   const setType = (t: ProjectType, part: Partial<ProjectType>) => set({ types: v.types.map(x => (x === t ? { ...t, ...part } : x)) });
   const all = tasksOf(v), tasks = all.filter(useOf), dropped = all.filter(t => !useOf(t));
-  /** Bỏ hoặc ngừng một loại thì mốc và việc đang gán loại đó chuyển sang loại cùng nhóm. */
-  const retire = (m: Mark, next: Mark[]) => {
-    const spare = next.find(x => x.base === m.base && !x.off && x.key !== m.key)?.key;
-    const link = <T extends { mark?: string }>(x: T): T => { if (x.mark !== m.key) return x; const { mark: _, ...rest } = x; return (spare ? { ...rest, mark: spare } : rest) as T; };
-    set({ ...(r.auto ? { rules: { ...r, auto: relinkAuto(r.auto, k => (k === m.key ? spare ?? '' : k)) } } : {}), marks: next, steps: v.steps.map(link), works: v.works.map(link), jobs: v.jobs.map(link) });
-  };
-  /** Chọn loại công tự chấm. Chưa chấm trường hợp nào thì bỏ hẳn cột đó. */
-  const setAuto = (how: 'plan' | 'open', k: AutoCase, mark: string) => {
-    const { [k]: _, ...rest } = r.auto?.[how] ?? {}, own: AutoMarks = mark ? { ...rest, [k]: mark } : rest, { [how]: __, ...other } = r.auto ?? { from: today() };
-    rule({ auto: { ...other, ...(Object.keys(own).length ? { [how]: own } : {}) } as AutoDuty });
-  };
   const field = (i: number, part: Partial<OwnField>) => set({ fields: v.fields.map((x, k) => (k === i ? { ...x, ...part } : x)) });
   const shift = <T extends { key: string }>(list: T[], key: string, to: string) => moveTo(list, x => x.key, key, to);
-  const next: Values = { ...v, rules: tidy(v), types: v.types.map(x => ({ ...x, name: x.name.replace(/\s+/g, ' ').trim() })), marks: v.marks.map(x => ({ ...x, name: x.name.trim(), short: x.short.trim() })), jobs: v.jobs.map(x => ({ ...x, name: x.name.trim() })), tech: v.tech.trim(), sales: v.sales.trim(), works: v.works.map(x => ({ ...x, name: x.name.trim() })), fields: v.fields.map(x => ({ ...x, name: x.name.trim(), ...(x.options ? { options: x.options } : {}) })), steps: v.steps.map(x => ({ ...x, name: x.name.trim() })) };
+  const next = ready(v);
   const dirty = !same(next, now);
   useEffect(() => { keepDraft(draftKey, dirty ? v : null); }, [v, dirty, draftKey]);
   useEffect(() => {
@@ -170,11 +82,9 @@ function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staf
   }, [dirty]);
   const save = (e: FormEvent) => {
     e.preventDefault();
-    const wrong = settingsError(next) || twice(next, now);
+    const wrong = wrongWith(next, now);
     if (wrong) return setError(wrong);
-    // Đổi cách tự chấm thì chỉ áp dụng từ hôm nay, không điền lại những ngày trước.
-    const { auto } = next.rules, fresh = auto && !same(autoOf(next), autoOf(now)) ? { ...next, rules: { ...next.rules, auto: { ...auto, from: today() } } } : next;
-    updateSaying('Đã lưu cài đặt', d => ({ ...d, settings: [settle(fresh, now, places)], projects: retype(d.projects, now, next) }));
+    updateSaying('Đã lưu cài đặt', d => ({ ...d, settings: [sealed(next, now, places, today())], projects: retype(d.projects, now, next) }));
   };
   /** Enter ở tên của một dòng thì thêm dòng tiếp theo, không lưu cả trang. */
   const onEnter = (e: KeyboardEvent) => {
@@ -205,7 +115,7 @@ function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staf
             <li key={u.key} data-key={u.key}>
               <input data-name required maxLength={at < 0 ? 40 : 60} aria-label="Tên bộ phận" value={u.name} onChange={e => (at < 0 ? set({ [u.key === 'KT' ? 'tech' : 'sales']: e.target.value }) : rule({ teams: teams.map((t, i) => (i === at ? { ...t, name: e.target.value } : t)) }))} />
               <span className="count">{n > 0 && `${n} người`}</span>
-              <button type="button" className="danger" aria-label={`Xoá bộ phận ${u.name}`} title={n ? 'Đang có người' : 'Xoá bộ phận'} disabled={n > 0 || units.length < 2} onClick={() => dropUnit(u.key)}>✕</button>
+              <button type="button" className="danger" aria-label={`Xoá bộ phận ${u.name}`} title={n ? 'Đang có người' : 'Xoá bộ phận'} disabled={n > 0 || units.length < 2} onClick={() => set(dropUnit(v, u.key, inUse))}>✕</button>
             </li>
           );
         })}</ul>
@@ -251,10 +161,10 @@ function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staf
             <li key={x.key} data-key={x.key}>
               <Grip name={name} onMove={to => setRoles(shift(roles, x.key, to))} />
               <input data-name required={unit === '' && !help} maxLength={40} aria-label="Tên vai trò" placeholder={roleName({ ...v, rules: { ...r, roles: roles.map(y => (y === x ? { ...x, name: undefined } : y)) } }, x.key)} value={x.name ?? name} onChange={e => setRole(x, { name: e.target.value })} />
-              <select aria-label={`Bộ phận của ${name}`} value={unit} disabled={help || used} onChange={e => moveRole(x, e.target.value)}><option value="">Mọi bộ phận</option>{units.map(u => <option key={u.key} value={u.key}>{u.name || '…'}</option>)}{unit && !units.some(u => u.key === unit) && <option value={unit}>Bộ phận đã bỏ</option>}</select>
+              <select aria-label={`Bộ phận của ${name}`} value={unit} disabled={help || used} onChange={e => set(moveRole(v, x, e.target.value, newId('v')).settings)}><option value="">Mọi bộ phận</option>{units.map(u => <option key={u.key} value={u.key}>{u.name || '…'}</option>)}{unit && !units.some(u => u.key === unit) && <option value={unit}>Bộ phận đã bỏ</option>}</select>
               {help ? <span className="blank" /> : <input required type="number" min={1} max={20} step={1} aria-label={`Số người của ${name}`} value={x.n || ''} onChange={e => setRole(x, { n: Math.trunc(Number(e.target.value)) })} />}
               <label className="check"><input type="checkbox" aria-label={`${name} được nhắc việc`} checked={!x.quiet} onChange={e => setRole(x, { quiet: !e.target.checked })} /><span className="narrow">Nhắc việc</span></label>
-              <Drop name={name} what="vai trò" keep={used || help} disabled={last} onOff={() => setRole(x, { off: true })} onDrop={() => dropRole(x)} />
+              <Drop name={name} what="vai trò" keep={used || help} disabled={last} onOff={() => setRole(x, { off: true })} onDrop={() => set(dropRole(v, x))} />
             </li>
           );
         })}</List>
@@ -277,7 +187,7 @@ function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staf
               <Grip name={x.name} onMove={to => set({ types: shift(v.types, x.key, to) })} />
               <input data-name required maxLength={60} pattern="[^+]*" aria-label="Tên loại hình" value={x.name} onChange={e => setType(x, { name: e.target.value })} />
               <span className="count">{n > 0 && `${n} dự án`}</span>
-              <Drop name={x.name} what="loại hình" keep={n > 0} onOff={() => setType(x, { off: true })} onDrop={() => set({ types: v.types.filter(y => y !== x), steps: v.steps.map(y => (y.types?.includes(x.key) ? { ...y, types: y.types.filter(k => k !== x.key) } : y)) })} />
+              <Drop name={x.name} what="loại hình" keep={n > 0} onOff={() => setType(x, { off: true })} onDrop={() => set(dropType(v, x))} />
             </li>
           );
         })}</ul>}
@@ -367,7 +277,7 @@ function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staf
               {fixed ? <span /> : <Grip name={name} onMove={to => rule({ stageOrder: moveTo(stages, x => x, k, to) })} />}
               <input data-name required maxLength={40} aria-label={own ? 'Tên giai đoạn' : `Tên giai đoạn ${STAGE[k as Stage]}`} value={name} onChange={e => (own ? setPhase(k, { name: e.target.value }) : stage(k as Stage, { name: e.target.value }))} />
               {FIXED.includes(k as Stage) ? <span /> : <Drop name={name} what="giai đoạn" keep={!own || inUse.has(`giai-doan ${k}`)} onOff={() => (own ? setPhase(k, { off: true }) : stage(k as Stage, { off: true }))}
-                onDrop={() => rule({ phases: phases.filter(x => x.key !== k) }, { steps: v.steps.map(x => (x.phase === k ? { ...x, stage: undefined, phase: undefined } : x)) })} />}
+                onDrop={() => set(dropPhase(v, k))} />}
             </li>
           );
         })}</ul>
@@ -405,7 +315,7 @@ function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staf
             <select aria-label={`Nhóm của ${m.name}`} value={m.base} onChange={e => setMark(m, { base: e.target.value as Base })}>{Object.entries(BASES).map(([k, name]) => <option key={k} value={k}>{name}</option>)}</select>
             <Amount label={`Công một ngày ${m.name}`} value={m.day} onChange={day => setMark(m, { day })} />
             <Amount label={`Công một buổi thứ 7 ${m.name}`} value={m.sat} onChange={sat => setMark(m, { sat })} />
-            <Drop name={m.name} what="loại chấm công" keep={marked.has(m.key)} onOff={() => retire(m, marks.map(x => (x === m ? { ...m, off: true } : x)))} onDrop={() => retire(m, marks.filter(x => x !== m))} />
+            <Drop name={m.name} what="loại chấm công" keep={marked.has(m.key)} onOff={() => set(retireMark(v, m, true))} onDrop={() => set(retireMark(v, m, false))} />
           </li>
         ))}</List>
         <AddRow label="Thêm loại chấm công" disabled={marks.length >= 30} onAdd={() => { const like = live.find(m => m.base === 'lam'); set({ marks: [...marks, { key: newId('l'), name: '', short: '', base: 'lam', day: like?.day ?? 1, sat: like?.sat ?? 0.5 }] }); }} off={marks.filter(m => m.off)} onBack={key => set({ marks: marks.map(x => (x.key === key ? { ...x, off: false } : x)) })} />
@@ -427,7 +337,7 @@ function Form({ now, draftKey, fresh, used, typed, places, worked, waiting, staf
           <thead><tr><td />{autoHows.map(how => <th key={how} scope="col">{AUTO_HOW[how].name}</th>)}</tr></thead>
           <tbody>{(Object.entries(AUTO_CASES) as [AutoCase, string][]).filter(([k]) => autoHows.some(how => AUTO_HOW[how].cases.includes(k))).map(([k, name]) => (
             <tr key={k}><th scope="row">{name}</th>{autoHows.map(how => <td key={how} data-how={AUTO_HOW[how].name}>{AUTO_HOW[how].cases.includes(k) && (
-              <select aria-label={`${name}, ${AUTO_HOW[how].name.toLowerCase()}`} value={r.auto?.[how]?.[k] ?? ''} onChange={e => setAuto(how, k, e.target.value)}>
+              <select aria-label={`${name}, ${AUTO_HOW[how].name.toLowerCase()}`} value={r.auto?.[how]?.[k] ?? ''} onChange={e => set(setAuto(v, how, k, e.target.value, today()))}>
                 <option value="">Không tự chấm</option>
                 {(k === 'di' || k === 'dile') && <option value={BY_WORK}>Theo loại việc</option>}
                 {live.map(m => <option key={m.key} value={m.key}>{m.name || '…'}</option>)}

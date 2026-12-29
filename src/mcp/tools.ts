@@ -4,15 +4,19 @@ import { mayChange, type Role } from '../access';
 import { diff, received, same, type Change, type Received } from '../changes';
 import { retitle } from '../customers';
 import * as L from '../logic';
-import { allStages, asStage, RIGHTS, joinTypes, leadRoles, nameKey, nearOf, newSteps, roleName, roleOr, setStage, settingsOf, stagesOf, stageName, tripWorks, waitName, waitsOf, workName, unitName } from '../settings';
+import { allStages, asStage, RIGHTS, joinTypes, leadRoles, nameKey, nearOf, newSteps, retype, roleName, roleOr, setStage, settingsOf, stagesOf, stageName, tripWorks, waitName, waitsOf, workName, unitName } from '../settings';
 import { isTask, leadsOf, rightsOf, setLead, unitRows } from '../units';
 import { bind, blankTrip, freeSteps, placeOf, saveTrip, swapProject, visitsOf, workNames, type Visit } from '../trips';
+import type { Used } from '../company';
 import type { Db, Milestone, Project, Settings, Trip } from '../types';
 import type { Api, Me } from './api';
+import { day, list, pickKey, str, ToolError } from './args';
+import { company, differ, edit, EDIT_INPUT } from './company';
 
-export class ToolError extends Error {}
 export interface Context { api: Api; me: Me; now: string; db(): Promise<Db> }
 interface Tool {
+  /** Quản trị không có phần dự án: 'cung' là quản trị cũng dùng được, 'chi' là chỉ quản trị. Không có là chỉ quản lý dự án và nhân viên. */
+  admin?: 'cung' | 'chi';
   name: string; title: string; description: string;
   inputSchema: object;
   annotations: { readOnlyHint: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint: false };
@@ -20,6 +24,8 @@ interface Tool {
 }
 
 const EMPTY: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [], customers: [] };
+/** Phần quản trị đọc được qua kết nối MCP: cài đặt, và mục nào đang được dùng. */
+export interface Company extends Used { settings: Settings | null }
 /** Dữ liệu người này được xem, đúng như Gantto tải về. */
 export async function load(api: Api): Promise<Db> {
   const db = received(EMPTY, await api.pull() as Received);
@@ -27,23 +33,6 @@ export async function load(api: Api): Promise<Db> {
   return { ...db, trips: db.trips.map(t => ({ ...t, gear: t.gear ?? [] })), projects: db.projects.map(p => ({ ...p, units: p.units ?? [], rights: p.rights ?? {}, phase: p.phase ?? '' })) };
 }
 
-// ---------- Đọc tham số ----------
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const str = (a: Record<string, unknown>, k: string) => (typeof a[k] === 'string' ? (a[k] as string).trim() : undefined);
-const day = (a: Record<string, unknown>, k: string) => {
-  if (a[k] !== undefined && typeof a[k] !== 'string') throw new ToolError(`"${k}" phải là ngày dạng YYYY-MM-DD.`);
-  const v = str(a, k);
-  if (v === undefined || v === '') return v;
-  if (!DAY.test(v) || Number.isNaN(Date.parse(v)) || L.addDays(v, 0) !== v) throw new ToolError(`"${k}" phải là ngày dạng YYYY-MM-DD.`);
-  return v;
-};
-const list = (a: Record<string, unknown>, k: string): string[] | undefined => {
-  const v = a[k];
-  if (v === undefined) return undefined;
-  if (!Array.isArray(v) || v.some(x => typeof x !== 'string')) throw new ToolError(`"${k}" phải là danh sách chữ.`);
-  return v.map(x => (x as string).trim()).filter(Boolean);
-};
 const STAGES = 'sap: sắp làm, lam: đang làm, viet: đang viết báo cáo, duyet: chờ nghiệm thu, tamdung: tạm dừng, xong: hoàn thành, hoặc khoá hay tên giai đoạn của công ty, xem danh_muc.';
 const stageKey = (s: Settings, q: string) => pickKey(allStages(s).map(key => ({ key, name: stageName(s, key) })), q, 'giai đoạn').key;
 
@@ -67,12 +56,6 @@ function project(db: Db, q: string): Project {
   if (pick.length) return pick[0];
   throw new ToolError(found.length ? `"${q}" khớp nhiều dự án: ${found.slice(0, 8).map(p => `${p.company} (${p.id}${p.signed ? `, ký ${p.signed}` : ''})`).join('; ')}. Hãy dùng mã dự án.`
     : `Không thấy dự án "${q}" trong những dự án bạn được xem.`);
-}
-/** Tên của một mục trong danh sách, theo key hoặc tên. */
-function pickKey<T extends { key: string; name: string }>(items: T[], q: string, what: string): T {
-  const hit = items.find(x => x.key === q) ?? items.find(x => nameKey(x.name) === nameKey(q));
-  if (!hit) throw new ToolError(`Không có ${what} "${q}". Có: ${items.map(x => `${x.name} (${x.key})`).join(', ') || 'chưa đặt'}.`);
-  return hit;
 }
 
 // ---------- Trình bày ----------
@@ -262,6 +245,30 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: 'cai_dat', title: 'Cài đặt công ty',
+    description: 'Mọi cài đặt đang áp dụng của công ty: bộ phận, thẻ đang dùng, ngày làm việc, ngày lễ, vai trò và quyền dự án, loại hình, thông tin thêm, loại mốc, giai đoạn, loại việc, loại chấm công, quyền chấm công, tự chấm công. Gọi khi được hỏi công ty đang đặt thế nào. Quản trị gọi trước khi dùng sua_cai_dat, để lấy đúng khoá của từng mục.', admin: 'cung',
+    inputSchema: obj({ phan: { type: 'string', enum: ['chung', 'du_an', 'moc', 'lich', 'cham_cong'], description: 'Chỉ lấy một phần. Bỏ trống là lấy tất cả.' } }), annotations: READ,
+    async run(c, a) {
+      const all = company(settingsOf(c.me.role === 'admin' ? of(await c.api.company()) : await c.db()), c.now), part = str(a, 'phan');
+      if (part && !Object.hasOwn(all, part)) throw new ToolError(`Không có phần "${part}". Có: ${Object.keys(all).join(', ')}.`);
+      return tidy(part ? { [part]: all[part as keyof typeof all] } : all);
+    },
+  },
+  {
+    name: 'sua_cai_dat', title: 'Sửa cài đặt công ty', admin: 'chi',
+    description: 'Thêm, sửa, xoá mọi mục trong Cài đặt công ty. Chỉ tài khoản Quản trị dùng được. Chỉ gửi những mục cần đổi, khoá lấy từ cai_dat. Cài đặt áp dụng ngay cho cả công ty, gồm cả quyền của nhân viên và cách tính công. Trước khi lưu, gọi với chi_xem_truoc là true, đọc cho người dùng đúng những gì sẽ đổi và chờ họ đồng ý.',
+    inputSchema: obj(EDIT_INPUT),
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    async run(c, { chi_xem_truoc: preview, ...a }) {
+      if (preview !== undefined && typeof preview !== 'boolean') throw new ToolError('"chi_xem_truoc" phải là true hoặc false.');
+      const now = await c.api.company(), s = settingsOf(of(now)), next = edit(s, a, now, c.now, newId), changes = differ(s, next, c.now);
+      if (next === s || !changes.length) throw new ToolError('Không có gì thay đổi.');
+      const moved = retype(now.projects as Project[], s, next).filter((p, i) => p !== now.projects[i]).map(p => ({ id: p.id, before: now.projects.find(x => x.id === p.id)!.type, after: p.type }));
+      if (!preview) await c.api.saveCompany(now.settings, next, moved);
+      return tidy({ da_luu: !preview, [preview ? 'se_doi' : 'da_doi']: changes, so_du_an_doi_ten_loai_hinh: moved.length || undefined });
+    },
+  },
+  {
     name: 'tao_du_an', title: 'Tạo dự án mới',
     description: `Thêm một dự án. Các mốc lấy theo mẫu của công ty cho loại hình đã chọn, như khi bấm Thêm dự án trong Gantto. Chỉ Quản lý dự án làm được. ${ASK}`,
     inputSchema: obj({
@@ -425,9 +432,13 @@ export const TOOLS: Tool[] = [
   },
 ];
 
+const of = (x: Company): Db => ({ ...EMPTY, settings: x.settings ? [x.settings] : [] });
+
 export async function callTool(c: Context, name: string, args: Record<string, unknown>) {
   const tool = TOOLS.find(t => t.name === name);
   if (!tool) throw new ToolError(`Không có công cụ "${name}".`);
+  if (c.me.role === 'admin' && !tool.admin) throw new ToolError('Tài khoản Quản trị chỉ dùng được cai_dat và sua_cai_dat. Việc của dự án thì kết nối bằng tài khoản quản lý dự án hoặc nhân viên.');
+  if (c.me.role !== 'admin' && tool.admin === 'chi') throw new ToolError('Chỉ tài khoản Quản trị sửa được cài đặt công ty.');
   // Claude có thể gửi null cho mục không đổi. Bỏ đi, vì chỉ chuỗi rỗng mới có nghĩa là xoá.
   return tool.run(c, Object.fromEntries(Object.entries(args ?? {}).filter(([, v]) => v !== null)));
 }

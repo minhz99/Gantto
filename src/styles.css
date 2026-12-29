@@ -265,10 +265,14 @@ td.name { min-width: 230px }
 .member .block { top: 8px; bottom: 8px }
 
 /* Cùng hình và màu với mốc trên Tiến độ dự án. */
-.mark { width: 14px; height: 14px; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 22%, var(--card)); border-radius: 50%; z-index: 3 }
-.mark.done { background: var(--c); display: grid; place-content: center }
+/* Viền và nền đậm của mốc. Màu nhạt trên nền sáng thì hạ độ sáng để đạt tương phản 3:1, màu đủ đậm giữ nguyên. */
+.mark, .pg-step { --edge: light-dark(oklch(from var(--c) min(l, .6) c h), var(--c)) }
+.mark { width: 14px; height: 14px; border: 2px solid var(--edge); background: color-mix(in srgb, var(--c) 22%, var(--card)); border-radius: 50%; z-index: 3 }
+.mark.done { background: var(--edge); display: grid; place-content: center }
 .mark.done::after { content: ''; width: 4px; height: 7px; margin-top: -2px; border: solid var(--card); border-width: 0 2px 2px 0; transform: rotate(45deg) }
-.mark.late { border-color: var(--red); background: var(--redbg) }
+/* Mốc trễ giữ viền theo loại mốc, nền đỏ nhạt và dấu chấm than báo trễ. */
+.mark.late, .pg-step.late > i { background: var(--redbg); display: grid; place-content: center }
+.mark.late::after, .pg-step.late > i::after { content: ''; width: 2px; height: 8px; background: linear-gradient(var(--red) 0 5px, transparent 5px 6px, var(--red) 6px) }
 .gtrack .mark { position: absolute; bottom: 5px; margin-left: -7px; box-shadow: 0 0 0 2px var(--card) }
 .grow:not(.member) .block { top: 8px; bottom: 22px }
 .legend .mark { width: 14px; height: 14px; border-radius: 50% }

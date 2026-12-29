@@ -3,7 +3,8 @@
 // Trang nhập mật khẩu nằm ở bản web của công ty (src/views/ClaudeLogin.tsx), vì Supabase không cho hàm trả về trang HTML.
 import { AuthError, ApiError, explain, rest, type Api, type Me } from './api';
 import { claims, keyFrom, open, pkceOk, seal } from './seal';
-import { callTool, load, ToolError, TOOLS, type Context } from './tools';
+import { ToolError } from './args';
+import { callTool, load, TOOLS, type Context } from './tools';
 import type { Db } from '../types';
 
 interface Env {
@@ -23,7 +24,7 @@ interface Env {
   api?: (jwt: string) => Api;
 }
 
-const ROLES = ['dieuphoi', 'nhanvien'];
+const ROLES = ['admin', 'dieuphoi', 'nhanvien'];
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const REFRESH_DAYS = 90;
 /** ChatGPT đọc mục này ở từng công cụ để biết phải đăng nhập. */
@@ -154,7 +155,7 @@ export function handler(env: Env) {
     } catch { await logout(s.access_token); return reply(502, { error: 'Không đọc được tài khoản. Hãy thử lại.' }); }
     if (!me || !ROLES.includes(me.role)) {
       await logout(s.access_token); // không để lại phiên của tài khoản bị từ chối
-      return reply(403, { error: 'Tài khoản này không kết nối được MCP. Tài khoản quản trị không có phần dự án, hãy dùng tài khoản quản lý dự án hoặc nhân viên. Tài khoản còn mật khẩu tạm thì đăng nhập Gantto, đặt mật khẩu mới trước.' });
+      return reply(403, { error: 'Tài khoản này không kết nối được MCP: bị khoá, hoặc database chưa nâng cấp để nhận tài khoản quản trị. Tài khoản còn mật khẩu tạm thì đăng nhập Gantto, đặt mật khẩu mới trước.' });
     }
     const code = await seal(await key, 'ma', { t: s.refresh_token, c: ask.c, r: ask.r, p: ask.p }, 300);
     const to = new URL(ask.r);
@@ -216,7 +217,7 @@ export function handler(env: Env) {
           return ok({
             protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0], capabilities: { tools: { listChanged: false } },
             serverInfo: { name: 'gantto', title: 'Gantto', version: env.version },
-            instructions: 'Gantto là phần mềm quản lý dự án và lịch công tác của công ty. Kết nối này dùng đúng tài khoản Gantto của người dùng, nên chỉ thấy và sửa được những gì họ được phép. Ngày luôn dạng YYYY-MM-DD theo giờ Việt Nam. Gọi chi_tiet_du_an trước khi sửa một dự án. Trước khi gọi công cụ sửa dữ liệu, nói rõ thay đổi và chờ người dùng đồng ý.',
+            instructions: 'Gantto là phần mềm quản lý dự án và lịch công tác của công ty. Kết nối này dùng đúng tài khoản Gantto của người dùng, nên chỉ thấy và sửa được những gì họ được phép. Tài khoản Quản trị chỉ xem và sửa cài đặt công ty. Ngày luôn dạng YYYY-MM-DD theo giờ Việt Nam. Gọi chi_tiet_du_an trước khi sửa một dự án. Trước khi gọi công cụ sửa dữ liệu, nói rõ thay đổi và chờ người dùng đồng ý.',
           });
         }
         case 'ping': return ok({});

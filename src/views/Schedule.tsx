@@ -5,7 +5,7 @@ import * as L from '../logic';
 import { store, useStored } from '../personal';
 import { spanOf, type Period, type Span, type Unit } from '../period';
 import { dayJobs, lookOf, settingsOf } from '../settings';
-import { ownColors, stepHue } from '../stepcolor';
+import { stepKeys } from '../stepcolor';
 import { usePhone } from '../phone';
 import { useAccess, useStore } from '../store';
 import { AssignForm, type Draft } from './AssignForm';
@@ -45,8 +45,8 @@ export function Schedule() {
   const units = phone && view === 'person' ? ['tuan' as const] : UNITS[view];
   const period: Period = phone && view === 'person' ? { unit: 'tuan', at: periods[view].at } : periods[view], span = spanOf(period);
   const setPeriod = (v: View, p: Period) => setPeriods(old => ({ ...old, [v]: p }));
-  const s = settingsOf(useStore().db), hue = stepHue(s), jobs = dayJobs(s).filter(j => j.project);
-  const painted = ownColors(useStore().db.projects.filter(L.isOpen));
+  const s = settingsOf(useStore().db), jobs = dayJobs(s).filter(j => j.project);
+  const keys = stepKeys(useStore().db.projects.filter(L.isOpen), s);
   const show = (p: Period) => { setPeriod('person', p); setView('person'); };
   const heat = view === 'load' || (view === 'person' && period.unit === 'nam');
   return (
@@ -63,7 +63,7 @@ export function Schedule() {
       {(view === 'trips' || (view === 'person' && !heat)) && <Legend others={view === 'person'} />}
       {view === 'project' && <p className="legend">{jobs.map(j => <span key={j.id}><i className={lookOf(s, j)} />{j.name}</span>)}
         <span><i className="k-khaosat auto" />Theo mốc dự án</span>
-        {s.steps.filter(x => hue(x) !== 'khac').map(x => <span key={x.key}><i className={`mark c-${hue(x)}`} />Mốc {x.name}</span>)}{painted.map(x => <span key={`${x.hue} ${x.name}`}><i className={`mark c-n${x.hue}`} />Mốc {x.name}</span>)}<span><i className="mark c-khac" />Mốc khác</span>
+        {keys.map(x => <span key={x.hue} title={x.title}><i className={`mark c-${x.hue}`} />{x.label === 'Mốc khác' ? x.label : `Mốc ${x.label}`}</span>)}
         <span><i className="mark c-khac done" />Đã xong</span><span><i className="mark c-khac late" />Trễ</span></p>}
       {view === 'trips' && (phone ? <TripPhone span={span} find={find} /> : <TripCalendar span={span} find={find} />)}
       {view === 'list' && <TripList find={find} />}
