@@ -1,5 +1,5 @@
-// Trang đăng nhập khi thêm Gantto vào Claude. Hàm mcp trên Supabase không được trả về trang HTML, nên trang nằm ở bản web của công ty.
-// Trang tự đăng nhập thẳng với Supabase của chính công ty (địa chỉ gắn sẵn trong trang), rồi đưa phiên vừa mở cho hàm mcp. Mật khẩu không gửi tới Claude
+// Trang đăng nhập khi thêm Gantto vào Claude hoặc ChatGPT. Hàm mcp trên Supabase không được trả về trang HTML, nên trang nằm ở bản web của công ty.
+// Trang tự đăng nhập thẳng với Supabase của chính công ty (địa chỉ gắn sẵn trong trang), rồi đưa phiên vừa mở cho hàm mcp. Mật khẩu không gửi tới ứng dụng AI
 // hay hàm mcp, và giới hạn nhập sai tính theo từng máy như khi đăng nhập Gantto. Xem src/mcp/server.ts.
 import { useEffect, useState } from 'react';
 import '../account.css';
@@ -9,7 +9,7 @@ import { Panel, useSubmit } from './Gate';
 
 const MARK = 'claude=';
 /** Bản web tự lên bản mới, còn hàm mcp chỉ lên bản mới khi quản trị cài lại. */
-const OLD = 'Kết nối Claude của công ty còn bản cũ. Báo người quản trị mở Gantto Admin, mục Bản web, phần Kết nối Claude, bấm Cập nhật.';
+const OLD = 'Kết nối MCP của công ty còn bản cũ. Báo người quản trị mở Gantto Admin, mục Bản web, phần Kết nối MCP, bấm Cập nhật.';
 /** Lấy yêu cầu trên thanh địa chỉ rồi xoá đi, để không nằm lại trong lịch sử duyệt web. */
 export function takeRequest(): string | null {
   if (!location.hash.startsWith(`#${MARK}`)) return null;
@@ -21,12 +21,12 @@ export function takeRequest(): string | null {
 const approve = async (body: object) => {
   const r = await fetch(`${CLOUD!.url}/functions/v1/mcp/approve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
   if (!r) throw new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
-  const data = await r.json().catch(() => null) as { error?: string; to?: string; host?: string; local?: boolean; login?: string } | null;
-  if (!r.ok || !data) throw new Error(data?.error ?? (r.status === 404 ? 'Công ty chưa cài phần kết nối Claude. Báo người quản trị.' : 'Có lỗi, hãy thử lại.'));
+  const data = await r.json().catch(() => null) as { error?: string; to?: string; host?: string; local?: boolean; app?: string; login?: string } | null;
+  if (!r.ok || !data) throw new Error(data?.error ?? (r.status === 404 ? 'Công ty chưa cài phần kết nối MCP. Báo người quản trị.' : 'Có lỗi, hãy thử lại.'));
   return data;
 };
 
-/** Mở một phiên mới, riêng cho Claude, không đụng tới phiên đang có trên trang này. */
+/** Mở một phiên mới, riêng cho kết nối này, không đụng tới phiên đang có trên trang này. */
 async function signIn(email: string, password: string): Promise<string> {
   const r = await fetch(`${CLOUD!.url}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: CLOUD!.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim().toLowerCase(), password }) }).catch(() => null);
   if (!r) throw new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
@@ -38,10 +38,10 @@ async function signIn(email: string, password: string): Promise<string> {
 }
 
 export function ClaudeLogin({ request }: { request: string }) {
-  const [ask, setAsk] = useState<{ host: string; local: boolean } | null>(null), [gone, setGone] = useState('');
+  const [ask, setAsk] = useState<{ host: string; local: boolean; app: string } | null>(null), [gone, setGone] = useState('');
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [leaving, setLeaving] = useState(false);
   useEffect(() => {
-    approve({ request }).then(d => (d.login === 'browser' ? setAsk({ host: d.host ?? '', local: !!d.local }) : setGone(OLD)), (e: Error) => setGone(e.message));
+    approve({ request }).then(d => (d.login === 'browser' ? setAsk({ host: d.host ?? '', local: !!d.local, app: d.app ?? 'Claude' }) : setGone(OLD)), (e: Error) => setGone(e.message));
   }, [request]);
   const { submit, busy, error } = useSubmit(async () => {
     const { to } = await approve({ request, session: await signIn(email, password) });
@@ -49,12 +49,12 @@ export function ClaudeLogin({ request }: { request: string }) {
     setLeaving(true);
     location.replace(to);
   });
-  if (gone) return <Panel title="Không kết nối được Claude"><p className="warn" role="alert">{gone}</p></Panel>;
+  if (gone) return <Panel title="Không kết nối được MCP"><p className="warn" role="alert">{gone}</p></Panel>;
   if (!ask) return <Panel title="Đang mở..." />;
-  if (leaving) return <Panel title="Đã kết nối"><p>Đang quay lại Claude. Có thể đóng trang này nếu trình duyệt không tự chuyển.</p></Panel>;
+  if (leaving) return <Panel title="Đã kết nối"><p>Đang quay lại {ask.app}. Có thể đóng trang này nếu trình duyệt không tự chuyển.</p></Panel>;
   return (
-    <Panel title="Cho Claude dùng Gantto">
-      <p>Claude sẽ xem và sửa dự án, mốc và lịch công tác bằng tài khoản của bạn, đúng như bạn làm trong Gantto. Ngắt kết nối trong phần Connectors của Claude là dừng.</p>
+    <Panel title="Kết nối MCP">
+      <p><b>{ask.app}</b> sẽ xem và sửa dự án, mốc và lịch công tác bằng tài khoản của bạn, đúng như bạn làm trong Gantto. Muốn dừng, bấm tên mình trong Gantto, chọn MCP, bấm Ngắt mọi kết nối MCP.</p>
       <p>Xong sẽ quay về <b>{ask.host}</b>.</p>
       {ask.local && <p className="warn">Yêu cầu này từ Claude Code trên chính máy này. Chỉ tiếp tục nếu bạn vừa bấm kết nối trong Claude Code.</p>}
       <form onSubmit={submit}>

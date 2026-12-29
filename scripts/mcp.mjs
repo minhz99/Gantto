@@ -1,4 +1,4 @@
-// Dựng hàm mcp (kết nối Claude), và đưa lên Supabase nếu có mã truy cập. Bình thường Gantto Admin tự làm việc này, xem docs/claude.md.
+// Dựng hàm mcp (kết nối Claude), và đưa lên Supabase nếu có mã truy cập. Bình thường Gantto Admin tự làm việc này, xem docs/mcp.md.
 //   npm run mcp                        chỉ dựng, ra dist-mcp/index.js
 //   npm run mcp -- --ref abcdefgh...   dựng rồi đưa lên dự án Supabase có mã đó
 // Mã truy cập Supabase đọc từ biến môi trường SUPABASE_ACCESS_TOKEN, không ghi vào đâu.

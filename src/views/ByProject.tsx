@@ -65,7 +65,7 @@ export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'fin
     <>
     <TimeBar all={{ at: lo, days: hi - lo }} view={view} home={home} onChange={setChosen}>{tools}</TimeBar>
     <div className="scroll" tabIndex={0} role="region" aria-label="Biểu đồ tiến độ dự án">
-      <div className="gantt pan" style={{ minWidth: 860 }} {...pan}>
+      <div className="gantt pan" style={{ minWidth: __WEB__ ? undefined : 860 }} {...pan}>
         <div className="grow ghead">
           <div className="gname">Dự án</div>
           <TimeHead at={head} view={view} width={width} />
