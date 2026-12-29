@@ -96,7 +96,7 @@ export function Projects() {
   const cols: [string, (r: Row) => string][] = [['Công ty', r => r.company], ['Giai đoạn', r => String(allStages(set).indexOf(r.stage)).padStart(2, '0')],
     ['Việc kế tiếp', r => (r.stage === 'xong' || r.stage === 'tamdung' ? '' : r.next?.plan ?? '')], ['Tiến độ', r => { const { done, total } = progress(r.steps); return total ? (done / total).toFixed(3) : ''; }],
     [set.tech, r => names(r, 'KT')], ...(sales ? [[set.sales, (r: Row) => names(r, 'KD')] as [string, (r: Row) => string]] : []), ['Ngày ký hợp đồng', r => r.signed], ['Thời hạn', r => L.dueOf(r, set)], ['Loại hình', r => r.type]];
-  const sorted = !sort ? rows : [...rows].sort((a, b) => {
+  const sorted = !sort || !cols[sort.by] ? rows : [...rows].sort((a, b) => {
     const x = cols[sort.by][1](a), y = cols[sort.by][1](b);
     return !x || !y ? Number(!x) - Number(!y) : x.localeCompare(y, 'vi') * (sort.down ? -1 : 1);
   });

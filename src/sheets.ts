@@ -1,6 +1,7 @@
 // Bản sao lưu đọc được: một file .zip gồm dữ liệu đầy đủ (du-lieu.json), một file Excel nhiều trang và mỗi bảng một file CSV.
 // Không cần Gantto vẫn mở được bằng Excel, LibreOffice hay bất kỳ phần mềm nào đọc JSON hoặc CSV. Gantto khôi phục từ du-lieu.json.
 import { ROLES } from './access';
+import { punched } from './attendance';
 import { DATA, packed, type Staff } from './backup';
 import { zip, type Entry } from './plainzip';
 import { marksOf, roleName, roleOr, setStage, settingsOf, stageName, teamsOf, waitsOf, workName, worksOf, unitLabel } from './settings';
@@ -53,7 +54,7 @@ export function sheetsOf(db: Db, staff: Staff[]): Sheet[] {
       rows: db.assignments.map(a => [a.id, a.date, a.person, who(a.person), workName(s, a), a.project, of(a.project)]) },
     { name: 'Chấm công', file: 'cham-cong.csv', about: 'Mỗi dòng một buổi công của một người. Công của từng loại ở bảng Loại chấm công.',
       head: ['Mã', 'Ngày', 'Buổi', 'Mã người', 'Họ tên', 'Loại chấm công', 'Ký hiệu'],
-      rows: db.duties.map(d => [d.id, d.date, SHIFT[d.shift] ?? d.shift, d.person, who(d.person), mark.get(d.place)?.name ?? d.place, mark.get(d.place)?.short ?? '']) },
+      rows: punched(db.duties).map(d => [d.id, d.date, SHIFT[d.shift] ?? d.shift, d.person, who(d.person), mark.get(d.place)?.name ?? d.place, mark.get(d.place)?.short ?? '']) },
     { name: 'Loại chấm công', file: 'loai-cham-cong.csv', about: 'Công của một ngày thường và của một buổi thứ 7.', head: ['Mã', 'Tên', 'Ký hiệu', 'Nhóm', 'Công ngày thường', 'Công buổi thứ 7'],
       rows: marksOf(s).map(m => [m.key, m.name, m.short, { lam: 'Làm việc', di: 'Công tác', nghi: 'Nghỉ' }[m.base], m.day, m.sat]) },
     { name: 'Khách hàng', file: 'khach-hang.csv', about: 'Dự án thuộc khách hàng có Tên gọi, hoặc Tên công ty nếu không có tên gọi, trùng với cột Khách hàng của dự án.',
