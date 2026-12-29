@@ -1,6 +1,7 @@
 // Menu chuột phải và hộp thoại mở từ menu. Cả ứng dụng chỉ có một chỗ hiện, là <MenuHost /> trong App.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { pageZoom } from './personal';
+import { usePhone } from './phone';
 
 export interface Action {
   label: string; run?: () => void;
@@ -61,7 +62,7 @@ export function MenuHost() {
 }
 
 function Menu({ x, y, top, title, items, onClose }: Shown & { onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLDivElement>(null), phone = usePhone();
   /** Chỗ đang đứng trước khi mở, đóng menu thì quay về đó. */
   const opener = useRef(document.activeElement as HTMLElement | null);
   const [path, setPath] = useState<{ title: string; items: Entry[] }[]>([{ title, items }]);
@@ -82,7 +83,8 @@ function Menu({ x, y, top, title, items, onClose }: Shown & { onClose: () => voi
   }, [x, y, top, path]);
   useEffect(() => {
     const before = opener.current;
-    const away = (e: Event) => { if (!(e.target instanceof Node && ref.current?.contains(e.target))) close.current(); };
+    // Tấm nền trên điện thoại tự đóng menu khi nhấc ngón tay. Đóng sớm hơn thì cú chạm lọt xuống trang.
+    const away = (e: Event) => { if (!(e.target instanceof Element && (ref.current?.contains(e.target) || e.target.matches('.menu-shade')))) close.current(); };
     const gone = () => close.current();
     document.addEventListener('pointerdown', away, true);
     document.addEventListener('scroll', away, true);
@@ -124,6 +126,8 @@ function Menu({ x, y, top, title, items, onClose }: Shown & { onClose: () => voi
     go[e.key]();
   };
   return (
+    <>
+    {phone && <div className="menu-shade" onClick={onClose} />}
     <div className="menu" role="menu" aria-label={page.title} tabIndex={-1} ref={ref} style={pos} onKeyDown={key} onContextMenu={e => e.preventDefault()}>
       {path.length > 1 ? <button type="button" role="menuitem" className="menu-back" onClick={back}><span aria-hidden="true">‹</span>{page.title}</button>
         : page.title && <div className="menu-title">{page.title}</div>}
@@ -137,5 +141,6 @@ function Menu({ x, y, top, title, items, onClose }: Shown & { onClose: () => voi
         </div>
       )))}
     </div>
+    </>
   );
 }

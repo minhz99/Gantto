@@ -28,6 +28,28 @@
 /* Dòng được chấm thì tên có vạch xanh. */
 .att .mine .name { box-shadow: inset 3px 0 0 var(--link) }
 .att-tools select { width: auto }
+
+/* Theo nơi: mỗi loại công một hàng, trong ô là những người ở đó. */
+.places { table-layout: fixed }
+.places th, .places td { border-right: 1px solid var(--line); vertical-align: top }
+.places tr > :last-child { border-right: 0 }
+.places thead th { text-align: center } .places thead .now { background: var(--brand); color: #fff }
+.places .name { position: sticky; left: 0; z-index: 1; width: 150px; text-align: left; font-weight: 600; background: var(--card) }
+.places thead .name { z-index: 3; background: var(--zone) }
+.places tbody .name { background: var(--b); box-shadow: inset 4px 0 0 var(--c) }
+.places td.off { background: var(--zone-soft) }
+.places td > b { display: block; margin-bottom: 4px; font-size: var(--fs-sm); font-weight: 500; color: var(--mute) }
+.places ul { display: flex; flex-wrap: wrap; gap: 4px }
+.places li { display: flex; align-items: baseline; gap: 5px; padding: 2px 8px; border-radius: 5px; background: var(--b); font-weight: 500 }
+.places li.mine { box-shadow: inset 0 0 0 1.5px var(--link) }
+.places li small { font-size: var(--fs-xs); color: var(--ink) }
+.at-lam0 { --b: light-dark(#dfe5ea, #323c46); --c: light-dark(#76828e, #929eaa) }
+.at-lam1 { --b: light-dark(#d3eaff, #123c61); --c: light-dark(#0864b0, #5db4ff) }
+.at-lam2 { --b: light-dark(#ecdcfa, #40235c); --c: light-dark(#7132a8, #c79bf2) }
+.at-lam3 { --b: light-dark(#cdf0f2, #0f4348); --c: light-dark(#0b6d74, #54d3dc) }
+.at-di { --b: var(--greenbg); --c: var(--green) }
+.at-nghi { --b: var(--amberbg); --c: var(--amber) }
+.at-none { --b: var(--redbg); --c: var(--red) }
 @media (min-width: 961px) and (max-width: 1500px) {
   .att-tools { gap: 6px } .att-tools select { padding-inline: 8px } .att-tools .stepper { gap: 5px } .att-tools .stepper strong { min-width: 112px }
   .att-tools .switch { padding-inline: 9px }

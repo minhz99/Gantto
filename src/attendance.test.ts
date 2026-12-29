@@ -1,5 +1,5 @@
 import { assert, test } from 'vitest';
-import { EARLIER } from './settings';
+import { BLANK, EARLIER } from './settings';
 import * as A from './attendance';
 import { conflicts, validate } from './logic';
 import { makeSeed } from './seed';
@@ -138,4 +138,18 @@ test('xoá công lúc đang tự chấm: để trống hẳn, không bị điề
   assert.equal(A.totals(gone, '2026-12').get('a')?.score, A.totals(A.setMarks(full, cell, A.SHIFTS, '', id, '2026-12-01'), '2026-12').get('a')?.score);
   assert.equal(gone.duties.length, A.setMarks(gone, cell, A.SHIFTS, 'CT', id).duties.length, 'chấm lại thì thay dấu để trống');
   assert.equal(A.setMarks(base([duty('2026-12-02', 'VP')]), cell, A.SHIFTS, '', id, '2026-12-03').duties.length, 0, 'không bật tự chấm thì xoá hẳn');
+});
+
+test('theo nơi: cả ngày ghi một lần, một buổi thì kèm buổi, nơi trống vẫn có hàng', () => {
+  const db = base([duty('2026-12-05', 'VP'), duty('2026-12-05', 'VP', 'C'), duty('2026-12-05', 'CT', 'S', 'b'), duty('2026-12-05', 'VP', 'C', 'b')]);
+  const { rows } = A.byPlace(db, db.people, ['2026-12-05'], '2026-12-06');
+  assert.deepEqual(rows.map(r => [r.mark.key, r.days.get('2026-12-05') ?? []]), [['VP', [{ person: 'a' }, { person: 'b', shift: 'C' }]], ['CT', [{ person: 'b', shift: 'S' }]], ['NP', []]]);
+});
+
+test('theo nơi: chưa chấm chỉ tính ngày làm việc đã tới, người đang làm, gồm cả buổi đã xoá tay', () => {
+  const db = base([duty('2026-12-01', 'VP'), duty('2026-12-02', BLANK)]);
+  db.people.push({ id: 'c', name: 'C', short: 'C', dept: 'KT', active: false });
+  // 06/12 là Chủ nhật, 07/12 chưa tới.
+  const { missing } = A.byPlace(db, db.people, ['2026-12-01', '2026-12-02', '2026-12-06', '2026-12-07'], '2026-12-06');
+  assert.deepEqual([...missing], [['2026-12-01', ['b']], ['2026-12-02', ['a', 'b']]]);
 });
