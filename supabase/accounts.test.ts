@@ -1,4 +1,5 @@
 // Chạy đúng mã của hàm accounts, với Supabase được giả lập.
+import fs from 'node:fs';
 import { assert, beforeAll, beforeEach, test, vi } from 'vitest';
 
 const ADMIN = 'id-admin', STAFF = 'id-nv';
@@ -34,7 +35,7 @@ const client = (secret: boolean) => ({
     },
   },
 });
-vi.mock('npm:@supabase/supabase-js@2', () => ({ createClient: (_: string, key: string) => client(key === 'bi-mat') }));
+vi.mock('npm:@supabase/supabase-js@2.121.0', () => ({ createClient: (_: string, key: string) => client(key === 'bi-mat') }));
 
 let serve: (r: Request) => Promise<Response>;
 beforeAll(async () => {
@@ -45,7 +46,8 @@ beforeAll(async () => {
   const file = './functions/accounts/index.ts';
   await import(/* @vite-ignore */ file);
 });
-beforeEach(() => { calls = []; broken = ''; caller = ADMIN; had = null; });
+let said: string[] = [];
+beforeEach(() => { said = []; vi.spyOn(console, 'error').mockImplementation((...a) => { said.push(a.join(' ')); }); calls = []; broken = ''; caller = ADMIN; had = null; });
 async function ask(body: object) {
   const r = await serve(new Request('https://x', { method: 'POST', headers: { Authorization: 'Bearer tk' }, body: JSON.stringify(body) }));
   return { status: r.status, ...(await r.json()) as { password?: string; error?: string; number?: string; state?: string; ticket?: string } };
@@ -125,4 +127,23 @@ test('điện thoại: chỉ được cấp vé sau khi database nói đã cho v
   broken = ''; calls = [];
   for (const over of [{ pair: 'm'.repeat(101) }, { phone: 'ngan' }, { phone: 'k'.repeat(101) }]) assert.equal((await ask({ pair, phone, ...over })).status, 422);
   assert.deepEqual(calls, []);
+});
+
+test('bước hỏng được ghi log, không kèm email hay mật khẩu', async () => {
+  for (const [where, body] of [['mật khẩu', { reset: STAFF }], ['ghi', { username: 'nv.moi@vi-du.vn', name: 'Nhân viên mới', role: 'nhanvien' }]] as const) {
+    said = []; broken = where;
+    assert.equal((await ask(body)).status, 422, where);
+    assert.lengthOf(said, 1);
+    assert.match(said[0], /^accounts: .+ không rõ$/);
+    assert.notMatch(said[0], /@|nv\.moi|Nhân viên mới/);
+  }
+  said = []; broken = '';
+  assert.equal((await ask({ reset: STAFF })).status, 200);
+  assert.deepEqual(said, []);
+});
+
+test('hàm accounts dùng đúng phiên bản thư viện mà ứng dụng đang dùng', () => {
+  const read = (f: string) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+  const pinned = /npm:@supabase\/supabase-js@(\d+\.\d+\.\d+)'/.exec(read('./functions/accounts/index.ts'))?.[1];
+  assert.equal(pinned, JSON.parse(read('../package-lock.json')).packages['node_modules/@supabase/supabase-js'].version);
 });

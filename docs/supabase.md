@@ -60,7 +60,7 @@ Công ty bỏ qua bản ở bước 2 thì phải cài tay bộ cài mới, và 
 
 ### Việc chạy nền
 
-Sao lưu đêm và lượt gửi thông báo đẩy ghi lại lần chạy gần nhất vào `private.beats`. Trang **Lưu trữ** của Gantto Admin cho xem, và báo ở mọi trang khi sao lưu hỏng hoặc quá 48 giờ không chạy, hay thông báo đẩy quá 1 giờ không chạy. Giờ tính theo database (`public.health()`). Hàm `push` ghi bước hỏng và mã lỗi vào log của Supabase, không ghi địa chỉ đăng ký, khoá hay nội dung thông báo.
+Sao lưu đêm và lượt gửi thông báo đẩy ghi lại lần chạy gần nhất vào `private.beats`. Trang **Lưu trữ** của Gantto Admin cho xem, và báo ở mọi trang khi sao lưu hỏng hoặc quá 48 giờ không chạy, hay thông báo đẩy quá 1 giờ không chạy. Giờ tính theo database (`public.health()`). Hàm `accounts` và `push` ghi bước hỏng và mã lỗi vào log của Supabase, không ghi email, mật khẩu, địa chỉ đăng ký, khoá hay nội dung thông báo.
 
 ## Sao lưu
 
