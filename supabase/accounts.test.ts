@@ -147,3 +147,9 @@ test('hàm accounts dùng đúng phiên bản thư viện mà ứng dụng đang
   const pinned = /npm:@supabase\/supabase-js@(\d+\.\d+\.\d+)'/.exec(read('./functions/accounts/index.ts'))?.[1];
   assert.equal(pinned, JSON.parse(read('../package-lock.json')).packages['node_modules/@supabase/supabase-js'].version);
 });
+
+test('hỏi số bản thì trả lời ngay, không cần đăng nhập và không gọi gì', async () => {
+  const r = await serve(new Request('https://x'));
+  assert.deepEqual([r.status, await r.json(), r.headers.get('access-control-allow-origin'), calls], [200, { version: '2' }, '*', []]);
+  assert.equal((await serve(new Request('https://x', { method: 'PUT' }))).status, 405);
+});

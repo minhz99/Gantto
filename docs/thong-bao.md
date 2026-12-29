@@ -33,7 +33,7 @@ Bấm nút chuông (**Thông báo**) ở đầu trang, chọn giờ, bấm **B�
 
 ### Gantto Admin bật
 
-Cài mới công ty, hoặc nâng cấp bằng mã truy cập Supabase, là đã bật. Khi database tự nâng cấp, mở **Bản web**, phần **Thông báo đẩy**: chưa bật hoặc còn bản cũ thì bấm **Bật thông báo đẩy** (hoặc **Cập nhật**), dán mã truy cập Supabase, bấm **Bật**. Gantto Admin làm:
+Cài mới công ty, hoặc nâng cấp bằng mã truy cập Supabase, là đã bật. Chưa bật thì mở **Bản web**, phần **Thông báo đẩy**, bấm **Bật thông báo đẩy**, dán mã truy cập Supabase, bấm **Bật**. Từ đó hàm lên bản mới ở phần **Hàm trên Supabase**, xem [supabase.md](supabase.md). Trang **Lưu trữ** báo thông báo đẩy ngừng chạy thì bấm **Cài lại**. Gantto Admin làm:
 
 1. Đưa hàm `push` lên Supabase (`src/push`, gói thành một file bằng `scripts/mcp-build.mjs`).
 2. Lần đầu: tạo cặp khoá VAPID. Khoá riêng chỉ nằm trong biến bí mật `GANTTO_PUSH_KEY` của Supabase, khoá công khai nằm ở `private.push_key` để điện thoại đăng ký. Chạy lại thì giữ khoá, điện thoại không phải bật lại.

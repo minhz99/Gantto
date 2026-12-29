@@ -2,6 +2,8 @@
 // Khoá do Supabase tự đưa vào biến môi trường, không ghi ở đâu trong mã nguồn.
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0'; // đúng một phiên bản, để mọi công ty chạy cùng một mã
 
+/** Sửa file này thì tăng số, để Gantto Admin biết hàm đang chạy là bản cũ. */
+const VERSION = '2';
 const url = Deno.env.get('SUPABASE_URL')!;
 const key = (name: string) => JSON.parse(Deno.env.get(name)!).default as string;
 const headers = {
@@ -26,6 +28,7 @@ function temporary() {
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers });
+  if (req.method === 'GET') return reply(200, { version: VERSION });
   if (req.method !== 'POST') return reply(405, { error: 'Yêu cầu không hợp lệ.' });
 
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;

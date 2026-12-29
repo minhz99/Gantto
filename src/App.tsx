@@ -31,6 +31,7 @@ import { Settings } from './views/Settings';
 import { ShotButton } from './views/Shot';
 import { HealthAlert, HubWork, SpaceAlert, Storage } from './views/Storage';
 import { UpdateButton } from './views/Update';
+import { FunctionsWork } from './views/Functions';
 import { SiteWork, WebSite } from './views/WebSite';
 
 /** Gantto không có phần quản trị, Gantto Admin không có phần dự án. */
@@ -170,7 +171,7 @@ export function App() {
         {__EDITION__ === 'staff' ? <AutoBackup /> : <AutoBackup open={backup} onOpen={() => setBackup(true)} />}
         {__EDITION__ !== 'staff' && shown[0] !== 'luu-tru' && <><SpaceAlert /><HealthAlert /></>}
         {__EDITION__ !== 'staff' && access.admin && DESKTOP && <HubWork />}
-        {__EDITION__ !== 'staff' && access.admin && DESKTOP && <SiteWork at={shown[0]} />}
+        {__EDITION__ !== 'staff' && access.admin && DESKTOP && <><SiteWork at={shown[0]} /><FunctionsWork at={shown[0]} /></>}
         {/* Bộ lọc của trang Dự án nằm trong địa chỉ, đổi địa chỉ thì phải đọc lại. */}
         <View key={shown[0] === 'du-an' ? hash : shown[0]} />
       </main>

@@ -5,6 +5,7 @@ import { refOf, type Link } from './connection';
 import { backend } from './store';
 import { store, stored, useStored } from './personal';
 import { hold } from './quiet';
+import { seal, unseal } from './secret';
 
 export interface Site extends Place { /** Công ty nào, theo mã dự án Supabase. */ ref: string; name: string; /** Tên miền riêng, rỗng là chưa gắn. */ domain: string; version: string }
 const SITE = 'quan-ly-du-an/ban-web', KEY = 'quan-ly-du-an/khoa-cloudflare', FAILED = 'quan-ly-du-an/ban-web-loi';
@@ -34,13 +35,10 @@ async function save(s: Site | null) {
 
 // ---------- Khoá Cloudflare ----------
 
-/** Windows mã hoá khoá theo tài khoản Windows đang dùng (src-tauri/src/secret.rs), chép file sang máy khác không mở được. */
-const vault = async (name: 'seal_secret' | 'open_secret', text: string) => (await import('@tauri-apps/api/core')).invoke<string>(name, { text });
-const keep = async (key: string) => { if (DESKTOP) store(KEY, await vault('seal_secret', key.trim())); };
+const keep = async (key: string) => { if (DESKTOP) store(KEY, await seal(key)); };
 async function saved(): Promise<Cf> {
   if (__DEMO__) return sample;
-  const sealed = stored(KEY);
-  const key = sealed && await vault('open_secret', sealed).catch(() => '');
+  const key = await unseal(stored(KEY));
   if (!key) throw new CloudflareError(401, 'Máy này chưa có khoá Cloudflare. Hãy dán khoá.', true);
   return connect(key);
 }

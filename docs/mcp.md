@@ -48,7 +48,7 @@ Ví dụ hỏi: "Dự án nào quá hạn tuần này?", "Đánh dấu xong mố
 Gantto Admin tự cài hàm `mcp` lên Supabase, không phải chạy lệnh nào:
 
 - **Công ty mới, hoặc nâng cấp có dán mã truy cập:** hàm được cài cùng lúc với hàm `accounts`.
-- **Database tự nâng cấp, không dán mã:** database không tự cài được hàm. Mở **Gantto Admin**, mục **Bản web**, phần **Kết nối MCP** cho biết hàm đang chạy bản nào. Chưa cài hoặc còn bản cũ thì bấm **Cài kết nối MCP** (hoặc **Cập nhật**), dán mã truy cập Supabase như lúc nâng cấp, bấm **Cài**.
+- **Database tự nâng cấp, không dán mã:** database không tự cài được hàm. Mở **Gantto Admin**, mục **Bản web**, phần **Hàm trên Supabase**, bấm **Bật tự cập nhật**. Làm một lần, các bản sau tự lên. Xem [supabase.md](supabase.md).
 
 Cũng ở phần đó có địa chỉ connector, dạng `https://<mã dự án>.supabase.co/functions/v1/mcp`. Nhân viên không cần chờ quản trị gửi: trong Gantto, bấm tên mình ở góc trên, chọn **MCP** để xem địa chỉ này và cách thêm vào Claude, ChatGPT.
 
@@ -93,7 +93,7 @@ Gói Business, Enterprise, Edu thêm được máy chủ MCP riêng, và chỉ c
 4. Gói của tổ chức: quản trị đưa plugin cho cả workspace, rồi mỗi người tự cài và đăng nhập bằng tài khoản Gantto của mình.
 5. Trong cuộc trò chuyện, gõ `@` rồi chọn **Gantto**.
 
-Hàm `mcp` bản 1.8.12 trở về trước chỉ nhận Claude. Cập nhật ở Gantto Admin, mục **Bản web**, phần **Kết nối MCP**.
+Hàm `mcp` bản 1.8.12 trở về trước chỉ nhận Claude. Cập nhật ở Gantto Admin, mục **Bản web**, phần **Hàm trên Supabase**.
 
 ## Ngắt kết nối
 
@@ -105,7 +105,7 @@ Trong Gantto, bấm tên mình, chọn **MCP**, bấm **Ngắt mọi kết nối
 - **Trang báo công ty chưa đưa bản web lên:** đưa bản web lên ở mục **Bản web** của Gantto Admin.
 - **Trang mở ra là màn hình quét mã QR:** bản web còn là bản cũ. Mở Gantto Admin, mục **Bản web**, để đưa bản mới lên.
 - **"Yêu cầu kết nối đã hết hạn":** trang đăng nhập chỉ dùng được 10 phút. Quay lại Claude hoặc ChatGPT và bấm kết nối lại.
-- **"Gantto chỉ nhận kết nối từ Claude" khi thêm vào ChatGPT:** hàm `mcp` còn bản cũ, bấm **Cập nhật** ở phần **Kết nối MCP** trong Gantto Admin.
+- **"Gantto chỉ nhận kết nối từ Claude" khi thêm vào ChatGPT:** hàm `mcp` còn bản cũ, cập nhật ở phần **Hàm trên Supabase** trong Gantto Admin.
 - **Tài khoản bị từ chối:** tài khoản bị khoá, hoặc là tài khoản Quản trị mà database chưa nâng cấp lên bản nhận Quản trị (mở Gantto Admin bản mới để nâng cấp). Quản trị chỉ dùng được phần cài đặt, việc của dự án thì kết nối bằng tài khoản quản lý dự án hoặc nhân viên. Tài khoản còn mật khẩu tạm thì đăng nhập Gantto, đặt mật khẩu mới trước.
 - **Đổi khoá bí mật của dự án Supabase:** mọi người phải kết nối lại, vì token được mã hoá bằng khoá suy ra từ khoá đó.
 
