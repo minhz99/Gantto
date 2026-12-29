@@ -31,5 +31,5 @@ admin = ["dep:tauri-plugin-http", "dep:windows-sys"] # Gantto Admin, xem tauri.a
 
 [profile.release]
 strip = true
-lto = true
+lto = "thin" # nhanh hơn bản đầy đủ gần một nửa, file .exe nặng thêm khoảng 5%
 opt-level = "s"
