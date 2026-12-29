@@ -1,15 +1,16 @@
 // Dựng bộ cài ngay trên máy Windows này, theo đúng các bước của .github/workflows/exe.yml.
 // node scripts/local-release.mjs          dựng, ký, kiểm chữ ký. Kết quả nằm ở src-tauri/target/phat-hanh.
-// node scripts/local-release.mjs --push   dựng từ main rồi đưa kết quả lên nhánh phat-hanh, GitHub Actions dùng lại đúng các file đó khi tạo Release.
+// node scripts/local-release.mjs --push   dựng từ main rồi phát hành luôn, không chờ GitHub Actions. Cần gh đã đăng nhập.
+// GitHub vẫn chạy khi main tăng phiên bản, để thử cài đè lên các bản cũ và thử nhiều người dùng. Hỏng ở đó thì phải ra bản sửa.
 // Khoá ký đọc từ ~/.quan-ly-du-an/cap-nhat.key, đổi chỗ bằng biến QLDA_SIGNING_KEY. Chỉ đường dẫn được chuyển cho Tauri.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
-const push = process.argv.includes('--push');
+const push = process.argv.includes('--push'), REPO = 'minhz99/Gantto';
 const stop = text => { console.error(text); process.exit(1); };
 const git = (args, env) => execFileSync('git', args, { encoding: 'utf8', env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'inherit'] }).trim();
 
@@ -41,7 +42,10 @@ if (push) {
   if (git(['rev-parse', 'HEAD']) !== git(['rev-parse', 'origin/main'])) stop('Đang không ở đúng commit mới nhất của main.');
   const num = v => v.split('.').reduce((n, x) => n * 1000 + Number(x), 0);
   const last = JSON.parse(git(['show', 'origin/phat-hanh:latest.json'])).version;
-  if (num(version) <= num(last)) stop(`Nhánh phat-hanh đã có bản ${last}. Tăng phiên bản trước khi phát hành.`);
+  if (num(version) < num(last)) stop(`Nhánh phat-hanh đã có bản ${last}. Tăng phiên bản trước khi phát hành.`);
+  const gh = args => spawnSync('gh', args, { stdio: 'ignore' }).status === 0;
+  if (!gh(['auth', 'status', '--hostname', 'github.com'])) stop('Chưa đăng nhập GitHub. Chạy gh auth login trước.');
+  if (gh(['release', 'view', `v${version}`, '--repo', REPO])) stop(`Bản ${version} đã phát hành. Tăng phiên bản trước.`);
 }
 
 await step('Cài thư viện', 'npm ci');
@@ -62,14 +66,11 @@ await step('Dựng bộ cài Gantto Admin', `${TAURI} build --config src-tauri/t
 for (const name of ['Gantto', 'Gantto Admin']) await step(`Kiểm chữ ký bộ cài ${name}`, `node scripts/check-signature.mjs "${nsis}/${name}_${version}_x64-setup.exe"`);
 await step('Chuẩn bị thư mục phát hành', `node scripts/release.mjs ${nsis} dist-app dist-admin ${out}`);
 
+// Cùng script với GitHub, nên hai nơi cùng chạy thì nơi xong sau thấy đã có Release và không ghi đè.
 if (push) {
-  // Nhánh phat-hanh chỉ có một commit chứa đúng các file phát hành, giống lần chạy trên GitHub.
-  const index = { GIT_INDEX_FILE: path.resolve('src-tauri/target/phat-hanh.index') };
-  fs.rmSync(index.GIT_INDEX_FILE, { force: true });
-  git(['-c', 'core.autocrlf=false', `--work-tree=${path.resolve(out)}`, 'add', '-A', '-f', '.'], index);
-  const commit = git(['commit-tree', git(['write-tree'], index), '-m', `Bộ cài ${version}`]);
-  git(['push', '-qf', 'origin', `${commit}:refs/heads/phat-hanh`]);
-  console.log(`\nĐã đưa bản ${version} lên nhánh phat-hanh.`);
+  // `bash` trong PATH của Windows có thể là của WSL, nên gọi đúng bản đi kèm Git.
+  const bash = path.resolve(git(['--exec-path']), '../../../bin/bash.exe');
+  await step('Tạo Release', `"${bash}" scripts/github-release.sh ${out}`, { GH_REPO: REPO, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.autocrlf', GIT_CONFIG_VALUE_0: 'false' });
 }
 
 console.log(`\nBản ${version}, tổng ${Math.round((Date.now() - start) / 1000)} giây.`);
