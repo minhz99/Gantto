@@ -1,4 +1,4 @@
-// Hàm mcp trên Supabase: máy chủ MCP cho Claude, kèm phần đăng nhập OAuth mà Claude cần.
+// Hàm mcp trên Supabase: máy chủ MCP cho Claude và ChatGPT, kèm phần đăng nhập OAuth mà hai ứng dụng cần.
 // Không lưu gì: yêu cầu đăng nhập, mã một lần và token đều được mã hoá (seal.ts), bên trong là phiên Supabase của chính người dùng.
 // Trang nhập mật khẩu nằm ở bản web của công ty (src/views/ClaudeLogin.tsx), vì Supabase không cho hàm trả về trang HTML.
 import { AuthError, ApiError, explain, rest, type Api, type Me } from './api';
@@ -26,6 +26,8 @@ interface Env {
 const ROLES = ['dieuphoi', 'nhanvien'];
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const REFRESH_DAYS = 90;
+/** ChatGPT đọc mục này ở từng công cụ để biết phải đăng nhập. */
+const SCHEMES = [{ type: 'oauth2', scopes: ['gantto'] }];
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, content-type, mcp-protocol-version, mcp-session-id',
@@ -39,16 +41,19 @@ const oauthError = (status: number, error: string, description?: string) => json
 
 const vietnamToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 
-/** Chỉ trả mã về cho Claude: các ứng dụng Claude trên web, máy tính, điện thoại, và Claude Code trên chính máy người dùng. */
-export function callbackOk(uri: string): boolean {
+export type App = 'Claude' | 'Claude Code' | 'ChatGPT';
+/** Địa chỉ nhận mã là của ứng dụng nào. Chỉ trả mã về cho Claude (web, máy tính, điện thoại), Claude Code trên chính máy người dùng, và ChatGPT.
+    ChatGPT dùng địa chỉ chung, hoặc địa chỉ riêng cho từng kết nối: https://developers.openai.com/plugins/build/auth */
+export function appOf(uri: string): App | null {
   try {
     const u = new URL(uri);
-    if (u.hash || u.username || u.password) return false;
-    if (u.protocol === 'https:') return ['claude.ai', 'claude.com'].includes(u.hostname) && !u.port && u.pathname === '/api/mcp/auth_callback';
-    return u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname) && u.pathname === '/callback';
-  } catch { return false; }
+    if (u.hash || u.username || u.password) return null;
+    if (u.protocol === 'http:') return ['localhost', '127.0.0.1'].includes(u.hostname) && u.pathname === '/callback' ? 'Claude Code' : null;
+    if (u.protocol !== 'https:' || u.port) return null;
+    if (['claude.ai', 'claude.com'].includes(u.hostname)) return u.pathname === '/api/mcp/auth_callback' ? 'Claude' : null;
+    return u.hostname === 'chatgpt.com' && /^\/(connector_platform_oauth_redirect|connector\/oauth\/[\w-]{1,200})$/.test(u.pathname) ? 'ChatGPT' : null;
+  } catch { return null; }
 }
-const isLocal = (uri: string) => new URL(uri).protocol === 'http:';
 
 interface Ask { c: string; r: string; s: string; p: string }
 interface Session { access_token: string; refresh_token: string; expires_in?: number }
@@ -85,7 +90,7 @@ export function handler(env: Env) {
     return json(200, { access_token: await seal(k, 'vao', { a: s.access_token }, ttl), token_type: 'Bearer', expires_in: ttl, refresh_token: await seal(k, 'lam-moi', { t: s.refresh_token }, REFRESH_DAYS * 86_400), scope: 'gantto' });
   }
 
-  // ---------- Khai báo cho Claude tìm phần đăng nhập ----------
+  // ---------- Khai báo để ứng dụng AI tìm phần đăng nhập ----------
 
   const resource = () => json(200, { resource: base, authorization_servers: [base], scopes_supported: ['gantto'], bearer_methods_supported: ['header'], resource_name: 'Gantto' });
   const server = () => json(200, {
@@ -100,10 +105,11 @@ export function handler(env: Env) {
   async function register(req: Request) {
     const body = await req.json().catch(() => null) as { redirect_uris?: unknown; client_name?: unknown } | null;
     const uris = Array.isArray(body?.redirect_uris) ? body.redirect_uris.filter((x): x is string => typeof x === 'string') : [];
-    if (!uris.length || !uris.every(callbackOk)) return oauthError(400, 'invalid_redirect_uri', 'Gantto chỉ nhận kết nối từ Claude.');
+    const app = uris.length && uris.every(appOf) ? appOf(uris[0]) : null;
+    if (!app) return oauthError(400, 'invalid_redirect_uri', 'Gantto chỉ nhận kết nối từ Claude và ChatGPT.');
     return json(201, {
-      client_id: `claude-${crypto.randomUUID()}`, client_id_issued_at: Math.floor(Date.now() / 1000), redirect_uris: uris,
-      client_name: typeof body?.client_name === 'string' ? body.client_name.slice(0, 100) : 'Claude',
+      client_id: `${app === 'ChatGPT' ? 'chatgpt' : 'claude'}-${crypto.randomUUID()}`, client_id_issued_at: Math.floor(Date.now() / 1000), redirect_uris: uris,
+      client_name: typeof body?.client_name === 'string' ? body.client_name.slice(0, 100) : app,
       token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'],
     });
   }
@@ -113,12 +119,12 @@ export function handler(env: Env) {
   async function authorize(u: URL) {
     const q = (k: string) => u.searchParams.get(k) ?? '';
     const redirect = q('redirect_uri');
-    if (!callbackOk(redirect)) return plain(400, 'Gantto chỉ nhận kết nối từ Claude. Hãy bắt đầu lại từ phần Connectors trong Claude.');
-    const back = (error: string) => { const to = new URL(redirect); to.searchParams.set('error', error); if (q('state')) to.searchParams.set('state', q('state')); return Response.redirect(to.href, 302); };
+    if (!appOf(redirect)) return plain(400, 'Gantto chỉ nhận kết nối từ Claude và ChatGPT. Hãy bắt đầu lại từ phần kết nối trong ứng dụng đó.');
+    const back = (error: string) => { const to = new URL(redirect); to.searchParams.set('error', error); to.searchParams.set('iss', base); if (q('state')) to.searchParams.set('state', q('state')); return Response.redirect(to.href, 302); };
     if (q('response_type') !== 'code' || !q('client_id') || !/^[\w-]{43,128}$/.test(q('code_challenge')) || q('code_challenge_method') !== 'S256') return back('invalid_request');
     if (q('resource') && q('resource').replace(/\/+$/, '') !== base) return back('invalid_target');
     const web = await webOf();
-    if (!web) return plain(503, 'Công ty chưa đưa bản web lên, nên chưa có trang đăng nhập cho Claude. Báo người quản trị mở Gantto Admin, mục Bản web.');
+    if (!web) return plain(503, 'Công ty chưa đưa bản web lên, nên chưa có trang đăng nhập cho MCP. Báo người quản trị mở Gantto Admin, mục Bản web.');
     const ask: Ask = { c: q('client_id'), r: redirect, s: q('state'), p: q('code_challenge') };
     return Response.redirect(`${web}#claude=${await seal(await key, 'hoi', ask, 600)}`, 302);
   }
@@ -129,11 +135,12 @@ export function handler(env: Env) {
     const reply = (status: number, body: object) => json(status, body, origin);
     const body = await req.json().catch(() => null) as { request?: unknown; session?: unknown; email?: unknown } | null;
     const ask = typeof body?.request === 'string' ? await open<Ask>(await key, 'hoi', body.request) : null;
-    if (!ask || !callbackOk(ask.r)) return reply(410, { error: 'Yêu cầu kết nối đã hết hạn. Quay lại Claude và bấm kết nối lại.' });
+    const app = ask && appOf(ask.r);
+    if (!ask || !app) return reply(410, { error: 'Yêu cầu kết nối đã hết hạn. Quay lại Claude hoặc ChatGPT và bấm kết nối lại.' });
     // Trang của bản cũ gửi mật khẩu tới đây. Bản web tự lên bản mới sau vài phút, tải lại là được.
     if (body?.email !== undefined) return reply(409, { error: 'Trang đăng nhập còn bản cũ. Tải lại trang này rồi đăng nhập lại.' });
     // `login` cho trang biết hàm này nhận phiên mở từ trình duyệt. Hàm bản cũ không có, trang báo quản trị cài lại.
-    if (body?.session === undefined) return reply(200, { host: new URL(ask.r).host, local: isLocal(ask.r), login: 'browser' });
+    if (body?.session === undefined) return reply(200, { host: new URL(ask.r).host, local: app === 'Claude Code', app, login: 'browser' });
     if (typeof body.session !== 'string' || !body.session || body.session.length > 500) return reply(422, { error: 'Đăng nhập lại rồi thử lại.' });
     // Đổi ngay sang token mới, để token trang vừa nhận không còn dùng được nữa.
     const s = await auth('refresh_token', { refresh_token: body.session });
@@ -147,7 +154,7 @@ export function handler(env: Env) {
     } catch { await logout(s.access_token); return reply(502, { error: 'Không đọc được tài khoản. Hãy thử lại.' }); }
     if (!me || !ROLES.includes(me.role)) {
       await logout(s.access_token); // không để lại phiên của tài khoản bị từ chối
-      return reply(403, { error: 'Tài khoản này không kết nối được Claude. Tài khoản quản trị không có phần dự án, hãy dùng tài khoản quản lý dự án hoặc nhân viên. Tài khoản còn mật khẩu tạm thì đăng nhập Gantto, đặt mật khẩu mới trước.' });
+      return reply(403, { error: 'Tài khoản này không kết nối được MCP. Tài khoản quản trị không có phần dự án, hãy dùng tài khoản quản lý dự án hoặc nhân viên. Tài khoản còn mật khẩu tạm thì đăng nhập Gantto, đặt mật khẩu mới trước.' });
     }
     const code = await seal(await key, 'ma', { t: s.refresh_token, c: ask.c, r: ask.r, p: ask.p }, 300);
     const to = new URL(ask.r);
@@ -209,19 +216,19 @@ export function handler(env: Env) {
           return ok({
             protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0], capabilities: { tools: { listChanged: false } },
             serverInfo: { name: 'gantto', title: 'Gantto', version: env.version },
-            instructions: 'Gantto là phần mềm quản lý dự án và lịch công tác của công ty. Claude dùng đúng tài khoản Gantto của người dùng, nên chỉ thấy và sửa được những gì họ được phép. Ngày luôn dạng YYYY-MM-DD theo giờ Việt Nam. Gọi chi_tiet_du_an trước khi sửa một dự án. Trước khi gọi công cụ sửa dữ liệu, nói rõ thay đổi và chờ người dùng đồng ý.',
+            instructions: 'Gantto là phần mềm quản lý dự án và lịch công tác của công ty. Kết nối này dùng đúng tài khoản Gantto của người dùng, nên chỉ thấy và sửa được những gì họ được phép. Ngày luôn dạng YYYY-MM-DD theo giờ Việt Nam. Gọi chi_tiet_du_an trước khi sửa một dự án. Trước khi gọi công cụ sửa dữ liệu, nói rõ thay đổi và chờ người dùng đồng ý.',
           });
         }
         case 'ping': return ok({});
-        case 'tools/list': return ok({ tools: TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations: { title, ...annotations } })) });
+        case 'tools/list': return ok({ tools: TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations: { title, ...annotations }, securitySchemes: SCHEMES, _meta: { securitySchemes: SCHEMES } })) });
         case 'tools/call': {
           const name = String(msg.params?.name ?? ''), args = msg.params?.arguments && typeof msg.params.arguments === 'object' ? msg.params.arguments : {};
           const fail = (text: string) => ok({ content: [{ type: 'text', text }], isError: true });
           if (!TOOLS.some(t => t.name === name)) return { jsonrpc: '2.0', id: msg.id, error: { code: -32602, message: `Không có công cụ "${name}".` } };
           try {
-            // Phiên kết nối từ trước khi có bảng ghi phiên vẫn dùng tiếp: token này chỉ hàm mcp cấp, nên chắc chắn là của Claude. Phiên đã ngắt thì không còn để ghi lại.
+            // Phiên kết nối từ trước khi có bảng ghi phiên vẫn dùng tiếp: token này chỉ hàm mcp cấp, nên chắc chắn là phiên kết nối MCP. Phiên đã ngắt thì không còn để ghi lại.
             const who = await (me ??= db.me().then(async w => w ?? db.begin().then(() => db.me(), () => null)));
-            if (!who || !ROLES.includes(who.role)) return fail('Tài khoản Gantto này không còn dùng được: bị khoá, đổi vai hoặc phải đổi mật khẩu. Hãy ngắt kết nối Gantto trong Claude rồi kết nối lại.');
+            if (!who || !ROLES.includes(who.role)) return fail('Tài khoản Gantto này không còn dùng được: bị khoá, đổi vai hoặc phải đổi mật khẩu. Hãy ngắt kết nối Gantto trong Claude hoặc ChatGPT rồi kết nối lại.');
             const result = await callTool(ctx(who), name, args);
             return ok({ content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result });
           } catch (e) {
@@ -242,8 +249,8 @@ export function handler(env: Env) {
     const origin = async (): Promise<Record<string, string>> => { const web = await webOf(); return web ? { 'Access-Control-Allow-Origin': new URL(web).origin, Vary: 'Origin' } : {}; };
     try {
       if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...CORS, ...(path === '/approve' ? await origin() : {}) } });
-      // Gantto Admin hỏi để biết hàm đang chạy bản nào, có cần cài lại không.
-      if (req.method === 'GET' && path === '/version') return json(200, { version: env.version });
+      // Gantto Admin hỏi để biết hàm đang chạy bản nào, có cần cài lại không. Gantto hỏi để biết hàm đã nhận ChatGPT chưa.
+      if (req.method === 'GET' && path === '/version') return json(200, { version: env.version, apps: ['claude', 'chatgpt'] });
       if (req.method === 'GET' && path.startsWith('/.well-known/oauth-protected-resource')) return resource();
       if (req.method === 'GET' && (path.startsWith('/.well-known/oauth-authorization-server') || path.startsWith('/.well-known/openid-configuration'))) return server();
       if (req.method === 'POST' && path === '/register') return register(req);

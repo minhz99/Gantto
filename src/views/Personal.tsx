@@ -118,7 +118,7 @@ function SignIn() {
         <select value={p.lock} onChange={e => setPersonal({ lock: Number(e.target.value) as typeof p.lock })}>{LOCKS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select>
       </Field>
       <section>
-        {changing ? <PasswordForm onDone={() => { setChanging(false); setDone('Đã đổi mật khẩu. Các máy khác, điện thoại và Claude phải đăng nhập lại.'); }} />
+        {changing ? <PasswordForm onDone={() => { setChanging(false); setDone('Đã đổi mật khẩu. Các máy khác, điện thoại và kết nối MCP phải đăng nhập lại.'); }} />
           : <div className="row">
             <button type="button" onClick={() => { setDone(''); setChanging(true); }}>Đổi mật khẩu</button>
             <button type="button" disabled={others.busy} onClick={() => void others.submit()}>Đăng xuất khỏi các máy khác</button>

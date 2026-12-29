@@ -145,7 +145,7 @@ export function App() {
             {!user || access.admin ? <button type="button" onClick={() => setSettings('man-hinh')}>Cài đặt</button>
               : <button type="button" className="me" title={user.name} aria-haspopup="menu" onClick={e => dropMenu(e, user.name, [
                 REMOTE && site && { label: 'Điện thoại', run: () => openDialog(close => <Phones site={site} onClose={close} />) },
-                REMOTE && site && { label: 'Claude', run: () => openDialog(close => <ClaudeHelp onClose={close} />) },
+                REMOTE && site && { label: 'MCP', run: () => openDialog(close => <ClaudeHelp onClose={close} />) },
                 bar.length < tabs.length && { label: 'Nhân sự', checked: shown[0] === 'nhan-su', run: () => { location.hash = 'nhan-su'; } },
                 { label: 'Cài đặt', run: () => setSettings('man-hinh') },
                 '-',

@@ -2,10 +2,10 @@
 import { assert, beforeEach, test } from 'vitest';
 import { makeSeed } from '../seed';
 import { b64url, keyFrom, open, seal } from './seal';
-import { callbackOk, handler } from './server';
+import { appOf, handler } from './server';
 import type { Api } from './api';
 
-const BASE = 'https://abc.supabase.co/functions/v1/mcp', WEB = 'https://gantto.cty.workers.dev/', CLAUDE = 'https://claude.ai/api/mcp/auth_callback';
+const BASE = 'https://abc.supabase.co/functions/v1/mcp', WEB = 'https://gantto.cty.workers.dev/', CLAUDE = 'https://claude.ai/api/mcp/auth_callback', CHATGPT = 'https://chatgpt.com/connector_platform_oauth_redirect';
 const seed = makeSeed('2026-12-24');
 const users: Record<string, { password: string; role: string | null }> = {
   'ql@cty.vn': { password: 'dung', role: 'dieuphoi' }, 'qt@cty.vn': { password: 'dung', role: 'admin' }, 'khoa@cty.vn': { password: 'dung', role: null },
@@ -73,9 +73,11 @@ test('chưa đăng nhập thì trả 401 chỉ tới phần khai báo', async ()
   }
 });
 
-test('chỉ nhận địa chỉ trả về của Claude', async () => {
-  for (const ok of [CLAUDE, 'https://claude.com/api/mcp/auth_callback', 'http://localhost:3118/callback', 'http://127.0.0.1:50000/callback']) assert.isTrue(callbackOk(ok), ok);
-  for (const bad of ['https://claude.ai.evil.vn/api/mcp/auth_callback', 'https://evil.vn/api/mcp/auth_callback', 'http://claude.ai/api/mcp/auth_callback', 'http://localhost:1/khac', 'https://claude.ai/api/mcp/auth_callback#x', 'javascript:alert(1)']) assert.isFalse(callbackOk(bad), bad);
+test('chỉ nhận địa chỉ trả về của Claude và ChatGPT', async () => {
+  for (const [uri, app] of [[CLAUDE, 'Claude'], ['https://claude.com/api/mcp/auth_callback', 'Claude'], ['http://localhost:3118/callback', 'Claude Code'], ['http://127.0.0.1:50000/callback', 'Claude Code'],
+    [CHATGPT, 'ChatGPT'], ['https://chatgpt.com/connector/oauth/AbC_12-x', 'ChatGPT']]) assert.equal(appOf(uri), app, uri);
+  for (const bad of ['https://claude.ai.evil.vn/api/mcp/auth_callback', 'https://evil.vn/api/mcp/auth_callback', 'http://claude.ai/api/mcp/auth_callback', 'http://localhost:1/khac', 'https://claude.ai/api/mcp/auth_callback#x', 'javascript:alert(1)',
+    'https://chatgpt.com.evil.vn/connector_platform_oauth_redirect', 'https://evil.chatgpt.com/connector/oauth/x', 'http://chatgpt.com/connector/oauth/x', 'https://chatgpt.com/connector/oauth/', 'https://chatgpt.com/connector/oauth/x/../../khac', 'https://chatgpt.com/api/mcp/auth_callback', 'https://claude.ai/connector/oauth/x']) assert.isNull(appOf(bad), bad);
   assert.equal((await post('/register', { redirect_uris: ['https://evil.vn/cb'] })).status, 400);
   const r = await post('/register', { redirect_uris: [CLAUDE], client_name: 'Claude' });
   assert.equal(r.status, 201);
@@ -84,6 +86,7 @@ test('chỉ nhận địa chỉ trả về của Claude', async () => {
   const noPkce = await get(authorizeUrl({ code_challenge_method: 'plain' }));
   assert.equal(noPkce.status, 302);
   assert.equal(new URL(noPkce.headers.get('location')!).searchParams.get('error'), 'invalid_request');
+  assert.equal(new URL(noPkce.headers.get('location')!).searchParams.get('iss'), BASE, 'ChatGPT cần iss cả khi báo lỗi');
 });
 
 test('đăng nhập ở bản web rồi quay về Claude với mã một lần', async () => {
@@ -93,7 +96,7 @@ test('đăng nhập ở bản web rồi quay về Claude với mã một lần',
   assert.isTrue(to.startsWith(`${WEB}#claude=`));
   const request = to.split('#claude=')[1];
   const peek = await post('/approve', { request }, { Origin: 'https://gantto.cty.workers.dev' });
-  assert.deepEqual(await peek.json(), { host: 'claude.ai', local: false, login: 'browser' });
+  assert.deepEqual(await peek.json(), { host: 'claude.ai', local: false, app: 'Claude', login: 'browser' });
   const old = await post('/approve', { request, email: 'ql@cty.vn', password: 'dung' });
   assert.equal(old.status, 409, 'trang bản cũ gửi mật khẩu thì được báo tải lại, mật khẩu không được dùng');
   assert.match((await old.json()).error, /Tải lại/);
@@ -108,6 +111,25 @@ test('đăng nhập ở bản web rồi quay về Claude với mã một lần',
   assert.equal(back.searchParams.get('state'), 'trang-thai');
   assert.equal(back.searchParams.get('iss'), BASE);
   assert.equal((await post('/approve', { request: request.slice(0, -2) + 'xx', session: await signIn('ql@cty.vn') })).status, 410, 'yêu cầu bị sửa');
+});
+
+test('ChatGPT đăng ký, đăng nhập, đổi mã rồi gọi được công cụ', async () => {
+  for (const redirect_uri of [CHATGPT, 'https://chatgpt.com/connector/oauth/abc123']) {
+    const reg = await (await post('/register', { redirect_uris: [redirect_uri], client_name: 'ChatGPT', token_endpoint_auth_method: 'none' })).json();
+    assert.match(reg.client_id, /^chatgpt-/);
+    const r = await get(authorizeUrl({ client_id: reg.client_id, redirect_uri, scope: 'gantto offline_access' }));
+    const request = r.headers.get('location')!.split('#claude=')[1];
+    assert.deepEqual(await (await post('/approve', { request })).json(), { host: 'chatgpt.com', local: false, app: 'ChatGPT', login: 'browser' });
+    const back = new URL((await (await post('/approve', { request, session: await signIn('ql@cty.vn') })).json()).to);
+    assert.equal(back.origin + back.pathname, redirect_uri);
+    assert.equal(back.searchParams.get('iss'), BASE);
+    const form = { grant_type: 'authorization_code', code: back.searchParams.get('code')!, code_verifier: VERIFIER, client_id: reg.client_id, resource: BASE };
+    assert.equal((await (await post('/token', new URLSearchParams({ ...form, redirect_uri: CLAUDE }).toString())).json()).error, 'invalid_grant', 'mã của ChatGPT không dùng được ở địa chỉ khác');
+    const t = await (await post('/token', new URLSearchParams({ ...form, redirect_uri }).toString())).json();
+    const list = await (await rpc(t.access_token, 'tools/list')).json();
+    for (const tool of list.result.tools) assert.deepEqual(tool.securitySchemes, [{ type: 'oauth2', scopes: ['gantto'] }], tool.name);
+    assert.isUndefined((await (await rpc(t.access_token, 'tools/call', { name: 'tong_quan', arguments: {} })).json()).result.isError);
+  }
 });
 
 test('tài khoản quản trị hoặc bị khoá không kết nối được, phiên vừa mở bị đóng', async () => {
@@ -178,5 +200,5 @@ test('không đặt GANTTO_WEB thì đọc địa chỉ bản web mà Gantto Adm
   site = 'https://gantto.moi.workers.dev/';
   assert.equal((await go()).status, 503, 'nhớ trong 5 phút');
   assert.equal(asked, 1);
-  assert.deepEqual(await (await own(new Request(`${BASE}/version`))).json(), { version: '9.9.9' });
+  assert.deepEqual(await (await own(new Request(`${BASE}/version`))).json(), { version: '9.9.9', apps: ['claude', 'chatgpt'] });
 });
