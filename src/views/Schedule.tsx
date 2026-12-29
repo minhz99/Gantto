@@ -5,7 +5,7 @@ import * as L from '../logic';
 import { store, useStored } from '../personal';
 import { spanOf, type Period, type Span, type Unit } from '../period';
 import { dayJobs, lookOf, settingsOf } from '../settings';
-import { stepHue } from '../stepcolor';
+import { ownColors, stepHue } from '../stepcolor';
 import { usePhone } from '../phone';
 import { useAccess, useStore } from '../store';
 import { AssignForm, type Draft } from './AssignForm';
@@ -46,6 +46,7 @@ export function Schedule() {
   const period: Period = phone && view === 'person' ? { unit: 'tuan', at: periods[view].at } : periods[view], span = spanOf(period);
   const setPeriod = (v: View, p: Period) => setPeriods(old => ({ ...old, [v]: p }));
   const s = settingsOf(useStore().db), hue = stepHue(s), jobs = dayJobs(s).filter(j => j.project);
+  const painted = ownColors(useStore().db.projects.filter(L.isOpen));
   const show = (p: Period) => { setPeriod('person', p); setView('person'); };
   const heat = view === 'load' || (view === 'person' && period.unit === 'nam');
   return (
@@ -62,7 +63,7 @@ export function Schedule() {
       {(view === 'trips' || (view === 'person' && !heat)) && <Legend others={view === 'person'} />}
       {view === 'project' && <p className="legend">{jobs.map(j => <span key={j.id}><i className={lookOf(s, j)} />{j.name}</span>)}
         <span><i className="k-khaosat auto" />Theo mốc dự án</span>
-        {s.steps.filter(x => hue(x) !== 'khac').map(x => <span key={x.key}><i className={`mark c-${hue(x)}`} />Mốc {x.name}</span>)}<span><i className="mark c-khac" />Mốc khác</span>
+        {s.steps.filter(x => hue(x) !== 'khac').map(x => <span key={x.key}><i className={`mark c-${hue(x)}`} />Mốc {x.name}</span>)}{painted.map(x => <span key={`${x.hue} ${x.name}`}><i className={`mark c-n${x.hue}`} />Mốc {x.name}</span>)}<span><i className="mark c-khac" />Mốc khác</span>
         <span><i className="mark c-khac done" />Đã xong</span><span><i className="mark c-khac late" />Trễ</span></p>}
       {view === 'trips' && (phone ? <TripPhone span={span} find={find} /> : <TripCalendar span={span} find={find} />)}
       {view === 'list' && <TripList find={find} />}

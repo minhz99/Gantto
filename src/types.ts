@@ -17,7 +17,8 @@ export interface DataItem { name: string; state: 'thieu' | 'co' | 'khong' }
 /** Có `from` là một khoảng thời gian từ `from` đến `plan`, không có là một ngày.
     `product` là mốc riêng của một sản phẩm bàn giao, không có là mốc chung của dự án.
     `key` của mốc chuẩn là loại mốc trong STANDARD (logic.ts), mốc của sản phẩm thêm "@" và id sản phẩm cho khỏi trùng. */
-export interface Milestone { key: string; name: string; product?: string; from?: string; plan: string; done: string }
+/** `color` và `tint` là màu riêng của mốc trong dự án này, như của Work. Không có thì theo loại mốc. */
+export interface Milestone { key: string; name: string; product?: string; from?: string; plan: string; done: string; color?: number; tint?: number }
 /** Một sản phẩm bàn giao có hạn và số quyển riêng. */
 export interface Product { id: string; name: string; deadline: string; copies: number }
 
