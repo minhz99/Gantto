@@ -3,7 +3,7 @@ import { EARLIER } from './settings';
 import * as A from './attendance';
 import { conflicts, validate } from './logic';
 import { makeSeed } from './seed';
-import type { Db, Duty, Kind, Shift } from './types';
+import type { AutoDuty, Db, Duty, Kind, Rules, Shift } from './types';
 
 // 01/12/2026 là thứ 3, 05/12 là thứ 7.
 const duty = (date: string, place: string, shift: Shift = 'S', person = 'a'): Duty => ({ id: date + place + shift + person, date, place, shift, person });
@@ -77,4 +77,65 @@ test('điện thoại gợi ý chấm theo lịch, đúng như nút điền ngà
   for (const date of ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'])
     assert.equal(A.suggest(db, { person: 'a', date }), filled.duties.find(d => d.person === 'a' && d.date === date)!.place, date);
   assert.deepEqual(A.phoneDays('2027-01-01'), ['2027-01-01', '2026-12-31']);
+});
+
+// ---------- Tự chấm công ----------
+const auto = (rule: Partial<AutoDuty>, duties: Duty[] = [], work: [string, Kind][] = [], rules: Rules = {}): Db => ({ ...base(duties, work), settings: [{ ...EARLIER, rules: { ...rules, auto: { from: '2026-12-01', ...rule } } }] });
+const boss = { me: '', all: true, opened: false }, self = { me: 'a', all: false, opened: true };
+const got = (db: Db, person = 'a') => db.duties.filter(d => d.person === person && d.shift === 'S').sort((x, y) => x.date.localeCompare(y.date)).map(d => d.date.slice(8) + d.place);
+
+test('chưa bật thì không tự chấm gì', () => {
+  const db = base();
+  assert.equal(A.autoFill(db, { ...boss, now: '2026-12-04' }), db);
+  const off = auto({ plan: { thuong: 'VP' } }, [], [], { tabsOff: ['cham-cong'] });
+  assert.equal(A.autoFill(off, { ...boss, now: '2026-12-04' }), off, 'không dùng thẻ Chấm công');
+});
+
+test('tự chấm theo lịch: mỗi trường hợp một loại, từ ngày bật tới hôm nay, giữ ngày đã chấm', () => {
+  const known = [duty('2026-11-27', 'VP'), duty('2026-11-27', 'VP', 'S', 'b'), duty('2026-12-02', 'NP', 'C')];
+  const db = auto({ plan: { thuong: 'VP', di: 'CT', dile: '*' } }, known, [['2026-12-03', 'hientruong'], ['2026-12-04', 'nghi'], ['2026-12-05', 'hientruong']]);
+  const out = A.autoFill(db, { ...boss, now: '2026-12-07' });
+  assert.deepEqual(got(out), ['27VP', '01VP', '03CT', '04NP', '05CT', '07VP'].sort((x, y) => (x[0] === '2' ? -1 : y[0] === '2' ? 1 : x.localeCompare(y))));
+  assert.deepEqual(got(out, 'b'), ['27VP', '01VP', '02VP', '03VP', '04VP', '07VP']);
+  assert.equal(out.duties.filter(d => d.person === 'a' && d.date === '2026-12-02').length, 1, 'ngày đã chấm một buổi thì giữ nguyên');
+  assert.equal(A.autoFill(out, { ...boss, now: '2026-12-07' }), out, 'chạy lại không thêm gì');
+  assert.equal(validate(out), '');
+  assert.deepEqual(got(A.autoFill(auto({ plan: { di: 'CT' } }, known, [['2026-12-03', 'hientruong']]), { ...boss, now: '2026-12-04' })), ['27VP', '03CT'], 'ngày thường để trống');
+});
+
+test('khi mở máy: chỉ người đó, chỉ hôm nay, theo lịch thì đợi hết ngày', () => {
+  const known = [duty('2026-12-01', 'VP'), duty('2026-12-01', 'VP', 'S', 'b')], db = auto({ plan: { thuong: 'NP' }, open: { thuong: 'VP' } }, known);
+  assert.deepEqual(got(A.autoFill(db, { ...self, now: '2026-12-02' })), ['01VP', '02VP']);
+  assert.deepEqual(got(A.autoFill(db, { ...self, opened: false, now: '2026-12-02' })), ['01VP'], 'chưa mở máy thì chưa ghi');
+  assert.deepEqual(got(A.autoFill(db, { ...boss, now: '2026-12-03' })), ['01VP', '02NP'], 'hết ngày mà chưa mở máy thì theo lịch');
+  assert.deepEqual(got(A.autoFill(db, { ...self, now: '2026-12-03' }), 'b'), ['01VP'], 'nhân viên không chấm cho người khác');
+  assert.deepEqual(got(A.autoFill(auto({ plan: { thuong: 'VP' }, open: { thuong: 'CT' } }, known, [], { deny: ['cong'] }), { ...boss, now: '2026-12-02' })), ['01VP', '02VP'], 'nhân viên không tự chấm được thì chỉ còn theo lịch');
+  const sat = auto({ open: { le: 'VP' } }, known);
+  assert.deepEqual(got(A.autoFill(sat, { ...self, now: '2026-12-05' })), ['01VP', '05VP']);
+  const leave = auto({ open: { thuong: 'VP' } }, known, [['2026-12-02', 'nghi']]);
+  assert.deepEqual(got(A.autoFill(leave, { ...self, now: '2026-12-02' })), ['01VP'], 'ngày xếp nghỉ thì để người đó tự chấm');
+});
+
+test('người mới, máy lâu ngày mới mở, ngày đã khoá', () => {
+  const plan = { plan: { thuong: 'VP' } }, now = '2026-12-31';
+  assert.deepEqual(got(A.autoFill(auto(plan), { ...boss, now })), ['30VP', '31VP'], 'chưa từng có công thì không điền ngược cả tháng');
+  const born = `n${Date.parse('2026-12-31T03:00:00Z').toString(36)}abcdefghij`, fresh = auto(plan);
+  assert.deepEqual(got(A.autoFill({ ...fresh, people: [{ ...fresh.people[0], id: born }] }, { ...boss, now }), born), ['31VP']);
+  const long = A.autoFill(auto(plan, [duty('2026-12-17', 'VP')]), { ...boss, now });
+  assert.equal(got(long)[0], '17VP');
+  assert.equal(got(long)[1], '18VP', 'nhìn lại tối đa 14 ngày');
+  assert.deepEqual(got(A.autoFill(auto(plan, [duty('2026-12-28', 'VP')]), { ...boss, all: false, me: 'a', open: '2026-12-30', now })), ['28VP', '30VP', '31VP']);
+  assert.deepEqual(got(A.autoFill(auto({ plan: { thuong: 'mat' } }), { ...boss, now })), [], 'loại đã bỏ thì không chấm');
+});
+
+test('xoá công lúc đang tự chấm: để trống hẳn, không bị điền lại, chấm tay lại được', () => {
+  const cell = [{ person: 'a', date: '2026-12-02' }], db = A.autoFill(auto({ plan: { thuong: 'VP' } }, [duty('2026-12-01', 'VP')], [['2026-12-02', 'hientruong']]), { ...boss, now: '2026-12-03' });
+  const full = A.setMarks(db, cell, A.SHIFTS, 'VP', id), gone = A.setMarks(full, cell, A.SHIFTS, '', id, '2026-12-03');
+  assert.equal(A.punched(gone.duties).filter(d => d.person === 'a' && d.date === '2026-12-02').length, 0);
+  assert.equal(A.autoFill(gone, { ...boss, now: '2026-12-03' }), gone);
+  assert.equal(conflicts(gone).length, 0);
+  assert.equal(validate(gone), '');
+  assert.equal(A.totals(gone, '2026-12').get('a')?.score, A.totals(A.setMarks(full, cell, A.SHIFTS, '', id, '2026-12-01'), '2026-12').get('a')?.score);
+  assert.equal(gone.duties.length, A.setMarks(gone, cell, A.SHIFTS, 'CT', id).duties.length, 'chấm lại thì thay dấu để trống');
+  assert.equal(A.setMarks(base([duty('2026-12-02', 'VP')]), cell, A.SHIFTS, '', id, '2026-12-03').duties.length, 0, 'không bật tự chấm thì xoá hẳn');
 });

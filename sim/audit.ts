@@ -48,7 +48,9 @@ export async function audit(world: World, players: Player[] = world.players) {
     if (e.kind !== 'gone') return;
     const notice = told(p, i), missed = e.batch.filter(c => !landed(c, log) && !redone(p, i, c)), ok = !missed.length;
     if (ok) count.saved++; else { count.refused++; lost.push(`${p.name}: ${brief(e.batch)} (${notice})`); }
-    if (!ok && !notice) silent.push(...missed.slice(0, 4).map(c => `${p.name}: ${brief([c])} | ${trail(p, c)} | máy chủ: ${(log.get(`${c.table} ${c.id}`) ?? []).map(r => (!r.after ? 'xoá' : !r.before ? 'thêm' : 'sửa')).join(', ')}`));
+    // Buổi phần mềm tự chấm mà người khác vừa chấm trước thì lặng lẽ bỏ, xem autoDuties trong store.ts.
+    const auto = e.batch.every(c => c.table === 'duties' && !c.before && c.id.startsWith('tu-'));
+    if (!ok && !notice && !auto) silent.push(...missed.slice(0, 4).map(c => `${p.name}: ${brief([c])} | ${trail(p, c)} | máy chủ: ${(log.get(`${c.table} ${c.id}`) ?? []).map(r => (!r.after ? 'xoá' : !r.before ? 'thêm' : 'sửa')).join(', ')}`));
     if (ok && notice) wrong.push(`${p.name}: ${brief(e.batch)} (${notice})`);
   });
   assert.deepEqual(silent, [], 'thay đổi mất mà người dùng không được báo');

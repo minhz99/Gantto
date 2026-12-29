@@ -548,3 +548,14 @@ details.danger-zone { border: 1px solid var(--line); border-radius: 8px; padding
   .tools > .filters.on { display: flex; flex-wrap: wrap; gap: 8px; order: 1; flex: 1 0 100% }
   .filters select { flex: 1 1 150px; max-width: none }
 }
+.settings .auto-duty { width: 100%; max-width: 760px; border-collapse: separate; border-spacing: 0 8px }
+.settings .auto-duty :is(th, td) { height: auto; padding: 0 12px 0 0; border: 0; background: none; font-size: inherit; font-weight: 400; text-align: left }
+.settings .auto-duty thead :is(th, td) { font-size: var(--fs-sm); color: var(--mute) }
+.settings .auto-duty tbody th { width: 34% }
+.settings .auto-duty select { width: 100%; min-width: 0 }
+@media (max-width: 640px) {
+  .settings .auto-duty, .auto-duty tbody { display: block } .auto-duty thead { display: none }
+  .auto-duty tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line) }
+  .settings .auto-duty tbody :is(th, td) { width: auto; padding: 0 } .auto-duty tbody th { grid-column: 1/-1 }
+  .auto-duty tbody td:not(:empty)::before { content: attr(data-how); display: block; font-size: var(--fs-sm); color: var(--mute) }
+}

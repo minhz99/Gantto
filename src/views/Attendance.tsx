@@ -44,7 +44,7 @@ function Month({ month, only, others, setOthers, children }: { month: string; on
   const now = L.today();
   const days = L.monthDays(month).filter(d => only === null || L.weekday(d) === only);
   const totals = useMemo(() => A.totals(db, month), [db, month]);
-  const cells = useMemo(() => L.groupBy(db.duties.filter(d => d.date.startsWith(month)), d => d.person + d.date), [db.duties, month]);
+  const cells = useMemo(() => L.groupBy(A.punched(db.duties).filter(d => d.date.startsWith(month)), d => d.person + d.date), [db.duties, month]);
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
   const people = db.people.filter(p => (p.active || totals.has(p.id)) && seesDuty(p.id) && inUnit(s, p, dept)).sort((a, b) => Number(b.id === me) - Number(a.id === me));
   /** Chú giải: loại đang dùng, và loại đã ngừng nhưng còn trong tháng này. */

@@ -9,7 +9,7 @@ import { apply, chunks, ConflictError, diff, invert, ordered, type Change, type 
 import { today, validate } from './logic';
 import { migrate } from './migrate';
 import { keep, kept } from './outbox';
-import { phoneDays } from './attendance';
+import { autoFill, phoneDays } from './attendance';
 import { forget, recall, remember } from './offline';
 import { makeSeed } from './seed';
 import { dutyOpen, openDuties, settingsOf, staffMay } from './settings';
@@ -101,6 +101,8 @@ const CHUNK = 500;
 /** Hàng chờ đổi thì bản trên máy đổi theo. Bản xem thử không lưu gì. */
 const line = (next: Change[][]) => { queue = next; return __DEMO__ ? true : keep(owner, next); };
 
+/** Những nhóm phần mềm tự chấm. Bị từ chối vì người khác vừa chấm buổi đó thì bỏ, không báo lỗi. */
+const hushed = new WeakSet<Change[]>();
 /** Vẽ lại màn hình: bản của máy chủ cộng những gì đang chờ gửi. Nhóm không ghép được nữa thì bỏ.
     Bản tải về có thể đọc từ trước khi nhóm vừa gửi được ghi. Phải ghép lại nhóm đó trước, nếu không các lần sửa tiếp theo của chính mình bị coi là đụng người khác. */
 function rebase(extra: Partial<State> = {}) {
@@ -111,7 +113,7 @@ function rebase(extra: Partial<State> = {}) {
   let next = queue.filter((batch, i) => {
     try { db = apply(db, batch); return true; } catch {
       if (i === 0 && sending && !redo) return true; // máy chủ sẽ trả lời cho nhóm đang gửi
-      lost = true;
+      lost ||= !!goal || !hushed.has(batch);
       return false;
     }
   });
@@ -249,7 +251,7 @@ async function flush() {
         }
       }
       if (queue[0] === batch) line(queue.slice(1));
-      set({ history: state.history.filter(h => h !== batch), notice: e instanceof Error ? e.message : 'Không lưu được.' });
+      set({ history: state.history.filter(h => h !== batch), notice: hushed.has(batch) ? state.notice : e instanceof Error ? e.message : 'Không lưu được.' });
       try { await pull(); } catch { rebase({ online: false }); }
     }
   }
@@ -326,7 +328,7 @@ if (CLOUD?.url) {
 
 // ---------- Dùng chung ----------
 
-function commit(changes: Change[], history: Change[][]): boolean {
+function commit(changes: Change[], history: Change[][], notice = ''): boolean {
   if (!changes.length) return true;
   if (VIEW_ONLY && !phoneOk(changes)) { set({ notice: PHONE_ONLY }); return false; }
   const find = (c: Change) => (state.db[c.table] as unknown as Item[]).find(x => x.id === c.id) ?? null;
@@ -343,7 +345,7 @@ function commit(changes: Change[], history: Change[][]): boolean {
   if (REMOTE) {
     if (goal) try { goal = apply(goal, changes); } catch { goal = null; } // sửa thêm khi đang khôi phục
     const safe = line([...queue, ...(changes.length > CHUNK ? chunks(changes, CHUNK) : [changes])]);
-    set({ db, history, unsaved: queue.length, safe, notice: '' });
+    set({ db, history, unsaved: queue.length, safe, notice });
     void flush();
   } else set({ db, history, persistent: writeLocal(db), notice: '' });
   return true;
@@ -353,6 +355,19 @@ function commit(changes: Change[], history: Change[][]): boolean {
 export function update(change: (db: Db) => Db) {
   const changes = diff(state.db, change(state.db));
   if (changes.length) commit(changes, [...state.history.slice(-29), changes]);
+}
+const tried = new Map<string, number>();
+/** Tự chấm công theo Cài đặt công ty, xem autoFill. `opened` là hôm nay người này đã mở máy. Không vào danh sách Hoàn tác.
+    Chỉ chạy khi có mạng và đã gửi hết việc khác, để thấy đúng những gì người khác đã chấm. Buổi nào bị từ chối mãi thì thôi tới lần mở sau. */
+export function autoDuties(opened: boolean) {
+  const { user, db, phase, online } = state;
+  if (!REMOTE || VIEW_ONLY || phase !== 'ready' || !online || !user || user.mustChange || user.role === 'admin' || queue.length || sending || goal) return;
+  const s = settingsOf(db), all = user.role === 'dieuphoi';
+  if (!all && (!user.person || !staffMay(s, 'cong'))) return;
+  const next = autoFill(db, { me: user.person, all, opened, open: all ? '' : dutyOpen(s, today()) });
+  const changes = diff(db, next).filter(c => (tried.get(c.id) ?? 0) < 3);
+  for (const c of changes) tried.set(c.id, (tried.get(c.id) ?? 0) + 1);
+  for (const part of chunks(changes, CHUNK)) { hushed.add(part); commit(part, state.history, state.notice); }
 }
 export function replaceAll(db: Db) {
   const was = state.db;
