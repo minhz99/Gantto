@@ -1,5 +1,5 @@
 // Đường đăng nhập mà Claude đi qua: khai báo, đăng ký, trang đăng nhập, đổi mã lấy token, làm mới token, gọi công cụ.
-import { assert, beforeEach, test } from 'vitest';
+import { assert, beforeEach, test, vi } from 'vitest';
 import { makeSeed } from '../seed';
 import { b64url, keyFrom, open, seal } from './seal';
 import { appOf, handler } from './server';
@@ -209,4 +209,13 @@ test('không đặt GANTTO_WEB thì đọc địa chỉ bản web mà Gantto Adm
   assert.equal((await go()).status, 503, 'nhớ trong 5 phút');
   assert.equal(asked, 1);
   assert.deepEqual(await (await own(new Request(`${BASE}/version`))).json(), { version: '9.9.9', apps: ['claude', 'chatgpt'] });
+});
+
+test('lỗi bất ngờ vẫn trả JSON kèm CORS, không để hàm ném ra ngoài', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const broken = handler({ url: 'https://abc.supabase.co', key: 'sb_publishable_x', secret: 'bi-mat', web: WEB, version: '9.9.9', send, api: () => { throw new Error('hỏng'); } });
+  const bearer = await seal(await keyFrom('bi-mat'), 'vao', { a: jwt('ql@cty.vn') }, 60);
+  const r = await broken(new Request(BASE, { method: 'POST', headers: { Authorization: `Bearer ${bearer}` }, body: '{}' }));
+  assert.deepEqual([r.status, r.headers.get('access-control-allow-origin'), (await r.json()).error], [500, '*', 'Gantto gặp lỗi. Hãy thử lại.']);
+  log.mockRestore();
 });

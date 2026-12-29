@@ -135,6 +135,8 @@ const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const obj = (properties: object, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const S = (description: string) => ({ type: 'string', description });
 const D = (description: string) => ({ type: 'string', description: `${description} Dạng YYYY-MM-DD.`, pattern: '^\\d{4}-\\d{2}-\\d{2}$' });
+/** Ngày bỏ được: chuỗi rỗng là xoá ngày đang có. */
+const D0 = (description: string) => ({ ...D(description), pattern: '^(\\d{4}-\\d{2}-\\d{2})?$' });
 const A = (description: string) => ({ type: 'array', items: { type: 'string' }, description });
 
 export const TOOLS: Tool[] = [
@@ -305,7 +307,7 @@ export const TOOLS: Tool[] = [
       khach_hang: S('Tên gọi mới của khách hàng.'), loai_hinh: A('Loại hình mới, thay cho loại hình cũ.'),
       phu_trach: S('Người phụ trách kỹ thuật, chuỗi rỗng là bỏ trống.'), ban_hang: S('Người phụ trách bán hàng, chuỗi rỗng là bỏ trống.'),
       nguoi_ho_tro: A('Danh sách người hỗ trợ mới, thay cho danh sách cũ.'),
-      ngay_ky: D('Ngày ký.'), han: D('Thời hạn hợp đồng.'),
+      ngay_ky: D0('Ngày ký, chuỗi rỗng là bỏ ngày.'), han: D0('Thời hạn hợp đồng, chuỗi rỗng là bỏ hạn.'),
       dang_cho: S('Khoá hoặc tên lý do chờ (xem danh_muc), chuỗi rỗng là hết chờ.'), cho_tu_ngay: D('Chờ từ ngày nào, mặc định hôm nay.'),
       ghi_chu: S('Ghi chú mới, thay cho ghi chú cũ.'), them_ghi_chu: S('Thêm một dòng vào cuối ghi chú.'),
       nganh: S('Ngành nghề.'), dia_chi: S('Địa chỉ.'), lien_he: S('Người liên hệ.'), dien_thoai: S('Số điện thoại liên hệ.'),
@@ -347,7 +349,7 @@ export const TOOLS: Tool[] = [
     description: `Đặt ngày dự kiến, ngày bắt đầu, hoặc đánh dấu xong (hay bỏ đánh dấu) một mốc của dự án. Mốc chưa có trong dự án mà là loại mốc của công ty thì được thêm vào. Người phụ trách dự án và Quản lý dự án làm được. ${ASK}`,
     inputSchema: obj({
       du_an: S('Mã dự án hoặc tên khách hàng.'), moc: S('Khoá hoặc tên mốc, xem chi_tiet_du_an.'),
-      ngay_du_kien: D('Ngày dự kiến (ngày cuối nếu mốc kéo dài), chuỗi rỗng là bỏ ngày.'), bat_dau: D('Ngày bắt đầu, chỉ cho mốc kéo dài nhiều ngày, chuỗi rỗng là bỏ.'),
+      ngay_du_kien: D0('Ngày dự kiến (ngày cuối nếu mốc kéo dài), chuỗi rỗng là bỏ ngày.'), bat_dau: D0('Ngày bắt đầu, chỉ cho mốc kéo dài nhiều ngày, chuỗi rỗng là bỏ.'),
       da_xong: { type: 'boolean', description: 'true là đánh dấu xong, false là bỏ đánh dấu xong.' }, ngay_xong: D('Ngày xong, mặc định là ngày dự kiến nếu đã qua, không thì hôm nay.'),
     }, ['du_an', 'moc']),
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },

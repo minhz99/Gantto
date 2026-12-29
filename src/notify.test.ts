@@ -33,3 +33,17 @@ test('bản mới giữ đủ trang và file rồi mới được thay bản cũ
   assert.equal(await install().then(() => '', (e: Error) => e.message), 'mất mạng');
   assert.lengthOf(did, 0, 'chưa giữ đủ thì bản cũ ở lại');
 });
+
+test('file trong assets đã giữ thì không tải lại, file khác thì lấy bản mới cho lần sau', async () => {
+  const code = fs.readFileSync(new URL('./sw.js', import.meta.url), 'utf8');
+  const on: Record<string, (e: object) => void> = {}, asked: string[] = [], kept = {};
+  const self = { registration: { scope: 'https://web.test/' }, addEventListener: (k: string, f: (typeof on)[string]) => { on[k] = f; } };
+  const caches = { match: async () => kept, open: async () => ({ put: async () => {} }) };
+  const fetch = async (r: { url: string }) => { asked.push(r.url); throw new Error('mất mạng'); };
+  new Function('self', 'caches', 'location', 'fetch', code)(self, caches, { origin: 'https://web.test' }, fetch);
+  const get = (url: string) => new Promise<unknown>((ok, no) => on.fetch({ request: { url, method: 'GET', mode: 'cors' }, respondWith: (p: Promise<unknown>) => void p.then(ok, no) }));
+  assert.strictEqual(await get('https://web.test/assets/a.js'), kept);
+  assert.lengthOf(asked, 0);
+  assert.strictEqual(await get('https://web.test/icon.png'), kept);
+  assert.deepEqual(asked, ['https://web.test/icon.png']);
+});

@@ -160,6 +160,16 @@ test('B. hai sản phẩm hai hạn, giao xong cái này thì hạn chuyển san
   assert.deepEqual([back.products, back.deadline, back.copies, back.milestones.map(m => m.key)], [[], '2026-08-01', 5, NINE]);
 });
 
+test('sản phẩm đã giao không làm dự án quá hạn khi sản phẩm còn lại chưa có hạn', () => {
+  let n = 0;
+  const p = L.addProduct(full({}, { deadline: '2026-08-01' }), () => `s${++n}`);
+  const half = { ...p, milestones: p.milestones.map(m => (m.key === 'cung@s1' ? { ...m, done: '2026-07-30' } : m)) };
+  assert.deepEqual([L.dueOf(half, DEFAULTS), L.isWorking(half, DEFAULTS), L.deadlineState(half, '2026-09-01', DEFAULTS)], ['', true, '']);
+  assert.equal(L.dueOf({ ...half, deadline: '2027-01-01' }, DEFAULTS), '2027-01-01', 'còn hạn chung thì theo hạn chung');
+  const all = { ...half, milestones: half.milestones.map(m => (m.key === 'cung@s2' ? { ...m, done: '2026-08-20' } : m)) };
+  assert.equal(L.dueOf(all, DEFAULTS), '2026-08-01', 'giao hết thì lấy hạn cuối');
+});
+
 test('tính hạn theo ngày, ngày làm việc và tháng', () => {
   assert.equal(L.addSpan('2026-11-25', 15, 'lamviec'), '2026-12-16', 'tình huống A');
   assert.equal(L.addSpan('2026-11-27', 1, 'lamviec'), '2026-11-30', 'thứ 6 sang thứ 2');

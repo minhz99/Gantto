@@ -254,11 +254,11 @@ export function handler(env: Env) {
       if (req.method === 'GET' && path === '/version') return json(200, { version: env.version, apps: ['claude', 'chatgpt'] });
       if (req.method === 'GET' && path.startsWith('/.well-known/oauth-protected-resource')) return resource();
       if (req.method === 'GET' && (path.startsWith('/.well-known/oauth-authorization-server') || path.startsWith('/.well-known/openid-configuration'))) return server();
-      if (req.method === 'POST' && path === '/register') return register(req);
-      if (req.method === 'GET' && path === '/authorize') return authorize(u);
-      if (req.method === 'POST' && path === '/approve') return approve(req, await origin());
-      if (req.method === 'POST' && path === '/token') return token(req);
-      if (path === '/') return req.method === 'POST' ? mcp(req) : new Response(null, { status: 405, headers: { ...CORS, Allow: 'POST' } });
+      if (req.method === 'POST' && path === '/register') return await register(req); // phải await, không thì lỗi lọt ra ngoài khối catch bên dưới
+      if (req.method === 'GET' && path === '/authorize') return await authorize(u);
+      if (req.method === 'POST' && path === '/approve') return await approve(req, await origin());
+      if (req.method === 'POST' && path === '/token') return await token(req);
+      if (path === '/') return req.method === 'POST' ? await mcp(req) : new Response(null, { status: 405, headers: { ...CORS, Allow: 'POST' } });
       return plain(404, 'Không có trang này.');
     } catch (e) {
       console.error(e);

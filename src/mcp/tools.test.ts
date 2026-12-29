@@ -5,7 +5,7 @@ import { makeSeed } from '../seed';
 import { DEFAULTS } from '../settings';
 import type { Project, Settings } from '../types';
 import type { Api } from './api';
-import { callTool, load } from './tools';
+import { callTool, load, TOOLS } from './tools';
 
 const seed = makeSeed('2026-12-24');
 /** Chạy một công cụ dưới quyền người quản lý dự án, trả về những thay đổi đã gửi lên database. */
@@ -75,4 +75,12 @@ test('cài đặt: theo đúng những gì công ty đã đổi, lấy được 
     tu_cham: { tu_ngay: '2026-12-01', 'Theo lịch': { 'Ngày thường': 'Chấm công', 'Ngày đi công tác': 'theo loại việc' } } });
   assert.deepEqual(await company(s, { phan: 'lich' }), { lich: r.lich });
   assert.match(await fails(company(s, { phan: 'x' })), /Không có phần/);
+});
+
+test('khai báo cho phép chuỗi rỗng ở đúng những ngày bỏ được', () => {
+  const pattern = (tool: string, field: string) => new RegExp((TOOLS.find(t => t.name === tool)!.inputSchema as { properties: Record<string, { pattern: string }> }).properties[field].pattern);
+  for (const [tool, field] of [['cap_nhat_moc', 'ngay_du_kien'], ['cap_nhat_moc', 'bat_dau'], ['cap_nhat_du_an', 'han'], ['cap_nhat_du_an', 'ngay_ky']]) {
+    assert.deepEqual(['', '2026-12-24', '24/12/2026'].map(v => pattern(tool, field).test(v)), [true, true, false], `${tool}.${field}`);
+  }
+  assert.isFalse(pattern('luu_chuyen_cong_tac', 'tu').test(''));
 });
