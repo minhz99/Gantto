@@ -79,7 +79,7 @@ function SetUp({ old, onDone }: { old: Site | null; onDone: () => void }) {
 
 function Live({ site, onKey }: { site: Site; onKey: () => void }) {
   const failed = useSiteError(), url = siteUrl(site), fresh = site.version === __VERSION__;
-  const again = useSubmit(refresh), drop = useSubmit(close);
+  const again = useSubmit(refresh), drop = useSubmit(close), busy = again.busy || drop.busy;
   // Vừa gắn tên miền trên Cloudflare rồi quay lại đây thì địa chỉ đổi theo.
   useEffect(() => {
     const ask = () => { if (!document.hidden) void lookDomain().catch(() => {}); };
@@ -89,16 +89,16 @@ function Live({ site, onKey }: { site: Site; onKey: () => void }) {
   }, []);
   return (
     <section className="panel site">
-      <div className="panel-head"><h2>Bản web của công ty</h2><span className={fresh ? 'tag on' : 'tag near'}>{again.busy ? 'Đang đưa lên' : fresh ? `Đang chạy, bản ${site.version}` : `Chờ lên bản ${__VERSION__}`}</span></div>
+      <div className="panel-head"><h2>Bản web của công ty</h2><span className={fresh ? 'tag on' : 'tag near'}>{again.busy ? 'Đang đưa lên' : drop.busy ? 'Đang gỡ' : fresh ? `Đang chạy, bản ${site.version}` : `Chờ lên bản ${__VERSION__}`}</span></div>
       <div className="site-facts">
           <p className="site-url">{url.replace(/^https:\/\/|\/$/g, '')}</p>
           <div className="row"><Copy label="Chép địa chỉ" text={url} /><button type="button" onClick={() => void browse(plainUrl(site))}>Mở trang ↗</button></div>
           <div className="row">
             <button type="button" onClick={() => void browse(domainPage(site))}>{site.domain ? 'Đổi tên miền ↗' : 'Gắn tên miền riêng ↗'}</button>
-            <button type="button" disabled={again.busy} onClick={() => void again.submit()}>Đưa lên lại</button>
-            <button type="button" onClick={onKey}>Đổi khoá Cloudflare</button>
+            <button type="button" disabled={busy} onClick={() => void again.submit()}>Đưa lên lại</button>
+            <button type="button" disabled={busy} onClick={onKey}>Đổi khoá Cloudflare</button>
           </div>
-          <DeleteButton label="Gỡ bản web" sure="Gỡ hẳn, địa chỉ này sẽ không mở được nữa" onDelete={() => void drop.submit()} />
+          <DeleteButton label="Gỡ bản web" sure="Gỡ hẳn, địa chỉ này sẽ không mở được nữa" busy={busy} onDelete={() => void drop.submit()} />
         </div>
       {again.error || drop.error || (failed && !fresh && <p className="warn" role="alert">{failed}</p>)}
     </section>

@@ -34,7 +34,7 @@ export function Recover({ onBack }: { onBack: () => void }) {
         {error}
         <button className="primary" disabled={busy}>{busy ? 'Đang xử lý' : 'Đặt lại'}</button>
       </form>
-      <button type="button" className="link" onClick={onBack}>Quay lại</button>
+      <button type="button" className="link" disabled={busy} onClick={onBack}>Quay lại</button>
     </Panel>
   );
 }

@@ -37,7 +37,7 @@ export function Start() {
   );
 }
 const enter = (link: Link) => { saveLink(link); location.reload(); };
-const Back = ({ onBack }: { onBack: () => void }) => <button type="button" className="link" onClick={onBack}>Quay lại</button>;
+const Back = ({ busy, onBack }: { busy?: boolean; onBack: () => void }) => <button type="button" className="link" disabled={busy} onClick={onBack}>Quay lại</button>;
 
 /** Không còn máy nào đăng nhập để xem mã công ty: tìm lại bằng tài khoản Supabase đã dùng lúc cài. */
 function Forgot({ onBack }: { onBack: () => void }) {
@@ -62,7 +62,7 @@ function Forgot({ onBack }: { onBack: () => void }) {
         {error}
         <button className="primary" disabled={busy}>{busy ? 'Đang tìm' : 'Tìm công ty'}</button>
       </form>
-      <Back onBack={onBack} />
+      <Back busy={busy} onBack={onBack} />
     </Panel>
   );
 }
@@ -88,8 +88,8 @@ export function Join({ onBack, onForgot, children }: { onBack?: () => void; onFo
         <button className="primary" disabled={busy}>Tiếp tục</button>
       </form>
       {children}
-      {onForgot && <button type="button" className="link" onClick={onForgot}>Quên mã công ty</button>}
-      {onBack && <Back onBack={onBack} />}
+      {onForgot && <button type="button" className="link" disabled={busy} onClick={onForgot}>Quên mã công ty</button>}
+      {onBack && <Back busy={busy} onBack={onBack} />}
     </Panel>
   );
 }

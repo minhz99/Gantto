@@ -27,7 +27,7 @@ export function RecoveryKey({ replacing, onClose, onDone }: { replacing: boolean
     onDone(made.stored);
   });
   return (
-    <Modal guard title={replacing ? 'Đổi khoá khôi phục' : 'Khoá khôi phục'} onClose={onClose}>
+    <Modal guard title={replacing ? 'Đổi khoá khôi phục' : 'Khoá khôi phục'} busy={busy} onClose={onClose}>
       {made && <form onSubmit={submit}>
         <div className="body backup">
           <p>Mất khoá này thì không ai mở được file sao lưu, kể cả nhà phát triển. Khoá chỉ hiện một lần.{replacing && ' File đã lưu trước đây vẫn cần khoá cũ.'}</p>
