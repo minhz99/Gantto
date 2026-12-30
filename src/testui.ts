@@ -30,6 +30,8 @@ export function field(name: string): HTMLInputElement {
 }
 /** Bấm chuột: con trỏ vào nút rồi mới bấm, như trình duyệt. */
 export const click = (el: HTMLElement) => act(() => { el.focus(); el.click(); });
+/** Cú thứ hai của bấm đúp, trúng nút vừa hiện ra ở đúng chỗ đó. */
+export const clickAgain = (el: HTMLElement) => act(() => { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 })); });
 export const press = (key: string) => act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
 /** Gõ thay cho nội dung đang có. Ghi qua hàm gốc của ô nhập, nếu không React tưởng là chưa đổi. */
 export const type = (el: HTMLInputElement, text: string) => act(() => {
