@@ -107,7 +107,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
             <div><button type="button" onClick={() => set({ gear: [...v.gear, { name: '', count: 1 }] })}>Thêm thiết bị</button></div>
             <datalist id="thiet-bi-da-dung">{known.map(n => <option key={n} value={n} />)}</datalist>
           </div></fieldset>
-          {long && <p className="warn wide">Mỗi chuyến dài tối đa 3 tháng.</p>}
+          {long && <p className="warn wide" role="alert">Mỗi chuyến dài tối đa 3 tháng.</p>}
           <Clash on={clash} />
         </div>
         <footer>

@@ -69,8 +69,8 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
                 onChange={e => setPeople(e.target.checked ? [...people, p.id] : people.filter(x => x !== p.id))} /><span>{p.name}{busy(p.id) > 0 && <small>{days.length > 1 ? `Có việc ${busy(p.id)}/${days.length} ngày` : 'Đã có việc'}</small>}</span></label>
             ))}
           </fieldset>
-          {span > 92 && <p className="warn wide">Mỗi lần chỉ xếp được tối đa 3 tháng.</p>}
-          {clashes.length > 0 && <p className="warn wide">Trùng lịch: {clashes.slice(0, 6).map(c =>
+          {span > 92 && <p className="warn wide" role="alert">Mỗi lần chỉ xếp được tối đa 3 tháng.</p>}
+          {clashes.length > 0 && <p className="warn wide" role="alert">Trùng lịch: {clashes.slice(0, 6).map(c =>
             `${db.people.find(p => p.id === c.person)?.short} ${dm(c.date)}`).join(', ')}{clashes.length > 6 && ` và ${clashes.length - 6} lượt khác`}</p>}
         </div>
         <footer>{from && <button type="button" onClick={() => { onClose(); openTrip({ ...blankTrip(from, people), to: to >= from ? to : from }); }}>Thêm chuyến</button>}<button className="primary" disabled={!ready}>{clashes.length ? 'Vẫn phân công' : 'Phân công'}{ready && ` ${added.length} lượt`}</button></footer>
