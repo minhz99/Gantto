@@ -5,7 +5,7 @@ import { canPush, keepUp, turnOff, turnOn, type Can } from '../notify';
 import { settingsOf, staffMay, tabOn } from '../settings';
 import { backend, useStore } from '../store';
 import { Modal } from '../ui';
-import { useSubmit } from './Gate';
+import { LoadError, useSubmit } from './Gate';
 
 const WHY: Record<Exclude<Can, 'ok'>, string> = {
   inside: 'Trang đang mở trong Zalo hoặc Facebook nên không nhận được thông báo. Mở bằng Chrome hoặc Safari rồi bật ở đó.',
@@ -49,7 +49,7 @@ function Body() {
     <div className="body notify">
       {!user?.person ? <p className="warn">Tài khoản này chưa gắn với ai trong Nhân sự nên không nhận được thông báo.</p>
         : can !== 'ok' ? <p className="warn">{WHY[can]}</p>
-        : key === null ? (first.error ? <>{first.error}<div className="row"><button type="button" onClick={() => void first.submit()}>Thử lại</button></div></> : <p>Đang kiểm tra...</p>)
+        : key === null ? <>{!first.error && <p>Đang kiểm tra...</p>}<LoadError load={first} /></>
         : !key ? <p className="warn">Người quản trị chưa bật thông báo đẩy. Báo họ mở Gantto Admin, trang Bản web.</p>
         : <form onSubmit={save.submit}>
           <label>Báo mốc cần lo lúc

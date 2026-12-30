@@ -8,7 +8,7 @@ import { backend, replaceAll, useStore } from '../store';
 import type { Db } from '../types';
 import { dmy, Field, Modal } from '../ui';
 import { keyId, type BackupKey } from '../vault';
-import { useSubmit } from './Gate';
+import { LoadError, useSubmit } from './Gate';
 import { RecoveryKey } from './RecoveryKey';
 
 const KINDS: Record<Snapshot['kind'], string> = { auto: 'Tự động', manual: 'Tự bấm', before: 'Trước khi khôi phục' };
@@ -48,7 +48,7 @@ export function Backup({ onClose }: { onClose: () => void }) {
             <button type="button" disabled={!picked || open.busy} onClick={() => void open.submit()}>Khôi phục</button>
           </div>}
           <div><button type="button" className="primary" disabled={take.busy || unsaved > 0} onClick={() => void take.submit()}>Sao lưu ngay</button></div>
-          {first.error}{take.error}{open.error}
+          <LoadError load={first} />{take.error}{open.error}
         </section>}
         {CLOUD && <Outside db={db} onDone={setMsg} />}
         <section><h3>Khôi phục từ file</h3><OpenFile settings={db.settings} onOpen={(r, name) => setReady({ db: r.db, from: name, staff: r.staff, company: r.company, at: r.at })} /></section>
@@ -90,7 +90,7 @@ function Outside({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
         <h3>Khoá khôi phục</h3>
         {loaded && (key ? <div className="row"><p>Mã khoá <b>{id}</b></p><button type="button" onClick={() => setMaking(true)}>Đổi khoá</button></div>
           : <div className="row"><p className="warn">Chưa có khoá nên chưa lưu được file sao lưu.</p><button type="button" className="primary" onClick={() => setMaking(true)}>Tạo khoá khôi phục</button></div>)}
-        {first.error}
+        <LoadError load={first} />
       </section>
       <section>
         <h3>Lưu ra ngoài Supabase</h3>

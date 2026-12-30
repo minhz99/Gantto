@@ -13,7 +13,7 @@ import { levelOf, megabytes, partsOf, percent, PLANS, quotaOf, share, type Use }
 import { backend, REMOTE, useAccess, useStore } from '../store';
 import { dmy, Field, Modal } from '../ui';
 import { useHere } from './Docs';
-import { useSubmit } from './Gate';
+import { LoadError, useSubmit } from './Gate';
 
 export function Storage() {
   return <>{HAS_DOCS && <History />}<Space /><Running /></>;
@@ -30,7 +30,13 @@ function History() {
   const first = useSubmit(load), go = useSubmit(async () => { await move(); });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (!busy) void first.submit(); }, [busy]);
-  if (!state || !d) return first.error || (!d && error ? <p className="warn" role="alert">{error}</p> : <section className="panel space"><div className="panel-head"><h2>Lịch sử thay đổi</h2>{CHECKING}</div></section>);
+  if (!state || !d) return (
+    <section className="panel space">
+      <div className="panel-head"><h2>Lịch sử thay đổi</h2>{!first.error && !(error && !d) && CHECKING}</div>
+      <LoadError load={first} />
+      {!first.error && error && !d && <p className="warn" role="alert">{error}</p>}
+    </section>
+  );
   const f = folder(), ready = !!f || __DEMO__;
   return (
     <section className="panel space">
@@ -102,7 +108,7 @@ function Space() {
           </select>
         </Field></div>
       </>}
-      {first.error}{plan.error}
+      <LoadError load={first} />{plan.error}
     </section>
   );
 }
@@ -126,7 +132,7 @@ function Running() {
         <tr><td>Một lần tải toàn bộ dữ liệu</td><td className="num">{megabytes(h.pull)}</td></tr>
       </tbody></table>}
       {bad.map(j => <p key={j} className="warn" role="alert">{HELP[j]}{h?.[j]?.note && ` Lỗi: ${h[j].note}`}</p>)}
-      {first.error}
+      <LoadError load={first} />
     </section>
   );
 }
