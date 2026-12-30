@@ -52,7 +52,7 @@ function Day({ person, date, label, pending }: { person: string; date: string; l
   return (
     <section className="panel punch-day" aria-label={`${label}, ${wd(date)} ${dm(date)}`}>
       <div className="panel-head"><h2>{label} <small>{wd(date)} {dm(date)}</small></h2>{isOff(s, date) && <span className="tag">Ngày nghỉ</span>}</div>
-      {!list.length && !hint.off && <button type="button" className="primary punch-all" onClick={() => put(A.SHIFTS, hint.key)}>Chấm cả ngày: {hint.name}</button>}
+      {!list.length && !hint.off && <button type="button" className="primary punch-all" onClick={() => put(A.SHIFTS, hint.key)}>{hint.name} cả ngày</button>}
       {A.SHIFTS.map(shift => {
         const d = list.find(x => x.shift === shift), m = d && markAt(s, d.place), wait = pending.has(`${person}|${date}|${shift}`);
         return (

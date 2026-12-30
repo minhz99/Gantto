@@ -23,6 +23,11 @@ const morning = (name: string) => [...document.querySelector('[aria-label="Chấ
 
 const later = (ms: number) => act(() => { vi.setSystemTime(Date.now() + ms); });
 
+test('nút chấm cả ngày gọi đúng tên loại công theo lịch của ngày đó', () => {
+  show(<Punch />);
+  assert.equal(document.querySelector('.punch-all')!.textContent, 'Công tác cả ngày');
+});
+
 test('chạm đúp nút chấm cả ngày hoặc nút xoá thì cú thứ hai không ghi thêm gì', () => {
   show(<Punch />);
   click(document.querySelector<HTMLElement>('.punch-all')!);

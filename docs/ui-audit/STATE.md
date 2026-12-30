@@ -6,7 +6,7 @@ Liên quan: [`AUDIT.md`](../../AUDIT.md) là đợt kiểm giao diện một l�
 
 ## Vòng 1
 
-Lần chạy gần nhất: 30/12/2026, commit `9720e9c`, bản 1.8.21.
+Lần chạy gần nhất: 30/12/2026. Tìm lỗi trên commit `9720e9c`, bản 1.8.21. Sửa xong thì chạy lại phép quét và các kịch bản trên mã đã gộp, commit `c1c9197`, nên cột Kiểm gần nhất ghi commit này.
 
 **Đã phủ 47%**: 29 trên 62 màn hình. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. "Một phần" không tính vào phần trăm. Màn hình nào có code đổi sau commit ghi ở đây thì coi như chưa kiểm.
 
@@ -16,10 +16,10 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 
 | Mã | Màn hình | File trong `src/views` | Mức | Kiểm gần nhất |
 |---|---|---|---|---|
-| M01 | Đăng nhập | `Gate` | A | 30/12/2026, `9720e9c` |
-| M02 | Đặt mật khẩu mới lần đầu | `Gate` | A | 30/12/2026, `9720e9c` |
-| M03 | Đang mở, mất mạng, Supabase tạm dừng | `Gate`, `Web` | B | 30/12/2026, `9720e9c` |
-| M04 | Nối điện thoại: hướng dẫn, số ghép, mã hết hạn | `Pair` | A | 30/12/2026, `9720e9c`. Chưa quét bằng máy ảnh thật |
+| M01 | Đăng nhập | `Gate` | A | 30/12/2026, `c1c9197` |
+| M02 | Đặt mật khẩu mới lần đầu | `Gate` | A | 30/12/2026, `c1c9197` |
+| M03 | Đang mở, mất mạng, Supabase tạm dừng | `Gate`, `Web` | B | 30/12/2026, `c1c9197` |
+| M04 | Nối điện thoại: hướng dẫn, số ghép, mã hết hạn | `Pair` | A | 30/12/2026, `c1c9197`. Chưa quét bằng máy ảnh thật |
 | M05 | Vào công ty bằng lời mời | `Start` | A | **Chưa** |
 | M06 | Dựng công ty mới | `Start`, `NewCompany` | B | **Chưa** |
 | M07 | Nâng cấp cơ sở dữ liệu, chờ nâng cấp | `Start` | B | **Chưa** |
@@ -33,19 +33,19 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 
 | Mã | Màn hình | File trong `src/views` | Mức | Kiểm gần nhất |
 |---|---|---|---|---|
-| M13 | Tổng quan, Việc của tôi | `Overview`, `Work`, `Ahead`, `Team` | A | 30/12/2026, `9720e9c` |
-| M14 | Dự án: Tiến độ | `Projects`, `Gantt` | A | 30/12/2026, `9720e9c` |
-| M15 | Dự án: Từng người | `Board` | B | 30/12/2026, `9720e9c` |
-| M16 | Dự án: Bảng | `Projects` | A | 30/12/2026, `9720e9c` |
-| M17 | Dự án: Khách hàng | `Customers` | B | 30/12/2026, `9720e9c` |
-| M18 | Điều phối: Lịch, cả bản điện thoại | `TripViews`, `TripPhone` | A | 30/12/2026, `9720e9c` |
-| M19 | Điều phối: Danh sách chuyến | `TripViews` | B | 30/12/2026, `9720e9c` |
-| M20 | Điều phối: Theo người | `ByPerson` | A | 30/12/2026, `9720e9c` |
-| M21 | Điều phối: Theo dự án | `ByProject` | B | 30/12/2026, `9720e9c` |
-| M22 | Điều phối: Tải công việc | `Load` | B | 30/12/2026, `9720e9c` |
-| M23 | Chấm công: Theo người | `Attendance` | A | 30/12/2026, `9720e9c` |
-| M24 | Chấm công: Theo nơi | `Attendance` | B | 30/12/2026, `9720e9c` |
-| M25 | Chấm công trên điện thoại | `Punch` | A | 30/12/2026, `9720e9c` |
+| M13 | Tổng quan, Việc của tôi | `Overview`, `Work`, `Ahead`, `Team` | A | 30/12/2026, `c1c9197` |
+| M14 | Dự án: Tiến độ | `Projects`, `Gantt` | A | 30/12/2026, `c1c9197` |
+| M15 | Dự án: Từng người | `Board` | B | 30/12/2026, `c1c9197` |
+| M16 | Dự án: Bảng | `Projects` | A | 30/12/2026, `c1c9197` |
+| M17 | Dự án: Khách hàng | `Customers` | B | 30/12/2026, `c1c9197` |
+| M18 | Điều phối: Lịch, cả bản điện thoại | `TripViews`, `TripPhone` | A | 30/12/2026, `c1c9197` |
+| M19 | Điều phối: Danh sách chuyến | `TripViews` | B | 30/12/2026, `c1c9197` |
+| M20 | Điều phối: Theo người | `ByPerson` | A | 30/12/2026, `c1c9197` |
+| M21 | Điều phối: Theo dự án | `ByProject` | B | 30/12/2026, `c1c9197` |
+| M22 | Điều phối: Tải công việc | `Load` | B | 30/12/2026, `c1c9197` |
+| M23 | Chấm công: Theo người | `Attendance` | A | 30/12/2026, `c1c9197` |
+| M24 | Chấm công: Theo nơi | `Attendance` | B | 30/12/2026, `c1c9197` |
+| M25 | Chấm công trên điện thoại | `Punch` | A | 30/12/2026, `c1c9197`. Bản 1.8.22 đổi chữ một nút, đã xem lại |
 | M26 | Hồ sơ | `Docs` | A | **Chưa** |
 | M27 | Nhân sự | `People` | B | **Chưa** |
 | M28 | Tài khoản | `Accounts` | B | **Chưa** |
@@ -58,12 +58,12 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 
 | Mã | Màn hình | File trong `src/views` | Mức | Kiểm gần nhất |
 |---|---|---|---|---|
-| M33 | Thêm, sửa dự án, 4 thẻ | `ProjectForm`, `LeadUnits`, `DataList` | A | 30/12/2026, `9720e9c` |
-| M34 | Xem dự án | `ProjectFacts` | A | 30/12/2026, `9720e9c` |
-| M35 | Sửa mốc, Thêm mốc | `StepForm` | A | 30/12/2026, `9720e9c` |
-| M36 | Thêm, sửa, xem chuyến | `TripForm` | A | 30/12/2026, `9720e9c` |
-| M37 | Phân công | `AssignForm` | A | 30/12/2026, `9720e9c` |
-| M38 | Tìm nhanh | `Finder` | A | 30/12/2026, `9720e9c` |
+| M33 | Thêm, sửa dự án, 4 thẻ | `ProjectForm`, `LeadUnits`, `DataList` | A | 30/12/2026, `c1c9197` |
+| M34 | Xem dự án | `ProjectFacts` | A | 30/12/2026, `c1c9197` |
+| M35 | Sửa mốc, Thêm mốc | `StepForm` | A | 30/12/2026, `c1c9197` |
+| M36 | Thêm, sửa, xem chuyến | `TripForm` | A | 30/12/2026, `c1c9197` |
+| M37 | Phân công | `AssignForm` | A | 30/12/2026, `c1c9197` |
+| M38 | Tìm nhanh | `Finder` | A | 30/12/2026, `c1c9197` |
 | M39 | Thêm, sửa, xem khách hàng | `Customers` | B | Một phần: mới thêm khách từ biểu mẫu dự án |
 | M40 | Sửa người | `People` | B | **Chưa** |
 | M41 | Nhóm người xem | `GroupsForm` | C | **Chưa** |
@@ -84,13 +84,13 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 
 | Mã | Thành phần | File trong `src` | Mức | Kiểm gần nhất |
 |---|---|---|---|---|
-| M54 | Khung trang: thanh trên, thẻ, dòng báo, phím tắt | `App`, `views/Web` | A | 30/12/2026, `9720e9c` |
-| M55 | Hộp thoại, nút xoá hỏi lại | `ui`: `Modal`, `DeleteButton` | A | 30/12/2026, `9720e9c` |
-| M56 | Ô ngày và lịch | `ui`: `DateInput` | A | 30/12/2026, `9720e9c` |
-| M57 | Danh sách chọn người, khách hàng | `views/PeoplePicker`, `views/CustomerPicker` | A | 30/12/2026, `9720e9c` |
+| M54 | Khung trang: thanh trên, thẻ, dòng báo, phím tắt | `App`, `views/Web` | A | 30/12/2026, `c1c9197` |
+| M55 | Hộp thoại, nút xoá hỏi lại | `ui`: `Modal`, `DeleteButton` | A | 30/12/2026, `c1c9197` |
+| M56 | Ô ngày và lịch | `ui`: `DateInput` | A | 30/12/2026, `c1c9197` |
+| M57 | Danh sách chọn người, khách hàng | `views/PeoplePicker`, `views/CustomerPicker` | A | 30/12/2026, `c1c9197` |
 | M58 | Bảng màu | `ui`: `ColorPick` | C | Một phần: chưa thử bằng phím |
-| M59 | Menu | `menu` | A | 30/12/2026, `9720e9c` |
-| M60 | Thanh thời gian, chọn khoảng thời gian | `views/TimeBar`, `views/PeriodPicker` | B | 30/12/2026, `9720e9c` |
+| M59 | Menu | `menu` | A | 30/12/2026, `c1c9197` |
+| M60 | Thanh thời gian, chọn khoảng thời gian | `views/TimeBar`, `views/PeriodPicker` | B | 30/12/2026, `c1c9197` |
 | M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | **Chưa** |
 | M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | **Chưa** |
 
@@ -100,13 +100,13 @@ Lần sau: màn hình có code vừa đổi, rồi các mục mức A còn lại
 
 | Mã | Mức | Lỗi | Chỗ | Test | PR |
 |---|---|---|---|---|---|
-| G-01 | Cao | Bấm đúp là bỏ qua bước hỏi lại, vì nút đồng ý hiện ra đúng chỗ vừa bấm. Bấm đúp "Xoá" là xoá chuyến, bấm đúp "Đóng" là mất hết phần đang gõ, bấm đúp "Đăng xuất" trên bản web là phải quét lại mã QR. Nút hỏi lại dùng ở 9 chỗ, có cả "Gỡ hẳn bản web" | `ui.tsx`: `DeleteButton`, `Modal`. `menu.tsx`: `pick` | `ui.test.tsx`, "bấm đúp thì mới hỏi" | PR của file này |
-| G-02 | Cao | Chấm công trên điện thoại: chạm đúp "Chấm cả ngày" thì nút đó biến mất, hàng dưới dồn lên, cú thứ hai ghi buổi sáng thành loại khác mà không báo. Sai ở 16 trên 48 vị trí chạm đã thử. Chạm đúp "Xoá" thì ghi lại cả ngày | `views/Punch.tsx`: `put` | `punch.test.tsx` | PR của file này |
+| G-01 | Cao | Bấm đúp là bỏ qua bước hỏi lại, vì nút đồng ý hiện ra đúng chỗ vừa bấm. Bấm đúp "Xoá" là xoá chuyến, bấm đúp "Đóng" là mất hết phần đang gõ, bấm đúp "Đăng xuất" trên bản web là phải quét lại mã QR. Nút hỏi lại dùng ở 9 chỗ, có cả "Gỡ hẳn bản web" | `ui.tsx`: `DeleteButton`, `Modal`. `menu.tsx`: `pick` | `ui.test.tsx`, "bấm đúp thì mới hỏi" | [#129](https://github.com/minhz99/Gantto/pull/129) |
+| G-02 | Cao | Chấm công trên điện thoại: chạm đúp "Chấm cả ngày" thì nút đó biến mất, hàng dưới dồn lên, cú thứ hai ghi buổi sáng thành loại khác mà không báo. Sai ở 16 trên 48 vị trí chạm đã thử. Chạm đúp "Xoá" thì ghi lại cả ngày | `views/Punch.tsx`: `put` | `punch.test.tsx` | [#129](https://github.com/minhz99/Gantto/pull/129) |
 | G-03 | Cao | Lịch chọn ngày bị hộp thoại che: Sửa mốc ở cửa sổ mặc định chỉ thấy hai tuần đầu, thẻ Mốc ở cửa sổ hẹp mất cột Chủ nhật và nút Tháng sau. Danh sách chọn người mất mấy dòng cuối | `ui.tsx`: `Drop` | `ui.test.tsx`, "lịch đứng ngay dưới ô ngày" | [#126](https://github.com/minhz99/Gantto/pull/126) |
 | G-04 | Trung bình | Bấm lại một con số ở Tổng quan thì ra bộ lọc đổi lần trước: số ghi 2 mà mở ra 29 dự án | `views/Projects.tsx`, `kept.ts` | `states.test.tsx`, "mở lại từ một con số" | [#127](https://github.com/minhz99/Gantto/pull/127) |
 | G-05 | Trung bình | Năm góc nhìn của Điều phối không tìm được khi gõ không dấu, trong khi trang Dự án thì được | `TripViews`, `ByPerson`, `ByProject`, `Load` | `states.test.tsx`, "gõ không dấu" | [#128](https://github.com/minhz99/Gantto/pull/128) |
 
-Ảnh trước và sau nằm trong [`anh/`](anh).
+Cả năm lỗi đã gộp, ra cùng bản 1.8.22. Ảnh trước và sau nằm trong [`anh/`](anh).
 
 ## Còn mở, đã tái hiện, chưa sửa
 
@@ -128,7 +128,7 @@ Lần sau: màn hình có code vừa đổi, rồi các mục mức A còn lại
 
 ## Đề xuất, cần chủ dự án duyệt
 
-- **D-01**: nút trên điện thoại ghi "Chấm cả ngày: Chấm công", lặp từ vì loại công mặc định tên là "Chấm công". Có thể đổi thành "Chấm công cả ngày". Đây là đổi chữ, không phải lỗi.
+- **D-01**, đã duyệt ngày 30/12/2026, làm trong bản 1.8.22: nút trên điện thoại ghi "Chấm cả ngày: Chấm công", lặp từ. Đổi thành tên loại công rồi tới "cả ngày": "Chấm công cả ngày", "Công tác cả ngày".
 
 ## Báo động giả, đừng báo lại
 
@@ -154,3 +154,4 @@ Gộp thử cả bốn nhánh sửa: không xung đột, 454/454 test, các bả
 ## Nhật ký
 
 - 30/12/2026: lần đầu. Lập danh sách 62 màn hình, kiểm 29 màn hình thuộc luồng chính. Sửa G-01 đến G-05, ghi G-06 đến G-13.
+- 30/12/2026: gộp PR #126 đến #129. Chủ dự án duyệt D-01 và cho ra bản 1.8.22.
