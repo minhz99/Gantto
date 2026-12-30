@@ -79,6 +79,24 @@ test('huỷ lúc đang nén: dừng ngay, không nộp, không để lại file 
   assert.deepEqual([offered, s.t.get().jobs, [...s.files.keys()].filter(f => !f.startsWith('nguon/'))], [0, [], []]);
 });
 
+test('huỷ lúc đang chờ database nhận file: không gửi, gỡ khỏi danh sách, không để lại file thừa', async () => {
+  for (const down of [false, true]) {
+    let give = (_: string) => {};
+    const gone: string[] = [], s = start([], { offerFile: () => new Promise<string>(r => { give = r; }), dropFile: async id => { gone.push(id); if (down) throw new Error('rớt mạng'); } });
+    s.files.set('goc.pdf', new Uint8Array(3));
+    let asked = false;
+    const work = s.t.submit('p', 'A', 'goc.pdf', false).finally(() => { asked = true; });
+    await vi.waitFor(() => assert.lengthOf([...s.files.keys()], 2));
+    await new Promise(r => setTimeout(r, 10));
+    assert.isFalse(asked, 'database chưa trả lời');
+    await s.t.cancel(s.t.get().jobs[0]);
+    give('f1');
+    await work;
+    s.t.stop();
+    assert.deepEqual([gone, s.t.get().jobs, [...s.files.keys()]], [['f1'], [], ['goc.pdf']], down ? 'gỡ không được thì cũng không gửi' : '');
+  }
+});
+
 test('mở phần mềm chỉ dọn file nén dở, không đụng file chờ gửi của tài khoản khác trên cùng máy', async () => {
   const files = new Set(['cho/cua-A.gui', 'cho/cua-B.gui', 'cho/nen-do.gui']);
   const disk = { sep: '/', list: async () => [...files].map(f => ({ name: f.slice(4), dir: false })), remove: async (p: string) => { files.delete(p); } } as unknown as Disk;

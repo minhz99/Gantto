@@ -186,6 +186,9 @@ export function transfers({ api, disk, places, memory, hub, config }: Parts) {
       else await disk.copy(from, local);
       check(key);
       const size = (await disk.stat(local))?.size ?? 0, id = await api.offerFile(project, safeName(name), size);
+      // Bấm huỷ lúc đang chờ database trả lời: gỡ dòng vừa tạo rồi dọn như huỷ lúc nén. Gỡ không được thì cũng không gửi.
+      if (dropped.has(key)) await api.dropFile(id).catch(() => {});
+      check(key);
       jobs(shown.jobs.map(j => (j.id === key ? { ...temp, id, name: safeName(name), size } : j)));
       live(id, { state: 'cho', total: size });
     } catch (e) {
