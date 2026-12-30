@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { assert, beforeEach, test, vi } from 'vitest';
 import { makeSeed } from './seed';
 import { settingsOf } from './settings';
@@ -13,7 +13,7 @@ vi.mock('./store', async load => {
   return { ...real, useAccess: () => ({ ...real.useAccess(), admin: true }) };
 });
 let saved: Values;
-const Peek = () => { saved = settingsOf(useStore().db); return null; };
+const Peek = () => { const { db } = useStore(); useEffect(() => { saved = settingsOf(db); }, [db]); return null; };
 beforeEach(() => { act(() => replaceAll(makeSeed('2026-12-30'))); show(<><Peek /><Settings /></>); });
 
 test('bỏ thay đổi thì mọi ô về đúng số đang lưu, kể cả ô số công', () => {
