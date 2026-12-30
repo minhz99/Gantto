@@ -414,9 +414,10 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .product-head > .field:first-child { grid-column: 1/-1 }
   .product-head > .danger { justify-self: start }
   .bar, main { padding-inline: 14px }
-  .actions { flex-wrap: nowrap; white-space: nowrap; gap: 0; margin-right: -8px }
+  /* Hết chỗ thì xuống hàng, kẻo nút cuối nằm ngoài màn hình mà trang không cuộn ngang được. */
+  .actions { flex-wrap: wrap; white-space: nowrap; gap: 0; margin-right: -8px }
   .actions > button { flex: none; padding-inline: 6px; font-size: var(--fs-md) }
-  .actions > .me { flex: 0 1 auto; min-width: 0 }
+  .actions > .me { flex: 1 1 44px }
   .top h1 { gap: 7px; font-size: var(--fs-lg) }
   .tools > .primary.primary:last-child { margin-left: 0 }
   .bar { gap: 0 }
