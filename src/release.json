@@ -1,0 +1,10 @@
+{
+  "version": "1.8.23",
+  "notes": [
+    "Nối điện thoại: quét mã xong là gõ số được ngay, không phải bấm vào ô.",
+    "Cửa sổ nhỏ hoặc cỡ chữ lớn: mọi nút trên thanh trên cùng đều bấm được.",
+    "Chấm công theo nơi: nơi không có ai nằm dưới cùng, cột rộng vừa nội dung.",
+    "Gantto Admin: chọn lại người khi thêm tài khoản thì họ tên đổi theo.",
+    "Gantto Admin: cấp mật khẩu tạm mới thì hỏi lại trước, vì người đó bị đăng xuất ở mọi máy."
+  ]
+}
