@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import '../trips.css';
+import { plain } from '../customers';
 import { useDrag } from '../drag';
 import * as L from '../logic';
 import type { Span } from '../period';
@@ -19,8 +20,8 @@ export function useVisits(find: string) {
   const all = useMemo(() => visitsOf(db, others), [db, others]);
   const bad = useMemo(() => new Map(all.map(v => [v.id, new Set(v.people.filter(c => busyWith(db, all, c.person, v)).map(c => c.person))])), [db, all]);
   const names = useMemo(() => new Map(db.people.map(p => [p.id, p])), [db.people]);
-  const words = find.trim().toLowerCase();
-  const shown = words ? all.filter(v => [v.title, v.place, ...v.people.map(c => names.get(c.person)?.name ?? '')].join(' ').toLowerCase().includes(words)) : all;
+  const words = plain(find.trim());
+  const shown = words ? all.filter(v => plain([v.title, v.place, ...v.people.map(c => names.get(c.person)?.name ?? '')].join(' ')).includes(words)) : all;
   /** Đang tìm mà trong khoảng ngày này không có gì để vẽ. */
   const none = (from: string, to: string) => !!words && !shown.some(v => !v.from || (v.from <= to && v.to >= from));
   return { db, shown, bad, names, none };

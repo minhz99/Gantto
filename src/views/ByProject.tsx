@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import '../gantt.css';
 import { workMenu } from '../actions';
+import { plain } from '../customers';
 import * as L from '../logic';
 import { during, type Span } from '../period';
 import { openMenu } from '../menu';
@@ -20,7 +21,7 @@ export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'fin
   const access = useAccess();
   const [shown, setShown] = useState<string[]>([]);
   const [edit, setEdit] = useState<Project | null>(null);
-  const now = L.today(), today = num(now), s = settingsOf(db), hue = stepHue(s), words = find.trim().toLowerCase();
+  const now = L.today(), today = num(now), s = settingsOf(db), hue = stepHue(s), words = plain(find.trim());
   const { home, view, setChosen, spanKey } = useSpanView('dieu-phoi/khung', span, today);
   const head = useRef<HTMLDivElement>(null), width = useWidth(head, 900);
   useWheel(head, view, setChosen);
@@ -34,7 +35,7 @@ export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'fin
   }, [db]);
   // Kéo thời gian không làm đổi danh sách dự án, chỉ chọn tháng, quý, năm mới lọc.
   const rows = useMemo(() => db.projects
-    .filter(p => (span ? during(db, p, span, now) : L.isOpen(p)) && p.company.toLowerCase().includes(words))
+    .filter(p => (span ? during(db, p, span, now) : L.isOpen(p)) && plain(p.company).includes(words))
     .map(p => ({ ...p, due: L.dueOf(p, s), steps: L.steps(db, p, now) }))
     .sort((a, b) => (a.due || '9').localeCompare(b.due || '9')),
   // eslint-disable-next-line react-hooks/exhaustive-deps

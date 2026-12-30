@@ -1,6 +1,7 @@
 import { useMemo, type CSSProperties } from 'react';
 import '../schedule.css';
 import { dayMenu } from '../actions';
+import { plain } from '../customers';
 import * as L from '../logic';
 import { openMenu } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
@@ -29,7 +30,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
     return d >= x && d <= y;
   };
   const days = L.range(start, end), tight = days.length > 14;
-  const words = find.trim().toLowerCase();
+  const words = plain(find.trim());
   const visits = useMemo(() => visitsOf(db, others), [db, others]);
   const trips = useMemo(() => new Map(visits.map(v => [v.id, v])), [visits]);
   /** Chuyến đi, kể cả mốc khảo sát và lịch hiện trường xếp theo ngày, rồi tới các việc khác. */
@@ -43,7 +44,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
     return d >= at && d <= L.addDays(at, L.diffDays(live.item.v.from, live.item.v.to));
   };
   const busy = new Set(work.map(a => a.person));
-  const people = db.people.filter(p => (p.dept === 'KT' || busy.has(p.id)) && (p.name.toLowerCase().includes(words) || (!!words && unitName(s, p).toLowerCase().includes(words))) && ((p.active && access.sees(p.id)) || busy.has(p.id)));
+  const people = db.people.filter(p => (p.dept === 'KT' || busy.has(p.id)) && (plain(p.name).includes(words) || (!!words && plain(unitName(s, p)).includes(words))) && ((p.active && access.sees(p.id)) || busy.has(p.id)));
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
   const cells = useMemo(() => L.groupBy(work, a => a.person + a.date), [work]);
   const at = (person: string, d: string): Assignment[] => cells.get(person + d) ?? [];

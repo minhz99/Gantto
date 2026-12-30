@@ -9,6 +9,8 @@ import { button, click, field, show, type } from './testui';
 import { visitsOf } from './trips';
 import type { Db } from './types';
 import { Accounts } from './views/Accounts';
+import { ByPerson } from './views/ByPerson';
+import { ByProject } from './views/ByProject';
 import { Customers } from './views/Customers';
 import { Docs } from './views/Docs';
 import { Finder } from './views/Finder';
@@ -72,6 +74,23 @@ test('tìm nhanh không ra thì nói ra, và không để lại danh sách rỗn
   assert.deepEqual([box.getAttribute('aria-expanded'), list.hidden, said.textContent], ['true', false, '']);
   type(field('Tìm'), 'zzzzqq');
   assert.deepEqual([box.getAttribute('aria-expanded'), list.hidden, said.textContent], ['false', true, 'Không tìm thấy']);
+});
+
+test('Điều phối: gõ không dấu cũng tìm ra như gõ có dấu', () => {
+  fill(makeSeed(NOW));
+  const none = () => {}, names = (ui: ReactNode, at: string) => { const draw = show(ui), all = [...document.querySelectorAll(at)].map(x => x.textContent!); draw(null); return all; };
+  const views: [string, string, string, (find: string) => ReactNode][] = [
+    ['Phúc', 'phuc', 'tbody .name', find => <ByPerson span={SPAN} find={find} open={none} />],
+    ['Phúc', 'phuc', 'tbody .name', find => <Load span={SPAN} by="week" find={find} onPick={none} />],
+    ['Xi măng', 'xi mang', '.gname .link', find => <ByProject span={null} find={find} open={none} tools={null} />],
+    ['Xi măng', 'xi mang', '[data-trip]', find => <TripList find={find} />],
+    ['Đăng', 'dang', '.trip', find => <TripCalendar span={SPAN} find={find} />],
+  ];
+  for (const [said, plain, at, view] of views) {
+    const all = names(view(''), at), found = names(view(plain), at);
+    assert.ok(found.length > 0 && found.length < all.length, `${plain}: ${found.length}/${all.length}`);
+    for (const x of names(view(said), at)) assert.include(found, x);
+  }
 });
 
 test('bấm số dự án của một người thì ra đúng chừng ấy dự án', () => {
