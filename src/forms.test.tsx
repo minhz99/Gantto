@@ -4,6 +4,7 @@ import { afterEach, assert, beforeEach, test, vi } from 'vitest';
 import * as L from './logic';
 import { undo, update, useStore } from './store';
 import { store } from './personal';
+import { settingsOf, skipped } from './settings';
 import { button, click, field, focused, press, show, type } from './testui';
 import type { Db } from './types';
 import { AssignForm } from './views/AssignForm';
@@ -68,6 +69,42 @@ test('phân công: đổi ngày bằng lịch rồi đóng thì hỏi lại', ()
   assert.equal(field('Từ ngày').value, '31/12/2026');
   press('Escape');
   assert.deepEqual([asked(), close.mock.calls.length], [true, 0]);
+});
+
+/** Các câu báo đang hiện trong biểu mẫu. */
+const alerts = () => [...document.querySelectorAll('dialog [role=alert]')].map(x => x.textContent);
+const choose = (el: HTMLElement, value: string) => act(() => { Object.assign(el, { value }); el.dispatchEvent(new Event('change', { bubbles: true })); });
+
+test('phân công: còn thiếu thì bấm vẫn được, báo thiếu gì và đưa con trỏ tới ô đầu tiên còn thiếu', () => {
+  const close = vi.fn(), before = db.assignments.length, p = db.projects.find(x => L.isOpen(x) && !db.assignments.some(a => a.date === NOW && a.project === x.id))!;
+  show(<AssignForm draft={{ people: [], from: NOW, to: NOW }} onClose={close} />);
+  assert.deepEqual(alerts(), [], 'chưa bấm thì chưa báo');
+  click(button('Phân công'));
+  assert.deepEqual(alerts(), ['Chưa chọn dự án.', 'Chưa chọn người tham gia.']);
+  assert.deepEqual([document.activeElement === field('Dự án'), field('Dự án').getAttribute('aria-invalid')], [true, 'true']);
+  choose(field('Dự án'), p.id);
+  assert.deepEqual([alerts(), field('Dự án').getAttribute('aria-invalid')], [['Chưa chọn người tham gia.'], null]);
+  click(button('Phân công'));
+  const person = document.querySelector<HTMLInputElement>('dialog fieldset input')!;
+  assert.strictEqual(document.activeElement, person);
+  assert.deepEqual([close.mock.calls.length, db.assignments.length], [0, before], 'còn thiếu thì chưa ghi gì');
+  click(person);
+  click([...document.querySelectorAll<HTMLButtonElement>('dialog footer button.primary')][0]);
+  assert.deepEqual([close.mock.calls.length, db.assignments.length, db.assignments.at(-1)!.project], [1, before + 1, p.id]);
+});
+
+test('phân công: toàn ngày nghỉ, đã có sẵn việc, hoặc quá 3 tháng thì nói rõ', () => {
+  const s = settingsOf(db), all = L.range('2027-01-01', '2027-12-30'), off = all.find(d => skipped(s, d) && skipped(s, L.addDays(d, 1)))!, a = db.assignments.find(x => x.kind === 'hientruong' && !x.work && x.project && L.isOpen(db.projects.find(p => p.id === x.project)!))!;
+  const close = vi.fn(), go = () => click(button('Phân công')), draw = show(<AssignForm draft={{ people: [a.person], from: off, to: L.addDays(off, 1), project: a.project }} onClose={close} />);
+  go();
+  assert.deepEqual([alerts(), document.activeElement?.closest('label')?.textContent?.startsWith('Tính cả')], [['Các ngày đã chọn đều là ngày nghỉ.'], true]);
+  draw(<AssignForm key="2" draft={{ people: [a.person], from: a.date, to: a.date, project: a.project }} onClose={close} />);
+  go();
+  assert.deepEqual(alerts(), ['Người đã chọn đều có sẵn việc này trong các ngày đó.']);
+  draw(<AssignForm key="3" draft={{ people: [a.person], from: NOW, to: L.addDays(NOW, 93), project: a.project }} onClose={close} />);
+  go();
+  assert.deepEqual([alerts(), field('Đến ngày').validationMessage], [['Mỗi lần chỉ xếp được tối đa 3 tháng.'], 'Không được sau 01/04/2027']);
+  assert.equal(close.mock.calls.length, 0);
 });
 
 test('phân công: xoá một việc thì hỏi lại trước', async () => {
