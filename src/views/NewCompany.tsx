@@ -82,8 +82,11 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
     if (!token.trim().startsWith('sbp_')) throw new Error('Đây chưa phải mã truy cập. Mã đúng bắt đầu bằng sbp_. Quay lại trang Supabase, bấm Copy rồi dán lại.');
     const call = await connectTo();
     const [projects, orgs] = await Promise.all([I.projects(call), I.organizations(call)]);
-    setOrg(orgs[0]?.slug ?? '');
+    // Quay lại dán mã khác có thể là tài khoản Supabase khác: thứ đã chọn chỉ giữ khi vẫn còn trong danh sách mới.
+    setOrg(was => (orgs.some(o => o.slug === was) ? was : orgs[0]?.slug ?? ''));
+    setTarget(was => (projects.some(p => p.ref === was) ? was : ''));
     setFound({ projects, orgs });
+    run.setError('');
     setPage(2);
   });
   const run = useSubmit(async () => {
