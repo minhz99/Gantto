@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { User } from '../access';
 import { DESKTOP } from '../backend';
 import { notifyDesktop } from '../desktop';
@@ -22,8 +22,20 @@ export function DueItem({ due: { project, step }, now, onOpen }: { due: Due; now
 /** Thẻ hiện ở góc màn hình, ở lại tới khi người dùng đóng. */
 export function DuePopup({ due, onOpen, onAll, onClose }: { due: Due[]; onOpen: (id: string) => void; onAll: () => void; onClose: () => void }) {
   const now = today(), first = due.slice(0, 3);
+  const card = useRef<HTMLDivElement>(null), [up, setUp] = useState(false);
+  // Con trỏ bàn phím đi vào đúng chỗ thẻ đang che thì thẻ sang đầu kia của màn hình. Chờ một nhịp cho trang cuộn xong.
+  useEffect(() => {
+    const look = ({ target: el }: FocusEvent) => requestAnimationFrame(() => {
+      const at = card.current?.getBoundingClientRect();
+      if (!at || !(el instanceof Element) || el.closest('.due-pop, dialog')) return;
+      const b = el.getBoundingClientRect(), near = 12;
+      if (b.left > at.left - near && b.right < at.right + near && b.top > at.top - near && b.bottom < at.bottom + near) setUp(x => !x);
+    });
+    addEventListener('focusin', look);
+    return () => removeEventListener('focusin', look);
+  }, []);
   return (
-    <div className="due-pop" role="alert">
+    <div ref={card} className={up ? 'due-pop up' : 'due-pop'} role="alert">
       <h2>{message(due, now).title}</h2>
       <ul>{first.map(d => <DueItem key={d.project.id + d.step.key} due={d} now={now} onOpen={onOpen} />)}</ul>
       <div className="row"><button type="button" className="primary" onClick={onAll}>Xem tất cả</button><button type="button" onClick={onClose}>Đóng</button></div>

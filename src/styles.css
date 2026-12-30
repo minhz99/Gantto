@@ -184,6 +184,13 @@ section.panel, .panel { background: var(--card); border: 1px solid var(--line); 
 .stepper strong { min-width: 134px; text-align: center; font-variant-numeric: tabular-nums }
 .scroll { overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius) }
 .scroll:focus-visible { outline: 3px solid var(--link); outline-offset: 2px }
+/* Con trỏ bàn phím đi tới ô nào thì ô đó dừng cách mép một khoảng, để không nằm dưới dòng tiêu đề, cột tên, đầu và chân hộp thoại đang dính ở đó (WCAG 2.4.11). */
+:root { scroll-padding-top: 58px }
+.scroll { scroll-padding: 58px 10px 10px }
+.scroll:has(> table .name) { scroll-padding-left: 160px }
+.scroll:has(> .projects) { scroll-padding-left: 230px }
+dialog { scroll-padding-block: 70px }
+dialog:has(.project-form) { scroll-padding-top: 112px }
 
 table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--fs-md) }
 th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: middle }
