@@ -6,7 +6,7 @@ import release from './release.json';
 import { Modal } from './ui';
 import { drafting, skipNotes, UpdateButton, WhatsNew } from './views/Update';
 
-const next = vi.hoisted(() => ({ version: '9.9.9', body: undefined as string | undefined, rawJson: { pub_date: '2026-12-30T04:00:00Z' } }));
+const next = vi.hoisted(() => ({ version: '9.9.9', body: undefined as string | undefined, rawJson: { pub_date: '2026-12-30T04:00:00Z' }, download: async () => {}, install: async () => {} }));
 vi.mock('@tauri-apps/plugin-updater', () => ({ check: async () => next }));
 const open = async () => {
   await act(async () => { show(<UpdateButton admin={false} unsaved={false} signedIn={false} />); });
@@ -56,4 +56,40 @@ test('ghi chú đang mở thì máy vẫn tự cài bản kế tiếp, biểu m�
   assert.isFalse(drafting());
   draw(<Modal title="Sửa mốc" onClose={() => {}}>...</Modal>);
   assert.isTrue(drafting());
+});
+
+/** Bấm Cập nhật ngay với một bản đang tải dở. `done` là tải xong. */
+async function downloading() {
+  let done = () => {};
+  const load = vi.fn(() => new Promise<void>(yes => { done = yes; })), install = vi.fn(() => new Promise<void>(() => {}));
+  Object.assign(next, { download: load, install });
+  await open();
+  await act(async () => { click(button('Cập nhật ngay')); });
+  await vi.waitFor(() => assert.equal(load.mock.calls.length, 1));
+  return { load, install, done: () => act(async () => { done(); }) };
+}
+const settle = () => act(async () => { await new Promise(r => setTimeout(r, 20)); });
+
+test('đóng hộp Cập nhật lúc đang tải thì tải xong không tự cài, bấm lại là cài luôn', async () => {
+  const { load, install, done } = await downloading();
+  click(button('Đóng'));
+  await done();
+  await settle();
+  assert.equal(install.mock.calls.length, 0, 'người dùng có thể đang gõ ở chỗ khác');
+  await act(async () => { click(document.querySelector<HTMLElement>('.bell')!); });
+  await act(async () => { click(button('Cập nhật ngay')); });
+  await vi.waitFor(() => assert.equal(install.mock.calls.length, 1));
+  assert.equal(load.mock.calls.length, 1, 'đã tải rồi thì không tải lại');
+});
+
+test('hộp Cập nhật vẫn mở, hoặc đóng rồi mở lại, thì tải xong là cài', async () => {
+  const first = await downloading();
+  await first.done();
+  await vi.waitFor(() => assert.equal(first.install.mock.calls.length, 1));
+  document.body.replaceChildren();
+  const again = await downloading();
+  click(button('Đóng'));
+  await act(async () => { click(document.querySelector<HTMLElement>('.bell')!); });
+  await again.done();
+  await vi.waitFor(() => assert.equal(again.install.mock.calls.length, 1));
 });

@@ -50,7 +50,7 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
   const opening = useRef(true);
   const pending = useRef(unsaved);
   useEffect(() => { pending.current = unsaved; }, [unsaved]);
-  /** Người dùng đóng hộp thoại lúc đang tự cập nhật nghĩa là để sau. */
+  /** Người dùng đóng hộp thoại lúc đang tải nghĩa là để sau: có thể họ đang gõ ở chỗ khác. */
   const closed = useRef(false);
   const busy = useRef(false); // đang tải thì không hỏi lại, kẻo bỏ mất bản đang tải
 
@@ -127,37 +127,48 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
     return () => { clearInterval(timer); EVENTS.forEach(e => removeEventListener(e, used, { capture: true })); };
   }, [signedIn]);
 
-  useEffect(() => { if (ask) { setOpen(true); void look(false); } }, [ask, look]);
+  useEffect(() => { if (ask) { closed.current = false; setOpen(true); void look(false); } }, [ask, look]);
 
-  /** Tải, kiểm tra chữ ký rồi chạy bộ cài. Windows đóng ứng dụng và mở lại bản mới. */
+  /** Tải, kiểm tra chữ ký rồi chạy bộ cài. Windows đóng ứng dụng và mở lại bản mới. Đóng hộp thoại lúc đang tải thì bản đã tải được giữ lại, bấm Cập nhật ngay lần nữa là cài luôn. */
   const run = async () => {
     if (!found.current || busy.current) return;
     busy.current = true;
+    closed.current = false;
     setError('');
     setPart(0);
     let total = 0, got = 0;
     try {
-      const update = found.current;
-      await rememberWindow().catch(() => {});
-      if (await ahead.current?.done) { setPart(1); await update.install(); return; }
-      const { check } = await import('@tauri-apps/plugin-updater');
-      const install = (from: Update) => from.downloadAndInstall(e => {
-        if (e.event === 'Started') { total = e.data.contentLength ?? 0; got = 0; setPart(0); }
-        else if (e.event === 'Progress') { got += e.data.chunkLength; setPart(total ? got / total : 0); }
-        else setPart(1);
-      });
-      // Nơi chính hỏng hẳn thì lấy cùng bản đó ở nơi dự phòng. Chữ ký vẫn được kiểm như nhau.
-      await retry(() => install(update), [2000, 5000], async () => {
-        const spare = await check({ timeout: 20_000, ...SPARE });
-        if (spare?.version !== update.version) throw new Error('Không có bản này ở nơi dự phòng.');
-        await install(spare);
-      });
+      const { version } = found.current;
+      if (!await ahead.current?.done) {
+        const { check } = await import('@tauri-apps/plugin-updater');
+        const load = async (from: Update) => {
+          await from.download(e => {
+            if (e.event === 'Started') { total = e.data.contentLength ?? 0; got = 0; setPart(0); }
+            else if (e.event === 'Progress') { got += e.data.chunkLength; setPart(total ? got / total : 0); }
+          });
+          found.current = from;
+        };
+        // Nơi chính hỏng hẳn thì lấy cùng bản đó ở nơi dự phòng. Chữ ký vẫn được kiểm như nhau.
+        await retry(() => load(found.current!), [2000, 5000], async () => {
+          const spare = await check({ timeout: 20_000, ...SPARE });
+          if (spare?.version !== version) throw new Error('Không có bản này ở nơi dự phòng.');
+          await load(spare);
+        });
+        ahead.current = { version, done: Promise.resolve(true) };
+      }
+      if (!closed.current) {
+        await rememberWindow().catch(() => {});
+        setPart(1);
+        await found.current.install();
+        return;
+      }
+      setPart(null);
     } catch (e) { setPart(null); setError(`Không cài được bản mới. ${explain(e)}`); }
     busy.current = false;
   };
   return (
     <>
-      {(next || !signedIn) && <button type="button" className="bell" onClick={() => { setOpen(true); void look(false); }}>Cập nhật{next && <b>{next.version}</b>}</button>}
+      {(next || !signedIn) && <button type="button" className="bell" onClick={() => { closed.current = false; setOpen(true); void look(false); }}>Cập nhật{next && <b>{next.version}</b>}</button>}
       {open && <Modal title="Cập nhật" onClose={() => { closed.current = true; setOpen(false); }}>
         <div className="body update">
           <p>Đang dùng bản {__VERSION__}</p>
