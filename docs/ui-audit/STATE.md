@@ -141,7 +141,7 @@ Lần sau: sửa G-62, G-63 trước, rồi kiểm mức A từ đầu (M01, M02
 | G-60 | Cao | Hộp Cập nhật: đóng hộp lúc đang tải thì tải xong vẫn cài và mở lại phần mềm, mất phần đang gõ ở biểu mẫu khác | `views/Update.tsx`: `run` | `updateview.test.tsx` | [#167](https://github.com/minhz99/Gantto/pull/167) |
 | G-61 | Cao | Phần mềm Windows: Supabase của công ty bị xoá hoặc đổi thì đứng mãi ở "Không kết nối được máy chủ", không sang được công ty khác, không tới được phần dựng lại từ file sao lưu | `views/Gate.tsx`: `OtherCompany` | `gateview.test.tsx` | [#168](https://github.com/minhz99/Gantto/pull/168) |
 
-G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55 đã gộp, chưa ra bản nào. Ảnh trước và sau nằm trong [`anh/`](anh).
+G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. Ảnh trước và sau nằm trong [`anh/`](anh).
 
 ## Còn mở, đã tái hiện, chưa sửa
 
@@ -325,3 +325,4 @@ Lần 8, ở `3bcc044`: lint, các bản dựng đạt, 493/493 test. Gộp th�
 - 30/12/2026, lần 7: kiểm nốt 13 màn hình mức A của vòng 2, dùng thêm bộ đo của evondevKit. Sửa G-26, G-51 đến G-55, ghi G-56, D-04, D-05.
 - 30/12/2026: gộp PR #158 đến #162, chưa ra bản nào. Chủ dự án duyệt D-05, chưa cần D-04. M37 đã kiểm lại ở ba bề rộng, sáng và tối, khi làm D-05.
 - 30/12/2026, lần 8: chia năm nhóm, kiểm nốt 37 màn hình còn lại, xong vòng 2. Ghi 69 lỗi. Sửa G-57 đến G-61, ghi G-62 đến G-119, D-06, N-05 đến N-11.
+- 30/12/2026: gộp PR #163 đến #168, ra bản 1.8.25.
