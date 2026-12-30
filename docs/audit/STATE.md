@@ -44,15 +44,15 @@ Lần sau: code đã đổi từ `47d999a` và nơi gọi tới nó, rồi M13, 
 | A-02 | Vừa | Bấm Huỷ lúc đang chờ database nhận tên file thì file vẫn được gửi | `src/transfer.ts:188` | `src/transfer.hub.test.ts`, "huỷ lúc đang chờ database" | [#120](https://github.com/minhz99/Gantto/pull/120), đã gộp |
 | A-03 | Vừa | Ngày nghỉ, hoặc khi tắt chấm công, ai bật nhắc chấm công thì `push_work()` đọc cả dữ liệu 16 lần mỗi tối mà không gửi gì | `src/push/plan.ts:83` | `src/push/plan.test.ts`, "ngày nghỉ" | [#121](https://github.com/minhz99/Gantto/pull/121), đã gộp |
 | A-04 | Vừa | "Điền ngày trống theo lịch" chấm cả những ngày trước khi người đó được thêm vào Nhân sự: thêm ngày 21/12 mà được 18 công tính từ 1/12. Trước đây là Q-01, chủ dự án duyệt sửa ngày 30/12/2026 | `src/attendance.ts:106` | `src/attendance.test.ts`, "không điền những ngày trước khi"; `src/forms.test.tsx`, "người vừa thêm" | [#123](https://github.com/minhz99/Gantto/pull/123), đã gộp |
-| A-05 | Vừa | Công cụ ký bộ cài được tải riêng ở bước có khoá ký, không đối chiếu mã băm. Nay nằm trong `package-lock.json`. Trước đây là Q-04, chủ dự án duyệt ngày 30/12/2026 | `.github/workflows/exe.yml`, `scripts/local-release.mjs` | `src-tauri/config.test.ts`, "công cụ thấy khoá ký" | PR riêng, chờ gộp |
+| A-05 | Vừa | Công cụ ký bộ cài được tải riêng ở bước có khoá ký, không đối chiếu mã băm. Nay nằm trong `package-lock.json`. Trước đây là Q-04, chủ dự án duyệt ngày 30/12/2026 | `.github/workflows/exe.yml`, `scripts/local-release.mjs` | `src-tauri/config.test.ts`, "công cụ thấy khoá ký" | [#124](https://github.com/minhz99/Gantto/pull/124), đã gộp |
+| A-06 | Thấp | Máy lưu hồ sơ không dọn file nhận dở của lần nộp đã huỷ, nên nằm lại mãi. Nay mỗi ngày xoá file `.part` do Gantto đặt tên, quá 30 ngày và danh sách hồ sơ không còn nhắc tới. Trước đây là Q-02, chủ dự án duyệt ngày 30/12/2026 | `src/transfer.ts`, hàm `sweep` | `src/transfer.hub.test.ts`, "dọn file nhận dở" | PR riêng, chờ gộp |
 
-A-01 đến A-04 ra cùng bản 1.8.21. A-01 và A-03 nằm trong hàm trên Supabase, nên còn phải chờ Gantto Admin đưa hàm bản mới lên.
+A-01 đến A-04 ra cùng bản 1.8.21. A-06 chờ bản sau. A-01 và A-03 nằm trong hàm trên Supabase, nên còn phải chờ Gantto Admin đưa hàm bản mới lên.
 
 ## Chờ chủ dự án duyệt
 
 | Mã | Mức | Việc | Vì sao, rủi ro |
 |---|---|---|---|
-| Q-02 | Thấp | Máy lưu hồ sơ không dọn file nhận dở trong thư mục `Đang nhận` khi lần nộp đã bị huỷ (`src/transfer.ts:255`) | File lớn huỷ giữa chừng nằm lại mãi. Dọn là xoá file trên máy của công ty nên cần duyệt. Đề xuất: chỉ xoá file `.part` quá 30 ngày mà danh sách hồ sơ không còn nhắc tới |
 | Q-03 | Vừa | Bật Dependabot alerts cho repo, hiện đang tắt. Thêm bước quét thư viện Rust | `npm audit` sạch nhưng thư viện Rust trong `Cargo.lock` chưa có gì quét. Bật cảnh báo không đổi mã nguồn |
 
 DB-02 trong `docs/db-audit/STATE.md` cũng còn chờ duyệt.
@@ -112,3 +112,4 @@ Chạy bộ mô phỏng trên máy cloud thì phải bật Docker trước: `doc
 - 30/12/2026: lần đầu. Chia repo thành 19 module, đọc 12 module rủi ro cao. Sửa A-01 đến A-03, ghi Q-01 đến Q-04, O-01 đến O-05, S-01 đến S-03.
 - 30/12/2026: gộp PR #119 đến #122. Chủ dự án duyệt Q-01, thành A-04 trong bản 1.8.21.
 - 30/12/2026: gộp PR #123, bản 1.8.21. Chủ dự án duyệt Q-04, thành A-05.
+- 30/12/2026: phát hành 1.8.21, gộp PR #124. Bước cài thử trên Windows treo ở lần chạy đầu của bản này, chạy lại thì đạt, chưa rõ nguyên nhân. Chủ dự án duyệt Q-02, thành A-06.
