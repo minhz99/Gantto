@@ -1,3 +1,4 @@
+import { dmTime } from './dates';
 import { assert, test } from 'vitest';
 import * as L from './logic';
 import { DEFAULTS as SET } from './settings';
@@ -45,4 +46,8 @@ test('nhắc hạn cho các vai tính là dự án của mình, không nhắc ng
   assert.deepEqual([seen('a'), seen('b'), seen('c'), seen('')], [['mem', 'han'], [], [], []]);
   db.settings = [{ ...SET, rules: { roles: [{ key: 'KT', n: 1, quiet: true }, { key: 'helpers', n: 1 }] } }];
   assert.deepEqual([seen('a'), seen('b')], [[], ['mem', 'han']]);
+});
+
+test('giờ của thông báo viết ngày kiểu 30/12, như mọi nơi khác', () => {
+  assert.equal(dmTime(new Date(2026, 11, 30, 7, 5).toISOString()), '30/12 07:05');
 });
