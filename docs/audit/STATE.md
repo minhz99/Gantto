@@ -40,17 +40,17 @@ Lần sau: code đã đổi từ `47d999a` và nơi gọi tới nó, rồi M13, 
 
 | Mã | Mức | Lỗi | Chỗ | Test | PR |
 |---|---|---|---|---|---|
-| A-01 | Cao | MCP tìm người theo họ tên thì lấy người đầu tiên, kể cả người đã nghỉ việc. Trùng họ tên là giao dự án, chuyến đi và quyền cho sai người mà không báo | `src/mcp/tools.ts:40` | `src/mcp/tools.test.ts`, "hai người cùng họ tên" | [#119](https://github.com/minhz99/Gantto/pull/119), chờ gộp |
-| A-02 | Vừa | Bấm Huỷ lúc đang chờ database nhận tên file thì file vẫn được gửi | `src/transfer.ts:188` | `src/transfer.hub.test.ts`, "huỷ lúc đang chờ database" | [#120](https://github.com/minhz99/Gantto/pull/120), chờ gộp |
-| A-03 | Vừa | Ngày nghỉ, hoặc khi tắt chấm công, ai bật nhắc chấm công thì `push_work()` đọc cả dữ liệu 16 lần mỗi tối mà không gửi gì | `src/push/plan.ts:83` | `src/push/plan.test.ts`, "ngày nghỉ" | [#121](https://github.com/minhz99/Gantto/pull/121), chờ gộp |
+| A-01 | Cao | MCP tìm người theo họ tên thì lấy người đầu tiên, kể cả người đã nghỉ việc. Trùng họ tên là giao dự án, chuyến đi và quyền cho sai người mà không báo | `src/mcp/tools.ts:40` | `src/mcp/tools.test.ts`, "hai người cùng họ tên" | [#119](https://github.com/minhz99/Gantto/pull/119), đã gộp |
+| A-02 | Vừa | Bấm Huỷ lúc đang chờ database nhận tên file thì file vẫn được gửi | `src/transfer.ts:188` | `src/transfer.hub.test.ts`, "huỷ lúc đang chờ database" | [#120](https://github.com/minhz99/Gantto/pull/120), đã gộp |
+| A-03 | Vừa | Ngày nghỉ, hoặc khi tắt chấm công, ai bật nhắc chấm công thì `push_work()` đọc cả dữ liệu 16 lần mỗi tối mà không gửi gì | `src/push/plan.ts:83` | `src/push/plan.test.ts`, "ngày nghỉ" | [#121](https://github.com/minhz99/Gantto/pull/121), đã gộp |
+| A-04 | Vừa | "Điền ngày trống theo lịch" chấm cả những ngày trước khi người đó được thêm vào Nhân sự: thêm ngày 21/12 mà được 18 công tính từ 1/12. Trước đây là Q-01, chủ dự án duyệt sửa ngày 30/12/2026 | `src/attendance.ts:106` | `src/attendance.test.ts`, "không điền những ngày trước khi"; `src/forms.test.tsx`, "người vừa thêm" | PR phát hành 1.8.21 |
 
-A-01 và A-03 nằm trong hàm trên Supabase, nên chỉ có tác dụng sau khi phát hành bản mới và Gantto Admin đưa hàm lên.
+Cả bốn ra cùng bản 1.8.21. A-01 và A-03 nằm trong hàm trên Supabase, nên còn phải chờ Gantto Admin đưa hàm bản mới lên.
 
 ## Chờ chủ dự án duyệt
 
 | Mã | Mức | Việc | Vì sao, rủi ro |
 |---|---|---|---|
-| Q-01 | Vừa | "Điền ngày trống theo lịch" chấm cả những ngày trước khi người đó được thêm vào Nhân sự (`src/attendance.ts:111`). Thử: thêm ngày 21/12, bấm nút, được 18 công tính từ 1/12 | Tự chấm công và bảng "Theo nơi" đều chỉ tính từ ngày thêm, nên nút này lệch với hai chỗ kia và có thể ghi thừa công. Chưa sửa vì là quy tắc tính công: công ty mới dùng Gantto giữa tháng có thể đang cần điền cả tháng. Đề xuất: bỏ qua ngày trước ngày thêm, và nói rõ trong câu báo |
 | Q-02 | Thấp | Máy lưu hồ sơ không dọn file nhận dở trong thư mục `Đang nhận` khi lần nộp đã bị huỷ (`src/transfer.ts:255`) | File lớn huỷ giữa chừng nằm lại mãi. Dọn là xoá file trên máy của công ty nên cần duyệt. Đề xuất: chỉ xoá file `.part` quá 30 ngày mà danh sách hồ sơ không còn nhắc tới |
 | Q-03 | Vừa | Bật Dependabot alerts cho repo, hiện đang tắt. Thêm bước quét thư viện Rust | `npm audit` sạch nhưng thư viện Rust trong `Cargo.lock` chưa có gì quét. Bật cảnh báo không đổi mã nguồn |
 | Q-04 | Vừa | CI chạy `npx @tauri-apps/cli` ở bước có khoá ký (`.github/workflows/exe.yml:25`). Phiên bản đã ghim nhưng gói không nằm trong `package-lock.json`, nên không được đối chiếu mã băm | Khoá này ký cả bộ cài lẫn SQL cho mọi công ty. Đề xuất: đưa gói vào `devDependencies` để `npm ci` kiểm mã băm |
@@ -110,3 +110,4 @@ Chạy bộ mô phỏng trên máy cloud thì phải bật Docker trước: `doc
 ## Nhật ký
 
 - 30/12/2026: lần đầu. Chia repo thành 19 module, đọc 12 module rủi ro cao. Sửa A-01 đến A-03, ghi Q-01 đến Q-04, O-01 đến O-05, S-01 đến S-03.
+- 30/12/2026: gộp PR #119 đến #122. Chủ dự án duyệt Q-01, thành A-04 trong bản 1.8.21.

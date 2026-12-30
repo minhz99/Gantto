@@ -102,15 +102,23 @@ function planned(db: Db, from: string, to: string) {
 /** Loại công gợi ý cho một ngày theo lịch, để chấm trên điện thoại chỉ cần một lần bấm. */
 export const suggest = (db: Db, c: Cell): string => planned(db, c.date, c.date)(c);
 
+/** Các ngày làm việc còn trống tới hết `until`. Ngày trước khi người đó được thêm vào Nhân sự thì không tính, như tự chấm và bảng Theo nơi, để không ghi thừa công: `early` là những ai còn ngày trống như vậy. */
+function blanks(db: Db, month: string, until: string) {
+  const s = settingsOf(db), marked = new Set(punched(db.duties).map(d => d.person + d.date)), cells: Cell[] = [], early = new Set<string>();
+  for (const date of monthDays(month)) if (date <= until && !isOff(s, date)) for (const p of db.people) {
+    if (!p.active || marked.has(p.id + date)) continue;
+    if (date < addedOn(p.id, until)) early.add(p.id); else cells.push({ person: p.id, date });
+  }
+  return { cells, early };
+}
+/** Những người còn ngày trống mà fillFromSchedule không điền, vì khi đó chưa có tên trong Nhân sự. */
+export const tooEarly = (db: Db, month: string, until: string): string[] => [...blanks(db, month, until).early];
 /** Điền các ngày làm việc còn trống, tới hết `until`, dựa vào lịch điều phối. Ngày đã chấm thì giữ nguyên.
     Mốc được gán loại chấm công thì tính luôn, chuyến không gắn với mốc nào thì phải là kế hoạch chính thức. */
 export function fillFromSchedule(db: Db, month: string, until: string, id: () => string): Db {
-  const s = settingsOf(db), days = monthDays(month);
-  const marked = new Set(punched(db.duties).map(d => d.person + d.date));
-  const markFor = planned(db, days[0], days.at(-1)!);
-  const cells = days.filter(d => d <= until && !isOff(s, d)).flatMap(date => db.people.filter(p => p.active && !marked.has(p.id + date)).map(p => ({ person: p.id, date })));
+  const days = monthDays(month), markFor = planned(db, days[0], days.at(-1)!);
   let out = db;
-  for (const [mark, list] of groupBy(cells, markFor)) out = setMarks(out, list, SHIFTS, mark, id);
+  for (const [mark, list] of groupBy(blanks(db, month, until).cells, markFor)) out = setMarks(out, list, SHIFTS, mark, id);
   return out;
 }
 

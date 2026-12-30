@@ -57,6 +57,20 @@ test('điền theo lịch: chỉ ngày trống, thứ 2 đến thứ 6, không q
   assert.equal(validate(db), '');
 });
 
+test('điền theo lịch: không điền những ngày trước khi người đó được thêm vào Nhân sự, như tự chấm và bảng Theo nơi', () => {
+  const born = `n${Date.parse('2026-12-03T03:00:00Z').toString(36)}abcdefghij`, db = base([], [['2026-12-04', 'hientruong']]);
+  db.people.push({ ...db.people[0], id: born, name: 'Mới' });
+  const of = (d: Db, p: string) => d.duties.filter(x => x.person === p && x.shift === 'S').map(x => x.date.slice(8)).sort();
+  const filled = A.fillFromSchedule(db, '2026-12', '2026-12-07', id);
+  assert.deepEqual([of(filled, born), of(filled, 'a')], [['03', '04', '07'], ['01', '02', '03', '04', '07']], 'người khác không đổi');
+  assert.deepEqual(of(A.fillFromSchedule(db, '2026-11', '2026-12-07', id), born), [], 'cả tháng trước đó');
+  assert.deepEqual([...A.byPlace(filled, filled.people, ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07'], '2026-12-07').missing], [], 'bảng Theo nơi không còn báo ai chưa chấm');
+  // Người quản lý vẫn chấm tay được những ngày đó, và được báo là còn ngày chưa điền.
+  assert.deepEqual([A.tooEarly(db, '2026-12', '2026-12-07'), A.tooEarly(filled, '2026-12', '2026-12-07'), A.tooEarly(db, '2027-01', '2027-01-05')], [[born], [born], []]);
+  const early = ['2026-12-01', '2026-12-02'].map(date => ({ person: born, date }));
+  assert.deepEqual(A.tooEarly(A.setMarks(filled, early, A.SHIFTS, 'VP', id), '2026-12', '2026-12-07'), []);
+});
+
 test('chấm công không khớp lịch thì báo, nửa ngày công tác thì không', () => {
   const count = (marks: Duty[], kind: Kind) => conflicts(base(marks, [['2026-12-01', kind]])).length;
   assert.equal(count([duty('2026-12-01', 'VP')], 'hientruong'), 1);
