@@ -129,7 +129,8 @@ function AccountForm({ initial, only, onClose }: { initial: Account; /** Quản 
         <div className="body grid">
           <Field label="Là ai trong Nhân sự" wide><select value={u.person} onChange={e => {
             const p = db.people.find(x => x.id === e.target.value);
-            setU({ ...u, person: e.target.value, name: u.name || (p?.name ?? '') });
+            // Tên đang là tên của một người trong Nhân sự thì đổi theo người vừa chọn, tên tự gõ thì giữ.
+            setU({ ...u, person: e.target.value, name: p && (!u.name.trim() || db.people.some(x => x.name === u.name)) ? p.name : u.name });
           }}>
             <option value="">Không gắn với ai</option>
             {db.people.filter(p => p.active || p.id === u.person).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
