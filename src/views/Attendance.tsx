@@ -134,7 +134,9 @@ function Month({ month, days, only, others, setOthers, children }: { month: stri
   const fill = () => {
     const run = (d: Db) => A.fillFromSchedule(d, month, now, () => newId('d')), marked = (d: Db) => new Set(A.punched(d.duties).map(x => x.person + x.date)).size;
     const n = marked(run(db)) - marked(db);
-    if (n) updateSaying(`Đã điền ${n} ngày công`, run); else tell('Không còn ngày trống nào để điền.');
+    const early = A.tooEarly(db, month, now), who = early.length === 1 ? db.people.find(p => p.id === early[0])!.name : `${early.length} người`;
+    const but = early.length ? `, không tính những ngày trước khi thêm ${who} vào Nhân sự` : '';
+    if (n) updateSaying(`Đã điền ${n} ngày công${but}`, run); else tell(`Không còn ngày trống nào để điền${but}.`);
   };
   return (
     <>
