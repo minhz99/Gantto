@@ -42,6 +42,8 @@ interface Parts {
 }
 
 const NOW = { docs: 60_000, hub: 15_000, ask: 1500, answer: 90_000 }, WAITS = [5, 15, 60, 300];
+/** Database trả lời càng lâu thì hỏi lại danh sách càng thưa, tối đa 5 phút, kẻo mọi máy cùng hỏi làm nó chậm thêm. Có thay đổi thì vẫn được báo ngay, xem heard(). */
+const restAfter = (took: number) => Math.min(Math.max(NOW.docs, took * 200), 300_000);
 /** Người dùng bấm huỷ, không phải lỗi để báo. */
 class Cancelled extends Error {}
 const pause = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
@@ -77,6 +79,19 @@ export function transfers({ api, disk, places, memory, hub, config }: Parts) {
       set({ docs, error: '' });
       if (docs.hub?.on && !was) { fails = 0; void run(); }
     } catch (e) { set({ error: said(e) }); }
+  }
+  let asking = false, missed = false, due: ReturnType<typeof setTimeout> | undefined;
+  /** Hỏi lại khi tới giờ hoặc được báo. Mỗi lúc một lượt: được báo dồn dập, như khi ai đó nộp nhiều file, thì gộp vào lượt kế. */
+  async function keepUp() {
+    if (asking) { missed = true; return; }
+    asking = true;
+    clearTimeout(due);
+    const from = Date.now();
+    await Promise.race([refresh(), pause(30_000)]); // yêu cầu bị treo thì không chờ mãi
+    asking = false;
+    if (stopped) return;
+    if (missed) { missed = false; return void keepUp(); }
+    due = setTimeout(() => void keepUp(), restAfter(Date.now() - from));
   }
 
   // ---------- Gửi và tải ----------
@@ -311,9 +326,9 @@ export function transfers({ api, disk, places, memory, hub, config }: Parts) {
     for (const e of await disk.list(places.outbox).catch(() => [])) if (e.name.endsWith('.gui') && !keep.has(e.name)) await disk.remove(at(places.outbox, e.name)).catch(() => {});
   }
   void tidy();
-  void refresh();
+  void keepUp();
   void look();
-  const timers = [setInterval(() => void refresh(), NOW.docs), setInterval(() => void look(), NOW.hub)];
+  const looks = setInterval(() => void look(), NOW.hub);
 
   return {
     get: () => shown,
@@ -321,13 +336,13 @@ export function transfers({ api, disk, places, memory, hub, config }: Parts) {
     busy: () => running || serving.size > 0 || shown.jobs.some(isTemp),
     subscribe: (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; },
     /** Database vừa báo có thay đổi. */
-    heard(kind: 'goi' | 'ho-so') { if (kind === 'goi') { waiting.forEach(f => f()); void look(); } else void refresh(); },
+    heard(kind: 'goi' | 'ho-so') { if (kind === 'goi') { waiting.forEach(f => f()); void look(); } else void keepUp(); },
     refresh, look, submit, fetchDoc, cancel, attach,
     clearHubError: () => set({ hubError: '' }),
     async drop(id: string) { await api.dropFile(id); await refresh(); },
     /** Thử ngay, không chờ tới lượt. */
     now() { fails = 0; void refresh().then(run); },
-    stop() { stopped = true; clearTimeout(retry); timers.forEach(clearInterval); waiting.forEach(f => f()); pipes.forEach(p => p.close()); },
+    stop() { stopped = true; clearTimeout(retry); clearTimeout(due); clearInterval(looks); waiting.forEach(f => f()); pipes.forEach(p => p.close()); },
   };
 }
 export type Transfers = ReturnType<typeof transfers>;
