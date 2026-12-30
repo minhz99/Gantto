@@ -18,4 +18,6 @@ export function fakeCall(token: string): Call {
     return {};
   };
 }
+/** Máy chủ đăng nhập giả. Gọi `fetch` thật thì email và mật khẩu người xem gõ vào sẽ đi ra ngoài. */
+export const fakeSend: typeof fetch = async () => { await pause(500); return Response.json({}); };
 export const quickWait = () => pause(700);
