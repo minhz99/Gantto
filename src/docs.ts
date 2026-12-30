@@ -71,7 +71,7 @@ export async function reveal(path: string) {
 }
 
 /** Đặt máy này làm máy lưu hồ sơ, hoặc đổi thư mục. Trả về false khi người dùng bấm huỷ. */
-export async function useThisMachine(user: User): Promise<boolean> {
+export async function becomeHub(user: User): Promise<boolean> {
   const [dir] = await pick(true, 'Thư mục lưu hồ sơ');
   if (!dir) return false;
   const device = hubHere()?.device ?? crypto.randomUUID();

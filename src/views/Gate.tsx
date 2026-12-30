@@ -127,6 +127,7 @@ function Login({ unsaved }: { unsaved: number }) {
     setPassword(invited.password);
     await enter(invited.email, invited.password);
   });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- thư mời chỉ dùng một lần, lúc mở trang
   useEffect(() => { if (invited) void first.submit(); }, [invited]);
   if (__EDITION__ !== 'staff' && lost) return <Recover onBack={() => setLost(false)} />;
   return (

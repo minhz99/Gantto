@@ -98,6 +98,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
                 const chip = (a: Assignment, days: number, lane: number) => {
                   const v = tripOf(a), place = rows > 1 ? { gridRow: lane + 1 } : {};
                   if (v) return (
+                    // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- bàn phím: phím Menu ở ô này, trong đó có mục mở chuyến
                     <span key={a.id} data-trip={v.id} className={`chip go ${toneOf(v, s)} s-${stateOf(v, now)}${days > 1 ? ' long' : ''}${live?.item.v.id === v.id ? ' held' : ''}`} style={{ width: `calc(${days * 100}% + ${(days - 1) * 5}px)`, ...place }}
                       onPointerDown={e => { if (open && access.edit) lift(e, { v, person: p.id }); }} onClick={e => { if (!open) return; e.stopPropagation(); if (!dragged()) openTrip(v); }}>{tight && days < 2 ? initials(brief(a)) : brief(a)}</span>
                   );

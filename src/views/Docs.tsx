@@ -1,7 +1,7 @@
 import { useDeferredValue, useState } from 'react';
 import '../docs.css';
 import { bytes } from '../disk';
-import { docs, hubHere, pick, reveal, useDocs, useThisMachine } from '../docs';
+import { becomeHub, docs, hubHere, pick, reveal, useDocs } from '../docs';
 import { clientOf, kindYear, plain } from '../customers';
 import { useKept } from '../kept';
 import { today } from '../logic';
@@ -69,7 +69,7 @@ function Machine() {
   const access = useAccess();
   const { docs: d, hubError } = useDocs(), here = useHere();
   const [moving, setMoving] = useState(false);
-  const choose = useSubmit(async () => { if (user && await useThisMachine(user)) setMoving(false); });
+  const choose = useSubmit(async () => { if (user && await becomeHub(user)) setMoving(false); });
   if (!d) return null;
   const { hub } = d;
   if (!hub) return (

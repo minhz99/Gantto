@@ -56,7 +56,8 @@ export function App() {
   const { db, history, persistent, user, online, unsaved, safe, notice, said, asleep } = useStore();
   const access = useAccess(), draft = useDraft();
   useToday();
-  useEffect(() => { if (user && user.role !== 'admin') void openByDefault().catch(() => {}); }, [user?.id]);
+  const role = user?.role;
+  useEffect(() => { if (role && role !== 'admin') void openByDefault().catch(() => {}); }, [role]);
   // Bản chung cho cả hai (bản xem thử) thì màu theo tài khoản.
   const admin = __EDITION__ === 'all' && access.admin;
   useEffect(() => {

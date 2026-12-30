@@ -7,7 +7,7 @@ import { useKept } from '../kept';
 import { moveTo } from '../order';
 import { newId, updateSaying, useAccess, useStore } from '../store';
 import { fromTemplate, TEMPLATES } from '../templates';
-import { AUTO_CASES, AUTO_HOW, BASES, BY_WORK, canDrop, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, openMarks, paint, retype, settingsOf, setTask, setUse, stepLook, tasksOf, useOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, RECENT, PARTS, stagesOf, teamsOf, HELPERS, HOLIDAYS, holidayIn, holidaysOf, LOCK_MAX, OWN_TABS, allRoles, allStages, leadRoles, roleAt, roleName, roleUnit, STAFF_JOBS, stageAfter, stageName, usualGoers, staffMay, tabOn, unitsOf } from '../settings';
+import { AUTO_CASES, AUTO_HOW, BASES, BY_WORK, canDrop, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, openMarks, paint, retype, settingsOf, setTask, setUse, stepLook, tasksOf, useOf as placeOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, RECENT, PARTS, stagesOf, teamsOf, HELPERS, HOLIDAYS, holidayIn, holidaysOf, LOCK_MAX, OWN_TABS, allRoles, allStages, leadRoles, roleAt, roleName, roleUnit, STAFF_JOBS, stageAfter, stageName, usualGoers, staffMay, tabOn, unitsOf } from '../settings';
 import { canOf, stepUnits, usualUnits } from '../units';
 import { STAGE, today } from '../logic';
 import type { AutoCase, Base, DutyLock, Holiday, Mark, OwnField, OwnTab, Part as ProjectPart, ProjectType, Role, Rules, Settings as Values, Stage, StaffJob, Use, Wait, Work } from '../types';
@@ -65,7 +65,7 @@ function Form({ now, draftKey, fresh, usage, part, setPart }: {
   const marks = marksOf(v), live = openMarks(v), setMark = (m: Mark, part: Partial<Mark>) => set({ marks: marks.map(x => (x === m ? { ...m, ...part } : x)) });
   const marked = useMemo(() => new Set([...places].map(p => markAt(now, p).key)), [places, now]);
   const setType = (t: ProjectType, part: Partial<ProjectType>) => set({ types: v.types.map(x => (x === t ? { ...t, ...part } : x)) });
-  const all = tasksOf(v), tasks = all.filter(useOf), dropped = all.filter(t => !useOf(t));
+  const all = tasksOf(v), tasks = all.filter(placeOf), dropped = all.filter(t => !placeOf(t));
   const field = (i: number, part: Partial<OwnField>) => set({ fields: v.fields.map((x, k) => (k === i ? { ...x, ...part } : x)) });
   const shift = <T extends { key: string }>(list: T[], key: string, to: string) => moveTo(list, x => x.key, key, to);
   const next = ready(v);
@@ -292,7 +292,7 @@ function Form({ now, draftKey, fresh, usage, part, setPart }: {
           <li key={x.key} data-key={x.work && x.key}>
             {x.work ? <Grip name={x.name} onMove={to => setWorks(shift(works, x.key, to))} /> : <span />}
             <input data-name required maxLength={60} aria-label="Tên loại việc" value={x.name} onChange={e => set(setTask(v, x, { name: e.target.value }))} />
-            <select aria-label={`Nơi dùng ${x.name}`} value={useOf(x)} disabled={usesOf(v, x).length < 2} onChange={e => set(setUse(v, x, e.target.value as Use))}>{usesOf(v, x).map(u => <option key={u} value={u}>{USES[u]}</option>)}</select>
+            <select aria-label={`Nơi dùng ${x.name}`} value={placeOf(x)} disabled={usesOf(v, x).length < 2} onChange={e => set(setUse(v, x, e.target.value as Use))}>{usesOf(v, x).map(u => <option key={u} value={u}>{USES[u]}</option>)}</select>
             <MarkSelect label={`Chấm công của ${x.name}`} list={live} off={x.key === 'nghi'} value={x.mark} onChange={mark => set(setTask(v, x, { mark }))} />
             {x.work ? <ColorPick label={`Màu của ${x.name}`} value={hueOf(x.work)} onChange={n => setWorks(works.map(y => (y.key === x.key ? { ...y, ...paint(n) } : y)))} /> : <span />}
             <button type="button" className="danger" aria-label={`Xoá loại việc ${x.name}`} title="Xoá loại việc" disabled={!canDrop(v, x)} onClick={() => set(dropTask(v, x, worked.has(x.key)))}>✕</button>

@@ -48,8 +48,8 @@ Không tìm thấy vấn đề P0.
 | U-08 | Hai ô ngày của ngày lễ không có tên, trình đọc màn hình đọc cả hai là "dd/mm/yyyy" (WCAG 4.1.2, 3.3.2) | `src/views/Settings.tsx:145-146` | Trình duyệt: `labels.length = 0`, không có `aria-label`. Tên cột nằm trong phần `aria-hidden` | **Đã sửa**, vòng 3 |
 | U-09 | Viền ô nhập nhạt hơn mức cần: 1,37:1 ở nền sáng, 1,53:1 ở nền tối, chuẩn là 3:1 (WCAG 1.4.11, mức AA) | `src/styles.css:10,52` | Tính từ mã màu `--line` trên `--card` | Chưa sửa, cần chủ dự án quyết vì đổi vẻ ngoài của mọi trang |
 | L-02 | Ghi được ngày xong ở tương lai trên giao diện, trong khi công cụ MCP từ chối | `src/views/StepForm.tsx:92`, `src/mcp/tools.ts:375` | Trình duyệt: ghi xong ngày 01/01/2030, lưu được. Mốc thành "Đã xong" và kéo tới năm 2030 | Chưa sửa |
-| T-01 | Không có test nào cho giao diện: 0 file test trong `src/views`, `ui.tsx`, `menu.tsx` (phần hiển thị), `App.tsx`. Các lỗi P1 ở trên vì vậy không bị phát hiện | `src/views/` | Liệt kê file. Dự án chưa có thư viện giả lập DOM | Chưa sửa, cần chủ dự án đồng ý thêm thư viện |
-| T-02 | Không có lint, nhưng mã có 14 dòng `eslint-disable`. Chạy thử ngoài repo ra 5 cảnh báo `exhaustive-deps`, chưa cái nào gây lỗi thật | `package.json` | `grep eslint-disable src`, ESLint chạy ngoài repo | Chưa sửa, như T-01 |
+| T-01 | Không có test nào cho giao diện: 0 file test trong `src/views`, `ui.tsx`, `menu.tsx` (phần hiển thị), `App.tsx`. Các lỗi P1 ở trên vì vậy không bị phát hiện | `src/views/` | Liệt kê file. Dự án chưa có thư viện giả lập DOM | **Đã sửa**, vòng 4. Mới phủ phần dùng chung và ba biểu mẫu |
+| T-02 | Không có lint, nhưng mã có 14 dòng `eslint-disable`. Chạy thử ngoài repo ra 5 cảnh báo `exhaustive-deps`, chưa cái nào gây lỗi thật | `package.json` | `grep eslint-disable src`, ESLint chạy ngoài repo | **Đã sửa**, vòng 4, dùng oxlint |
 
 ### P3
 
@@ -102,6 +102,16 @@ Không tìm thấy vấn đề P0.
 - `DateInput` nhận `label`, dùng cho hai ô ngày của ngày lễ trong Cài đặt.
 - Trình duyệt: 23 kịch bản đều đạt, gồm cả trường hợp ngược (chưa sửa thì không hỏi, lưu xong không hỏi). Kịch bản của vòng 1 và 2 vẫn đạt.
 - Kiểm tra: type-check, 6 bản dựng, `mcp`, `deno check` đạt. 416/416 test.
+
+### Vòng 4: T-01, T-02
+
+Chủ dự án đã đồng ý thêm công cụ. Trước đó đã gộp `main` (PR #112) vào nhánh, không xung đột.
+
+- **Test giao diện**: thêm `happy-dom` làm trang giả, `src/testui.ts` là vài hàm bấm, gõ, tìm nút. 12 test trong `src/ui.test.tsx` và `src/forms.test.tsx` phủ phần đã sửa ở vòng 1 đến 3: trả con trỏ, hỏi lại khi chưa lưu, "Sửa tiếp", Esc trên lịch, nút xoá, sang ngày mới, và ba biểu mẫu thật.
+- Đã thử làm hỏng từng bản sửa (6 kiểu): kiểu nào test cũng báo.
+- **Lint**: `npm run lint`, chạy trong CI. Dùng oxlint vì `typescript-eslint` chưa cài được cùng TypeScript 7 (npm báo xung đột). Luật nào bật là phải sạch, luật nào tắt có ghi lý do trong `.oxlintrc.json`.
+- Dọn phần lint chỉ ra: ba hàm tên `use...` mà không phải hook được đổi tên, bốn danh sách phụ thuộc của `useEffect` viết lại cho rõ, không đổi hành vi. Bốn chỗ giữ nguyên có ghi lý do tại dòng. Đã thử bằng trình duyệt chỗ dễ nghi nhất: 36/36 chuyến trên bảng Theo người mở được bằng phím Menu và Shift+F10.
+- Kiểm tra: type-check, lint, 6 bản dựng, `mcp`, `deno check` đạt, `npm ci` sạch, `npm audit` 0. 423/423 test. PR #112 bỏ 5 test cùng các file SQL cũ, vòng này thêm 12.
 
 ## Kết quả
 

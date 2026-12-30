@@ -10,12 +10,12 @@ const DAWN = 5;
 /** Theo dõi ngày gần nhất có người mở máy: mở phần mềm, máy ngủ dậy, hoặc chạm vào phần mềm. Để máy chạy qua đêm thì không tính là ngày mới đã mở. */
 export function presence(start: number, launched: boolean) {
   let day = '', looked = start;
-  const use = (now: number) => { const d = new Date(now); if (d.getHours() >= DAWN) day = today(d); };
-  if (launched) use(start);
+  const mark = (now: number) => { const d = new Date(now); if (d.getHours() >= DAWN) day = today(d); };
+  if (launched) mark(start);
   return {
-    use,
+    use: mark,
     /** Gọi đều đặn mỗi phút. */
-    look(now: number) { if (now - looked > SLEPT_MS) use(now); looked = now; },
+    look(now: number) { if (now - looked > SLEPT_MS) mark(now); looked = now; },
     here: (now: number) => day === today(new Date(now)),
   };
 }

@@ -74,7 +74,8 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
   const [again, setAgain] = useState('');
   const [step, setStep] = useState<I.StepName | null>(null);
   const [link, setLink] = useState<Link | null>(null);
-  useEffect(() => { window.scrollTo(0, 0); }, [page, step === null, link]);
+  const installing = step !== null;
+  useEffect(() => { window.scrollTo(0, 0); }, [page, installing, link]);
   const connectTo = async () => (__PREVIEW__ ? fakeCall(token) : caller(token));
 
   const look = useSubmit(async () => {

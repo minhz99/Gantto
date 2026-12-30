@@ -77,6 +77,7 @@ function Finding({ tabs, onClose }: { tabs: { id: string; label: string }[]; onC
     setAt((at + by + rows.length) % rows.length);
   };
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- bấm ra ngoài thì đóng, bàn phím dùng Esc
     <dialog ref={box} className="finder" aria-label="Tìm" onClose={onClose} onClick={e => { if (e.target === box.current) onClose(); }}>
       <input type="search" autoFocus role="combobox" aria-expanded aria-controls="finder-list" aria-activedescendant={rows[at] && `find-${at}`} aria-label="Tìm" placeholder="Dự án, khách hàng, người, trang"
         value={q} onChange={e => { setQ(e.target.value); setAt(0); }} onKeyDown={key} />
