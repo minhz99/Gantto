@@ -1,6 +1,6 @@
 {
   "name": "gantto",
-  "version": "1.8.23",
+  "version": "1.8.24",
   "private": true,
   "type": "module",
   "description": "Quản lý dự án và điều phối nhân lực",
