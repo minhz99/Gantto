@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { dmTime } from '../dates';
 import { notifyDesktop } from '../desktop';
 import { today } from '../logic';
 import { entries, type Due, type Notices } from '../notices';
@@ -10,7 +11,6 @@ import { ProjectForm } from './ProjectForm';
 import { DueItem, DuePopup, useReminders } from './Reminder';
 
 const NONE: Notices = { seen: 0, list: [] };
-const when = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 export function Bell({ user, onSettings }: { user: User; onSettings: () => void }) {
   const { db } = useStore();
@@ -90,7 +90,7 @@ export function Bell({ user, onSettings }: { user: User; onSettings: () => void 
                   ? <button type="button" className="link" onClick={() => setProject(e.projects[0])}>{company(e.projects[0]) ?? 'Dự án'}</button>
                   : <b>{e.projects.length} dự án</b>}
                 {e.lines.map(l => <div key={l}>{l}</div>)}
-                <small>{e.who && `${e.who}, `}{when.format(new Date(e.at))}</small>
+                <small>{e.who && `${e.who}, `}{dmTime(e.at)}</small>
               </li>
             ))}</ul>
           </section>}
