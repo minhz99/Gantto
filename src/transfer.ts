@@ -42,6 +42,8 @@ interface Parts {
 }
 
 const NOW = { docs: 60_000, hub: 15_000, ask: 1500, answer: 90_000 }, WAITS = [5, 15, 60, 300];
+/** Thư mục con chứa file đang nhận trên máy lưu hồ sơ. File trong đó do Gantto đặt tên bằng một mã. */
+const PARTS = 'Đang nhận', PART = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.part$/, DAY = 86_400_000, KEEP_PARTS = 30 * DAY;
 /** Database trả lời càng lâu thì hỏi lại danh sách càng thưa, tối đa 5 phút, kẻo mọi máy cùng hỏi làm nó chậm thêm. Có thay đổi thì vẫn được báo ngay, xem heard(). */
 const restAfter = (took: number) => Math.min(Math.max(NOW.docs, took * 200), 300_000);
 /** Người dùng bấm huỷ, không phải lỗi để báo. */
@@ -255,7 +257,7 @@ export function transfers({ api, disk, places, memory, hub, config }: Parts) {
         try { await sendFile(pipe, src); } finally { await src.close(); }
         return;
       }
-      const parts = at(dir, 'Đang nhận'), part = at(parts, `${c.file}.part`), home = at(dir, safeName(c.company));
+      const parts = at(dir, PARTS), part = at(parts, `${c.file}.part`), home = at(dir, safeName(c.company));
       await disk.mkdir(parts);
       await takeFile(pipe, disk, part, c.size);
       await disk.mkdir(home);
@@ -268,7 +270,22 @@ export function transfers({ api, disk, places, memory, hub, config }: Parts) {
     } finally { pipes.delete(pipe); pipe.close(); }
   }
 
-  let looking = false, again = false;
+  /** Xoá file nhận dở đã lâu mà danh sách không còn nhắc tới: lần nộp đã huỷ, hoặc máy tắt ngang lúc đang nén. Máy gửi giữ bản đủ tới khi nhận xong nên không mất hồ sơ nào. */
+  async function sweep(device: string, dir: string) {
+    const parts = at(dir, PARTS), found = (await disk.list(parts)).filter(e => !e.dir && PART.test(e.name));
+    if (!found.length) return;
+    const docs = await api.docs();
+    // Chỉ quản trị mới thấy mã của máy lưu, và chỉ quản trị mới chắc chắn thấy đủ danh sách.
+    if (docs.hub?.device !== device) return;
+    const known = new Set(docs.list.map(d => d.id)), old = Date.now() - KEEP_PARTS;
+    for (const e of found) {
+      if (known.has(PART.exec(e.name)![1])) continue;
+      const path = at(parts, e.name), s = await disk.stat(path).catch(() => null);
+      if (s && s.at.getTime() < old) await disk.remove(path).catch(() => {});
+    }
+  }
+
+  let looking = false, again = false, swept = 0;
   async function look() {
     const h = hub();
     if (!h || stopped) return;
@@ -288,6 +305,8 @@ export function transfers({ api, disk, places, memory, hub, config }: Parts) {
         mine.end = serve(h.device, h.dir, c, serving.get(key), mine).catch(() => {}).finally(() => { if (serving.get(key) === mine) serving.delete(key); });
         serving.set(key, mine);
       }
+      // Database vừa xác nhận đây là máy lưu hồ sơ. Mỗi ngày một lần là đủ, hỏng thì mai làm lại.
+      if (calls && Date.now() - swept > DAY) { swept = Date.now(); void sweep(h.device, h.dir).catch(() => {}); }
     } catch { /* mất mạng thì lần sau hỏi lại */ }
     looking = false;
     if (again) { again = false; void look(); }
@@ -300,7 +319,7 @@ export function transfers({ api, disk, places, memory, hub, config }: Parts) {
     let path = from;
     if (folder) {
       // Nén ở chỗ đang nhận, xong hẳn mới đưa vào thư mục của công ty.
-      const home = at(h.dir, safeName(company)), key = `moi-${++preparing}`, parts = at(h.dir, 'Đang nhận'), part = at(parts, `${crypto.randomUUID()}.part`), name = safeName(`${baseName(from)}.zip`);
+      const home = at(h.dir, safeName(company)), key = `moi-${++preparing}`, parts = at(h.dir, PARTS), part = at(parts, `${crypto.randomUUID()}.part`), name = safeName(`${baseName(from)}.zip`);
       set({ jobs: [...shown.jobs, { id: key, op: 'gui', project, company, name, size: 0, local: part, saved: '' }] });
       live(key, { state: 'nen' });
       try {

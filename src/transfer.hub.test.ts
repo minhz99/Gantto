@@ -1,7 +1,11 @@
 // Phần chạy trên máy lưu hồ sơ và ngăn chờ gửi, với đường truyền và ổ đĩa giả trong bộ nhớ.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { assert, test, vi } from 'vitest';
 import type { Disk } from './disk';
 import type * as Peer from './peer';
+import { disk as real } from './testdisk';
 import { transfers, type Call, type Doc, type DocsApi } from './transfer';
 
 /** Đường truyền đã đóng, và những lượt tải bị cắt ngang hay gửi xong. */
@@ -163,4 +167,50 @@ test('danh sách hồ sơ: một lượt hỏi bị treo thì lượt sau vẫn 
     t.stop();
     assert.lengthOf(t.get().docs?.list ?? [], 1);
   } finally { vi.useRealTimers(); }
+});
+
+test('dọn file nhận dở: chỉ xoá file quá 30 ngày mà danh sách không còn nhắc tới, không đụng file khác', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kho-')), day = 86_400_000, id = (n: number) => `${n}0000000-0000-4000-8000-000000000000`;
+  const put = (name: string, days: number) => { const f = path.join(dir, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'x'); fs.utimesSync(f, new Date(), new Date(Date.now() - days * day)); };
+  const left = () => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => path.relative(dir, path.join(e.parentPath, e.name))).sort();
+  const fill = () => {
+    put(`Đang nhận/${id(1)}.part`, 31); // đã huỷ từ lâu
+    put(`Đang nhận/${id(2)}.part`, 29); // đã huỷ, chưa đủ lâu
+    put(`Đang nhận/${id(3)}.part`, 400); // người gửi chưa mở máy lại, còn trong danh sách
+    put('Đang nhận/bản vẽ.part', 400); // không phải do Gantto đặt tên
+    put(`Đang nhận/${id(4)}.zip`, 400);
+    put(`Đang nhận/${id(5)}.part/trong.txt`, 400); // thư mục
+    put(`A/${id(6)}.part`, 400); // ngoài thư mục đang nhận
+  };
+  const list = [{ id: id(3), ready: false }] as Doc[], hub = { name: 'x', on: true, device: 'd' };
+  let asked = 0;
+  const open = (over: Partial<DocsApi> = {}) => {
+    const api = { docs: async () => { asked++; return { hub, list }; }, hubCalls: async () => [], ...over } as unknown as DocsApi;
+    return transfers({ api, disk: real, places: { outbox: path.join(dir, 'cho'), downloads: path.join(dir, 'tai') }, memory: { get: () => null, set() {}, all: () => [] }, hub: () => ({ device: 'd', dir }) });
+  };
+  const settled = () => new Promise(r => setTimeout(r, 60));
+  try {
+    fill();
+    const all = left();
+    // Không chắc chắn thì không xoá: máy này không còn là máy lưu, danh sách không phải của quản trị, hoặc không hỏi được.
+    for (const over of [{ hubCalls: async () => null }, { docs: async () => ({ hub: { ...hub, device: '' }, list: [] }) }, { docs: async () => ({ hub: null, list: [] }) }, { docs: async () => { throw new Error('rớt mạng'); } }] as Partial<DocsApi>[]) {
+      const t = open(over);
+      await settled();
+      t.stop();
+      assert.deepEqual(left(), all);
+    }
+    vi.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+    const t = open(), kept = all.filter(f => !f.includes(id(1)));
+    await vi.waitFor(() => assert.deepEqual(left(), kept));
+    // Mỗi ngày một lần, không phải mỗi lượt hỏi 15 giây.
+    put(`Đang nhận/${id(1)}.part`, 31);
+    const before = asked;
+    await t.look();
+    await settled();
+    assert.deepEqual([left(), asked], [all, before]);
+    vi.setSystemTime(Date.now() + day + 1000); // file thứ hai nay cũng đủ 30 ngày
+    await t.look();
+    await vi.waitFor(() => assert.deepEqual(left(), kept.filter(f => !f.includes(id(2)))));
+    t.stop();
+  } finally { vi.useRealTimers(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
