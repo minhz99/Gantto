@@ -36,13 +36,13 @@ export async function load(api: Api): Promise<Db> {
 const STAGES = 'sap: sắp làm, lam: đang làm, viet: đang viết báo cáo, duyet: chờ nghiệm thu, tamdung: tạm dừng, xong: hoàn thành, hoặc khoá hay tên giai đoạn của công ty, xem danh_muc.';
 const stageKey = (s: Settings, q: string) => pickKey(allStages(s).map(key => ({ key, name: stageName(s, key) })), q, 'giai đoạn').key;
 
-/** Tìm người theo mã, tên gọi hoặc họ tên. */
+/** Tìm người theo mã, tên gọi hoặc họ tên. Trùng họ tên thì ưu tiên người đang làm, vẫn còn nhiều người thì phải hỏi lại: chọn nhầm là giao dự án và quyền cho sai người. */
 function person(db: Db, q: string): string {
   if (!q) return '';
-  const k = nameKey(q), all = db.people;
-  const hit = all.find(p => p.id === q) ?? all.find(p => nameKey(p.name) === k) ?? (all.filter(p => nameKey(p.short) === k).length === 1 ? all.find(p => nameKey(p.short) === k) : undefined);
+  const k = nameKey(q), all = db.people, named = all.filter(p => nameKey(p.name) === k), here = named.filter(p => p.active), same = here.length ? here : named, called = all.filter(p => nameKey(p.short) === k);
+  const hit = all.find(p => p.id === q) ?? (same.length === 1 ? same[0] : !same.length && called.length === 1 ? called[0] : undefined);
   if (hit) return hit.id;
-  const near = all.filter(p => p.active && (nameKey(p.name).includes(k) || nameKey(p.short) === k));
+  const near = same.length ? same : all.filter(p => p.active && (nameKey(p.name).includes(k) || nameKey(p.short) === k));
   if (near.length === 1) return near[0].id;
   throw new ToolError(near.length ? `"${q}" trùng nhiều người: ${near.slice(0, 8).map(p => `${p.name} (${p.id})`).join(', ')}. Hãy chọn một.` : `Không có ai tên "${q}" trong Nhân sự. Gọi danh_muc để xem danh sách.`);
 }

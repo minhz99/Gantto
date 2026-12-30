@@ -9,11 +9,11 @@ import { callTool, load, TOOLS } from './tools';
 
 const seed = makeSeed('2026-12-24');
 /** Chạy một công cụ dưới quyền người quản lý dự án, trả về những thay đổi đã gửi lên database. */
-async function run(name: string, args: Record<string, unknown>, projects = seed.projects) {
+async function run(name: string, args: Record<string, unknown>, projects = seed.projects, people = seed.people) {
   const sent: Change[] = [];
   const api: Api = {
     me: async () => null, begin: async () => {}, save: async c => { sent.push(...c); return {}; },
-    pull: async () => ({ seq: 1, whole: true, touched: [], rows: { ...seed, projects } }), company: async () => { throw new Error('không được gọi'); }, saveCompany: async () => { throw new Error('không được gọi'); },
+    pull: async () => ({ seq: 1, whole: true, touched: [], rows: { ...seed, projects, people } }), company: async () => { throw new Error('không được gọi'); }, saveCompany: async () => { throw new Error('không được gọi'); },
   };
   await callTool({ api, me: { name: 'Lan', person: '', role: 'dieuphoi' }, now: '2026-12-24', db: () => load(api) }, name, args);
   return sent;
@@ -38,6 +38,19 @@ test('mục gửi null là không đổi, chuỗi rỗng mới là xoá', async 
   const step = (await run('cap_nhat_moc', { du_an: one.id, moc: 'khaosat', da_xong: true, ngay_xong: '2026-12-20', ngay_du_kien: null }, [one])).find(c => c.table === 'projects')!.after as unknown as Project;
   assert.deepInclude(step.milestones[0], { plan: '2027-01-10', done: '2026-12-20' });
   assert.match(await fails(run('cap_nhat_du_an', { du_an: one.id, han: 20270301 }, [one])), /YYYY-MM-DD/);
+});
+
+test('hai người cùng họ tên: chọn người đang làm, còn hai người đang làm thì hỏi lại chứ không tự chọn', async () => {
+  const twin = (id: string, active: boolean, short = 'Nam') => ({ ...seed.people[0], id, name: 'Nguyễn Văn Nam', short, active });
+  const lead = async (people: typeof seed.people, phu_trach = 'nguyễn văn  nam') => (await run('cap_nhat_du_an', { du_an: one.id, phu_trach }, [one], [...people, ...seed.people]))[0].after as unknown as Project;
+  assert.equal((await lead([twin('cu', false), twin('moi', true)])).tech, 'moi', 'người trùng tên đã nghỉ việc');
+  assert.equal((await lead([twin('cu', false)])).tech, 'cu', 'chỉ có một người thì vẫn tìm được');
+  const both = [twin('n1', true), twin('n2', true, 'Nguyễn Văn Nam')];
+  assert.match(await fails(lead(both)), /trùng nhiều người: .*\(n1\).*\(n2\)/);
+  assert.equal((await lead(both, 'n2')).tech, 'n2', 'chọn bằng mã');
+  // Người đi công tác và người hỗ trợ cũng tìm theo cách này.
+  assert.match(await fails(run('luu_chuyen_cong_tac', { du_an: one.id, tu: '2026-12-28', nguoi: [{ nguoi: 'Nguyễn Văn Nam' }] }, [one], [...both, ...seed.people])), /trùng nhiều người/);
+  assert.match(await fails(run('cap_nhat_du_an', { du_an: one.id, nguoi_ho_tro: ['Nguyễn Văn Nam'] }, [one], [...both, ...seed.people])), /trùng nhiều người/);
 });
 
 test('ngày ký không được sau thời hạn của sản phẩm, như biểu mẫu dự án', async () => {
