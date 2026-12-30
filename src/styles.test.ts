@@ -41,3 +41,14 @@ test('nhãn có màu chữ riêng và đủ rõ trên nền của mọi giai đo
   assert.isNotEmpty(stages);
   for (const [rule, ...ground] of stages) for (const i of [0, 1]) assert.isAtLeast(contrast(ink[i], ground[i]), 4.5, rule);
 });
+
+test('tên tháng trên thanh thời gian đọc được cả trong vùng đang chọn, vùng đó phủ thêm màu nhấn (WCAG 1.4.3)', () => {
+  const gantt = fs.readFileSync(new URL('./gantt.css', import.meta.url), 'utf8');
+  assert.match(gantt, /^\.tl-bar > span \{[^}]*[ ;]color: var\(--ink\)/m);
+  const shares = [...gantt.matchAll(/\.tl-view[^{]*\{[^}]*color-mix\(in srgb, var\(--link\) (\d+)%/g)].map(m => Number(m[1]) / 100), rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  assert.isNotEmpty(shares);
+  for (const share of shares) for (const i of [0, 1]) {
+    const zone = rgb(pairs('zone')[0][i]), link = rgb(pairs('link')[0][i]), mixed = `#${zone.map((v, k) => Math.round(v * (1 - share) + link[k] * share).toString(16).padStart(2, '0')).join('')}`;
+    assert.isAtLeast(contrast(pairs('ink')[0][i], mixed), 4.5, `${share} ${mixed}`);
+  }
+});
