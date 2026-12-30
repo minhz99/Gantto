@@ -126,7 +126,7 @@ Lần sau bắt đầu vòng 2: màn hình có code vừa đổi, rồi luồng 
 | G-39 | Trung bình | Thông báo đẩy: phần nhận thông báo chưa tải xong thì bấm "Bật thông báo" là nút bị khoá mãi, không báo gì, phải tải lại trang | `notify.ts`: `worker` | `notifyview.test.tsx` | [#150](https://github.com/minhz99/Gantto/pull/150) |
 | G-40 | Thấp | Chụp ảnh: bấm Tab quá hai nút thì con trỏ rơi vào các nút của trang đang bị che, Enter vẫn chạy, Escape không trả con trỏ về nút Chụp | `views/Shot.tsx`: `Picker` | `shotview.test.tsx` | [#151](https://github.com/minhz99/Gantto/pull/151) |
 
-G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32 đã gộp, chưa ra bản nào. G-37 đến G-41 đang chờ duyệt PR. Ảnh trước và sau nằm trong [`anh/`](anh).
+G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. Ảnh trước và sau nằm trong [`anh/`](anh).
 
 ## Còn mở, đã tái hiện, chưa sửa
 
@@ -216,3 +216,4 @@ Lần 5, ở `90292f6`: lint, 6 bản dựng đạt, 479/479 test. Gộp thử n
 - 30/12/2026, lần 4: kiểm 9 màn hình về dựng công ty, nâng cấp, quên mật khẩu, kết nối MCP, khách hàng, tạo ứng dụng. Sửa G-18, G-29 đến G-32, ghi G-33 đến G-36.
 - 30/12/2026: gộp PR #143 đến #146, chưa ra bản nào.
 - 30/12/2026, lần 5: kiểm 7 màn hình cuối, đủ 100% vòng 1. Sửa G-37 đến G-41, ghi G-42 đến G-46.
+- 30/12/2026: gộp PR #147 đến #151, ra bản 1.8.24.
