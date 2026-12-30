@@ -46,7 +46,7 @@ Không tìm thấy vấn đề P0.
 | U-06 | Trạng thái rỗng nói sai hoặc không nói gì: công ty chưa có dự án thì báo "không khớp bộ lọc", tìm không ra chuyến thì báo "Chưa có chuyến nào", trang Hồ sơ và Lịch tìm không ra thì để trống | `src/views/Projects.tsx:168`, `src/views/People.tsx:62`, `src/views/Customers.tsx:25`, `src/views/TripViews.tsx:67,124`, `src/views/Docs.tsx:51`, `src/views/Attendance.tsx:159` | Trình duyệt, với dữ liệu trống và với chữ tìm `zzzzqq` | **Đã sửa**, vòng 5. Sửa luôn câu tương tự ở Theo người và Tải công việc |
 | U-07 | Lúc đang tải không có dấu hiệu gì. Riêng trang Hồ sơ hiện mọi dự án như thể chưa có hồ sơ nào | `src/views/Accounts.tsx:43`, `src/views/Docs.tsx:51`, `src/views/Storage.tsx:32,91`, `src/views/Backup.tsx:41` | Đọc mã: `users`, `use`, `list` là `null` thì không vẽ gì, `d` rỗng thì danh sách là `[]` | **Đã sửa**, vòng 5 |
 | U-08 | Hai ô ngày của ngày lễ không có tên, trình đọc màn hình đọc cả hai là "dd/mm/yyyy" (WCAG 4.1.2, 3.3.2) | `src/views/Settings.tsx:145-146` | Trình duyệt: `labels.length = 0`, không có `aria-label`. Tên cột nằm trong phần `aria-hidden` | **Đã sửa**, vòng 3 |
-| U-09 | Viền ô nhập nhạt hơn mức cần: 1,37:1 ở nền sáng, 1,53:1 ở nền tối, chuẩn là 3:1 (WCAG 1.4.11, mức AA) | `src/styles.css:10,52` | Tính từ mã màu `--line` trên `--card` | Chưa sửa, cần chủ dự án quyết vì đổi vẻ ngoài của mọi trang |
+| U-09 | Viền ô nhập nhạt hơn mức cần: 1,37:1 ở nền sáng, 1,53:1 ở nền tối, chuẩn là 3:1 (WCAG 1.4.11, mức AA) | `src/styles.css:10,52` | Tính từ mã màu `--line` trên `--card` | **Đã sửa**, vòng 6, chủ dự án đã xem ảnh trước sau và đồng ý |
 | L-02 | Ghi được ngày xong ở tương lai trên giao diện, trong khi công cụ MCP từ chối | `src/views/StepForm.tsx:92`, `src/mcp/tools.ts:375` | Trình duyệt: ghi xong ngày 01/01/2030, lưu được. Mốc thành "Đã xong" và kéo tới năm 2030 | **Đã sửa**, vòng 5 |
 | T-01 | Không có test nào cho giao diện: 0 file test trong `src/views`, `ui.tsx`, `menu.tsx` (phần hiển thị), `App.tsx`. Các lỗi P1 ở trên vì vậy không bị phát hiện | `src/views/` | Liệt kê file. Dự án chưa có thư viện giả lập DOM | **Đã sửa**, vòng 4. Mới phủ phần dùng chung và ba biểu mẫu |
 | T-02 | Không có lint, nhưng mã có 14 dòng `eslint-disable`. Chạy thử ngoài repo ra 5 cảnh báo `exhaustive-deps`, chưa cái nào gây lỗi thật | `package.json` | `grep eslint-disable src`, ESLint chạy ngoài repo | **Đã sửa**, vòng 4, dùng oxlint |
@@ -122,25 +122,33 @@ Chủ dự án đã đồng ý thêm công cụ. Trước đó đã gộp `main`
 - Trình duyệt: 20 mục kiểm mới đều đạt (công ty trống, tìm không ra ở máy tính và điện thoại, mạng chậm, mất mạng, gõ và chọn ngày tương lai). Kịch bản của vòng 1 đến 3 vẫn đạt, axe không đổi.
 - Kiểm tra: type-check, lint, 6 bản dựng, `mcp`, `deno check` đạt. 428/428 test (thêm 5).
 
+### Vòng 6: U-09
+
+- `src/styles.css`: màu mới `--field` cho viền ô nhập, ô chọn, ô chữ dài, và nút chọn khách hàng, chọn người vì chúng trông như ô nhập và nằm cùng hàng. Nút bấm, khung và đường kẻ bảng giữ `--line`.
+- Ô bị khoá giữ viền nhạt để thấy ngay là không sửa được. Ô nhập sai vẫn viền đỏ. Ô của tìm nhanh không có khung nên không đổi.
+- Trình duyệt: đo 236 ô sửa được ở nền sáng và tối, trên máy tính và điện thoại, thấp nhất 3,25:1 (trước là 1,37:1 và 1,53:1). Đã xem ảnh biểu mẫu dự án, biểu mẫu của nhân viên có ô bị khoá, Cài đặt công ty và lịch trên điện thoại.
+- `src/styles.test.ts` tính độ tương phản từ mã màu, nên sau này đổi màu nền hay màu viền mà không đủ 3:1 thì test báo.
+- Kiểm tra: type-check, lint, 6 bản dựng, `mcp`, `deno check` đạt. 429/429 test. Kịch bản của các vòng trước vẫn đạt, axe không đổi.
+
 ## Kết quả
 
-Hết P0 và P1 sau vòng 3. Chủ dự án đồng ý làm tiếp nên thêm vòng 4 và 5 cho các vấn đề P2. Không vòng nào phải hoàn tác.
+Hết P0 và P1 sau vòng 3. Chủ dự án đồng ý làm tiếp nên thêm vòng 4 đến 6 cho các vấn đề P2, tới đây cũng đã hết P2. Không vòng nào phải hoàn tác.
 
-| | Mốc ban đầu | Sau vòng 5 |
+| | Mốc ban đầu | Sau vòng 6 |
 |---|---|---|
 | Vấn đề P0 / P1 còn lại | 0 / 3 | 0 / 0 |
-| Vấn đề P2 còn lại | 10 | 1 (U-09) |
+| Vấn đề P2 còn lại | 10 | 0 |
 | Type-check, 6 bản dựng, `mcp`, `deno check` | Đạt | Đạt |
-| `npm test` | 414/414 | 428/428. Kiểm toán thêm 19 test (2 ở vòng 1, 12 ở vòng 4, 5 ở vòng 5), không sửa hay bỏ test có sẵn. PR #112 trên `main` bớt 5 |
+| `npm test` | 414/414 | 429/429. Kiểm toán thêm 20 test (2 ở vòng 1, 12 ở vòng 4, 5 ở vòng 5, 1 ở vòng 6), không sửa hay bỏ test có sẵn. PR #112 trên `main` bớt 5 |
 | Lint | Không có | Sạch, chạy trong CI |
-| `npm run test:sim` | 37/37 | 37/37 trên mã của vòng 3. Từ vòng 4 do CI của PR chạy |
+| `npm run test:sim` | 37/37 | 37/37 trên mã của vòng 3. Từ vòng 4 do CI của PR chạy, mã của vòng 5 đã đạt |
 | axe-core, 108 lượt trang | Mốc | Không có loại lỗi mới, số lỗi không tăng |
-| Mở trang với 600 dự án (trung vị 4 lần, chạy xen kẽ hai bản) | 74 đến 134 ms | 75 đến 138 ms ở vòng 3, trong khoảng dao động đo. Vòng 4 và 5 không đo lại |
+| Mở trang với 600 dự án (trung vị 4 lần, chạy xen kẽ hai bản) | 74 đến 134 ms | 75 đến 138 ms ở vòng 3, trong khoảng dao động đo. Từ vòng 4 không đo lại |
 
 ### Rủi ro còn lại
 
 - **Test giao diện mới phủ một phần**: phần dùng chung trong `ui.tsx`, ba biểu mẫu, và các trạng thái rỗng, đang tải. Trang giả không có bố cục và không tự đưa con trỏ vào hộp thoại như trình duyệt, nên cỡ chữ, tràn khung, thứ tự Tab vẫn phải xem bằng trình duyệt. Kịch bản trình duyệt nằm ngoài repo.
 - **Chưa thử trên ứng dụng Windows thật, iPhone, Android và trình đọc màn hình thật.** Mọi kiểm tra giao diện chạy bằng Chromium với dữ liệu mẫu.
 - **Các file SQL chưa được đọc từng dòng**, chỉ dựa vào bộ test phân quyền.
-- P2 còn lại: U-09 (viền ô nhập), cần chủ dự án quyết vì đổi vẻ ngoài của mọi trang. Còn 14 vấn đề P3 chưa sửa.
+- Còn 14 vấn đề P3 chưa sửa.
 - Bản Gantto cũ và người đã ghi ngày xong ở tương lai từ trước: dữ liệu đó không bị đụng tới, L-02 chỉ chặn lần ghi mới trên giao diện.

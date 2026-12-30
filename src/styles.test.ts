@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+import { assert, test } from 'vitest';
+
+const css = fs.readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+/** Mọi giá trị của một màu, từng cặp sáng và tối. Gantto Admin đặt lại --bg nên có hai cặp. */
+const pairs = (name: string) => [...css.matchAll(new RegExp(`--${name}: light-dark\\((#\\w+), (#\\w+)\\)`, 'g'))].map(m => [m[1], m[2]]);
+function light(hex: string) {
+  const full = hex.length === 4 ? hex.replace(/\w/g, '$&$&') : hex;
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(full.slice(i, i + 2), 16) / 255).map(x => (x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4));
+  return .2126 * r + .7152 * g + .0722 * b;
+}
+const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+
+test('viền ô nhập đủ rõ trên mọi nền, sáng và tối (WCAG 1.4.11)', () => {
+  const [field] = pairs('field'), grounds = ['bg', 'card', 'zone-soft'].flatMap(pairs);
+  assert.equal(grounds.length, 4);
+  for (const ground of grounds) for (const i of [0, 1]) assert.isAtLeast(contrast(field[i], ground[i]), 3, `${field[i]} trên ${ground[i]}`);
+});

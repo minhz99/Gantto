@@ -8,6 +8,8 @@
   --zone: light-dark(#e9edf0, #222930);
   --zone-soft: light-dark(#f5f7f8, #1b2127);
   --line: light-dark(#d7dde2, #333c46);
+  /* Viền ô nhập đậm hơn --line, đủ 3:1 với nền trang và nền khung (WCAG 1.4.11). */
+  --field: light-dark(#808993, #636d78);
   --brand: #1240e0;
   --top: light-dark(#1240e0, #13204f);
   --brand-soft: light-dark(#e4eaff, #1d2b5e);
@@ -50,6 +52,8 @@ small { display: block; font-size: var(--fs-sm); color: var(--mute); font-weight
 .hint { color: var(--mute); font-size: var(--fs-md); line-height: 1.45 }
 
 button, input, select, textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); min-height: var(--ctl); padding: 5px 12px; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, color .15s ease }
+/* Ô bị khoá thì giữ viền nhạt, để thấy ngay là không sửa được. */
+input:where(:enabled), select:where(:enabled), textarea:where(:enabled), .pick-open:where(:enabled) { border-color: var(--field) }
 input:not([type=checkbox]), select, textarea { width: 100% }
 /* :where để mọi chỗ đã đặt màu riêng cho liên kết vẫn thắng. */
 :where(a) { color: var(--link); text-underline-offset: 3px }
