@@ -339,8 +339,8 @@ The output directory depends on the selected build target and its Vite configura
 Install the Tauri prerequisites for your development environment, then build the desktop application:
 
 ```bash
-npx --yes @tauri-apps/cli@2.13.1 build
-npx --yes @tauri-apps/cli@2.13.1 build --config src-tauri/tauri.admin.conf.json
+npx --no-install tauri build
+npx --no-install tauri build --config src-tauri/tauri.admin.conf.json
 ```
 
 The Tauri configuration is maintained under `src-tauri/`. Check the current configuration for the installer format and platform-specific settings.

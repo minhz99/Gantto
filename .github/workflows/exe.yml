@@ -21,8 +21,9 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       # Ký thử trước, để sai khoá thì biết ngay chứ không phải chờ dựng xong.
+      # Công cụ tauri thấy khoá ký nên phải là bản npm ci vừa đối chiếu mã băm, --no-install để không bao giờ tải bản khác.
       - run: |
-          npx --yes @tauri-apps/cli@2.13.1 signer sign README.md
+          npx --no-install tauri signer sign README.md
           node scripts/check-signature.mjs README.md
           node scripts/sign-db.mjs ${{ github.event_name == 'push' && ' ' || '--check' }} # chỉ bản phát hành mới có file nâng cấp đã ký
         shell: bash
@@ -46,8 +47,8 @@ jobs:
       - run: cargo clean --release -p gantto --manifest-path src-tauri/Cargo.toml
       # Hai bộ cài từ cùng mã nguồn: Gantto cho mọi người, Gantto Admin cho quản trị.
       - run: |
-          npx --yes @tauri-apps/cli@2.13.1 build
-          npx --yes @tauri-apps/cli@2.13.1 build --config src-tauri/tauri.admin.conf.json
+          npx --no-install tauri build
+          npx --no-install tauri build --config src-tauri/tauri.admin.conf.json
         shell: bash
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -74,7 +75,7 @@ jobs:
           output-artifact-directory: src-tauri/target/release/bundle/nsis
       # Ký Authenticode làm đổi nội dung byte của .exe nên phải ký lại .exe.sig cho bộ tự cập nhật Tauri.
       - if: vars.SIGNPATH_ENABLED == 'true' && github.event_name != 'pull_request'
-        run: for f in src-tauri/target/release/bundle/nsis/*-setup.exe; do npx --yes @tauri-apps/cli@2.13.1 signer sign "$f"; done
+        run: for f in src-tauri/target/release/bundle/nsis/*-setup.exe; do npx --no-install tauri signer sign "$f"; done
         shell: bash
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -91,9 +92,9 @@ jobs:
       - if: github.event_name != 'push'
         run: |
           node scripts/try-files.mjs --config thu.json
-          npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config thu.json
+          npx --no-install tauri build --no-bundle --config thu.json
           node scripts/try-files.mjs --config thu-admin.json src-tauri/tauri.admin.conf.json
-          npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config src-tauri/tauri.admin.conf.json --config thu-admin.json
+          npx --no-install tauri build --no-bundle --config src-tauri/tauri.admin.conf.json --config thu-admin.json
       - if: github.event_name != 'push'
         run: node scripts/try-files.mjs src-tauri/target/release/quan-ly-du-an.exe
         timeout-minutes: 3
