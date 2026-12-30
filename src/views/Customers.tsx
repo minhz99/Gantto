@@ -8,7 +8,7 @@ import { openDialog } from '../menu';
 import { nameKey, roleOr, settingsOf, stageName, stageTone, tabOn } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
 import type { Project } from '../types';
-import { DeleteButton, dmy, Field, Modal } from '../ui';
+import { DeleteButton, dmy, Field, Modal, NOT_BLANK } from '../ui';
 import { Add, DocList } from './Docs';
 
 /** `words` đã bỏ dấu, xem plain(). */
@@ -107,7 +107,7 @@ export function CustomerForm({ initial, onClose, onSaved }: { initial: Client; o
     <Modal guard title={isNew ? 'Thêm khách hàng' : 'Sửa khách hàng'} onClose={onClose}>
       <form onSubmit={save}>
         <div className="body grid">
-          <Field label="Tên công ty" wide><input required maxLength={300} data-first value={name} onChange={e => setName(e.target.value)} /></Field>
+          <Field label="Tên công ty" wide><input required {...NOT_BLANK} maxLength={300} data-first value={name} onChange={e => setName(e.target.value)} /></Field>
           <Field label="Tên gọi" wide><input maxLength={300} placeholder={name.trim()} value={short} onChange={e => setShort(e.target.value)} /></Field>
           {twin && <div className="warn wide no-manager" role="alert">
             <span>Đã có khách hàng {calledOf(twin)} ({twin.projects.length} dự án).</span>

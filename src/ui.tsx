@@ -257,6 +257,8 @@ export function useSweep(onDone: (from: string, to: string) => void) {
   };
 }
 
+/** Ô tên bắt buộc mà chỉ gõ dấu cách thì trình duyệt vẫn coi là đã điền. Thêm vào ô để bị chặn như ô trống. */
+export const NOT_BLANK = { pattern: '.*\\S.*', title: 'Tên phải có ít nhất một chữ' };
 export function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   const id = useId();
   return <label className={wide ? 'field wide' : 'field'}><span id={id}>{label}</span><FieldName value={id}>{children}</FieldName></label>;

@@ -7,7 +7,7 @@ import { findClient, retitle } from '../customers';
 import { asStage, HELPERS, hasPart, isOver, joinTypes, roleName, setStage, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
 import type { Milestone, OwnField, Product, Project } from '../types';
 import { blend } from '../changes';
-import { Clash, DateInput, dmy, dropRow, Field, Modal, tabKeys, unlessClash } from '../ui';
+import { Clash, DateInput, dmy, dropRow, Field, Modal, NOT_BLANK, tabKeys, unlessClash } from '../ui';
 import { keepTrips } from '../trips';
 import { canOf, leadsIn, leadsOf, unitRows } from '../units';
 import { Rights } from './Rights';
@@ -129,7 +129,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
           {list.map(m => (
             <li key={m.key}>
               <input type="checkbox" className="tick" disabled={!canDone} checked={!!m.done} aria-label={`Đã xong ${m.name}`} title={m.done ? `Xong ngày ${dmy(m.done)}` : 'Đánh dấu đã xong'} onChange={e => setStep(m, { ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />
-              <Field label="Tên mốc"><input required value={m.name} disabled={!canDate} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
+              <Field label="Tên mốc"><input required {...NOT_BLANK} value={m.name} disabled={!canDate} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
               <StepColor value={m} off={!canDate} onChange={v => setStep(m, v)} />
               <StepDates value={m} off={!canDate} tick={canDone} onChange={v => setStep(m, v)} />
               {canDate && <button type="button" className="danger" aria-label={`Xoá mốc ${m.name}`} title="Xoá mốc" onClick={() => dropRow(() => set('milestones', p.milestones.filter(x => x !== m)))}>✕</button>}
@@ -205,7 +205,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
               {p.products.map(x => (
                 <section key={x.id} className="product" aria-label={x.name || 'Sản phẩm mới'}>
                   <div className="product-head">
-                    <Field label="Tên sản phẩm"><input required value={x.name} disabled={!canDate} onChange={e => setProduct(x.id, { name: e.target.value })} /></Field>
+                    <Field label="Tên sản phẩm"><input required {...NOT_BLANK} value={x.name} disabled={!canDate} onChange={e => setProduct(x.id, { name: e.target.value })} /></Field>
                     <Field label="Thời hạn"><DateInput value={x.deadline} disabled={!canDue} onChange={deadline => setProduct(x.id, { deadline })} /></Field>
                     <AfterSigned signed={p.signed} off={!canDue} value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} />
                     {canDate && droppable(x) && access.may(initial, L.removeProduct(p, x.id)) && <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>}

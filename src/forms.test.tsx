@@ -8,8 +8,11 @@ import { button, click, field, focused, press, show, type } from './testui';
 import type { Db } from './types';
 import { AssignForm } from './views/AssignForm';
 import { Attendance } from './views/Attendance';
+import { CustomerForm } from './views/Customers';
 import { GroupsForm } from './views/GroupsForm';
-import { StepForm } from './views/StepForm';
+import { PersonForm } from './views/People';
+import { ProjectForm } from './views/ProjectForm';
+import { AddStep, StepForm } from './views/StepForm';
 
 const NOW = '2026-12-30';
 let db: Db;
@@ -138,4 +141,20 @@ test('nhóm người xem: xoá một nhóm rồi đóng thì hỏi lại, và ch
   click([...document.querySelectorAll('button')].filter(b => b.textContent === 'Xoá')[0]);
   click(button('Đóng'));
   assert.deepEqual([asked(), close.mock.calls.length, db.groups.length], [true, 0, 2]);
+});
+
+test('ô tên chỉ gõ dấu cách thì bị chặn như ô trống, không im lặng khi bấm Lưu', () => {
+  const p = someStep(), project = db.projects.find(x => x.id === p.id)!;
+  for (const [ui, name] of [
+    [<CustomerForm key="a" initial={{ id: '', name: '', short: '', projects: [] }} onClose={() => {}} />, 'Tên công ty'],
+    [<PersonForm key="b" initial={{ ...db.people[0], id: '', name: '' }} onClose={() => {}} />, 'Họ tên'],
+    [<AddStep key="c" project={p.id} day={NOW} onClose={() => {}} />, 'Tên mốc'],
+    [<ProjectForm key="d" initial={{ ...project, products: [{ id: 'x', name: '', deadline: '', copies: 0 }] }} onClose={() => {}} />, 'Tên sản phẩm'],
+  ] as const) {
+    show(ui);
+    for (const [typed, ok] of [['   ', false], [' Bình Minh ', true]] as const) {
+      type(field(name), typed);
+      assert.equal(field(name).checkValidity(), ok, `${name}: "${typed}"`);
+    }
+  }
 });

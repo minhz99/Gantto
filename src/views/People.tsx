@@ -8,7 +8,7 @@ import { isOver, settingsOf, unitName, unitOf, unitsOf } from '../settings';
 import { leadsOf } from '../units';
 import type { Person, Settings } from '../types';
 import { blend } from '../changes';
-import { Clash, Field, Modal, unlessClash } from '../ui';
+import { Clash, Field, Modal, NOT_BLANK, unlessClash } from '../ui';
 
 export function People() {
   const { db } = useStore();
@@ -86,7 +86,7 @@ export function PersonForm({ initial, onClose }: { initial: Person; onClose: () 
     <Modal guard title={p.id ? 'Sửa thông tin' : 'Thêm người'} onClose={onClose}>
       <form onSubmit={save}>
         <div className="body grid">
-          <Field label="Họ tên" wide><input required data-first={p.id ? undefined : true} value={p.name} onChange={e => setP({ ...p, name: e.target.value })} /></Field>
+          <Field label="Họ tên" wide><input required {...NOT_BLANK} data-first={p.id ? undefined : true} value={p.name} onChange={e => setP({ ...p, name: e.target.value })} /></Field>
           <Field label="Tên gọi trên lịch"><input value={p.short} onChange={e => setP({ ...p, short: e.target.value })} /></Field>
           <Field label="Bộ phận"><select value={unitOf(s, p)} onChange={e => setP({ ...p, ...place(s, e.target.value) })}>
             {[...unitsOf(s), ...(unitsOf(s).some(u => u.key === unitOf(s, p)) ? [] : [{ key: unitOf(s, p), name: unitName(s, p) }])].map(u => <option key={u.key} value={u.key}>{u.name}</option>)}

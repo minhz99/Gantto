@@ -8,7 +8,7 @@ import * as I from '../install';
 import { fakeCall, quickWait, SAMPLE_TOKEN } from '../preview';
 import { invite } from '../invite';
 import { revive, type Invited } from '../revive';
-import { Copy, Field } from '../ui';
+import { Copy, Field, NOT_BLANK } from '../ui';
 import { useSubmit } from './Gate';
 import { CopyShot, DeleteShot, GenerateShot, LegacyShot, NewTokenShot, SignUpShot } from './Shots';
 
@@ -156,12 +156,12 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
           {found.projects.map(p => <option key={p.ref} value={p.ref}>Dùng dự án có sẵn: {p.name}</option>)}
         </select></Field>}
         {!target && <>
-          <Field label="Tên công ty"><input required autoFocus value={company} onChange={e => setCompany(e.target.value)} /></Field>
+          <Field label="Tên công ty"><input required {...NOT_BLANK} autoFocus value={company} onChange={e => setCompany(e.target.value)} /></Field>
           {found.orgs.length > 1 && <Field label="Nhóm trên Supabase"><select value={org} onChange={e => setOrg(e.target.value)}>{found.orgs.map(o => <option key={o.slug} value={o.slug}>{o.name}</option>)}</select></Field>}
         </>}
         <h2>Tài khoản quản trị</h2>
         <p>Đây là tài khoản để đăng nhập phần mềm này, khác với tài khoản Supabase. Người quản trị lo tài khoản, cài đặt và sao lưu. Người quản lý dự án và nhân viên dùng tài khoản riêng, tạo sau khi cài xong.</p>
-        <Field label="Họ tên"><input required autoComplete="name" value={admin.name} onChange={e => setAdmin({ ...admin, name: e.target.value })} /></Field>
+        <Field label="Họ tên"><input required {...NOT_BLANK} autoComplete="name" value={admin.name} onChange={e => setAdmin({ ...admin, name: e.target.value })} /></Field>
         <Field label="Email"><input required type="email" autoComplete="username" value={admin.email} onChange={e => setAdmin({ ...admin, email: e.target.value })} /></Field>
         <Field label={`Mật khẩu, ít nhất ${I.MIN_PASSWORD} ký tự`}><input required type="password" minLength={I.MIN_PASSWORD} autoComplete="new-password" value={admin.password} onChange={e => setAdmin({ ...admin, password: e.target.value })} /></Field>
         <Field label="Nhập lại mật khẩu"><input required type="password" autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} /></Field>

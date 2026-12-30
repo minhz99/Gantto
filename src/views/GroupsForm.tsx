@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { newId, update, useStore } from '../store';
 import type { Group } from '../types';
 import { blendList } from '../changes';
-import { Clash, dropRow, Field, Modal, unlessClash } from '../ui';
+import { Clash, dropRow, Field, Modal, NOT_BLANK, unlessClash } from '../ui';
 import { PeoplePicker } from './PeoplePicker';
 
 /** Đặt sẵn các nhóm người. `picked` là những người đang chọn, để lưu nhanh thành nhóm mới. */
@@ -25,7 +25,7 @@ export function GroupsForm({ picked, onClose }: { picked: string[]; onClose: () 
         <div className="body">
           <ul className="ms">{list.map(g => (
             <li key={g.id}>
-              <Field label="Tên nhóm"><input required pattern=".*\S.*" value={g.name} onChange={e => set(g.id, { name: e.target.value })} /></Field>
+              <Field label="Tên nhóm"><input required {...NOT_BLANK} value={g.name} onChange={e => set(g.id, { name: e.target.value })} /></Field>
               <PeoplePicker label="Thành viên" people={db.people.filter(p => p.active || g.members.includes(p.id))} value={g.members} onChange={members => set(g.id, { members })} />
               <button type="button" className="danger" onClick={() => dropRow(() => setList(list.filter(x => x !== g)))}>Xoá</button>
             </li>

@@ -6,7 +6,7 @@ import { pastSteps } from '../stepcolor';
 import type { Milestone, Project, Settings } from '../types';
 import { swapProject } from '../trips';
 import { blend } from '../changes';
-import { Clash, ColorPick, DateInput, dm, Field, Modal, unlessClash } from '../ui';
+import { Clash, ColorPick, DateInput, dm, Field, Modal, NOT_BLANK, unlessClash } from '../ui';
 
 /** Loại mốc thường kéo dài mà chưa có ngày thì để trống sẵn ngày bắt đầu. */
 export const openStep = (m: Milestone, s: Settings): Milestone => (L.isRanged(m, s) && !m.plan && !m.done ? { from: '', ...m } : m);
@@ -127,7 +127,7 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
           <p className="wide">{p?.company}</p>
           {types.length + past.length > 0 && <Field label="Mốc có sẵn" wide><select value={chosen} onChange={e => { const { from, plan, done } = m; setM({ ...pickStep(e.target.value, s, past, own), ...(from === undefined ? {} : { from }), plan, done }); }}><option value="">Mốc mới</option><StepOptions types={types} past={past} /></select></Field>}
           <div className="wide step-name">
-            <Field label="Tên mốc"><input required data-first value={m.name} onChange={e => setM({ ...m, name: e.target.value })} /></Field>
+            <Field label="Tên mốc"><input required {...NOT_BLANK} data-first value={m.name} onChange={e => setM({ ...m, name: e.target.value })} /></Field>
             <StepColor value={m} onChange={setM} />
           </div>
           <StepDates value={m} tick onChange={setM} />
