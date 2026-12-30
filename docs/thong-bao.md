@@ -7,7 +7,7 @@ Bản web trên điện thoại (nối bằng mã QR trong Gantto) xem được 
 - Mục **Chấm công** ở bản web: hôm nay và hôm qua, mỗi buổi sáng, chiều một lần bấm. Ngày chưa chấm có nút **Chấm cả ngày** theo lịch (chuyến đi, việc xếp theo ngày, mốc), giống nút **Điền ngày trống theo lịch** trên máy tính. Dưới cùng là tháng của mình.
 - Nhân viên chỉ chấm công của chính mình. Quản lý dự án chọn được người để chấm. Quản trị không nối được điện thoại.
 - Mỗi nhân viên chỉ xem được chấm công của mình. Quản trị bật **Xem chấm công của nhau** trong Cài đặt công ty, phần **Nhân sự và quyền**, thì trang Chấm công trên máy tính hiện cả công ty, người khác chỉ để xem. Điện thoại vẫn chỉ tải công của mình. Database chặn đúng như vậy (`20261227090000_xem_cham_cong.sql`).
-- Database chặn: phiên điện thoại chỉ ghi được bảng chấm công, chỉ cho hôm nay và hôm qua theo giờ Việt Nam (`20261227070000_cham_cong_dien_thoai.sql`). Trên máy tính chấm ngày nào cũng được như trước.
+- Database chặn: phiên điện thoại chỉ ghi được bảng chấm công, chỉ cho hôm nay và hôm qua theo giờ Việt Nam (`private.phone_days`). Trên máy tính chấm ngày nào cũng được như trước.
 - Mất mạng vẫn chấm được: trang mở bằng bản đã giữ trên máy (service worker, `src/sw.js`), công vừa chấm nằm trong hàng chờ trên máy, có mạng thì tự gửi. Buổi đang chờ gửi có nhãn **Đang chờ gửi**.
 - Một người, một ngày, một buổi chỉ một dòng. Hai máy cùng chấm một buổi thì máy gửi sau bị báo "Người khác vừa sửa mục này" và thấy công đã có. Dòng trùng có từ trước vẫn giữ, sửa lại buổi đó là gộp thành một.
 

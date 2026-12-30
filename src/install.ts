@@ -55,20 +55,10 @@ export function temporary(): string {
 const query = (call: Call, ref: string, sql: string): Promise<any[]> => call('POST', `/v1/projects/${ref}/database/query`, { query: sql });
 const quote = (s: string) => `'${s.replaceAll("'", "''")}'`;
 
-/** Dấu vết của các bản nâng cấp có trước khi có sổ ghi, theo đúng thứ tự file. Dùng cho nơi đã từng chạy SQL bằng tay. */
-const TRACES = ["to_regclass('public.projects') is not null",
-  "exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'projects' and column_name = 'viewers')",
-  "to_regclass('public.groups') is not null",
-  "exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'projects' and column_name = 'products')",
-  "exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'projects' and column_name = 'waiting')",
-  "exists (select 1 from storage.buckets where id = 'ban-cai')"];
-
 /** Tên các bản nâng cấp đã có. */
-async function applied(call: Call, ref: string, names: string[]): Promise<Set<string>> {
+async function applied(call: Call, ref: string): Promise<Set<string>> {
   const [{ ledger }] = await query(call, ref, "select to_regclass('private.migrations') is not null as ledger");
-  if (ledger) return new Set((await query(call, ref, 'select name from private.migrations')).map(r => r.name as string));
-  const [found] = await query(call, ref, `select ${TRACES.map((t, i) => `${t} as t${i}`).join(', ')}`);
-  return new Set(names.filter((_, i) => i < TRACES.length && found[`t${i}`]));
+  return new Set(ledger ? (await query(call, ref, 'select name from private.migrations')).map(r => r.name as string) : []);
 }
 
 /** Chụp lại mọi dòng đang có, trong cùng một lượt với các file nâng cấp. */
@@ -79,11 +69,10 @@ do $qlda$ declare t text; begin
     if to_regclass('public.' || t) is not null then execute format('insert into qlda_truoc select %L, x.id::text, to_jsonb(x) from public.%I x', t, t); end if;
   end loop;
 end $qlda$;`;
-/** Mất một dòng hoặc đổi một giá trị cũ là huỷ cả lượt nâng cấp. Vai "Chỉ xem" đã bỏ từ bản 0.3.0 nên được phép đổi. */
+/** Mất một dòng hoặc đổi một giá trị cũ là huỷ cả lượt nâng cấp. */
 const COMPARE = `do $qlda$ declare t text; n int; bad int := 0; begin
   for t in select distinct tbl from qlda_truoc loop
-    execute format('select count(*) from qlda_truoc o left join public.%I x on x.id::text = o.id where o.tbl = %L and (x.id is null or exists (select from jsonb_each(o.row) e where to_jsonb(x) -> e.key is distinct from e.value))
-      and o.row ->> ''role'' is distinct from ''xem''', t, t) into n;
+    execute format('select count(*) from qlda_truoc o left join public.%I x on x.id::text = o.id where o.tbl = %L and (x.id is null or exists (select from jsonb_each(o.row) e where to_jsonb(x) -> e.key is distinct from e.value))', t, t) into n;
     bad := bad + n;
   end loop;
   if bad > 0 then raise exception 'Đã dừng nâng cấp vì sẽ làm đổi % dòng dữ liệu đang có. Dữ liệu vẫn nguyên như trước.', bad; end if;
@@ -91,14 +80,13 @@ end $qlda$;`;
 
 /** Chạy phần còn thiếu trong một lượt: được cả, hoặc database trở lại nguyên như trước. */
 async function migrate(call: Call, ref: string, all: Sources['migrations']): Promise<number> {
-  const have = await applied(call, ref, all.map(m => m.name));
+  const have = await applied(call, ref);
   if (!have.size) {
     const [{ taken }] = await query(call, ref, "select exists (select 1 from pg_tables where schemaname = 'public') as taken");
     if (taken) throw new InstallError(409, 'Dự án Supabase này đang chứa dữ liệu của phần mềm khác. Hãy chọn hoặc tạo dự án khác.');
-  }
+  } else if (!have.has(all[0].name)) throw new InstallError(409, 'Cơ sở dữ liệu này còn ở bản 1.7.0 trở xuống, hoặc lần cài trước dừng giữa chừng. Cài Gantto Admin 1.8.18, nâng cấp xong rồi cập nhật lên bản này.');
   const missing = all.filter(m => !have.has(m.name));
-  // Sổ ghi ra đời ở file thứ bảy và tự kể các file trước nó.
-  const parts = missing.map(m => `${m.sql}${all.indexOf(m) >= TRACES.length ? `\ninsert into private.migrations (name) values (${quote(m.name)});` : ''}`);
+  const parts = missing.map(m => `${m.sql}\ninsert into private.migrations (name) values (${quote(m.name)});`);
   if (!have.size) for (const p of parts) await query(call, ref, `${p}\nnotify pgrst, 'reload schema';`); // cài mới, hỏng thì chạy tiếp
   else if (parts.length) await query(call, ref, [REMEMBER, ...parts, COMPARE, "notify pgrst, 'reload schema';"].join('\n'));
   return missing.length;
@@ -256,7 +244,7 @@ export async function upgrade(call: Call, ref: string, sources: Sources): Promis
   await deploy(call, ref, 'accounts', sources.accounts);
   if (sources.mcp) await deploy(call, ref, 'mcp', sources.mcp);
   if (sources.push) await setUpPush(call, ref, sources.push).catch(() => {});
-  await call('PATCH', `/v1/projects/${ref}/config/realtime`, { private_only: true }).catch(() => {}); // nơi cài bằng tay trước đây có thể chưa đặt
+  await call('PATCH', `/v1/projects/${ref}/config/realtime`, { private_only: true }).catch(() => {});
   return n;
 }
 

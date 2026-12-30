@@ -18,7 +18,7 @@ import { canWrite, rightsOf } from './units';
 
 const KEY = 'quan-ly-du-an/v1';
 export const REMOTE = !!CLOUD;
-/** Bản web trên điện thoại chỉ để xem, trừ chấm công hôm nay và hôm qua. Database chặn đúng như vậy, xem 20261227070000_cham_cong_dien_thoai.sql. */
+/** Bản web trên điện thoại chỉ để xem, trừ chấm công hôm nay và hôm qua. Database chặn đúng như vậy, xem private.phone_days trong supabase/migrations. */
 const VIEW_ONLY = __WEB__;
 const PHONE_ONLY = 'Trên điện thoại chỉ chấm được công hôm nay và hôm qua. Việc khác làm trong Gantto trên máy tính.';
 const phoneOk = (changes: Change[]) => {

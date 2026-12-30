@@ -30,7 +30,7 @@ declare global {
 export const APP = __EDITION__ === 'admin' ? 'Gantto Admin' : 'Gantto';
 /** Bản web đọc mã công ty mà Gantto Admin đã điền vào trang, xem site.ts. */
 const inPage = () => linkOf(document.querySelector<HTMLMetaElement>('meta[name=cong-ty]')?.content ?? '');
-const link = __CLOUD__ && (__CLOUD__.fixed ? __CLOUD__ : (__WEB__ ? inPage() : null) ?? savedLink(__CLOUD__));
+const link = __CLOUD__ && (__CLOUD__.fixed ? __CLOUD__ : (__WEB__ ? inPage() : null) ?? savedLink());
 export const CLOUD = __CLOUD__ && { target: __CLOUD__.target, url: link?.url ?? '', key: link?.key ?? '' };
 /** Ứng dụng .exe, không phải trang web. */
 export const DESKTOP = CLOUD?.target === 'app' && '__TAURI_INTERNALS__' in window;

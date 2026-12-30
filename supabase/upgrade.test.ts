@@ -21,8 +21,7 @@ const all = async () => Object.fromEntries(await Promise.all(['public.people', '
 beforeAll(async () => {
   pg = new PGlite();
   await pg.exec(STUBS);
-  for (const [i, m] of migrations.entries()) { await pg.exec(m.sql); if (i > 6) await pg.query('insert into private.migrations (name) values ($1)', [m.name]); }
-  await pg.exec(`insert into private.migrations (name) values ('${migrations[6].name}') on conflict do nothing; delete from public.settings;`);
+  for (const m of migrations) { await pg.exec(m.sql); await pg.query('insert into private.migrations (name) values ($1)', [m.name]); }
   for (const t of ['people', 'projects'] as const) for (const r of seed[t]) await pg.query(`insert into public.${t} select * from jsonb_populate_record(null::public.${t}, $1)`, [JSON.stringify(r)]);
   for (const [n, role] of [[1, 'admin'], [2, 'dieuphoi'], [3, 'nhanvien']] as const) {
     await pg.query('insert into auth.users values ($1, $2)', [uuid(n), `${n}@vi-du.test`]);
@@ -125,7 +124,8 @@ test('biết lúc nào phải dán mã truy cập', () => {
   assert.isNull(selfSteps(LAST, src), 'có file phải làm bằng tay ở giữa');
   assert.deepEqual(selfSteps(by.name, src)?.map(s => s.name), ['20990104000000_d']);
   assert.isNull(selfSteps('', src));
-  assert.isNull(selfSteps(migrations.find(m => m.name < BASE)!.name, src));
+  assert.equal(migrations[0].name, BASE, 'file nền đứng đầu');
+  assert.isNull(selfSteps('20261227080000_thong_bao_day', src), 'database chưa tới file nền');
   assert.isNull(selfSteps(LAST, { migrations: list, accounts: '' }), 'bản không ký');
   assert.match(message('a', 'b', 'c').toString(), /^gantto-nang-cap\na\nb\n[0-9a-f]{64}$/);
 });
