@@ -81,7 +81,7 @@ Sao lưu đêm và lượt gửi thông báo đẩy ghi lại lần chạy gần
 
 Mỗi lần sửa ghi hai bản của cả dòng vào lịch sử, nên database từ chối dòng quá lớn: 200 KB cho một dự án, 50 KB cho một chuyến hoặc nhóm, 5 KB cho người, phân công, chấm công và khách hàng, 1 MB cho cài đặt. Dòng đã lớn hơn từ trước vẫn sửa được nếu không lớn thêm. Nhân viên chỉ tự chấm công trước tối đa 400 ngày. Sổ chạy của `pg_cron` giữ 7 ngày, dọn sau mỗi lần sao lưu đêm.
 
-Danh sách hồ sơ, thông báo và mốc khảo sát hỏi lại qua `public.fresh()`: máy gửi dấu của bản đang có, còn đúng thì database chỉ trả lại dấu. Thêm danh sách nào phải hỏi đều đặn thì dùng cách này. Giờ và khoảng cách gửi thông báo đẩy nằm ở cả `src/push/plan.ts` lẫn `public.push_work()`, đổi thì đổi cả hai.
+Danh sách hồ sơ, thông báo và mốc khảo sát hỏi lại qua `public.fresh()`: máy gửi dấu của bản đang có, còn đúng thì database chỉ trả lại dấu. Thêm danh sách nào phải hỏi đều đặn thì dùng cách này. Giờ, khoảng cách và số tin mỗi ngày của thông báo đẩy nằm ở cả `src/push/plan.ts` lẫn `public.push_work()`, đổi thì đổi cả hai.
 
 ## Sao lưu
 

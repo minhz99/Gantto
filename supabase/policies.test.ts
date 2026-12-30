@@ -11,6 +11,7 @@ import { addDays } from '../src/logic';
 import { makeSeed } from '../src/seed';
 import { rightsOf } from '../src/units';
 import { revive } from '../src/revive';
+import { MAX_A_DAY } from '../src/push/plan';
 import { newKey } from '../src/vault';
 import type { Db, Project, Right, Settings } from '../src/types';
 import { STUBS } from './stubs';
@@ -1332,6 +1333,27 @@ test('thông báo đẩy: báo thay đổi của người khác ở dự án mì
   assert.deepEqual([again.notices, again.trips, again.count], [[], [], 1]);
   await server('select public.push_done($1::jsonb)', [JSON.stringify([{ id: s.id, gone: true }])]);
   assert.lengthOf((await work()).subs, 0);
+});
+
+test('thông báo đẩy: hôm nay đã nhận đủ số tin thì thôi đọc dữ liệu cho người đó, sang ngày mới lại xét', async () => {
+  await clean();
+  await pg.exec('delete from private.push_key');
+  await pg.query('insert into private.push_key (public) values ($1)', [KEY]);
+  const a = await joined('nhanvien', 8), p = seed.projects.find(x => x.tech === me)!;
+  await join('nhanvien', a.jwt);
+  await save('dieuphoi', edit(p.id, { deadline: '2027-03-03' }));
+  const { rows: [{ today, yesterday }] } = await pg.query<{ today: string; yesterday: string }>("select private.vn_today()::text as today, (private.vn_today() - 1)::text as yesterday");
+  const [s] = (await work()).subs, last_at = new Date(Date.now() - 4 * 3_600_000).toISOString();
+  assert.lengthOf(s.notices, 1);
+  /** Còn thay đổi chưa báo, tin trước đã quá 3 giờ. */
+  const after = async (day: string, count: number) => {
+    await server('select public.push_done($1::jsonb)', [JSON.stringify([{ id: s.id, seq: s.seq, day, count, morning_on: day, evening_on: null, remind_on: null, last_at }])]);
+    return work();
+  };
+  assert.lengthOf((await after(today, MAX_A_DAY - 1)).subs, 1, 'còn một tin');
+  const full = await after(today, MAX_A_DAY);
+  assert.deepEqual([full.subs, full.db.projects], [[], []]);
+  assert.lengthOf((await after(yesterday, MAX_A_DAY)).subs, 1, 'ngày mới');
 });
 
 // ---------- Việc chạy nền ----------

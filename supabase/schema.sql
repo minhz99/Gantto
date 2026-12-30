@@ -2725,6 +2725,7 @@ begin
       from private.push_subs s join private.phones p on p.id = s.phone join public.accounts a on a.id = p.account
       cross join lateral (select private.push_notices(a.id, a.person, s.seq) as notices, private.push_trips(a.id, a.person, s.seq) as trips) w
       where a.active and not a.must_change and a.role in ('nhanvien', 'dieuphoi') and a.person <> ''
+        and (s.day is distinct from d or s.count < 3) -- MAX_A_DAY trong src/push/plan.ts: hôm nay đã nhận đủ thì chắc chắn không gửi nữa
         and ((h >= s.morning and h < 12 and s.morning_on is distinct from d)
           or (h >= 18 and h < 21.5 and s.evening_on is distinct from d)
           or (s.remind and h >= 17.5 and h < 21.5 and s.remind_on is distinct from d)
