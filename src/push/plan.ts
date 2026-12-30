@@ -80,9 +80,10 @@ export function plan(s: Sub, w: Pick<Work, 'db' | 'seq'>, now: Date): { messages
     const going = db.trips.filter(t => t.firm && t.people.some(c => c.person === s.person)).map(t => dated(db, t)).filter(t => t.from === tomorrow).map(t => `${tripName(db, t)}${t.place ? `, ${t.place}` : ''}, ${span(t)}`);
     if (going.length) send({ title: 'Ngày mai đi công tác', body: list(going), tag: 'chuyen', url: '#dieu-phoi' });
   }
-  if (awake && s.remind && hour >= 17.5 && s.remind_on !== day && !isOff(set, day) && tabOn(set, 'cham-cong') && staffMay(set, 'cong')) {
-    next.remind_on = day;
-    if (!db.duties.some(d => d.person === s.person && d.date === day)) send({ title: 'Bạn chưa chấm công hôm nay', body: 'Bấm để chấm công.', tag: 'cham-cong', url: '#cham-cong' });
+  if (awake && s.remind && hour >= 17.5 && s.remind_on !== day) {
+    next.remind_on = day; // không nhắc cũng ghi là đã xét, kẻo push_work() đọc lại cả dữ liệu ở mọi lượt tới 21 giờ 30
+    const work = !isOff(set, day) && tabOn(set, 'cham-cong') && staffMay(set, 'cong');
+    if (work && !db.duties.some(d => d.person === s.person && d.date === day)) send({ title: 'Bạn chưa chấm công hôm nay', body: 'Bấm để chấm công.', tag: 'cham-cong', url: '#cham-cong' });
   }
   if (awake && hour >= 7 && hour < 21 && pending.length && next.seq < top && (!next.last_at || now.getTime() - Date.parse(next.last_at) >= GAP))
     send({ title: 'Thay đổi ở dự án của bạn', body: list(pending), tag: 'thay-doi', url: '#tong-quan' }, top);

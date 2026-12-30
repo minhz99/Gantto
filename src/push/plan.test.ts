@@ -61,6 +61,22 @@ test('tối trước ngày đi công tác, và nhắc chấm công nếu ngườ
   assert.lengthOf(plan({ ...blank, morning_on: day, evening_on: day }, work, at(17, 40)).messages, 0, 'không bật nhắc');
 });
 
+/* push_work() trả về ai còn chờ nhắc chấm công kèm cả dữ liệu công ty, nên mỗi ngày chỉ được xét một lần, kể cả khi không nhắc gì. */
+test('ngày nghỉ, hoặc công ty không cho tự chấm công: không nhắc, và chỉ xét một lần chứ không đọc lại dữ liệu ở mọi lượt buổi tối', () => {
+  const sunday = '2026-12-27', set = db.settings[0], rules = (over: object) => ({ ...db, duties: [], settings: [{ ...set, rules: { ...set.rules, ...over } }] });
+  for (const [what, on, data] of [['Chủ nhật', sunday, { ...db, duties: [] }], ['tắt thẻ Chấm công', day, rules({ tabsOff: ['cham-cong'] })], ['không cho tự chấm', day, rules({ deny: ['cong'] })]] as const) {
+    let s: Sub = { ...blank, morning_on: on, evening_on: on, remind: true }, asked = 0, sent = 0;
+    for (let m = 17 * 60 + 30; m < 21 * 60 + 30; m += 15) {
+      if (s.remind_on === on) continue; // như điều kiện trong public.push_work()
+      const r = plan(s, { db: data as typeof db, seq: 10 }, at(Math.floor(m / 60), m % 60, on));
+      asked++;
+      sent += r.messages.length;
+      s = { ...s, ...r.next };
+    }
+    assert.deepEqual([asked, sent], [1, 0], what);
+  }
+});
+
 test('hàm push: lịch chạy phải có đúng mã, gửi thử dùng phiên của điện thoại, đăng ký đã huỷ thì báo xoá', async () => {
   const v = await newVapid(), calls: { url: string; init: RequestInit }[] = [];
   const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
