@@ -62,22 +62,23 @@ function Places({ days, week, children }: { days: string[]; week: boolean; child
     const p = people.get(h.person)!;
     return <li key={p.id} className={p.id === me ? 'mine' : undefined} title={p.name + (h.shift ? `, chỉ buổi ${SHIFT_NAME[h.shift]}` : '')}>{p.short || p.name}{h.shift && <small>{h.shift === 'S' ? 'Sáng' : 'Chiều'}</small>}</li>;
   };
-  const row = (key: string, name: string, tone: string, at: (date: string) => A.Here[]) => (
+  const lines: { key: string; name: string; tone: string; at: Map<string, A.Here[]> }[] = rows.map(({ mark, days: at }) => ({ key: mark.key, name: mark.name, tone: mark.base === 'lam' ? `at-lam${office++ % 4}` : `at-${mark.base}`, at }));
+  if (missing.size) lines.push({ key: 'chua-cham', name: 'Chưa chấm', tone: 'at-none', at: new Map([...missing].map(([d, ids]) => [d, ids.map(person => ({ person }))])) });
+  // Nơi không có ai thì xuống dưới cùng, màu vẫn giữ theo thứ tự trong Cài đặt.
+  lines.sort((a, b) => Number(!a.at.size) - Number(!b.at.size));
+  const row = ({ key, name, tone, at }: (typeof lines)[number]) => (
     <tr key={key} className={tone}>
       <th className="name" scope="row">{name}</th>
-      {days.map(d => { const list = at(d); return <td key={d} className={week && isOff(s, d) ? 'off' : undefined}>{list.length > 0 && <><b>{list.length} người</b><ul>{list.map(who)}</ul></>}</td>; })}
+      {days.map(d => { const list = at.get(d) ?? []; return <td key={d} className={week && isOff(s, d) ? 'off' : undefined}>{list.length > 0 && <><b>{list.length} người</b><ul>{list.map(who)}</ul></>}</td>; })}
     </tr>
   );
   return (
     <>
       <div className="tools att-tools">{children}{edit && <DeptPick s={s} value={dept} onChange={setDept} />}</div>
-      <div className="scroll" ref={scroll} tabIndex={0} role="region" aria-label="Chấm công theo nơi">
-        <table className="places" style={{ minWidth: 150 + days.length * 118 }}>
+      <div className="scroll fit" ref={scroll} tabIndex={0} role="region" aria-label="Chấm công theo nơi">
+        <table className="places">
           <thead><tr><th className="name">Nơi</th>{days.map(d => <th key={d} title={holidayOn(s, d) || undefined} className={d === now ? 'now' : undefined}>{wd(d)} {dm(d)}</th>)}</tr></thead>
-          <tbody>
-            {rows.map(({ mark, days: at }) => row(mark.key, mark.name, mark.base === 'lam' ? `at-lam${office++ % 4}` : `at-${mark.base}`, d => at.get(d) ?? []))}
-            {missing.size > 0 && row('chua-cham', 'Chưa chấm', 'at-none', d => (missing.get(d) ?? []).map(person => ({ person })))}
-          </tbody>
+          <tbody>{lines.map(row)}</tbody>
         </table>
       </div>
     </>
@@ -149,7 +150,7 @@ function Month({ month, days, only, others, setOthers, children }: { month: stri
       {key.length > 0 && <ul className="att-key">
           {key.map(m => <li key={m.key}><i className={TONE[m.base]}>{m.short}</i>{m.name}</li>)}
       </ul>}
-      <div className="scroll" ref={scroll} tabIndex={0} role="region" aria-label="Bảng chấm công">
+      <div className="scroll fit" ref={scroll} tabIndex={0} role="region" aria-label="Bảng chấm công">
         <table className="att">
           <thead><tr>
             <th className="name">Họ tên</th>
