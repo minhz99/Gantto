@@ -98,7 +98,7 @@ export function Overview() {
   return (
     <>
       <div className="stats">
-        {([[open.length, 'dự án chưa kết thúc', me ? '#du-an/open' : '#du-an', ''], [behind, 'dự án có mốc trễ', '#du-an/behind', 'bad'],
+        {([[open.length, 'dự án chưa kết thúc', '#du-an/open', ''], [behind, 'dự án có mốc trễ', '#du-an/behind', 'bad'],
           [late, 'quá hạn hợp đồng', '#du-an/late', 'bad'], [dueSoon, `đến hạn trong ${nearOf(set)} ngày`, '#du-an/near', ''],
           [waiting.length, 'dự án đang chờ', '#du-an/waiting', ''], [clashes.length, 'lượt trùng lịch', '#dieu-phoi', 'bad']] as const).map(([n, label, to, tone]) => (
           <a key={label} href={me && to.startsWith('#du-an') ? `${to}/${me}` : to} className={n ? tone || undefined : 'zero'}><b>{n}</b><span>{label}</span></a>

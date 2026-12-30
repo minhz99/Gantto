@@ -106,3 +106,16 @@ test('đang tải thì nói là đang tải, trang Hồ sơ không bày dự án
   draw(<Storage />);
   assert.deepEqual(waiting(), ['Đang kiểm tra', 'Đang kiểm tra']);
 });
+
+test('mở lại từ một con số thì theo đúng con số, bộ lọc đổi lần trước không dính lại. Thẻ Dự án thì vẫn nhớ', () => {
+  fill(makeSeed(NOW));
+  const chosen = () => (document.querySelector('[aria-label="Giai đoạn"]') as HTMLSelectElement).value;
+  const change = (v: string) => act(() => { const el = document.querySelector<HTMLSelectElement>('[aria-label="Giai đoạn"]')!; el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); });
+  const visit = (hash: string, then = () => {}) => { location.hash = hash; const draw = show(<Projects />), seen = chosen(); then(); draw(null); return seen; };
+  assert.equal(visit('#du-an/late', () => change('')), 'late');
+  assert.equal(visit('#du-an/late'), 'late');
+  assert.equal(visit('#du-an', () => change('waiting')), 'open');
+  assert.equal(visit('#du-an/open'), 'open', 'con số "dự án chưa kết thúc" không theo bộ lọc của thẻ Dự án');
+  assert.equal(visit('#du-an'), 'waiting');
+  location.hash = '';
+});
