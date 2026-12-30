@@ -58,7 +58,7 @@ export function ShotButton({ label }: { label: string }) {
         {typeof done === 'object' && <img src={done.url} alt="" />}
         <b>{done === 'busy' ? 'Đang chụp' : done === 'bad' ? 'Không chụp được' : done.copied ? 'Đã chép ảnh vào clipboard' : 'Chưa chép được ảnh vào clipboard'}</b>
         {typeof done === 'object' && done.saved !== undefined && <p className="shot-path">{done.saved ? <>Đã lưu vào thư mục <b title={done.saved}>{done.saved.replace(/[\\/][^\\/]*$/, '')}</b></> : 'Đã lưu vào thư mục tải xuống của trình duyệt'}</p>}
-        {typeof done === 'object' && done.failed && <p className="shot-path error" role="alert">Không lưu được vào {done.failed}</p>}
+        {typeof done === 'object' && done.failed && <p className="shot-path warn" role="alert">Không lưu được vào {done.failed}</p>}
         {done !== 'busy' && <div className="row">
           {typeof done === 'object' && !done.copied && <button type="button" onClick={() => void copy(Promise.resolve(done.blob)).then(copied => setDone({ ...done, copied }))}>Chép lại</button>}
           {typeof done === 'object' && (done.failed ? <button type="button" disabled={saving} onClick={() => void save(done, true)}>Chọn thư mục khác</button>

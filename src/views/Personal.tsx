@@ -101,7 +101,7 @@ function Startup() {
       <Check label="Mở cùng Windows" on={!!auto} off={auto === null} onChange={on => void change(() => setOpensWithWindows(on))} />
       <Check label="Khi mở cùng Windows, thu nhỏ ở khay" on={small} off={!auto} onChange={on => void change(() => setStartsSmall(on))} />
       <Check label="Đóng cửa sổ thì vẫn chạy nền để báo việc" on={back} onChange={on => void change(() => setBackground(on))} />
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <p className="warn" role="alert">{error}</p>}
     </>
   );
 }
