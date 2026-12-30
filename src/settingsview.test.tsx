@@ -2,7 +2,7 @@
 import { act, useEffect } from 'react';
 import { assert, beforeEach, test, vi } from 'vitest';
 import { makeSeed } from './seed';
-import { settingsOf } from './settings';
+import { holidayOn, settingsOf } from './settings';
 import { replaceAll, useStore } from './store';
 import { button, buttons, click, field, show, type } from './testui';
 import type { Settings as Values } from './types';
@@ -35,4 +35,14 @@ test('xoá số cũ rồi gõ số mới thì ra đúng số đã gõ', () => {
   }
   click(button('Lưu cài đặt'));
   assert.deepEqual([saved.max, saved.rules.near, saved.rules.recent], [8, 8, 8]);
+});
+
+test('nhập Tết của năm sau thì cả năm không thành ngày nghỉ, ô vẫn hiện năm vừa gõ', () => {
+  const at = () => ['Từ', 'Đến'].map(x => field(`${x} ngày của Tết Âm lịch`).value);
+  type(field('Từ ngày của Tết Âm lịch'), '02/02/2027');
+  assert.deepEqual(at(), ['02/02/2027', '09/02/2027']);
+  type(field('Đến ngày của Tết Âm lịch'), '10/02/2027');
+  click(button('Lưu cài đặt'));
+  assert.deepEqual(at(), ['02/02/2027', '10/02/2027']);
+  assert.deepEqual(['2027-02-02', '2027-02-10', '2026-02-13', '2026-12-30', '2027-02-01', '2027-02-11'].map(d => holidayOn(saved, d)), ['Tết Âm lịch', 'Tết Âm lịch', 'Tết Âm lịch', '', '', '']);
 });

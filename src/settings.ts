@@ -171,6 +171,14 @@ export function holidayIn(h: Holiday, year: number): Span {
   const a = h.from.slice(5), b = h.to.slice(5);
   return { from: on(year, a), to: on(a <= b ? year : year + 1, b) };
 }
+/** Ngày của lễ này sau khi đổi một đầu. Lễ lặp lại chỉ hiện ngày của một năm, nên đầu kia lấy theo kỳ nghỉ của đúng năm vừa gõ, kẻo ghép hai năm thành một kỳ nghỉ dài cả năm. Kỳ nghỉ vắt qua năm mới thì bắt đầu từ năm trước. */
+export function holidayWith(h: Holiday, { from, to }: Partial<Span>, year: number): Span {
+  const near = (d: string) => { const y = Number(d.slice(0, 4)); return [holidayIn(h, y - 1), holidayIn(h, y)]; };
+  if (from && to) return { from, to };
+  if (from) return { from, to: near(from).find(x => x.to >= from)?.to ?? from };
+  if (to) { const [last, same] = near(to); return { from: diffDays(last.from, to) < 60 ? last.from : same.from, to }; }
+  return holidayIn(h, year);
+}
 /** Tên ngày lễ, rỗng là không phải ngày lễ. */
 export function holidayOn(s: Settings, d: string): string {
   const md = d.slice(5), year = Number(d.slice(0, 4));
