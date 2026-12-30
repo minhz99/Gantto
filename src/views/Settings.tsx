@@ -7,7 +7,7 @@ import { useKept } from '../kept';
 import { moveTo } from '../order';
 import { newId, updateSaying, useAccess, useStore } from '../store';
 import { fromTemplate, TEMPLATES } from '../templates';
-import { AUTO_CASES, AUTO_HOW, BASES, BY_WORK, canDrop, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, openMarks, paint, retype, settingsOf, setTask, setUse, stepLook, tasksOf, useOf as placeOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, RECENT, PARTS, stagesOf, teamsOf, HELPERS, HOLIDAYS, holidayIn, holidaysOf, LOCK_MAX, OWN_TABS, allRoles, allStages, leadRoles, roleAt, roleName, roleUnit, STAFF_JOBS, stageAfter, stageName, usualGoers, staffMay, tabOn, unitsOf } from '../settings';
+import { AUTO_CASES, AUTO_HOW, BASES, BY_WORK, canDrop, COLORS, dropTask, FIELD_KINDS, hueOf, markAt, markOfStep, marksOf, openMarks, paint, retype, settingsOf, setTask, setUse, stepLook, tasksOf, useOf as placeOf, USES, usesOf, waitsOf, weekOf, worksOf, FIXED, AFTER, hasPart, NEAR, RECENT, PARTS, stagesOf, teamsOf, HELPERS, HOLIDAYS, holidayIn, holidaysOf, holidayWith, LOCK_MAX, OWN_TABS, allRoles, allStages, leadRoles, roleAt, roleName, roleUnit, STAFF_JOBS, stageAfter, stageName, usualGoers, staffMay, tabOn, unitsOf } from '../settings';
 import { canOf, stepUnits, usualUnits } from '../units';
 import { STAGE, today } from '../logic';
 import type { AutoCase, Base, DutyLock, Holiday, Mark, OwnField, OwnTab, Part as ProjectPart, ProjectType, Role, Rules, Settings as Values, Stage, StaffJob, Use, Wait, Work } from '../types';
@@ -27,11 +27,13 @@ export function Settings() {
   const [part, setPart] = useKept<Part>('cai-dat/phan', 'chung');
   /** Bỏ thay đổi thì dựng lại cả biểu mẫu, vì có ô giữ riêng chữ đang gõ, như ô số công. */
   const [round, setRound] = useState(0);
+  /** Năm đang hiện của những lễ lặp lại vừa được gõ ngày của năm khác. Lưu xong vẫn hiện đúng năm đã gõ. */
+  const [years, setYears] = useState<Record<string, number>>({});
   return access.admin && <>
     <div className="tools"><div className="seg" role="group" aria-label="Phần cài đặt">
       {(Object.entries(PARTS_OF) as [Part, string][]).map(([k, label]) => <button type="button" key={k} aria-pressed={k === part} onClick={() => setPart(k)}>{label}</button>)}
     </div></div>
-    <Form key={`${round} ${at}`} fresh={!db.projects.length} onReset={() => { keepDraft(draftKey, null); setRound(round + 1); }} {...{ draftKey, now, usage, part, setPart }} />
+    <Form key={`${round} ${at}`} fresh={!db.projects.length} onReset={() => { keepDraft(draftKey, null); setRound(round + 1); setYears({}); }} {...{ draftKey, now, usage, part, setPart, years, setYears }} />
   </>;
 }
 
@@ -39,10 +41,11 @@ type Part = 'chung' | 'du-an' | 'moc' | 'lich';
 const PARTS_OF: Record<Part, string> = { chung: 'Chung', 'du-an': 'Dự án', moc: 'Mốc và giai đoạn', lich: 'Lịch và chấm công' };
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
 
-function Form({ now, draftKey, fresh, usage, part, setPart, onReset }: {
+function Form({ now, draftKey, fresh, usage, part, setPart, years, setYears, onReset }: {
   /** Công ty chưa có dự án nào thì chọn được bộ cài đặt mẫu. */
   fresh: boolean; draftKey: string;
   now: Values; usage: Usage; part: Part; setPart: (p: Part) => void; onReset: () => void;
+  years: Record<string, number>; setYears: (y: Record<string, number>) => void;
 }) {
   const { places, worked, typed, waiting, staffed, inUse, field: used } = usage;
   const [v, setV] = useState(() => draftFor(draftKey) ?? now);
@@ -139,13 +142,14 @@ function Form({ now, draftKey, fresh, usage, part, setPart, onReset }: {
       <section className="panel wide">
         <h2>Ngày lễ</h2>
         {holidays.length > 0 && <List className="holidays" heads={['Tên', 'Từ ngày', 'Đến ngày', 'Lặp lại']}>{holidays.map(x => {
-          // Lễ lặp lại hiện ngày của năm nay.
-          const at = holidayIn(x, year), put = (part: Partial<Holiday>) => rule({ holidays: holidays.map(y => (y === x ? { ...x, ...part } : y)) });
+          // Lễ lặp lại hiện ngày của năm nay, hoặc của năm vừa gõ.
+          const at = holidayIn(x, years[x.key] ?? year), put = (part: Partial<Holiday>) => rule({ holidays: holidays.map(y => (y === x ? { ...x, ...part } : y)) });
+          const move = (part: Partial<Holiday>) => { const span = holidayWith(x, part, year); put(span); setYears({ ...years, [x.key]: Number(span.from.slice(0, 4)) }); };
           return (
             <li key={x.key} data-key={x.key}>
               <input data-name required maxLength={60} aria-label="Tên ngày lễ" value={x.name} onChange={e => put({ name: e.target.value })} />
-              <DateInput label={`Từ ngày của ${x.name}`} required value={at.from} onChange={d => d && put({ from: d, to: at.to < d ? d : at.to })} />
-              <DateInput label={`Đến ngày của ${x.name}`} required min={at.from} value={at.to} onChange={d => d && put({ from: at.from, to: d })} />
+              <DateInput label={`Từ ngày của ${x.name}`} required value={at.from} onChange={d => d && move({ from: d })} />
+              <DateInput label={`Đến ngày của ${x.name}`} required min={at.from} value={at.to} onChange={d => d && move({ to: d })} />
               <select aria-label={`Lặp lại ${x.name}`} value={x.lunar ? 'am' : x.yearly ? 'duong' : ''} onChange={e => { const { lunar: _, ...rest } = x, how = e.target.value; rule({ holidays: holidays.map(y => (y === x ? { ...rest, from: at.from, to: at.to, yearly: how === 'duong', ...(how === 'am' ? { lunar: true } : {}) } : y)) }); }}><option value="">Một lần</option><option value="duong">Hằng năm</option><option value="am">Hằng năm, âm lịch</option></select>
               <button type="button" className="danger" aria-label={`Xoá ngày lễ ${x.name}`} title="Xoá ngày lễ" onClick={() => dropRow(() => rule({ holidays: holidays.filter(y => y !== x) }))}>✕</button>
             </li>

@@ -5,7 +5,7 @@ import { migrate } from './migrate';
 import { makeSeed } from './seed';
 import { fromLunar, tet, toLunar } from './lunar';
 import * as S from './settings';
-import type { Db, Rules, Settings } from './types';
+import type { Db, Holiday, Rules, Settings } from './types';
 import * as U from './units';
 
 const with_ = (rules: Rules, more: Partial<Settings> = {}): Settings => ({ ...S.DEFAULTS, ...more, rules });
@@ -179,4 +179,22 @@ test('Việc từng người vẫn có dòng của người đã nghỉ hoặc k
   const people = [who('lam', 'KT', true), who('nghi', 'KT', false), who('cu', 'KT', false), who('kd', 'KD', true), who('ban', 'KD', true)];
   const open = [{ ...L.blankProject(), id: 'p', tech: 'nghi', sales: 'ban' }, { ...L.blankProject(), id: 'q', tech: 'kd' }];
   assert.deepEqual(U.boardPeople(S.DEFAULTS, people, open).map(p => p.id), ['lam', 'nghi', 'kd']);
+});
+
+test('gõ ngày của năm khác cho lễ lặp lại thì cả kỳ nghỉ theo năm đó, không kéo dài cả năm', () => {
+  const am = S.HOLIDAYS[1], edit = (h: Holiday, part: Partial<Holiday>) => Object.values(S.holidayWith(h, part, 2026)).join(' ');
+  assert.equal(edit(am, { from: '2027-02-03' }), '2027-02-03 2027-02-09');
+  assert.equal(edit(am, { to: '2027-02-10' }), '2027-02-03 2027-02-10');
+  assert.equal(edit(am, { from: '2026-02-13' }), '2026-02-13 2026-02-20', 'năm nay thì vẫn chỉ đổi một đầu');
+  assert.equal(edit(am, { to: '2026-02-22' }), '2026-02-14 2026-02-22');
+  assert.equal(edit(am, { from: '2027-02-15' }), '2027-02-15 2027-02-15', 'sau ngày cuối thì còn một ngày');
+  assert.equal(edit(am, { to: '2026-02-10' }), '2026-02-14 2026-02-10', 'trước ngày đầu thì để ô báo sai');
+  const s = with_({ holidays: [{ ...am, ...S.holidayWith(am, { from: '2027-02-03' }, 2026) }] });
+  assert.equal(L.range('2026-02-21', '2027-02-02').filter(d => S.holidayOn(s, d)).length, 0);
+  assert.deepEqual(['2026-02-14', '2026-02-20', '2027-02-03', '2027-02-09'].map(d => S.holidayOn(s, d)), Array(4).fill('Tết Âm lịch'));
+  const winter: Holiday = { key: 'dong', name: 'Nghỉ đông', from: '2026-12-30', to: '2027-01-02', yearly: true };
+  assert.deepEqual([{ from: '2027-01-01' }, { to: '2027-01-03' }, { to: '2026-12-31' }, { from: '2026-12-29' }].map(x => edit(winter, x)),
+    ['2027-01-01 2027-01-02', '2026-12-30 2027-01-03', '2026-12-30 2026-12-31', '2026-12-29 2027-01-02'], 'kỳ nghỉ vắt qua năm mới');
+  const once: Holiday = { key: 'mot', name: 'Nghỉ bù', from: '2026-12-28', to: '2026-12-29', yearly: false };
+  assert.deepEqual([{ from: '2027-03-01' }, { to: '2027-04-30' }].map(x => edit(once, x)), ['2027-03-01 2027-03-01', '2026-12-28 2027-04-30'], 'lễ một lần thì theo đúng ngày đã gõ');
 });

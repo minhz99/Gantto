@@ -2,7 +2,7 @@
 import { dropPhase, dropRole, dropType, dropUnit, moveRole, ready, retireMark, sealed, setAuto, usageOf, withRoles, wrongWith, type Usage, type Used } from '../company';
 import { same } from '../changes';
 import { moveTo } from '../order';
-import { AFTER, allRoles, allStages, AUTO_CASES, AUTO_HOW, autoOf, BASES, BY_WORK, canDrop, COLORS, dropTask, FIELD_KINDS, FIXED, hasPart, HELPERS, holidayIn, holidaysOf, hueName, hueOf, leadRoles, markAt, marksOf, markOfStep, nameKey, nearOf, openMarks, OWN_TABS, paint, PARTS, recentOf, RIGHTS, roleAt, roleName, roleUnit, setTask, setUse, staffMay, stageAfter, stageName, stagesOf, stepLook, tabOn, tasksOf, teamsOf, TINTS, unitLabel, unitsOf, USES, useOf, usesOf, usualGoers, waitsOf, weekOf, worksOf } from '../settings';
+import { AFTER, allRoles, allStages, AUTO_CASES, AUTO_HOW, autoOf, BASES, BY_WORK, canDrop, COLORS, dropTask, FIELD_KINDS, FIXED, hasPart, HELPERS, holidayIn, holidaysOf, holidayWith, hueName, hueOf, leadRoles, markAt, marksOf, markOfStep, nameKey, nearOf, openMarks, OWN_TABS, paint, PARTS, recentOf, RIGHTS, roleAt, roleName, roleUnit, setTask, setUse, staffMay, stageAfter, stageName, stagesOf, stepLook, tabOn, tasksOf, teamsOf, TINTS, unitLabel, unitsOf, USES, useOf, usesOf, usualGoers, waitsOf, weekOf, worksOf } from '../settings';
 import type { AutoCase, Base, Holiday, Mark, OwnField, OwnTab, Part, Right, Role, Settings, Stage, StepType, Use } from '../types';
 import { canOf, stepUnits, usualUnits } from '../units';
 import { day, list, pickKey, str, ToolError } from './args';
@@ -181,8 +181,7 @@ export function edit(now: Settings, args: Args, used: Used, today: string, newId
         const x = holidaysOf(s).find(h => h.key === key)!, from = day(a, 'tu'), to = day(a, 'den'), how = oneOf(a, 'lap_lai', REPEAT);
         if (!x.from && !from) throw new ToolError(`Ngày lễ "${x.name}" cần có "tu".`);
         if (!from && !to && !how) return s;
-        // Lễ lặp lại đang hiện ngày của năm nay, nên sửa cũng theo năm nay.
-        const at = x.from ? holidayIn(x, year) : { from: from!, to: from! }, start = from || at.from, end = to || (at.to < start ? start : at.to);
+        const { from: start, to: end } = x.from ? holidayWith(x, { from, to }, year) : { from: from!, to: to || from! };
         if (end < start) throw new ToolError(`Ngày lễ "${x.name}": "den" phải từ "tu" trở đi.`);
         const lunar = how ? how === 'am-lich' : !!x.lunar, next: Holiday = { key, name: x.name, from: start, to: end, yearly: how ? how === 'hang-nam' : x.yearly, ...(lunar ? { lunar } : {}) };
         return rule(s, { holidays: holidaysOf(s).map(h => (h.key === key ? next : h)) });

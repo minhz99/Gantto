@@ -85,6 +85,8 @@ test('loại chấm công, loại việc, ngày lễ, thông tin thêm, lý do c
   assert.equal(useOf(tasksOf(s).find(t => t.name === 'Hội thảo')!), 'chuyen');
   assert.deepInclude(holidaysOf(s).find(h => h.name === 'Thành lập công ty')!, { from: '2026-05-10', to: '2026-05-10', yearly: true });
   assert.deepInclude(holidaysOf(s).find(h => h.name === 'Quốc khánh')!, { from: '2026-09-02', to: '2026-09-03', yearly: true });
+  assert.deepInclude(holidaysOf(go({ ngay_le: [{ khoa: 'Tết Âm lịch', tu: '2027-02-02' }] })).find(h => h.key === 'tet-am')!, { from: '2027-02-02', to: '2027-02-09', lunar: true });
+  assert.deepInclude(holidaysOf(go({ ngay_le: [{ khoa: 'Tết Âm lịch', den: '2027-02-10' }] })).find(h => h.key === 'tet-am')!, { from: '2027-02-03', to: '2027-02-10', lunar: true });
   assert.deepInclude(s.fields.at(-1)!, { name: 'Nguồn', kind: 'chu', options: ['Cũ', 'Mới'] });
   assert.equal(waitsOf(s).at(-1)!.name, 'Chờ duyệt giá');
   assert.equal(s.types[0].name, 'Tư vấn năng lượng');
