@@ -39,8 +39,8 @@ export function StepDates({ value: m, off, tick, onChange }: { value: Milestone;
     <>
       <Field label="Từ ngày"><DateInput value={start} disabled={off} onChange={setStart} /></Field>
       <Field label="Đến ngày"><DateInput value={m.plan} disabled={off} onChange={plan => { setMany(true); put({ plan }); }} /></Field>
-      {L.badRange(m) && <p className="warn wide">Ngày cuối phải từ ngày đầu trở đi.</p>}
-      {L.tooLong(m) && <p className="warn wide">{L.LONG_STEP}</p>}
+      {L.badRange(m) && <p className="warn wide" role="alert">Ngày cuối phải từ ngày đầu trở đi.</p>}
+      {L.tooLong(m) && <p className="warn wide" role="alert">{L.LONG_STEP}</p>}
     </>
   );
 }

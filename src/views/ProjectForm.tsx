@@ -177,10 +177,10 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
             <Field label="Giai đoạn"><select disabled={!canInfo} value={setStage(s, p)} onChange={e => setP({ ...p, ...asStage(s, e.target.value) })}>{[['auto', L.STATUS.auto], ...stagesOf(s, setStage(s, p))].map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
             <Field label="Ngày ký hợp đồng">{date('signed')}</Field>
             {many ? <span className="gap" /> : <div className="due-pair"><Field label="Thời hạn">{date('deadline')}</Field><AfterSigned signed={p.signed} off={!canDue} value={p.deadline} onChange={v => set('deadline', v)} /></div>}
-            {lateDue && <p className="warn wide">Thời hạn đang sớm hơn ngày ký.</p>}
+            {lateDue && <p className="warn wide" role="alert">Thời hạn đang sớm hơn ngày ký.</p>}
             <LeadUnits value={p} off={!access.edit} onChange={setP} />
             {(hasPart(s, 'hotro') || first.helpers.length > 0) && <fieldset className="locked wide" disabled={!canHelp}><PeoplePicker label={roleName(s, 'helpers')} people={free(p.helpers)} value={p.helpers} onChange={v => set('helpers', v)} /></fieldset>}
-            {isOver(s, load) && <p className="warn wide">Người này sẽ phụ trách {load} dự án, vượt mức {s.max}.</p>}
+            {isOver(s, load) && <p className="warn wide" role="alert">Người này sẽ phụ trách {load} dự án, vượt mức {s.max}.</p>}
             {(hasPart(s, 'cho') || first.waiting) && <><Field label="Đang chờ"><select disabled={!canInfo} value={p.waiting} onChange={e => { const waiting = e.target.value as Project['waiting']; setP({ ...p, waiting, waitingSince: waiting ? p.waitingSince || L.today() : '' }); }}>
               <option value="">Không chờ ai</option>{waitsOf(s).filter(w => !w.off || w.key === p.waiting).map(w => <option key={w.key} value={w.key}>{w.name}</option>)}{p.waiting && !waitsOf(s).some(w => w.key === p.waiting) && <option value={p.waiting}>{waitName(s, p.waiting)}</option>}
             </select></Field>
@@ -199,7 +199,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
           </div>
           <div {...panel('moc')}>
             <div className="wide product-list">{steps()}</div>
-            {lateProduct && <p className="warn wide">Thời hạn của sản phẩm đang sớm hơn ngày ký.</p>}
+            {lateProduct && <p className="warn wide" role="alert">Thời hạn của sản phẩm đang sớm hơn ngày ký.</p>}
             {((canDate && hasPart(s, 'sanpham')) || first.products.length > 0) && <><h3 className="wide">Sản phẩm bàn giao</h3>
             <div className="wide product-list">
               {p.products.map(x => (
