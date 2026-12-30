@@ -6,7 +6,7 @@ Liên quan: [`AUDIT.md`](../../AUDIT.md) là đợt kiểm giao diện một l�
 
 ## Vòng 1
 
-Lần chạy gần nhất: 30/12/2026, lần 2, trên commit `cb418a1`, bản 1.8.22. Bốn PR #132 đến #135 của lần này đã được gộp thử và chạy lại trên bản gộp, nên khi chúng vào `main` thì không tính là code mới đổi.
+Lần chạy gần nhất: 30/12/2026, lần 2, trên commit `cb418a1`, bản 1.8.22. Bốn PR #132 đến #135 đã vào `main` ở `9dcdab8`, giống hệt bản đã chạy lại, nên không tính là code mới đổi. PR #136 cũng vậy: đã kiểm M51 và chân các hộp thoại khác.
 
 **Đã phủ 63%**: 39 trên 62 màn hình. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. "Một phần" không tính vào phần trăm. Màn hình nào có code đổi sau commit ghi ở đây thì coi như chưa kiểm.
 
@@ -111,7 +111,7 @@ Hết mức A. Lần sau: màn hình có code vừa đổi, rồi M31 và M61 (C
 | G-15 | Trung bình | Thêm tài khoản: chọn nhầm người rồi chọn lại thì Họ tên vẫn là người đầu, tài khoản và lời mời gửi đi ghi sai tên | `views/Accounts.tsx`: `AccountForm` | `accounts.test.tsx` | [#134](https://github.com/minhz99/Gantto/pull/134) |
 | G-16 | Thấp | Ô "Báo trước" luôn viền đỏ dù nhập đúng, vì CSS bắt cả `aria-invalid="false"`. Ba câu báo lỗi dùng class `error` chưa có kiểu nên hiện như chữ thường | `styles.css`, `views/Reminder`, `Personal`, `Shot` | `styles.test.ts` | [#135](https://github.com/minhz99/Gantto/pull/135) |
 
-G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 đang chờ duyệt PR. Ảnh trước và sau nằm trong [`anh/`](anh).
+G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 đã gộp ngày 30/12/2026, chưa phát hành. Ảnh trước và sau nằm trong [`anh/`](anh).
 
 ## Còn mở, đã tái hiện, chưa sửa
 
@@ -139,8 +139,8 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 
 ## Đề xuất, cần chủ dự án duyệt
 
-- **D-02**, chờ duyệt: "Cấp mật khẩu tạm mới" ở Sửa tài khoản chạy ngay khi bấm, không hỏi lại. Người kia bị đăng xuất ở mọi máy và mật khẩu cũ hết dùng, không hoàn tác được. Nút nằm cùng hàng với Lưu nên dễ bấm nhầm. Nên hỏi lại tại chỗ như nút xoá. Cần duyệt vì thêm một bước vào luồng.
-- **D-03**, chờ duyệt: nút "Tạo lời mời" và "Huỷ lời mời" nằm bên trái chân hộp thoại, mọi nút chính khác nằm bên phải.
+- **D-02**, đã duyệt ngày 30/12/2026, làm trong [#136](https://github.com/minhz99/Gantto/pull/136): "Cấp mật khẩu tạm mới" ở Sửa tài khoản chạy ngay khi bấm, không hỏi lại. Người kia bị đăng xuất ở mọi máy và mật khẩu cũ hết dùng, không hoàn tác được. Nút nằm cùng hàng với Lưu nên dễ bấm nhầm. Giờ hỏi lại tại chỗ như nút xoá.
+- **D-03**, đã duyệt ngày 30/12/2026, làm trong [#136](https://github.com/minhz99/Gantto/pull/136): nút "Tạo lời mời" và "Huỷ lời mời" nằm bên trái chân hộp thoại, mọi nút chính khác nằm bên phải.
 - **D-01**, đã duyệt ngày 30/12/2026, làm trong bản 1.8.22: nút trên điện thoại ghi "Chấm cả ngày: Chấm công", lặp từ. Đổi thành tên loại công rồi tới "cả ngày": "Chấm công cả ngày", "Công tác cả ngày".
 
 ## Báo động giả, đừng báo lại
@@ -175,3 +175,4 @@ Lần 2, ở `cb418a1`: lint, 6 bản dựng đạt, 456/456 test. Gộp thử b
 - 30/12/2026: lần đầu. Lập danh sách 62 màn hình, kiểm 29 màn hình thuộc luồng chính. Sửa G-01 đến G-05, ghi G-06 đến G-13.
 - 30/12/2026: gộp PR #126 đến #129. Chủ dự án duyệt D-01 và cho ra bản 1.8.22.
 - 30/12/2026, lần 2: kiểm M23 đến M25 vì code vừa đổi, và 10 màn hình mới. Hết mức A. Sửa G-06, G-12, G-14, G-15, G-16, ghi G-17 đến G-23, D-02, D-03.
+- 30/12/2026: chủ dự án duyệt D-02, D-03. Gộp PR #132 đến #135, mở PR #136.
