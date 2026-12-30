@@ -25,11 +25,13 @@ export function Settings() {
     [now, db.projects, db.people, db.duties, db.assignments, db.trips]);
   // Nằm ngoài biểu mẫu để lưu xong vẫn ở nguyên phần đang sửa.
   const [part, setPart] = useKept<Part>('cai-dat/phan', 'chung');
+  /** Bỏ thay đổi thì dựng lại cả biểu mẫu, vì có ô giữ riêng chữ đang gõ, như ô số công. */
+  const [round, setRound] = useState(0);
   return access.admin && <>
     <div className="tools"><div className="seg" role="group" aria-label="Phần cài đặt">
       {(Object.entries(PARTS_OF) as [Part, string][]).map(([k, label]) => <button type="button" key={k} aria-pressed={k === part} onClick={() => setPart(k)}>{label}</button>)}
     </div></div>
-    <Form key={at} fresh={!db.projects.length} {...{ draftKey, now, usage, part, setPart }} />
+    <Form key={`${round} ${at}`} fresh={!db.projects.length} onReset={() => { keepDraft(draftKey, null); setRound(round + 1); }} {...{ draftKey, now, usage, part, setPart }} />
   </>;
 }
 
@@ -37,10 +39,10 @@ type Part = 'chung' | 'du-an' | 'moc' | 'lich';
 const PARTS_OF: Record<Part, string> = { chung: 'Chung', 'du-an': 'Dự án', moc: 'Mốc và giai đoạn', lich: 'Lịch và chấm công' };
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
 
-function Form({ now, draftKey, fresh, usage, part, setPart }: {
+function Form({ now, draftKey, fresh, usage, part, setPart, onReset }: {
   /** Công ty chưa có dự án nào thì chọn được bộ cài đặt mẫu. */
   fresh: boolean; draftKey: string;
-  now: Values; usage: Usage; part: Part; setPart: (p: Part) => void;
+  now: Values; usage: Usage; part: Part; setPart: (p: Part) => void; onReset: () => void;
 }) {
   const { places, worked, typed, waiting, staffed, inUse, field: used } = usage;
   const [v, setV] = useState(() => draftFor(draftKey) ?? now);
@@ -233,10 +235,11 @@ function Form({ now, draftKey, fresh, usage, part, setPart }: {
       <section className="panel wide">
         <h2>Theo dõi</h2>
         <div className="grid">
-          <Field label="Báo sắp đến hạn trước (ngày)"><input required type="number" min={1} max={90} step={1} value={r.near ?? NEAR} onChange={e => rule({ near: Math.trunc(Number(e.target.value)) })} /></Field>
+          <Field label="Báo sắp đến hạn trước (ngày)"><input required type="number" min={1} max={90} step={1} value={(r.near ?? NEAR) || ''} onChange={e => rule({ near: Math.trunc(Number(e.target.value)) })} /></Field>
           <div className="grid">
-            <label className="check"><input type="checkbox" checked={v.max > 0} onChange={e => set({ max: e.target.checked ? 6 : 0 })} />Giới hạn số dự án mỗi người</label>
-            {v.max > 0 && <Field label="Số dự án tối đa"><input required type="number" min={1} max={999} step={1} value={v.max} onChange={e => set({ max: Math.max(1, Math.trunc(Number(e.target.value)) || 1) })} /></Field>}
+            <label className="check"><input type="checkbox" checked={v.max !== 0} onChange={e => set({ max: e.target.checked ? 6 : 0 })} />Giới hạn số dự án mỗi người</label>
+            {/* 0 là không giới hạn, nên ô đang để trống ghi là NaN. Ô bắt buộc nên không lưu được khi còn trống. */}
+            {v.max !== 0 && <Field label="Số dự án tối đa"><input required type="number" min={1} max={999} step={1} value={v.max || ''} onChange={e => set({ max: Math.trunc(Number(e.target.value)) || NaN })} /></Field>}
           </div>
         </div>
       </section>
@@ -303,7 +306,7 @@ function Form({ now, draftKey, fresh, usage, part, setPart }: {
       </section>
       <section className="panel wide">
         <h2>Danh sách chuyến</h2>
-        <div className="grid"><Field label="Hiện chuyến đã thực hiện trong (ngày)"><input required type="number" min={1} max={365} step={1} value={r.recent ?? RECENT} onChange={e => rule({ recent: Math.trunc(Number(e.target.value)) })} /></Field></div>
+        <div className="grid"><Field label="Hiện chuyến đã thực hiện trong (ngày)"><input required type="number" min={1} max={365} step={1} value={(r.recent ?? RECENT) || ''} onChange={e => rule({ recent: Math.trunc(Number(e.target.value)) })} /></Field></div>
       </section>
       <section className="panel wide">
         <h2>Loại chấm công</h2>
@@ -349,7 +352,7 @@ function Form({ now, draftKey, fresh, usage, part, setPart }: {
       </div>
       {dirty && <div className="save-row">
         {error && <p className="warn" role="alert">{error}</p>}
-        <button type="button" onClick={() => { setV(now); setError(''); }}>Bỏ thay đổi</button>
+        <button type="button" onClick={onReset}>Bỏ thay đổi</button>
         <button className="primary">Lưu cài đặt</button>
       </div>}
     </form>
