@@ -4,7 +4,7 @@ Bản web trên điện thoại (nối bằng mã QR trong Gantto) xem được 
 
 ## Chấm công trên điện thoại
 
-- Mục **Chấm công** ở bản web: hôm nay và hôm qua, mỗi buổi sáng, chiều một lần bấm. Ngày chưa chấm có nút **Chấm cả ngày** theo lịch (chuyến đi, việc xếp theo ngày, mốc), giống nút **Điền ngày trống theo lịch** trên máy tính. Dưới cùng là tháng của mình.
+- Mục **Chấm công** ở bản web: hôm nay và hôm qua, mỗi buổi sáng, chiều một lần bấm. Ngày chưa chấm có nút chấm cả ngày theo lịch, ví dụ **Chấm công cả ngày** (chuyến đi, việc xếp theo ngày, mốc), giống nút **Điền ngày trống theo lịch** trên máy tính. Dưới cùng là tháng của mình.
 - Nhân viên chỉ chấm công của chính mình. Quản lý dự án chọn được người để chấm. Quản trị không nối được điện thoại.
 - Mỗi nhân viên chỉ xem được chấm công của mình. Quản trị bật **Xem chấm công của nhau** trong Cài đặt công ty, phần **Nhân sự và quyền**, thì trang Chấm công trên máy tính hiện cả công ty, người khác chỉ để xem. Điện thoại vẫn chỉ tải công của mình. Database chặn đúng như vậy (`20261227090000_xem_cham_cong.sql`).
 - Database chặn: phiên điện thoại chỉ ghi được bảng chấm công, chỉ cho hôm nay và hôm qua theo giờ Việt Nam (`private.phone_days`). Trên máy tính chấm ngày nào cũng được như trước.
