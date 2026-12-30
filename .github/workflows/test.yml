@@ -18,7 +18,7 @@ jobs:
       - run: npm run build:admin
       - run: npm run build:vai
       - run: npm run mcp
-      - run: npx --yes deno@2 check supabase/functions/accounts/index.ts
+      - run: npx --yes deno@2.9.10 check supabase/functions/accounts/index.ts
       - run: npm test
   # Nhiều máy cùng sửa, mất mạng, tắt ngang, khôi phục, trên một Supabase thật chạy bằng Docker. Bản phát hành cũng phải qua bước này, xem exe.yml.
   nhieu-nguoi:

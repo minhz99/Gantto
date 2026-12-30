@@ -6,7 +6,7 @@ import { dayJobs, holidaysOf, settingsOf, skipped, workName } from '../settings'
 import { blankTrip, visitsOf } from '../trips';
 import type { Assignment } from '../types';
 import { openTrip } from './TripForm';
-import { DateInput, dm, Field, Modal, wd } from '../ui';
+import { DateInput, DeleteButton, dm, dropRow, Field, Modal, wd } from '../ui';
 
 /** Một người và một ngày thì mở lịch của người đó, còn lại là phân công nhóm. */
 export interface Draft { people: string[]; from: string; to: string; project?: string }
@@ -49,7 +49,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
     <Modal guard dirty={from !== draft.from || to !== draft.to} title={single ? `${single.name}, ${wd(draft.from)} ${dm(draft.from)}` : 'Phân công nhóm'} onClose={onClose}>
       {existing.length + surveys.length + trips.length > 0 && <ul className="list body">{existing.map(a => (
         <li key={a.id}><b>{label(a)}</b>
-          {access.edit && <button type="button" className="danger" onClick={() => update(d => ({ ...d, assignments: d.assignments.filter(x => x.id !== a.id) }))}>Xoá</button>}</li>
+          {access.edit && <DeleteButton label="Xoá" sure="Xoá việc này" onDelete={() => dropRow(() => update(d => ({ ...d, assignments: d.assignments.filter(x => x.id !== a.id) })))} />}</li>
       ))}{trips.map(v => <li key={v.id}><button type="button" className="link" onClick={() => { onClose(); openTrip(v); }}>{v.title}</button></li>)}
         {surveys.map(a => <li key={a.id}><b>{label(a)}</b><small>Theo mốc của dự án</small></li>)}</ul>}
       {!access.edit && !existing.length && !surveys.length && !trips.length && <p className="body">Chưa có việc nào trong ngày này.</p>}

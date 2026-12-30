@@ -3,7 +3,7 @@ import { act, useState, type ReactNode } from 'react';
 import { afterEach, assert, test, vi } from 'vitest';
 import { useToday } from './day';
 import { button, buttons, click, field, focused, press, show, type } from './testui';
-import { DateInput, DeleteButton, Modal } from './ui';
+import { Copy, DateInput, DeleteButton, dropRow, Field, Modal, tabKeys } from './ui';
 
 afterEach(() => { vi.useRealTimers(); });
 
@@ -130,6 +130,66 @@ test('nút xoá hỏi lại tại chỗ, con trỏ không rơi mất', () => {
   click(button('Xoá'));
   click(button('Xoá hẳn'));
   assert.equal(drop.mock.calls.length, 1);
+});
+
+/** Danh sách sửa được, mỗi dòng một nút xoá, dưới cùng là nút thêm. `byKey` là dòng mang khoá riêng, không thì theo số thứ tự. */
+function Rows({ byKey }: { byKey: boolean }) {
+  const [list, setList] = useState(['a', 'b', 'c']);
+  return <div>
+    <ul>{list.map((x, i) => <li key={byKey ? x : i}><input aria-label={`Tên ${x}`} defaultValue={x} /><button type="button" className="danger" onClick={() => dropRow(() => setList(list.filter(y => y !== x)))}>{`Xoá ${x}`}</button></li>)}</ul>
+    <button type="button" data-add>Thêm</button>
+  </div>;
+}
+const frame = () => act(() => new Promise<void>(done => requestAnimationFrame(() => done())));
+test('xoá một dòng thì con trỏ sang dòng kế, hết dòng thì về nút thêm', async () => {
+  for (const byKey of [true, false]) {
+    const draw = show(<Rows byKey={byKey} />), seen: string[] = [];
+    for (const x of ['b', 'c', 'a']) { click(button(`Xoá ${x}`)); await frame(); seen.push(focused()); }
+    assert.deepEqual(seen, ['Xoá c', 'Xoá a', 'Thêm'], byKey ? 'theo khoá' : 'theo số thứ tự');
+    draw(null);
+  }
+});
+
+test('đi giữa các thẻ bằng phím mũi tên, hết thẻ thì đứng yên', () => {
+  function Tabs({ down }: { down?: boolean }) {
+    const [at, setAt] = useState('Một');
+    return <div role="tablist" onKeyDown={e => tabKeys(e, down)}>{['Một', 'Hai', 'Ba'].map(x => <button key={x} type="button" role="tab" aria-selected={x === at} tabIndex={x === at ? 0 : -1} onClick={() => setAt(x)}>{x}</button>)}</div>;
+  }
+  const at = () => [focused(), document.querySelector('[aria-selected=true]')!.textContent], draw = show(<Tabs />);
+  click(button('Một'));
+  press('ArrowRight');
+  assert.deepEqual(at(), ['Hai', 'Hai']);
+  press('ArrowDown');
+  assert.deepEqual(at(), ['Hai', 'Hai'], 'thẻ nằm ngang thì mũi tên lên xuống để cuộn');
+  draw(<Tabs down />);
+  press('ArrowDown');
+  press('ArrowDown');
+  assert.deepEqual(at(), ['Ba', 'Ba']);
+  press('ArrowUp');
+  press('ArrowLeft');
+  press('ArrowLeft');
+  assert.deepEqual(at(), ['Một', 'Một']);
+});
+
+test('tên ô ngày chỉ là nhãn của ô, không lẫn chữ của nút lịch', () => {
+  show(<Field label="Từ ngày"><DateInput value="2026-12-30" onChange={() => {}} /></Field>);
+  const named = () => document.getElementById(document.querySelector('.date > input')!.getAttribute('aria-labelledby')!)!.textContent;
+  assert.equal(named(), 'Từ ngày');
+  click(button('Chọn trên lịch'));
+  assert.equal(named(), 'Từ ngày');
+});
+
+test('chép không được thì nói ngay trên nút', async () => {
+  let good = false;
+  vi.stubGlobal('navigator', { clipboard: { writeText: async () => { if (!good) throw new Error('chặn'); } } });
+  show(<Copy text="abc" label="Chép địa chỉ" />);
+  const press1 = (name: string) => act(async () => { button(name).click(); });
+  await press1('Chép địa chỉ');
+  assert.deepEqual(buttons(), ['Máy không cho chép']);
+  good = true;
+  await press1('Máy không cho chép');
+  assert.deepEqual(buttons(), ['Đã sao chép']);
+  vi.unstubAllGlobals();
 });
 
 test('để mở qua nửa đêm thì màn hình tự vẽ lại theo ngày mới', () => {

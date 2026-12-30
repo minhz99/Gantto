@@ -569,7 +569,7 @@ details.danger-zone { border: 1px solid var(--line); border-radius: var(--radius
   .tools > .seg button, .plan-tools > .seg button { padding-inline: 10px }
 }
 @media (max-width: 520px) {
-  .legend { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; max-width: 100% } .legend > span { flex: none }
+  .legend { gap: 4px 14px; font-size: var(--fs-sm) }
   .tools .fold { display: block }
   .tools > .filters { display: none }
   .tools > .filters.on { display: flex; flex-wrap: wrap; gap: 8px; order: 1; flex: 1 0 100% }

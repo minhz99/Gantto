@@ -53,22 +53,23 @@ Không tìm thấy vấn đề P0.
 
 ### P3
 
-| Mã | Vấn đề | Chỗ | Bằng chứng |
-|---|---|---|---|
-| U-10 | Số ở cột Dự án của bảng Hôm nay khác với danh sách nó mở ra (12 trên 14 người), vì cột đếm dự án đang phụ trách còn danh sách gồm cả nơi chỉ tham gia | `src/views/Team.tsx:31,37` | Trình duyệt, ví dụ Lê Hữu Phúc 3 và 9 |
-| U-11 | Chữ trên nút "Chọn khách hàng" không có trong tên đọc được "Khách hàng: chưa chọn" (WCAG 2.5.3) | `src/views/CustomerPicker.tsx:18` | axe |
-| U-12 | Tìm nhanh không ra kết quả thì `listbox` rỗng và câu "Không tìm thấy" không được đọc lên | `src/views/Finder.tsx:81,88` | axe |
-| U-13 | Bản web thiếu tiêu đề trang ẩn mà bản máy tính có, nên trang Dự án và Lịch nhảy từ h1 sang h3 | `src/views/Web.tsx:78`, đối chiếu `src/App.tsx:163` | axe, trình duyệt |
-| U-14 | Cửa sổ hẹp dưới 520 px: dải chú giải cuộn ngang nhưng không khai là nhận bàn phím | `src/styles.css:568` | axe |
-| U-15 | Ô trên biểu đồ thời gian hẹp hơn 24 px khi thu nhỏ (WCAG 2.5.8). Co giãn được và có đường khác tới cùng chức năng nên thuộc trường hợp ngoại lệ | `src/views/Gantt.tsx:185`, `src/views/ByProject.tsx:55` | axe |
-| U-16 | Thẻ trong Cài đặt cá nhân khai `tablist` nhưng không đi bằng phím mũi tên như thẻ trong biểu mẫu dự án | `src/views/Personal.tsx:27`, `src/views/ProjectForm.tsx:149` | Đọc mã |
-| U-17 | Tên của mọi ô ngày bị lẫn chữ của nút lịch: "Từ ngày Chọn trên lịch", mở lịch thì thêm "Chọn ngày" | `src/ui.tsx:95,186` | Cây trợ năng của trình duyệt |
-| U-18 | Chép không được thì không báo gì | `src/ui.tsx:204`, `src/actions.tsx:25` | Đọc mã |
-| U-19 | Xoá việc trong hộp Phân công không hỏi lại như nơi khác, "Điền ngày trống theo lịch" không báo đã điền bao nhiêu. Cả hai còn Hoàn tác được | `src/views/AssignForm.tsx:52`, `src/views/Attendance.tsx:140` | Đọc mã |
-| U-20 | Xoá một dòng trong danh sách sửa được (mốc, thiết bị, số liệu, các dòng trong Cài đặt) thì focus rơi về đầu hộp thoại hoặc đầu trang | `src/views/ProjectForm.tsx:135`, `src/views/DataList.tsx:16`, `src/views/TripForm.tsx:104`, `src/views/Rows.tsx:51` | Trình duyệt với dòng mốc, đọc mã với các chỗ còn lại |
-| C-01 | Hai hàm chép y nguyên: `initials`, `cleanStep`. Ngoài ra mã gần như không trùng (jscpd 0,17% số dòng) | `src/views/ByPerson.tsx:18` và `src/settings.ts:89`, `src/views/StepForm.tsx:12` và `src/mcp/tools.ts:101` | jscpd, đọc mã |
-| C-02 | Mọi trang nằm trong một gói: bản web 496 kB (162 kB nén) phải tải trước khi thấy gì | `vite.config.ts` | Kết quả dựng |
-| S-01 | CI chạy `deno@2` không ghim phiên bản đủ. Bước này không có secret nào | `.github/workflows/test.yml:20` | Đọc cấu hình |
+| Mã | Vấn đề | Chỗ | Bằng chứng | Trạng thái |
+|---|---|---|---|---|
+| U-10 | Số ở cột Dự án của bảng Hôm nay khác với danh sách nó mở ra (12 trên 14 người), vì cột đếm dự án đang phụ trách còn danh sách gồm cả nơi chỉ tham gia | `src/views/Team.tsx:31,37` | Trình duyệt, ví dụ Lê Hữu Phúc 3 và 9 | **Đã sửa**, vòng 7 |
+| U-11 | Chữ trên nút "Chọn khách hàng" không có trong tên đọc được "Khách hàng: chưa chọn" (WCAG 2.5.3) | `src/views/CustomerPicker.tsx:18` | axe | **Đã sửa**, vòng 7 |
+| U-12 | Tìm nhanh không ra kết quả thì `listbox` rỗng và câu "Không tìm thấy" không được đọc lên | `src/views/Finder.tsx:81,88` | axe | **Đã sửa**, vòng 7 |
+| U-13 | Bản web thiếu tiêu đề trang ẩn mà bản máy tính có, nên trang Dự án và Lịch nhảy từ h1 sang h3 | `src/views/Web.tsx:78`, đối chiếu `src/App.tsx:163` | axe, trình duyệt | **Đã sửa**, vòng 7 |
+| U-14 | Cửa sổ hẹp dưới 520 px: dải chú giải cuộn ngang nhưng không khai là nhận bàn phím | `src/styles.css:568` | axe | **Đã sửa**, vòng 7 |
+| U-15 | Ô trên biểu đồ thời gian hẹp hơn 24 px khi thu nhỏ (WCAG 2.5.8). Co giãn được và có đường khác tới cùng chức năng nên thuộc trường hợp ngoại lệ | `src/views/Gantt.tsx:185`, `src/views/ByProject.tsx:55` | axe | **Giữ nguyên**, vòng 7. Đo lại: chọn "Tháng" thì ô rộng 33,5 px, và nút Phân công nhóm trên cùng trang mở cùng biểu mẫu |
+| U-16 | Thẻ trong Cài đặt cá nhân khai `tablist` nhưng không đi bằng phím mũi tên như thẻ trong biểu mẫu dự án | `src/views/Personal.tsx:27`, `src/views/ProjectForm.tsx:149` | Đọc mã | **Đã sửa**, vòng 7 |
+| U-17 | Tên của mọi ô ngày bị lẫn chữ của nút lịch: "Từ ngày Chọn trên lịch", mở lịch thì thêm "Chọn ngày" | `src/ui.tsx:95,186` | Cây trợ năng của trình duyệt | **Đã sửa**, vòng 7 |
+| U-18 | Chép không được thì không báo gì | `src/ui.tsx:204`, `src/actions.tsx:25` | Đọc mã | **Đã sửa**, vòng 7 |
+| U-19 | Xoá việc trong hộp Phân công không hỏi lại như nơi khác, "Điền ngày trống theo lịch" không báo đã điền bao nhiêu. Cả hai còn Hoàn tác được | `src/views/AssignForm.tsx:52`, `src/views/Attendance.tsx:140` | Đọc mã | **Đã sửa**, vòng 7 |
+| U-20 | Xoá một dòng trong danh sách sửa được (mốc, thiết bị, số liệu, các dòng trong Cài đặt) thì focus rơi về đầu hộp thoại hoặc đầu trang | `src/views/ProjectForm.tsx:135`, `src/views/DataList.tsx:16`, `src/views/TripForm.tsx:104`, `src/views/Rows.tsx:51` | Trình duyệt với dòng mốc, đọc mã với các chỗ còn lại | **Đã sửa**, vòng 7 |
+| U-21 | Mốc và hạn trên biểu đồ Tiến độ có tên đọc được khác chữ hiện cạnh nó: thấy "In BC 25/12", tên là "In BC, trễ, dự kiến 25/12/2026". Ra lệnh bằng giọng nói theo chữ trên màn hình thì không trúng (WCAG 2.5.3). Tìm ra ở vòng 7, lần kiểm đầu đã bỏ sót | `src/views/Gantt.tsx:179,187` | Trình duyệt: so chữ hiện với tên đọc được của mọi nút | **Đã sửa**, vòng 7 |
+| C-01 | Hai hàm chép y nguyên: `initials`, `cleanStep`. Ngoài ra mã gần như không trùng (jscpd 0,17% số dòng) | `src/views/ByPerson.tsx:18` và `src/settings.ts:89`, `src/views/StepForm.tsx:12` và `src/mcp/tools.ts:101` | jscpd, đọc mã | **Đã sửa**, vòng 7 |
+| C-02 | Mọi trang nằm trong một gói: bản web 496 kB (162 kB nén) phải tải trước khi thấy gì | `vite.config.ts` | Kết quả dựng | **Giảm được 4,5%**, vòng 7. Phần tách trang không làm, lý do ở nhật ký |
+| S-01 | CI chạy `deno@2` không ghim phiên bản đủ. Bước này không có secret nào | `.github/workflows/test.yml:20` | Đọc cấu hình | **Đã sửa**, vòng 7 |
 
 ### Đã kiểm và không thấy vấn đề
 
@@ -130,19 +131,37 @@ Chủ dự án đã đồng ý thêm công cụ. Trước đó đã gộp `main`
 - `src/styles.test.ts` tính độ tương phản từ mã màu, nên sau này đổi màu nền hay màu viền mà không đủ 3:1 thì test báo.
 - Kiểm tra: type-check, lint, 6 bản dựng, `mcp`, `deno check` đạt. 429/429 test. Kịch bản của các vòng trước vẫn đạt, axe không đổi.
 
+### Vòng 7: các vấn đề P3
+
+- **U-10**: có hai cách đếm khác nhau. Nhân sự đếm mọi dự án đang phụ trách, bảng Hôm nay đếm dự án còn phải làm báo cáo để so với mức tối đa. Mỗi con số giờ mở đúng danh sách đã đếm, bằng mục lọc riêng chỉ hiện khi mở từ con số đó. Lần sửa đầu dùng chung một mục nên sai ở trang Nhân sự, kịch bản trình duyệt bắt được và đã sửa.
+- **U-11, U-12, U-13, U-17**: tên nút chọn khách hàng, dòng "Không tìm thấy" của tìm nhanh, tiêu đề ẩn của hai trang trên bản web, tên ô ngày.
+- **U-14**: dải chú giải ở cửa sổ hẹp xuống dòng như bản điện thoại vẫn làm, thay cho cuộn ngang không có thanh cuộn.
+- **U-16**: `tabKeys` dùng chung cho Cài đặt cá nhân và biểu mẫu dự án, thay cho đoạn mã riêng của biểu mẫu dự án.
+- **U-18**: chép không được thì nút đổi thành "Máy không cho chép", chép từ menu thì báo ở góc dưới.
+- **U-19**: xoá việc trong hộp Phân công hỏi lại bằng nút có sẵn. "Điền ngày trống theo lịch" báo số ngày đã điền kèm nút Hoàn tác, không còn gì để điền thì nói vậy.
+- **U-20**: `dropRow` đưa con trỏ sang dòng kế, hết dòng thì về nút thêm. Dùng cho mốc, thiết bị, số liệu, vai trò, nhóm người xem, việc trong ngày và mọi danh sách trong Cài đặt.
+- **U-21**: tìm ra khi rà lại các lỗi axe còn báo. Tên của mốc và hạn giờ bắt đầu bằng đúng chữ hiện trên biểu đồ, thêm năm và tình trạng.
+- **C-01**: `initials` và `cleanStep` còn một bản.
+- **C-02**: bản web không còn tải thư viện vẽ mã QR mà nó không dùng, 162,0 xuống 154,7 kB nén. Không tách theo trang: đo thử chỉ bớt thêm khoảng 1 kB vì các trang dùng chung gần hết mã, trong khi thứ tự CSS thay đổi nên dễ lệch giao diện. Bản web giữ sẵn các file trên máy nên chỉ tải lại khi có bản mới.
+- **S-01**: CI ghim `deno@2.9.10`. Từ nay muốn lên bản mới phải tự đổi số này.
+- Trình duyệt: 37 mục kiểm mới đều đạt, chạy riêng ba lượt. Có một lượt chạy chung với bộ test bị hết giờ chờ ở 4 mục vì máy quá tải. Kịch bản của các vòng trước vẫn đạt. Mã QR nối điện thoại vẫn vẽ được. Đã thử làm hỏng 7 bản sửa, kiểu nào test cũng báo.
+- Kiểm tra: type-check, lint, 6 bản dựng, `mcp`, `deno check` đạt. 437/437 test (thêm 8).
+
 ## Kết quả
 
-Hết P0 và P1 sau vòng 3. Chủ dự án đồng ý làm tiếp nên thêm vòng 4 đến 6 cho các vấn đề P2, tới đây cũng đã hết P2. Không vòng nào phải hoàn tác.
+Hết P0 và P1 sau vòng 3. Chủ dự án đồng ý làm tiếp nên thêm vòng 4 đến 6 cho các vấn đề P2 và vòng 7 cho P3. Không vòng nào phải hoàn tác.
 
-| | Mốc ban đầu | Sau vòng 6 |
+| | Mốc ban đầu | Sau vòng 7 |
 |---|---|---|
 | Vấn đề P0 / P1 còn lại | 0 / 3 | 0 / 0 |
 | Vấn đề P2 còn lại | 10 | 0 |
+| Vấn đề P3 | 15, kể cả U-21 tìm ra sau | 13 đã sửa, 1 sửa một phần (C-02), 1 giữ nguyên có lý do (U-15) |
 | Type-check, 6 bản dựng, `mcp`, `deno check` | Đạt | Đạt |
-| `npm test` | 414/414 | 429/429. Kiểm toán thêm 20 test (2 ở vòng 1, 12 ở vòng 4, 5 ở vòng 5, 1 ở vòng 6), không sửa hay bỏ test có sẵn. PR #112 trên `main` bớt 5 |
+| `npm test` | 414/414 | 437/437. Kiểm toán thêm 28 test (2 ở vòng 1, 12 ở vòng 4, 5 ở vòng 5, 1 ở vòng 6, 8 ở vòng 7), không sửa hay bỏ test có sẵn. PR #112 trên `main` bớt 5 |
 | Lint | Không có | Sạch, chạy trong CI |
-| `npm run test:sim` | 37/37 | 37/37 trên mã của vòng 3. Từ vòng 4 do CI của PR chạy, mã của vòng 5 đã đạt |
-| axe-core, 108 lượt trang | Mốc | Không có loại lỗi mới, số lỗi không tăng |
+| `npm run test:sim` | 37/37 | 37/37 trên mã của vòng 3. Từ vòng 4 do CI của PR chạy, mã của vòng 5 và 6 đã đạt |
+| axe-core, 108 lượt trang | Mốc | Không có loại lỗi mới. Hết hai loại: vùng cuộn không nhận bàn phím (9 chỗ), nhảy cấp tiêu đề (4 chỗ) |
+| Gói chính của bản web, đã nén | 162,0 kB | 154,7 kB |
 | Mở trang với 600 dự án (trung vị 4 lần, chạy xen kẽ hai bản) | 74 đến 134 ms | 75 đến 138 ms ở vòng 3, trong khoảng dao động đo. Từ vòng 4 không đo lại |
 
 ### Rủi ro còn lại
@@ -150,5 +169,5 @@ Hết P0 và P1 sau vòng 3. Chủ dự án đồng ý làm tiếp nên thêm v�
 - **Test giao diện mới phủ một phần**: phần dùng chung trong `ui.tsx`, ba biểu mẫu, và các trạng thái rỗng, đang tải. Trang giả không có bố cục và không tự đưa con trỏ vào hộp thoại như trình duyệt, nên cỡ chữ, tràn khung, thứ tự Tab vẫn phải xem bằng trình duyệt. Kịch bản trình duyệt nằm ngoài repo.
 - **Chưa thử trên ứng dụng Windows thật, iPhone, Android và trình đọc màn hình thật.** Mọi kiểm tra giao diện chạy bằng Chromium với dữ liệu mẫu.
 - **Các file SQL chưa được đọc từng dòng**, chỉ dựa vào bộ test phân quyền.
-- Còn 14 vấn đề P3 chưa sửa.
+- axe vẫn báo 5 loại. Ô hẹp trên biểu đồ là U-15. Ba loại không phải lỗi: thanh chọn tài khoản của bản xem thử, liên kết giữa các trang bị nhầm là liên kết bỏ qua, cột nút chỉ có tên cho trình đọc màn hình. Loại còn lại là tên nút khác chữ hiện trên nút: đã sửa ở biểu đồ Tiến độ, còn giữ ở những ô chỉ đủ chỗ cho số hoặc chữ viết tắt, như "3/5" ở Tải công việc, "TĂC" ở Theo người và dải 5 tuần. Tên ở đó đọc đủ nghĩa, nhưng gọi bằng giọng nói theo chữ viết tắt thì không trúng.
 - Bản Gantto cũ và người đã ghi ngày xong ở tương lai từ trước: dữ liệu đó không bị đụng tới, L-02 chỉ chặn lần ghi mới trên giao diện.

@@ -50,8 +50,11 @@ const mcp = {
 const version: string = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 const schema = fs.readdirSync(new URL('./supabase/migrations/', import.meta.url)).sort().at(-1)!.replace('.sql', '');
 
+/** Thư viện vẽ mã QR chỉ dùng ở phần cài điện thoại. Nó không khai sideEffects nên bản nào không dùng cũng phải tải theo. */
+const QUIET = /\/qrcode-generator\//;
+
 export default defineConfig(({ mode }) => {
   const c = cloud(mode);
   // base tương đối để bản dựng chạy được ở bất kỳ đường dẫn nào.
-  return { base: './', plugins: [react(), mcp, ...(mode === 'web' ? [web] : mode === 'admin' ? [carry] : [])], define: { __EDITION__: JSON.stringify(mode === 'app' || mode === 'web' ? 'staff' : mode === 'admin' ? 'admin' : 'all'), __PREVIEW__: JSON.stringify(mode === 'xemthu'), __WEB__: JSON.stringify(mode === 'web'), __DEMO__: JSON.stringify(mode === 'vai'), __CLOUD__: JSON.stringify(c), __SCHEMA__: JSON.stringify(schema), __VERSION__: JSON.stringify(version) }, build: { assetsInlineLimit: 0, ...(c || mode === 'xemthu' ? { outDir: `dist-${mode}` } : {}) } };
+  return { base: './', plugins: [react(), mcp, ...(mode === 'web' ? [web] : mode === 'admin' ? [carry] : [])], define: { __EDITION__: JSON.stringify(mode === 'app' || mode === 'web' ? 'staff' : mode === 'admin' ? 'admin' : 'all'), __PREVIEW__: JSON.stringify(mode === 'xemthu'), __WEB__: JSON.stringify(mode === 'web'), __DEMO__: JSON.stringify(mode === 'vai'), __CLOUD__: JSON.stringify(c), __SCHEMA__: JSON.stringify(schema), __VERSION__: JSON.stringify(version) }, build: { assetsInlineLimit: 0, rolldownOptions: { treeshake: { moduleSideEffects: id => !QUIET.test(id) } }, ...(c || mode === 'xemthu' ? { outDir: `dist-${mode}` } : {}) } };
 });

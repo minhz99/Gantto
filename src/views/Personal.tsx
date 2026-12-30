@@ -7,7 +7,7 @@ import { DEFAULTS, LOCKS, setPersonal, SIZES, SPANS, store, THEMES, usePersonal 
 import { prefsKey } from '../reminders';
 import { backend, logout, useAccess, useStore } from '../store';
 import { report } from '../support';
-import { DeleteButton, Field, Modal } from '../ui';
+import { DeleteButton, Field, Modal, NO_COPY, tabKeys, toClipboard } from '../ui';
 import { PasswordForm, useSubmit } from './Gate';
 import { ReminderForm } from './Reminder';
 
@@ -24,10 +24,10 @@ export function PersonalSettings({ user, at, tabs, onUpdate, onClose }: { user: 
   return (
     <Modal title="Cài đặt" onClose={onClose}>
       <div className="personal">
-        <div className="groups" role="tablist" aria-label="Nhóm cài đặt">
-          {(Object.keys(LABELS) as Group[]).filter(g => has[g]).map(g => <button key={g} type="button" role="tab" aria-selected={g === group} onClick={() => setGroup(g)}>{LABELS[g]}</button>)}
+        <div className="groups" role="tablist" aria-label="Nhóm cài đặt" onKeyDown={e => tabKeys(e, true)}>
+          {(Object.keys(LABELS) as Group[]).filter(g => has[g]).map(g => <button key={g} type="button" role="tab" aria-controls="phan-cai-dat" aria-selected={g === group} tabIndex={g === group ? 0 : -1} onClick={() => setGroup(g)}>{LABELS[g]}</button>)}
         </div>
-        <div className="body" role="tabpanel" aria-label={LABELS[group]}>
+        <div className="body" id="phan-cai-dat" role="tabpanel" aria-label={LABELS[group]}>
           {group === 'man-hinh' && <Screen tabs={tabs} projects={access.projects} />}
           {group === 'chup-anh' && <Pictures />}
           {group === 'khoi-dong' && <Startup />}
@@ -146,7 +146,7 @@ function Support({ user }: { user: User | null }) {
   const { online } = useStore();
   const [done, setDone] = useState('');
   const copy = async () => {
-    try { await navigator.clipboard.writeText(report(user ? ROLES[user.role].name : '', online)); setDone('Đã chép, dán vào tin nhắn để gửi'); } catch { setDone('Máy không cho chép'); }
+    setDone(await toClipboard(report(user ? ROLES[user.role].name : '', online)) ? 'Đã chép, dán vào tin nhắn để gửi' : NO_COPY);
   };
   const reset = async () => {
     setPersonal(DEFAULTS);

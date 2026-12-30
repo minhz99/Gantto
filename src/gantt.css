@@ -38,6 +38,7 @@
 .pg-tools .legend .pg-key.over { border-right: 0; border-left: 4px solid var(--red); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: repeating-linear-gradient(135deg, var(--red) 0 4px, var(--redbg) 4px 8px) }
 .pg-tools .legend .pg-key.paused { border: 0; border-radius: var(--r-sm); background: repeating-linear-gradient(135deg, light-dark(#c4ccd3, #46515d) 0 6px, transparent 6px 12px) }
 .pg-tools .legend .cut::before { content: ''; width: 1px; height: 16px; margin-right: 10px; background: light-dark(#c2cad1, #4b5662) }
+@media (max-width: 520px) { .pg-tools .legend .cut::before { content: none } } /* xuống dòng thì vạch ngăn nằm trơ ở đầu dòng */
 
 @media (pointer: coarse) { .tl-side button, .tl-side select { min-height: 40px } }
 /* Điện thoại: các nút chung một hàng, hàng ngày tháng của biểu đồ đã ghi khoảng đang xem. Chú giải cuộn ngang. */

@@ -59,7 +59,7 @@ function Web() {
     return () => removeEventListener('hashchange', f);
   }, []);
   if (hash === 'tv') return <Tv />;
-  const [id, , View] = tabs.find(t => t[0] === hash) ?? tabs[0];
+  const [id, label, View] = tabs.find(t => t[0] === hash) ?? tabs[0];
   const project = () => { location.hash = 'tv'; void document.documentElement.requestFullscreen?.().catch(() => {}); };
   return (
     <div className={phone ? 'web phone' : 'web'}>
@@ -79,6 +79,7 @@ function Web() {
       </div></div>
       <main>
         {!online && <p className="notice bad" role="status"><span aria-hidden="true" className="notice-dot" />{asleep ? 'Supabase đang tạm dừng, dữ liệu vẫn còn. Báo người quản trị bật lại.' : 'Mất kết nối, đang hiện bản cũ.'}</p>}
+        {(id === 'du-an' || id === 'dieu-phoi') && <h2 className="sr">{tabName(id, label, me)}</h2>}
         <View key={id === 'du-an' ? full : id} />
       </main>
       {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}

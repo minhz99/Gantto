@@ -10,7 +10,7 @@ import { store, useStored } from '../personal';
 import { usePhone } from '../phone';
 import { useAccess, useStore } from '../store';
 import { allStages, hasPart, inText, isMine, settingsOf, stageName, stageTone, stagesOf } from '../settings';
-import { leadsIn } from '../units';
+import { leadsIn, leadsOf } from '../units';
 import type { Db, Project, Dept } from '../types';
 import { progress, takesPart, urgency } from '../track';
 import { dmy, leftText } from '../ui';
@@ -41,6 +41,8 @@ export function rowsOf(db: Db, now: string): Row[] {
 
 type Filter = '' | 'open' | 'behind' | 'late' | 'near' | 'waiting' | (string & {});
 const QUICK: [Filter, string][] = [['open', 'Chưa kết thúc'], ['behind', 'Có mốc trễ'], ['late', 'Quá hạn hợp đồng'], ['near', 'Sắp đến hạn hợp đồng'], ['waiting', 'Đang chờ'], ['', 'Tất cả']];
+/** Bộ lọc khớp với hai con số ghi cạnh tên một người, chỉ có trong danh sách khi mở từ con số đó: cột ở trang Nhân sự, và số đem so với mức tối đa (L.openCount). */
+const COUNTED: [Filter, string][] = [['phu-trach', 'Đang phụ trách'], ['lam-bao-cao', 'Còn phải làm báo cáo']];
 /** Góc nhìn dùng lần trước, nhớ trên từng máy. */
 export const VIEW = 'quan-ly-du-an/goc-nhin';
 
@@ -49,9 +51,9 @@ export function Projects() {
   const access = useAccess(), phone = usePhone();
   const { me } = access, views = viewsOf(me);
   const seen = useStored(VIEW), view = views.find(v => v[0] === seen)?.[0] ?? 'gantt';
-  const filters: [Filter, string][] = [...QUICK, ...allStages(set).map((k): [Filter, string] => [k, stageName(set, k)])];
   // Trang Tổng quan mở trang này kèm bộ lọc: #du-an/<giai đoạn>/<người>.
   const [, asked = '', askedPerson = ''] = location.hash.split('/');
+  const filters: [Filter, string][] = [...QUICK, ...COUNTED.filter(f => f[0] === asked), ...allStages(set).map((k): [Filter, string] => [k, stageName(set, k)])];
   // Bộ lọc từ địa chỉ thì nhớ riêng, để bấm lại thẻ Dự án là về đúng bộ lọc mình đang dùng.
   const spot = ['du-an', asked, askedPerson].join('/');
   const [q, setQ] = useKept(`${spot}/tim`, '');
@@ -79,6 +81,8 @@ export function Projects() {
       case 'late': return L.isOpen(p) && L.deadlineState(p, now, set) === 'qua';
       case 'near': return L.isOpen(p) && L.deadlineState(p, now, set) === 'sap';
       case 'waiting': return L.waited(p, now) !== null;
+      case 'phu-trach': return L.isOpen(p) && leadsOf(p).some(x => !person || x === person);
+      case 'lam-bao-cao': return L.isWorking(p, set) && leadsIn(set, p, 'KT').some(x => !person || x === person);
       default: return p.stage === f;
     }
   };

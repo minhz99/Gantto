@@ -8,9 +8,6 @@ import { swapProject } from '../trips';
 import { blend } from '../changes';
 import { Clash, ColorPick, DateInput, dm, Field, Modal, unlessClash } from '../ui';
 
-/** Chỉ giữ `from` khi mốc kéo dài nhiều ngày. */
-export const cleanStep = ({ from, ...m }: Milestone): Milestone => (from && from !== m.plan ? { ...m, from } : m);
-
 /** Loại mốc thường kéo dài mà chưa có ngày thì để trống sẵn ngày bắt đầu. */
 export const openStep = (m: Milestone, s: Settings): Milestone => (L.isRanged(m, s) && !m.plan && !m.done ? { from: '', ...m } : m);
 
@@ -72,10 +69,10 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
   const p = db.projects.find(x => x.id === project);
   // Chỉ ghi ngày người dùng nhập, không chép ngày suy ra từ lịch vào mốc.
   const [m, setM] = useState<Milestone>(() => openStep(p?.milestones.find(x => x.key === step.key) ?? { key: step.key, name: step.name, plan: '', done: '' }, settingsOf(db)));
-  const [first] = useState(m), [was] = useState(() => cleanStep(m)), [clash, setClash] = useState(false);
+  const [first] = useState(m), [was] = useState(() => L.cleanStep(m)), [clash, setClash] = useState(false);
   const save = (next: Milestone) => {
-    if (L.badRange(next) || L.tooLong(cleanStep(next), was)) return;
-    const done = unlessClash(() => blend(p?.milestones.find(o => o.key === step.key), was, cleanStep(next)));
+    if (L.badRange(next) || L.tooLong(L.cleanStep(next), was)) return;
+    const done = unlessClash(() => blend(p?.milestones.find(o => o.key === step.key), was, L.cleanStep(next)));
     if (!done || L.badRange(done)) return setClash(true);
     update(d => swapProject(d, project, x => ({ ...x, milestones: x.milestones.map(o => (o.key === step.key ? done : o)) }), access.edit));
     onClose();
@@ -120,7 +117,7 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
     if (!name || L.badRange(m) || L.tooLong(m)) return;
     // Người khác vừa thêm đúng loại mốc này thì mốc của mình lấy khoá riêng: database không nhận hai mốc trùng khoá.
     const free = (x: Project) => (x.milestones.some(o => o.key === m.key) ? own : m.key);
-    update(d => ({ ...d, projects: d.projects.map(x => (x.id === project ? { ...x, milestones: [...x.milestones, cleanStep({ ...m, key: free(x), name })] } : x)) }));
+    update(d => ({ ...d, projects: d.projects.map(x => (x.id === project ? { ...x, milestones: [...x.milestones, L.cleanStep({ ...m, key: free(x), name })] } : x)) }));
     onClose();
   };
   return (

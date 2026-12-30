@@ -79,17 +79,17 @@ function Finding({ tabs, onClose }: { tabs: { id: string; label: string }[]; onC
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- bấm ra ngoài thì đóng, bàn phím dùng Esc
     <dialog ref={box} className="finder" aria-label="Tìm" onClose={onClose} onClick={e => { if (e.target === box.current) onClose(); }}>
-      <input type="search" autoFocus role="combobox" aria-expanded aria-controls="finder-list" aria-activedescendant={rows[at] && `find-${at}`} aria-label="Tìm" placeholder="Dự án, khách hàng, người, trang"
+      <input type="search" autoFocus role="combobox" aria-expanded={rows.length > 0} aria-controls="finder-list" aria-activedescendant={rows[at] && `find-${at}`} aria-label="Tìm" placeholder="Dự án, khách hàng, người, trang"
         value={q} onChange={e => { setQ(e.target.value); setAt(0); }} onKeyDown={key} />
-      <div id="finder-list" role="listbox" aria-label="Kết quả" ref={list}>
+      <div id="finder-list" role="listbox" aria-label="Kết quả" hidden={!rows.length} ref={list}>
         {rows.map((r, i) => (
           <div key={r.key} role="presentation">
             {r.group !== rows[i - 1]?.group && <p>{r.group}</p>}
             <button type="button" id={`find-${i}`} role="option" tabIndex={-1} aria-selected={i === at} onPointerMove={() => setAt(i)} onClick={() => pick(r)}><span>{r.label}</span>{r.more && <small>{r.more}</small>}</button>
           </div>
         ))}
-        {!rows.length && <p>Không tìm thấy</p>}
       </div>
+      <p role="status">{!rows.length && 'Không tìm thấy'}</p>
     </dialog>
   );
 }

@@ -71,6 +71,8 @@ let state = start();
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => { state = { ...state, ...next, ...(next.online ? { asleep: false } : {}) }; listeners.forEach(f => f()); };
 export const dismiss = () => set({ notice: '' });
+/** Báo một điều người dùng cần biết, ở góc dưới mọi trang. */
+export const tell = (notice: string) => set({ notice });
 const CONFLICT = 'Người khác vừa sửa mục này. Đã tải bản mới nhất, hãy xem rồi sửa lại.';
 
 // Hai thẻ trình duyệt cùng mở thì dùng chung dữ liệu mới nhất.

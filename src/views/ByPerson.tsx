@@ -4,7 +4,7 @@ import { dayMenu } from '../actions';
 import * as L from '../logic';
 import { openMenu } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
-import { holidayOn, isOff, lookOf, settingsOf, unitName, workName, workShort } from '../settings';
+import { holidayOn, initials, isOff, lookOf, settingsOf, unitName, workName, workShort } from '../settings';
 import { lanes } from '../timeline';
 import { useDrag } from '../drag';
 import { daysOf, isVisit, moveTrip, stateOf, toneOf, visitsOf, workNames, type Visit } from '../trips';
@@ -13,9 +13,6 @@ import { usePeek } from './Peek';
 import { openTrip, whenOf } from './TripForm';
 import { briefName, dm, useNowShown, useSweep, wd } from '../ui';
 import type { ViewProps } from './Schedule';
-
-/** Ô một ngày trong bảng dài chỉ đủ chỗ cho vài chữ cái. */
-const initials = (name: string) => name.split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase();
 
 export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewProps, 'open'> & Partial<Pick<ViewProps, 'open'>>) {
   const access = useAccess();

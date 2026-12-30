@@ -5,9 +5,9 @@ import { useKept } from '../kept';
 import * as L from '../logic';
 import { dropMenu, type Entry } from '../menu';
 import { store, useStored } from '../personal';
-import { newId, update, useAccess, useStore } from '../store';
+import { newId, tell, update, updateSaying, useAccess, useStore } from '../store';
 import { holidayOn, inUnit, isOff, markAt, openMarks, settingsOf, unitsOf } from '../settings';
-import type { Base, Duty, Settings, Shift } from '../types';
+import type { Base, Db, Duty, Settings, Shift } from '../types';
 import { dm, Stepper, useNowShown, useSweep, wd } from '../ui';
 
 const num = (n: number) => String(n).replace('.', ',');
@@ -131,13 +131,18 @@ function Month({ month, days, only, others, setOthers, children }: { month: stri
   const box = span && area(...span);
   const scroll = useNowShown(`${month} ${only}`);
   const canFill = `${month}-01` <= now;
+  const fill = () => {
+    const run = (d: Db) => A.fillFromSchedule(d, month, now, () => newId('d')), marked = (d: Db) => new Set(A.punched(d.duties).map(x => x.person + x.date)).size;
+    const n = marked(run(db)) - marked(db);
+    if (n) updateSaying(`Đã điền ${n} ngày công`, run); else tell('Không còn ngày trống nào để điền.');
+  };
   return (
     <>
         <div className={all ? 'tools att-tools on' : 'tools att-tools'}>
           {children}
           {edit && <DeptPick s={s} value={dept} onChange={setDept} />}
           {edit && <button type="button" role="switch" aria-checked={others} className="switch" onClick={() => setOthers(!others)}><i />Chấm cho người khác</button>}
-          {all && <button type="button" disabled={!canFill} onClick={() => update(d => A.fillFromSchedule(d, month, now, () => newId('d')))}>Điền ngày trống theo lịch</button>}
+          {all && <button type="button" disabled={!canFill} onClick={fill}>Điền ngày trống theo lịch</button>}
         </div>
       {key.length > 0 && <ul className="att-key">
           {key.map(m => <li key={m.key}><i className={TONE[m.base]}>{m.short}</i>{m.name}</li>)}

@@ -8,7 +8,7 @@ import { newId, update, useAccess, useStore } from '../store';
 import { bind, busyWith, freeSteps, gearNames, gearText, placeOf, removeTrip, saveTrip, visitsOf, workNames, type Visit } from '../trips';
 import type { Gear } from '../types';
 import { blend } from '../changes';
-import { Clash, DateInput, DeleteButton, dmy, Field, Modal, unlessClash } from '../ui';
+import { Clash, DateInput, DeleteButton, dmy, dropRow, Field, Modal, unlessClash } from '../ui';
 
 export const openTrip = (v: Visit) => openDialog(close => <TripForm initial={v} onClose={close} />);
 export const whenOf = (v: Pick<Visit, 'from' | 'to' | 'month'>) => (!v.from ? `Trong tháng ${Number(v.month.slice(5))}/${v.month.slice(0, 4)}` : v.from === v.to ? dmy(v.from) : `${v.from.slice(0, 4) === v.to.slice(0, 4) ? dmy(v.from).slice(0, 5) : dmy(v.from)} – ${dmy(v.to)}`);
@@ -101,7 +101,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
               <div key={i}>
                 <input list="thiet-bi-da-dung" maxLength={100} placeholder="Tên thiết bị" aria-label={`Thiết bị ${i + 1}`} value={g.name} onChange={e => setGear(i, { name: e.target.value })} />
                 <input type="number" min={1} max={999} step={1} aria-label={`Số lượng thiết bị ${i + 1}`} value={g.count || ''} onChange={e => setGear(i, { count: Number(e.target.value) })} />
-                <button type="button" className="ghost" aria-label={`Bỏ thiết bị ${i + 1}`} onClick={() => set({ gear: v.gear.filter((_, k) => k !== i) })}>Bỏ</button>
+                <button type="button" className="ghost" aria-label={`Bỏ thiết bị ${i + 1}`} onClick={() => dropRow(() => set({ gear: v.gear.filter((_, k) => k !== i) }))}>Bỏ</button>
               </div>
             ))}
             <div><button type="button" onClick={() => set({ gear: [...v.gear, { name: '', count: 1 }] })}>Thêm thiết bị</button></div>

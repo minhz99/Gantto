@@ -1,4 +1,5 @@
 import type { DataItem } from '../types';
+import { dropRow } from '../ui';
 
 const STATES: Record<DataItem['state'], string> = { thieu: 'Thiếu', co: 'Đã có', khong: 'Không áp dụng' };
 
@@ -13,11 +14,11 @@ export function DataList({ value, onChange }: { value: DataItem[]; onChange: (v:
           <select aria-label={`Tình trạng ${x.name}`} className={x.state} value={x.state} onChange={e => set(i, { state: e.target.value as DataItem['state'] })}>
             {Object.entries(STATES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <button type="button" className="danger" aria-label={`Xoá ${x.name}`} title="Xoá" onClick={() => onChange(value.filter((_, j) => j !== i))}>✕</button>
+          <button type="button" className="danger" aria-label={`Xoá ${x.name}`} title="Xoá" onClick={() => dropRow(() => onChange(value.filter((_, j) => j !== i)))}>✕</button>
         </li>
       ))}</ul>}
       <div className="row-actions">
-        <button type="button" onClick={() => onChange([...value, { name: '', state: 'thieu' }])}>Thêm số liệu</button>
+        <button type="button" data-add onClick={() => onChange([...value, { name: '', state: 'thieu' }])}>Thêm số liệu</button>
       </div>
     </>
   );
