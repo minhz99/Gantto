@@ -58,7 +58,7 @@ export function ReminderForm({ user }: { user: User }) {
         }} /></Field>
         <Field label="Giờ báo hằng ngày"><input type="time" disabled={!v.on} value={v.time} onChange={e => { if (e.target.value) set({ time: e.target.value }); }} /></Field>
       </div>
-      {!good && <p className="error" role="alert">Số ngày báo trước từ 0 đến {MAX_DAYS}</p>}
+      {!good && <p className="warn" role="alert">Số ngày báo trước từ 0 đến {MAX_DAYS}</p>}
       <label className="check"><input type="checkbox" checked={v.late} onChange={e => set({ late: e.target.checked })} /> Báo cả việc đã trễ</label>
       {canAll && <label className="check"><input type="checkbox" checked={v.all} onChange={e => set({ all: e.target.checked })} /> Báo cho mọi dự án</label>}
       {DESKTOP && <div className="row"><button type="button" onClick={() => void notifyDesktop(message(dueNow(), today()))}>Báo thử</button></div>}

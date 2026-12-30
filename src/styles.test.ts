@@ -16,3 +16,13 @@ test('viền ô nhập đủ rõ trên mọi nền, sáng và tối (WCAG 1.4.11
   assert.equal(grounds.length, 4);
   for (const ground of grounds) for (const i of [0, 1]) assert.isAtLeast(contrast(field[i], ground[i]), 3, `${field[i]} trên ${ground[i]}`);
 });
+
+test('viền đỏ chỉ dành cho ô nhập sai, vì React ghi aria-invalid="false" cho ô nhập đúng', () => {
+  assert.match(css, /\[aria-invalid=true\] \{ border-color: var\(--red\) \}/);
+  assert.notMatch(css, /\[aria-invalid\]/);
+});
+
+test('mọi câu báo lỗi dùng một kiểu .warn, không dùng class chưa có kiểu', () => {
+  const views = new URL('./views/', import.meta.url);
+  for (const f of fs.readdirSync(views)) assert.notMatch(fs.readFileSync(new URL(f, views), 'utf8'), /className="[^"]*\berror\b/, f);
+});
