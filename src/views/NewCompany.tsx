@@ -5,7 +5,7 @@ import type { Restored } from '../backup';
 import { codeOf, saveLink, type Link } from '../connection';
 import { browse, caller, SIGN_UP, TOKENS } from '../external';
 import * as I from '../install';
-import { fakeCall, quickWait, SAMPLE_TOKEN } from '../preview';
+import { fakeCall, fakeSend, quickWait, SAMPLE_TOKEN } from '../preview';
 import { invite } from '../invite';
 import { revive, type Invited } from '../revive';
 import { Copy, Field } from '../ui';
@@ -90,7 +90,7 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
     if (admin.password !== again) throw new Error('Hai lần nhập mật khẩu không giống nhau.');
     try {
       const done = await I.setUp({ target: target ? { ref: target } : { name: company.trim(), organization: org }, admin },
-        { call: await connectTo(), sources: __PREVIEW__ ? { migrations: [], accounts: '' } : await I.sources(), send: (...a) => fetch(...a), on: setStep, ...(__PREVIEW__ ? { wait: quickWait } : {}) },
+        { call: await connectTo(), sources: __PREVIEW__ ? { migrations: [], accounts: '' } : await I.sources(), send: (...a) => fetch(...a), on: setStep, ...(__PREVIEW__ ? { send: fakeSend, wait: quickWait } : {}) },
         ref => { setTarget(ref); setFound(f => ({ ...f, projects: [...f.projects, { ref, name: company.trim(), status: '' }] })); });
       if (from) setInvited(await revive(done, admin, from, (...a) => fetch(...a), setStep));
       if (!__PREVIEW__) saveLink(done);
