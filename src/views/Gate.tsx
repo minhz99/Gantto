@@ -117,6 +117,13 @@ export function useSubmit(send: () => Promise<void>) {
   return { submit, busy, error: error && <p className="warn wide" role="alert">{error}</p>, setError };
 }
 
+/** Tải lúc mở trang mà hỏng thì báo lỗi kèm nút thử lại. Đang thử lại thì nút vẫn còn, để con trỏ không rơi về đầu trang. */
+export function LoadError({ load: { submit, busy, error } }: { load: ReturnType<typeof useSubmit> }) {
+  const [again, setAgain] = useState(false);
+  if (!error && !(again && busy)) return null;
+  return <>{error}<div className="row"><button type="button" disabled={busy} onClick={() => { setAgain(true); void submit().then(() => setAgain(false)); }}>Thử lại</button></div></>;
+}
+
 function Login({ unsaved }: { unsaved: number }) {
   const { other } = useStore();
   const [username, setUsername] = useState('');

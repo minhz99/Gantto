@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDocs } from '../docs';
 import { ROLES, type Role } from '../access';
 import { CLOUD, type Account } from '../backend';
@@ -6,7 +6,7 @@ import { backend, useStore } from '../store';
 import { codeOf } from '../connection';
 import { invite, inviteAdmin } from '../invite';
 import { Copy, DeleteButton, Field, Modal } from '../ui';
-import { useSubmit } from './Gate';
+import { LoadError, useSubmit } from './Gate';
 
 const CHOICES = (Object.keys(ROLES) as Role[]).filter(r => r !== 'admin'); // quản trị chỉ có một, đổi người bằng nút Chuyển quyền
 const NEW: Account = { id: '', username: '', name: '', role: 'nhanvien', person: '', active: true, mustChange: true };
@@ -17,30 +17,31 @@ export function Accounts() {
   const { db, user } = useStore();
   const [users, setUsers] = useState<Account[] | null>(null);
   const [edit, setEdit] = useState<Account | null>(null);
-  const [error, setError] = useState('');
   const [signup, setSignup] = useState(false);
   const [code, setCode] = useState(false);
   const [giving, setGiving] = useState(false);
   const heir = users?.find(u => u.heir);
   const bosses = users?.filter(u => u.role === 'admin' && u.active).length ?? 0;
   useEffect(() => { void backend.then(b => b.openSignup()).then(setSignup, () => {}); }, []);
-  const load = useCallback(async () => {
-    try { setUsers(await (await backend).users()); setError(''); } catch (e) { setError((e as Error).message); }
-  }, []);
-  useEffect(() => { void load(); }, [load]);
+  const load = async () => setUsers(await (await backend).users());
+  const first = useSubmit(load);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void first.submit(); }, []);
+  /** Vừa sửa xong thì hỏi lại ngay, kể cả khi lần tải đầu còn chưa xong. */
+  const reload = () => void load().then(() => first.setError(''), (e: Error) => first.setError(e.message));
   return (
     <>
       <div className="tools"><button type="button" className="primary" onClick={() => setEdit(NEW)}>Thêm tài khoản</button>{CLOUD && <button type="button" onClick={() => setCode(true)}>Mã công ty</button>}{users && <button type="button" onClick={() => setGiving(true)}>Chuyển quyền quản trị</button>}</div>
-      {giving && users && <HandOver heir={heir} onClose={() => { setGiving(false); void load(); }} />}
+      {giving && users && <HandOver heir={heir} onClose={() => { setGiving(false); reload(); }} />}
       {bosses > 1 && <p className="warn" role="alert">Công ty đang có {bosses} tài khoản quản trị. Hãy đổi quyền để chỉ còn một.</p>}
       {code && CLOUD && <Modal title="Mã công ty" onClose={() => setCode(false)}><div className="body"><p className="issued code">{codeOf(CLOUD)}</p><div><Copy text={codeOf(CLOUD)} /></div></div></Modal>}
-      {error && <p className="warn" role="alert">{error}</p>}
+      <LoadError load={first} />
       {signup && <p className="warn" role="alert">Supabase đang cho người lạ tự đăng ký tài khoản. Tắt "Allow new users to sign up" trong Authentication.</p>}
       {users && !users.some(u => u.role === 'dieuphoi' && u.active) && <div className="warn no-manager" role="alert">
         <span>Công ty chưa có tài khoản quản lý dự án.</span>
         <button type="button" className="primary" onClick={() => setEdit(MANAGER)}>Tạo tài khoản quản lý dự án</button>
       </div>}
-      {!users && !error && <p role="status">Đang mở...</p>}
+      {!users && !first.error && <p role="status">Đang mở...</p>}
       {users && (
         <div className="scroll" tabIndex={0} role="region" aria-label="Danh sách tài khoản">
           <table>
@@ -56,7 +57,7 @@ export function Accounts() {
           </table>
         </div>
       )}
-      {edit && <AccountForm key={edit.id} initial={edit} only={edit.role === 'admin' && edit.active && bosses === 1} onClose={() => { setEdit(null); void load(); }} />}
+      {edit && <AccountForm key={edit.id} initial={edit} only={edit.role === 'admin' && edit.active && bosses === 1} onClose={() => { setEdit(null); reload(); }} />}
     </>
   );
 }
