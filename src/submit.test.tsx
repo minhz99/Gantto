@@ -2,8 +2,8 @@
 // Biểu mẫu chờ máy chủ: con trỏ phải ở đúng chỗ người dùng sắp gõ hoặc sắp bấm lại.
 import { act } from 'react';
 import { assert, test, vi } from 'vitest';
-import { button, click, focused, press, show, type } from './testui';
-import { useSubmit } from './views/Gate';
+import { button, click, field, focused, press, show, type } from './testui';
+import { PasswordForm, useSubmit } from './views/Gate';
 import { Phones } from './views/Phones';
 
 const answers = vi.hoisted(() => [] as unknown[][]);
@@ -52,4 +52,12 @@ test('điện thoại xin vào thì gõ số được ngay, bấm Enter là cho 
   press('Enter');
   await act(async () => { document.querySelector('form')!.requestSubmit(); });
   assert.deepEqual([answers.map(a => a.slice(1)), close.mock.calls.length], [[['482', true]], 0]);
+});
+
+test('đặt mật khẩu mới: gõ được ngay, đã biết mật khẩu tạm thì đứng ở ô mật khẩu mới', () => {
+  for (const [known, name] of [['', 'Mật khẩu hiện tại'], ['tam1234', 'Mật khẩu mới']]) {
+    document.body.replaceChildren();
+    show(<PasswordForm known={known} onDone={() => {}} />);
+    assert.strictEqual(document.activeElement, field(name));
+  }
 });

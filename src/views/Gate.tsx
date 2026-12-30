@@ -179,8 +179,8 @@ export function PasswordForm({ known = '', onDone }: { known?: string; onDone: (
   });
   return (
     <form onSubmit={submit}>
-      {!known && <Field label="Mật khẩu hiện tại"><input required type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} /></Field>}
-      <Field label={`Mật khẩu mới, ít nhất ${MIN_PASSWORD} ký tự`}><input required type="password" minLength={MIN_PASSWORD} autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} /></Field>
+      {!known && <Field label="Mật khẩu hiện tại"><input required autoFocus type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} /></Field>}
+      <Field label={`Mật khẩu mới, ít nhất ${MIN_PASSWORD} ký tự`}><input required autoFocus={!!known} type="password" minLength={MIN_PASSWORD} autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} /></Field>
       <Field label="Nhập lại mật khẩu mới"><input required type="password" autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} /></Field>
       {error}
       <button className="primary" disabled={busy}>Đổi mật khẩu</button>
