@@ -6,10 +6,12 @@ import { pickShots, shotsDir } from '../pictures';
 import { DEFAULTS, LOCKS, setPersonal, SIZES, SPANS, store, THEMES, usePersonal } from '../personal';
 import { prefsKey } from '../reminders';
 import { backend, logout, useAccess, useStore } from '../store';
+import release from '../release.json';
 import { report } from '../support';
 import { DeleteButton, Field, Modal, NO_COPY, tabKeys, toClipboard } from '../ui';
 import { PasswordForm, useSubmit } from './Gate';
 import { ReminderForm } from './Reminder';
+import { Notes } from './Update';
 
 export type Group = 'man-hinh' | 'chup-anh' | 'khoi-dong' | 'thong-bao' | 'dang-nhap' | 'cap-nhat' | 'ho-tro';
 const LABELS: Record<Group, string> = { 'man-hinh': 'Màn hình', 'chup-anh': 'Chụp ảnh', 'khoi-dong': 'Khởi động', 'thong-bao': 'Thông báo', 'dang-nhap': 'Đăng nhập', 'cap-nhat': 'Cập nhật', 'ho-tro': 'Hỗ trợ' };
@@ -138,6 +140,7 @@ function Version({ onUpdate }: { onUpdate: () => void }) {
       <p>Đang dùng bản {__VERSION__}</p>
       <Check label="Tự cập nhật khi có bản mới" on={p.download} onChange={download => setPersonal({ download })} />
       {DESKTOP && <div className="row"><button type="button" onClick={onUpdate}>Kiểm tra bản mới</button></div>}
+      <Notes list={release.notes} />
     </>
   );
 }

@@ -5,7 +5,7 @@ import { hasDraft } from '../draft';
 import { browse, RELEASES } from '../external';
 import { personal, store, stored } from '../personal';
 import { EVENTS, holding, quietClock } from '../quiet';
-import { automatic, explain, offered, retry, type Release } from '../update';
+import { automatic, explain, lines, offered, retry, type Release } from '../update';
 import { dmy, Modal } from '../ui';
 
 const CHECK_MS = 3_600_000, IDLE_LOOK_MS = 30_000;
@@ -17,6 +17,8 @@ const MAIN = __EDITION__ === 'admin' ? { target: 'admin' } : {}, SPARE = { targe
 const working = () => !!document.querySelector('dialog[open]') || (document.activeElement?.matches('input, textarea, select') ?? false);
 /** Đã lâu không ai dùng thì con trỏ nằm trong ô tìm kiếm không sao, chỉ giữ lại những gì đang nhập dở. Màn hình khoá không phải biểu mẫu. */
 const drafting = () => hasDraft() || !!document.querySelector('dialog[open]:not(.lock), [data-unsaved]') || !!(document.activeElement?.closest('form:not(.lock form)') && (document.activeElement as HTMLInputElement).value);
+
+export const Notes = ({ list = [] }: { list?: string[] }) => list.length > 0 && <section className="release-notes"><h3>Có gì trong bản này</h3><ul>{list.map(x => <li key={x}>{x}</li>)}</ul></section>;
 
 /** Đã vào phần mềm thì nút chỉ hiện khi có bản mới; `ask` tăng là người dùng bấm kiểm tra trong Cài đặt. `signedIn` sai ở các màn hình trước khi vào phần mềm: chưa hỏi được database nên ai cũng được mời cập nhật. */
 export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { admin: boolean; unsaved: boolean; signedIn?: boolean; ask?: number }) {
@@ -68,7 +70,7 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
       const schema = signedIn && u ? await (await import('../cloud')).schemaVersion().catch(e => { if (admin) return ''; throw e; }) : '';
       if (!busy.current) {
         if (!u || ahead.current?.version !== u.version) { found.current = u; ahead.current = null; }
-        const r = u && { version: u.version, date: String(u.rawJson.pub_date ?? ''), schema: String(u.rawJson.schema ?? ''), self: String(u.rawJson.self ?? '') };
+        const r = u && { version: u.version, date: String(u.rawJson.pub_date ?? ''), schema: String(u.rawJson.schema ?? ''), self: String(u.rawJson.self ?? ''), notes: lines(u.body) };
         const offer = offered(r, admin || !signedIn, schema);
         setNext(offer);
         if (u && offer && signedIn && !ahead.current && personal().download) {
@@ -148,6 +150,7 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
           <p>Đang dùng bản {__VERSION__}</p>
           {next ? <>
             <p><b>Có bản {next.version}</b>{next.date && `, phát hành ${dmy(next.date.slice(0, 10))}`}</p>
+            <Notes list={next.notes} />
             {unsaved && <p className="warn">Còn thay đổi chưa lưu.</p>}
             {part === null
               ? <button type="button" className="primary" disabled={unsaved} onClick={() => void run()}>Cập nhật ngay</button>

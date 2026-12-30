@@ -1,7 +1,10 @@
 // Bản mới của ứng dụng .exe. Địa chỉ kho nằm trong src-tauri/tauri.conf.json.
 
 /** `schema` do scripts/release.mjs ghi thêm: bản nâng cấp database mà bản cài này cần. */
-export interface Release { version: string; date: string; schema: string; /** Database đã có từ bản này trở lên thì tự nâng cấp được, không cần quản trị dán mã. */ self?: string }
+export interface Release { version: string; date: string; schema: string; /** Database đã có từ bản này trở lên thì tự nâng cấp được, không cần quản trị dán mã. */ self?: string; /** Ghi chú của bản đó, mỗi dòng một điều. */ notes?: string[] }
+
+/** Tách ghi chú trong latest.json, vì file đó chỉ chứa được một chuỗi, xem scripts/release.mjs. */
+export const lines = (text?: string) => (text ?? '').split('\n').map(x => x.trim()).filter(Boolean);
 
 /** Nhân viên chỉ thấy bản mới khi database đã đủ cho bản đó, nếu không cài xong sẽ phải chờ quản trị nâng cấp.
     Quản trị thì thấy ngay, vì phải cài trước mới nâng cấp được. */

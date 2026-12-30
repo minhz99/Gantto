@@ -1,5 +1,6 @@
 import { assert, test } from 'vitest';
-import { automatic, explain, offered, retry } from './update';
+import release from './release.json';
+import { automatic, explain, lines, offered, retry } from './update';
 
 test('nhân viên chỉ được mời cập nhật khi database đã đủ cho bản mới', () => {
   const r = { version: '1.1.0', date: '', schema: '20270101000000_b' };
@@ -42,4 +43,12 @@ test('nơi chính hỏng hẳn thì dùng nơi dự phòng, cả hai hỏng thì
   assert.match(String(error), /503/);
   await retry<string>(async () => { throw 'The signature verification failed'; }, [0], async () => 'dự phòng').catch(e => { error = e; });
   assert.match(String(error), /signature/);
+});
+
+test('bản nào cũng có vài dòng ghi chú ngắn cho người dùng, viết trong src/release.json', () => {
+  assert.equal(release.version, __VERSION__, 'tăng phiên bản thì viết ghi chú mới');
+  assert.isNotEmpty(release.notes);
+  for (const x of release.notes) assert.isAtMost(x.length, 120, x);
+  assert.deepEqual(lines(release.notes.join('\n')), release.notes, 'mỗi ghi chú nằm gọn trong một dòng');
+  assert.deepEqual([lines(undefined), lines(' Một \r\n\nHai\n')], [[], ['Một', 'Hai']]);
 });

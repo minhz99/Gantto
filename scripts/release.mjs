@@ -47,8 +47,13 @@ const schema = fs.readdirSync(new URL('supabase/migrations/', root)).sort().at(-
 // File cuối cùng không có chữ ký: database đã qua file đó thì tự nâng cấp được tới bản này.
 const signed = JSON.parse(read('supabase/signatures.json'));
 const self = fs.readdirSync(new URL('supabase/migrations/', root)).sort().map(f => f.replace('.sql', '')).filter(n => !signed[n]).at(-1);
+const { version: noted, notes } = JSON.parse(read('src/release.json'));
+if (noted !== version || !notes.length) stop(`Chưa có ghi chú cho bản ${version} trong src/release.json.`);
 const latest = {
-  version, pub_date: new Date().toISOString(), schema, self,
+  version,
+  // Bắt buộc là một chuỗi. Ghi thành danh sách thì mọi máy đang chạy bản cũ không đọc được file này và không cập nhật được nữa.
+  notes: notes.join('\n'),
+  pub_date: new Date().toISOString(), schema, self,
   // Tên 'du-phong', 'admin', 'admin-du-phong' dùng trong src/views/Update.tsx và src-tauri/src/handover.rs.
   platforms: Object.fromEntries([['windows-x86_64', staff.url, staff], ['du-phong', staff.spare, staff], ['admin', admin.url, admin], ['admin-du-phong', admin.spare, admin]].map(([k, url, { signature }]) => [k, { signature, url }])),
 };
