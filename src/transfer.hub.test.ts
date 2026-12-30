@@ -90,3 +90,59 @@ test('mở phần mềm chỉ dọn file nén dở, không đụng file chờ g�
   t.stop();
   assert.sameMembers([...files], ['cho/cua-A.gui', 'cho/cua-B.gui']);
 });
+
+/** Máy của một người chỉ xem danh sách hồ sơ, database trả lời sau `ms`. */
+function viewer(ms: number) {
+  const list: Doc[] = [], seen = { asked: 0, now: 0, most: 0 };
+  const api = { docs: async () => {
+    seen.asked++; seen.most = Math.max(seen.most, ++seen.now);
+    const hub = { name: 'x', on: true, device: 'd' }, had = [...list];
+    await new Promise(r => setTimeout(r, ms));
+    seen.now--;
+    return { hub, list: had };
+  } } as unknown as DocsApi;
+  const t = transfers({ api, disk: memory().disk, places: { outbox: 'cho', downloads: 'tai' }, memory: { get: () => null, set() {}, all: () => [] }, hub: () => null });
+  return { t, list, seen };
+}
+
+test('danh sách hồ sơ: database nhanh thì hỏi mỗi phút, chậm thì hỏi thưa ra', async () => {
+  vi.useFakeTimers();
+  try {
+    const fast = viewer(50), slow = viewer(1450), stuck = viewer(8000);
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    for (const x of [fast, slow, stuck]) x.t.stop();
+    assert.approximately(fast.seen.asked, 30, 1);
+    assert.isAtMost(slow.seen.asked, 7);
+    assert.isAtLeast(stuck.seen.asked, 5, 'chậm mấy cũng không quá năm phút một lần');
+    const { asked } = slow.seen;
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    assert.equal(slow.seen.asked, asked, 'dừng rồi thì thôi hỏi');
+  } finally { vi.useRealTimers(); }
+});
+
+test('danh sách hồ sơ: được báo dồn dập thì mỗi lúc một lượt hỏi, và vẫn thấy file cuối', async () => {
+  vi.useFakeTimers();
+  try {
+    const s = viewer(1450);
+    await vi.advanceTimersByTimeAsync(2000);
+    // Một người nộp 20 file: mỗi file báo hai lần.
+    for (let i = 0; i < 40; i++) { if (i % 2) s.list.push({ id: `f${i}` } as Doc); s.t.heard('ho-so'); await vi.advanceTimersByTimeAsync(100); }
+    await vi.advanceTimersByTimeAsync(5000);
+    s.t.stop();
+    assert.equal(s.seen.most, 1);
+    assert.isAtMost(s.seen.asked, 6);
+    assert.lengthOf(s.t.get().docs!.list, 20);
+  } finally { vi.useRealTimers(); }
+});
+
+test('danh sách hồ sơ: một lượt hỏi bị treo thì lượt sau vẫn hỏi', async () => {
+  vi.useFakeTimers();
+  try {
+    let asked = 0;
+    const api = { docs: () => (asked++ ? Promise.resolve({ hub: null, list: [{ id: 'f' } as Doc] }) : new Promise(() => {})) } as unknown as DocsApi;
+    const t = transfers({ api, disk: memory().disk, places: { outbox: 'cho', downloads: 'tai' }, memory: { get: () => null, set() {}, all: () => [] }, hub: () => null });
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    t.stop();
+    assert.lengthOf(t.get().docs?.list ?? [], 1);
+  } finally { vi.useRealTimers(); }
+});
