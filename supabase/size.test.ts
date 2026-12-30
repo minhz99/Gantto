@@ -55,3 +55,12 @@ test('dung lượng mỗi lượt gọi không phình ra', async () => {
   for (const [what, [kb, most]] of Object.entries(got)) assert.isBelow(kb, most, `${what}: ${kb.toFixed(1)} KB`);
   if (process.env.GANTTO_SIZE) console.log(got);
 });
+
+/* Thời gian lúc nhanh lúc chậm nên đếm số lần hỏi quyền: hỏi lại cho từng hồ sơ thì 2.000 hồ sơ mất hơn một giây, mà máy nào cũng gọi hàm này đều đặn. */
+test('danh sách hồ sơ hỏi quyền một lần cho cả lượt gọi, không hỏi lại cho từng hồ sơ', () => pg.transaction(async tx => {
+  const asked = async () => (await tx.query<{ n: number }>("select coalesce(pg_stat_get_xact_function_calls('private.role()'::regprocedure), 0)::int as n")).rows[0].n;
+  await tx.query("select set_config('track_functions', 'all', true), set_config('test.uid', $1, true), set_config('test.jwt', $2, true)", [uuid(1), JSON.stringify({ session_id: session(1) })]);
+  const was = await asked(), { rows: [{ n }] } = await tx.query<{ n: number }>("select jsonb_array_length(public.files() -> 'list') as n");
+  assert.equal(n, 2000);
+  assert.isBelow(await asked() - was, 10);
+}));
