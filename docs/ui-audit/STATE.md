@@ -6,9 +6,9 @@ Liên quan: [`AUDIT.md`](../../AUDIT.md) là đợt kiểm giao diện một l�
 
 ## Vòng 1
 
-Lần chạy gần nhất: 30/12/2026, lần 4, trên commit `3bcfdc3`, bản 1.8.23. Bốn PR #143, #144, #145, #146 của lần này đã được gộp thử và chạy lại trên bản gộp, nên khi chúng vào `main` thì không tính là code mới đổi.
+Lần chạy gần nhất: 30/12/2026, lần 5, trên commit `90292f6`, bản 1.8.23. Năm PR #148, #149, #150, #151, #147 của lần này đã được gộp thử và chạy lại trên bản gộp, nên khi chúng vào `main` thì không tính là code mới đổi.
 
-**Đã phủ 89%**: 55 trên 62 màn hình. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. "Một phần" không tính vào phần trăm. Màn hình nào có code đổi sau commit ghi ở đây thì coi như chưa kiểm.
+**Đã phủ 100%**: 62 trên 62 màn hình, xong vòng 1. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. "Một phần" không tính vào phần trăm. Màn hình nào có code đổi sau commit ghi ở đây thì coi như chưa kiểm.
 
 Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên hoặc hỏng thì kẹt việc. **C** ít dùng.
 
@@ -25,7 +25,7 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M07 | Nâng cấp cơ sở dữ liệu, chờ nâng cấp | `Start` | B | 30/12/2026, `3bcfdc3`. Mạng giả |
 | M08 | Chuyển sang Gantto Admin, sai phần mềm, máy khác đang giữ | `ToAdmin`, `Gate` | B | 30/12/2026, `3bcfdc3`. Tải và cài Gantto Admin chỉ chạy trong ứng dụng Windows |
 | M09 | Quản trị quên mật khẩu | `Recover` | B | 30/12/2026, `3bcfdc3`. Mạng giả |
-| M10 | Chọn dữ liệu ban đầu | `Gate` | C | **Chưa** |
+| M10 | Chọn dữ liệu ban đầu | `Gate` | C | 30/12/2026, `90292f6` |
 | M11 | Đăng nhập cho kết nối MCP | `ClaudeLogin` | B | 30/12/2026, `3bcfdc3`. Mạng giả, chưa nối Claude hay ChatGPT thật |
 | M12 | Màn hình khoá | `Lock` | B | 30/12/2026, `cb418a1` |
 
@@ -52,7 +52,7 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M29 | Lưu trữ | `Storage` | B | 30/12/2026, `3a9113a`. Chuyển lịch sử về máy là giả |
 | M30 | Bản web | `WebSite` | B | 30/12/2026, `3a9113a`, phần đưa web lên. Cloudflare là giả. Ba phần còn lại của trang là M53 |
 | M31 | Cài đặt công ty, 4 thẻ | `Settings`, `Rows`, `Rights` | B | 30/12/2026, `3a9113a` |
-| M32 | Chiếu TV | `Tv` | C | **Chưa** |
+| M32 | Chiếu TV | `Tv` | C | 30/12/2026, `90292f6`. Trình duyệt ở 1280, 1366, 1536, 1920, chưa thử TV thật |
 
 ### Hộp thoại
 
@@ -66,15 +66,15 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M38 | Tìm nhanh | `Finder` | A | 30/12/2026, `c1c9197` |
 | M39 | Thêm, sửa, xem khách hàng | `Customers` | B | 30/12/2026, `3bcfdc3` |
 | M40 | Sửa người | `People` | B | 30/12/2026, `cb418a1` |
-| M41 | Nhóm người xem | `GroupsForm` | C | **Chưa** |
-| M42 | Mở quyền xem hàng loạt | `OpenUp` | C | **Chưa** |
+| M41 | Nhóm người xem | `GroupsForm` | C | 30/12/2026, `90292f6` |
+| M42 | Mở quyền xem hàng loạt | `OpenUp` | C | 30/12/2026, `90292f6` |
 | M43 | Thông báo trong phần mềm, thẻ nhắc | `Bell`, `Reminder` | A | 30/12/2026, `cb418a1` |
-| M44 | Thông báo đẩy trên điện thoại | `Notify` | B | Một phần: mới thấy lúc bị chặn |
+| M44 | Thông báo đẩy trên điện thoại | `Notify` | B | 30/12/2026, `90292f6`. Service worker thật của trình duyệt, máy chủ đẩy là giả |
 | M45 | Tạo ứng dụng | `AddToHome` | B | 30/12/2026, `3bcfdc3`. Giả tên trình duyệt, chưa thử điện thoại thật |
 | M46 | Điện thoại: mã QR, danh sách máy | `Phones` | A | 30/12/2026, `cb418a1`. Chưa quét bằng điện thoại thật |
 | M47 | Kết nối MCP | `Claude` | C | 30/12/2026, `3bcfdc3` |
 | M48 | Cài đặt cá nhân | `Personal` | B | 30/12/2026, `cb418a1`. Phần Khởi động và nút Báo thử chỉ chạy trong ứng dụng Windows |
-| M49 | Chụp ảnh | `Shot`, `Shots` | C | Một phần: mới sửa màu câu báo lỗi, xem G-16 |
+| M49 | Chụp ảnh | `Shot`, `Shots` | C | 30/12/2026, `90292f6` |
 | M50 | Cập nhật phần mềm | `Update` | B | 30/12/2026, `3a9113a`, phần Tauri giả lập |
 | M51 | Thêm, sửa tài khoản, lời mời, chuyển quyền quản trị | `Accounts` | B | 30/12/2026, `cb418a1` |
 | M52 | Sao lưu, khôi phục, khoá khôi phục | `Backup`, `AutoBackup`, `RecoveryKey` | B | 30/12/2026, `3a9113a`. Tự lưu vào thư mục chỉ chạy trong ứng dụng Windows |
@@ -92,9 +92,9 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M59 | Menu | `menu` | A | 30/12/2026, `c1c9197` |
 | M60 | Thanh thời gian, chọn khoảng thời gian | `views/TimeBar`, `views/PeriodPicker` | B | 30/12/2026, `c1c9197` |
 | M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | 30/12/2026, `3a9113a` |
-| M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | **Chưa** |
+| M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 30/12/2026, `90292f6` |
 
-Hết mức A, mức B còn M44. Lần sau: màn hình có code vừa đổi, rồi M44 (thông báo đẩy trên điện thoại), M10, M32 (kèm N-02), M41, M42, M49, M62 là đủ 100%.
+Lần sau bắt đầu vòng 2: màn hình có code vừa đổi, rồi luồng quan trọng nhất theo mức A. Vòng 2 nên đi bằng bàn phím và ở giao diện sáng trước, vì G-41 lọt qua vòng 1 ở M38 và M43: axe không đo viền con trỏ. 21 lỗi thấp còn mở cũng nên sửa dần theo nhóm.
 
 ## Đã sửa
 
@@ -120,15 +120,20 @@ Hết mức A, mức B còn M44. Lần sau: màn hình có code vừa đổi, r�
 | G-31 | Trung bình | Hàm MCP còn bản cũ hoặc chưa cài thì ba câu báo chỉ quản trị vào phần Kết nối MCP, bấm Cập nhật. Phần đó không có nút nào như vậy, việc cập nhật nằm ở phần Hàm trên Supabase | `views/ClaudeLogin.tsx`, `views/Claude.tsx`, `docs/mcp.md` | Trình duyệt, ba trường hợp | [#144](https://github.com/minhz99/Gantto/pull/144) |
 | G-18 | Trung bình, nâng từ Thấp | Tên chỉ có dấu cách. Mốc trong Sửa dự án thì lưu luôn thành mốc không tên, dựng công ty mới thì cài luôn công ty không tên. Khách hàng, nhân sự, Thêm mốc thì bấm Lưu không có gì xảy ra | `ui.tsx`: `NOT_BLANK` | `forms.test.tsx`, "chỉ gõ dấu cách" | [#145](https://github.com/minhz99/Gantto/pull/145) |
 | G-32 | Trung bình | Bản xem thử: bước cài công ty gửi email và mật khẩu người xem gõ vào tới một địa chỉ ngoài, dù ghi "không tạo gì thật". Gọi không được nên không bao giờ cài xong | `preview.ts`, `views/NewCompany.tsx` | `preview.test.ts` | [#146](https://github.com/minhz99/Gantto/pull/146) |
+| G-41 | Trung bình | Tìm, Thông báo, lớp chụp ảnh, và hai hộp của bản web: ở giao diện sáng không thấy con trỏ bàn phím. Viền trắng dành cho thanh xanh lan vào các hộp mở từ đó, thành trắng trên trắng, tỉ lệ 1:1 | `styles.css`: `.top :focus-visible` | `styles.test.ts`, "viền con trỏ màu trắng" | [#147](https://github.com/minhz99/Gantto/pull/147) |
+| G-37 | Trung bình | Chiếu TV, Lịch hai tuần: màn hình rộng 1280 mất 3 ngày cuối, 1366 mất 2 ngày. TV chỉ tự cuộn dọc nên không ai thấy được | `tv.css` | Đo ở 1280, 1366, 1536, 1920 | [#148](https://github.com/minhz99/Gantto/pull/148) |
+| G-38 | Trung bình | Nhãn giai đoạn mờ ở Tiến độ kiểu Đầy đủ và trên TV: tương phản 4,07 đến 4,44, cần 4,5. Nhãn lấy màu chữ mờ của dòng chứa nó | `styles.css`: `.tag` | `styles.test.ts`, "nhãn có màu chữ riêng" | [#149](https://github.com/minhz99/Gantto/pull/149) |
+| G-39 | Trung bình | Thông báo đẩy: phần nhận thông báo chưa tải xong thì bấm "Bật thông báo" là nút bị khoá mãi, không báo gì, phải tải lại trang | `notify.ts`: `worker` | `notifyview.test.tsx` | [#150](https://github.com/minhz99/Gantto/pull/150) |
+| G-40 | Thấp | Chụp ảnh: bấm Tab quá hai nút thì con trỏ rơi vào các nút của trang đang bị che, Enter vẫn chạy, Escape không trả con trỏ về nút Chụp | `views/Shot.tsx`: `Picker` | `shotview.test.tsx` | [#151](https://github.com/minhz99/Gantto/pull/151) |
 
-G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17, G-19, G-22, G-24, G-25 đã gộp, chưa ra bản nào. G-18, G-29 đến G-32 đang chờ duyệt PR. Ảnh trước và sau nằm trong [`anh/`](anh).
+G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32 đã gộp, chưa ra bản nào. G-37 đến G-41 đang chờ duyệt PR. Ảnh trước và sau nằm trong [`anh/`](anh).
 
 ## Còn mở, đã tái hiện, chưa sửa
 
 | Mã | Mức | Lỗi | Chỗ | Tái hiện |
 |---|---|---|---|---|
 | G-07 | Thấp | Tìm người không ra thì danh sách trống trơn, không nói gì | `views/PeoplePicker.tsx`: `Picker` | Sửa dự án, Người hỗ trợ, gõ "zzzz" |
-| G-08 | Thấp | Nút vừa bấm biến mất thì con trỏ rơi về đầu trang: "Chấm cả ngày" trên điện thoại, xoá xong một chuyến, tạo xong tài khoản, gỡ điện thoại, "Tải về" và gỡ hồ sơ, "Xoá lọc" ở Nhân sự, "Đổi mật khẩu" và "Về mặc định" trong Cài đặt, "Lưu cài đặt" và "Bỏ thay đổi" ở Cài đặt công ty, các bước ở Bản web, "Cập nhật ngay", các bước dựng công ty và quên mật khẩu, xoá và gộp khách hàng, "Ngắt mọi kết nối MCP" | `views/Punch`, `TripForm`, `Accounts`, `Phones`, `Docs`, `People`, `Personal`, `NewCompany`, `Recover`, `Customers`, `Claude` | Bấm nút, xem `document.activeElement` |
+| G-08 | Thấp | Nút vừa bấm biến mất thì con trỏ rơi về đầu trang: "Chấm cả ngày" trên điện thoại, xoá xong một chuyến, tạo xong tài khoản, gỡ điện thoại, "Tải về" và gỡ hồ sơ, "Xoá lọc" ở Nhân sự, "Đổi mật khẩu" và "Về mặc định" trong Cài đặt, "Lưu cài đặt" và "Bỏ thay đổi" ở Cài đặt công ty, các bước ở Bản web, "Cập nhật ngay", các bước dựng công ty và quên mật khẩu, xoá và gộp khách hàng, "Ngắt mọi kết nối MCP", "Lưu file" và "Đóng" sau khi chụp ảnh, "Tắt" thông báo đẩy, mở quyền xem cho mọi dự án, "Thoát chiếu" | `views/Punch`, `TripForm`, `Accounts`, `Phones`, `Docs`, `People`, `Personal`, `NewCompany`, `Recover`, `Customers`, `Claude`, `Shot`, `Notify`, `OpenUp`, `Tv` | Bấm nút, xem `document.activeElement` |
 | G-09 | Thấp | Biểu đồ Tiến độ vẽ lần đầu theo bề rộng 900 rồi mới giãn ra, thấy nháy một nhịp lúc mở. CLS 0,68 ở cửa sổ 1360 | `views/TimeBar.tsx`: `useWidth` | Mở thẳng trang Dự án, đo `layout-shift` |
 | G-10 | Thấp | Thẻ Mốc ở cửa sổ rộng 420: bảng màu của dòng cuối bị hàng nút che. Nên chuyển sang `Drop` như lịch | `ui.tsx`: `ColorPick` | Sửa dự án, thẻ Mốc, bấm ô màu dòng thứ tư |
 | G-11 | Thấp | Bấm đúp "Lưu" ở Thêm chuyến: chuyến đã lưu, cú thứ hai rơi xuống lịch bên dưới và mở thêm một biểu mẫu trống | `views/TripForm.tsx` | Thêm chuyến, gõ tên, bấm đúp Lưu |
@@ -141,13 +146,18 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 | G-28 | Thấp | Cửa sổ nhỏ nhất với cỡ chữ Lớn: ô ngày lễ mất chữ số cuối của năm, 14/14 ô. Ở Lưu trữ, chữ của ô "Tự chuyển lịch sử" rơi xuống dưới ô đánh dấu | `styles.css`, `storage.css` | Bề rộng 365 |
 | G-33 | Thấp | Chờ quản trị nâng cấp: bấm Thử lại không thấy gì thay đổi trong lúc hỏi lại, nút cũng không khoá | `views/Start.tsx`: `Waiting` | Bản theo vai với `me` trả `upgrade`, làm chậm 700ms, bấm Thử lại |
 | G-34 | Thấp | Bật thông báo đẩy: dán mã rồi bấm Huỷ, mở lại thì mã vẫn còn trong ô. Phần Hàm trên Supabase ngay phía trên thì xoá | `views/PushSetup.tsx` | Bản web, Bật thông báo đẩy, dán mã, Huỷ, mở lại |
-| G-35 | Thấp | Dự án, Khách hàng: mọi nút "Sửa tên" đọc lên giống hệt nhau, trình đọc màn hình không biết của khách nào | `views/Customers.tsx` | Mở danh sách khách hàng, xem tên nút |
+| G-35 | Thấp | Dự án, Khách hàng: mọi nút "Sửa tên" đọc lên giống hệt nhau, trình đọc màn hình không biết của khách nào. Nút "Xoá" ở Nhóm người xem cũng vậy | `views/Customers.tsx`, `views/GroupsForm.tsx` | Mở danh sách khách hàng, xem tên nút |
 | G-36 | Thấp | Nâng cấp cơ sở dữ liệu: lần đầu mất mạng, sau đó dán mã sai thì hiện hai câu báo lỗi cùng lúc, câu mất mạng đã cũ | `views/Start.tsx` | Gantto Admin mất mạng lúc nâng cấp, có mạng lại, dán mã sai |
+| G-42 | Thấp | Thông báo đẩy: Gửi thử hỏng rồi bấm Tắt thì câu báo cũ vẫn còn, kể cả khi đã tắt được. Hỏng cả hai thì hiện hai câu giống nhau | `views/Notify.tsx`: `Body` | Bản web với máy chủ giả, làm hỏng Gửi thử rồi Tắt |
+| G-43 | Thấp | Điều phối, Theo người: thẻ hiện khi rê chuột không tắt được bằng Escape, che các dòng bên dưới (WCAG 1.4.13) | `views/Peek.tsx` | Rê chuột vào một chuyến, chờ thẻ hiện, bấm Escape |
+| G-44 | Thấp, trước là N-02 | Chiếu TV: vẫn cuộn mượt khi máy đặt giảm chuyển động. Đồng hồ nằm trong vùng `role="status"` nên mỗi phút đổi chữ một lần, trình đọc màn hình có thể đọc lại | `views/Tv.tsx` | Bật giảm chuyển động, đo `scrollTop` khi TV tự cuộn |
+| G-45 | Thấp | Chiếu TV: nút "Thoát chiếu" mờ 35% khi chưa rê chuột, không đạt tương phản chữ. Rê chuột hoặc Tab tới thì rõ | `tv.css`: `.tv .actions` | Mở `#tv`, chạy axe |
+| G-46 | Thấp | Nhóm người xem: đặt được hai nhóm cùng tên, danh sách chọn hiện hai dòng khó phân biệt | `views/GroupsForm.tsx` | Sửa dự án, Quyền, Sửa nhóm, đặt hai nhóm "Kỹ thuật" và "kỹ thuật" |
 
 ## Nghi ngờ, chưa chứng minh được
 
 - **N-01**: nhân viên thấy số "dự án có mốc trễ" đếm theo việc của mình, còn danh sách mở ra lọc theo dự án của mình. Dự án mình hỗ trợ mà việc trễ thuộc bộ phận khác thì có thể lệch. Dữ liệu mẫu không có trường hợp này (`Overview.tsx`, `behind`).
-- **N-02**: Chiếu TV tự cuộn mượt kể cả khi máy đặt giảm chuyển động, và đồng hồ nằm trong vùng `role="status"` nên trình đọc màn hình có thể đọc mỗi phút. Mới đọc mã (`Tv.tsx`).
+- **N-02**: đã tái hiện, thành G-44.
 - **N-03**: mục thông báo của một dự án vừa bị xoá hiện là nút "Dự án", bấm không ra gì. Máy chủ lọc trước nên có thể không bao giờ gặp. Mới đọc mã (`Bell.tsx`, `company`).
 - **N-04**: đã tái hiện, thành G-29.
 
@@ -167,6 +177,7 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 - Liên kết và nút xếp thứ tự trong bảng Nhân sự, thẻ nhắc cao 20 đến 21px: khoảng cách giữa các dòng đủ nên không phạm WCAG 2.5.8, axe cũng không báo. Màn cảm ứng đã có cỡ riêng.
 - axe `label-content-name-mismatch` ở danh sách chọn nhiều mục: số đếm ghép vào chữ thành "Người hỗ trợ2", tên đọc được vẫn chứa đủ chữ trên nút.
 - Kịch bản tự động chép chữ từ hai trang chạy song song có thể đọc nhầm của nhau, vì chung bộ nhớ tạm. Phần chép phải thử riêng.
+- Dữ liệu ban đầu: bấm "Dùng dữ liệu mẫu" mà trang treo khi bộ kiểm luôn trả về dữ liệu trống. Đó là do bộ kiểm, trả lại dữ liệu bình thường trước khi bấm thì chạy được.
 - Chuyển sang Gantto Admin: trong trình duyệt báo "Cannot read properties of undefined (reading 'transformCallback')" vì không có Tauri. Trong ứng dụng Windows thì có.
 - Chữ "supabase.com/dashboard/account/tokens" trong hình minh hoạ bị cắt có dấu ba chấm: đó là thanh địa chỉ vẽ mẫu, nút mở trang nằm ngay bên cạnh.
 - Kịch bản tự động bấm hai lần rời nhau vẫn xoá được: đó là hai cú bấm riêng (`event.detail` bằng 1), người dùng thật bấm đúp thì cú sau bằng 2. Thử bấm đúp phải dùng chuột thật hoặc gửi `clickCount: 2`.
@@ -176,6 +187,7 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 - Giao diện: React 19, CSS thuần với biến màu trong `src/styles.css`, tiếng Việt, sáng và tối theo máy hoặc chọn tay. Không có thư viện UI.
 - Bản xem thử theo vai (`npm run build:vai`) cho phần Windows. Bản web, đăng nhập và lỗi mạng: dựng tạm ngoài repo với `__WEB__`, `__DEMO__` và nơi lưu giả `src/demo.ts`. Không kết nối tới công ty nào.
 - Trạng thái đang chờ, lỗi, tên dài, máy lưu tắt: dựng tạm bản theo vai ngoài repo, bọc `demo` trong một Proxy để làm chậm hoặc làm hỏng từng hàm. Màn hình vào công ty: dùng thẳng `dist-app`, `dist-admin`, chặn `supabase.co` rồi trả lời giả. Dựng công ty mới: `npm run build:xemthu`, mở `#cai-cong-ty-moi`. Nâng cấp, sai phần mềm, máy khác giữ: bản theo vai dựng với `__EDITION__` là `staff` hoặc `admin`, cho `me` trả về trạng thái cần xem.
+- Viền con trỏ: axe không đo. Bấm Tab qua từng hộp thoại, so màu `outline` với nền ngay dưới, ở cả giao diện sáng.
 - Bề rộng 360, 768, 1440, thêm 1360 (cửa sổ mặc định) và 420 (nhỏ nhất) cho bản Windows. Sáng và tối.
 - Chưa thử được: ứng dụng Windows thật, iPhone, Android, trình đọc màn hình thật, máy ảnh quét mã QR, thông báo đẩy thật.
 
@@ -191,6 +203,8 @@ Lần 3, ở `3a9113a`: lint, 6 bản dựng đạt, 469/469 test. Gộp thử b
 
 Lần 4, ở `3bcfdc3`: lint, 6 bản dựng đạt, 475/475 test. Gộp thử bốn nhánh sửa: không xung đột, 479/479 test, `npm run test:sim` 37/37, 102 lượt trang của 9 màn hình không có lỗi console, không tràn ngang.
 
+Lần 5, ở `90292f6`: lint, 6 bản dựng đạt, 479/479 test. Gộp thử năm nhánh sửa: không xung đột, 484/484 test, `npm run test:sim` 37/37, 90 lượt trang không có lỗi console, không tràn ngang. So màu của 126 kiểu nhãn ở 40 trang: chỉ đổi đúng các nhãn của G-38.
+
 ## Nhật ký
 
 - 30/12/2026: lần đầu. Lập danh sách 62 màn hình, kiểm 29 màn hình thuộc luồng chính. Sửa G-01 đến G-05, ghi G-06 đến G-13.
@@ -200,3 +214,5 @@ Lần 4, ở `3bcfdc3`: lint, 6 bản dựng đạt, 475/475 test. Gộp thử b
 - 30/12/2026, lần 3: kiểm 7 màn hình của Gantto Admin và phần cập nhật. Sửa G-17, G-19, G-22, G-24, G-25, ghi G-26 đến G-28, N-04.
 - 30/12/2026: gộp PR #139 đến #142, chưa ra bản nào.
 - 30/12/2026, lần 4: kiểm 9 màn hình về dựng công ty, nâng cấp, quên mật khẩu, kết nối MCP, khách hàng, tạo ứng dụng. Sửa G-18, G-29 đến G-32, ghi G-33 đến G-36.
+- 30/12/2026: gộp PR #143 đến #146, chưa ra bản nào.
+- 30/12/2026, lần 5: kiểm 7 màn hình cuối, đủ 100% vòng 1. Sửa G-37 đến G-41, ghi G-42 đến G-46.
