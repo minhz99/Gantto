@@ -1,0 +1,66 @@
+// @vitest-environment happy-dom
+// Kéo mốc trên biểu đồ Tiến độ: chỉ mốc đang kéo được đổi ngày, dù thả ở đâu.
+import { act } from 'react';
+import { assert, beforeEach, test, vi } from 'vitest';
+import { makeSeed } from './seed';
+import { replaceAll, useStore } from './store';
+import { show } from './testui';
+import type { Db, Project } from './types';
+import { Projects } from './views/Projects';
+
+const NOW = '2026-12-30';
+let now: Db;
+function Seen() { now = useStore().db; return null; }
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 30, 9), toFake: ['Date'] });
+  localStorage.clear();
+  HTMLElement.prototype.setPointerCapture = () => {};
+  return () => { vi.useRealTimers(); };
+});
+const open = (change: (d: Db) => Db = d => d) => { act(() => replaceAll(change(makeSeed(NOW)))); show(<><Seen /><Projects /></>); return now; };
+const mark = (project: Project, text: string) => {
+  const el = [...document.querySelectorAll<HTMLElement>(`[data-row="${project.id}"] [data-step]`)].find(x => x.textContent!.includes(text) || x.getAttribute('aria-label')!.includes(text));
+  assert.exists(el, `không thấy mốc ${text} của ${project.company}`);
+  return el!;
+};
+const point = (el: Element, type: string, x: number, buttons = 1) => act(() => { el.dispatchEvent(new PointerEvent(type, { clientX: x, buttons, button: 0, pointerId: 1, bubbles: true })); });
+/** Những dự án khác trước. */
+const changed = (before: Db) => now.projects.filter(p => p !== before.projects.find(x => x.id === p.id)).map(p => p.company);
+const find = (d: Db, name: string) => d.projects.find(p => p.company.includes(name))!;
+
+test('kéo mốc ra ngoài khung thì mốc còn trên trang, thả ra thì đổi đúng mốc đó', () => {
+  const was = open(), p = find(was, 'Kính Pha Lê'), el = mark(p, 'In BC');
+  point(el, 'pointerdown', 500);
+  point(el, 'pointermove', 9000);
+  assert.isTrue(el.isConnected, 'gỡ mốc khỏi trang là trình duyệt bỏ luôn lượt kéo');
+  point(el, 'pointermove', 9000);
+  point(el, 'pointerup', 9000, 0);
+  assert.deepEqual(changed(was), [p.company]);
+  const step = (x: Project) => x.milestones.find(m => m.name === 'In BC')!.plan;
+  assert.isAbove(step(find(now, 'Kính Pha Lê')).localeCompare(step(p)), 0);
+});
+
+test('lượt kéo dang dở rồi bấm vào mốc của dự án khác thì không dời gì', () => {
+  const was = open(), a = mark(find(was, 'Kính Pha Lê'), 'In BC'), b = mark(find(was, 'Dệt Sông Xanh'), 'In BC');
+  point(a, 'pointerdown', 500);
+  point(a, 'pointermove', 600);
+  point(b, 'pointerdown', 300);
+  point(b, 'pointerup', 300, 0);
+  assert.deepEqual(changed(was), []);
+  point(a, 'pointerdown', 500);
+  point(a, 'pointermove', 600);
+  point(b, 'pointermove', 300, 0);
+  point(b, 'pointerup', 300, 0);
+  assert.deepEqual(changed(was), [], 'chuột đi qua mà không giữ nút');
+});
+
+test('dự án nhiều sản phẩm: kéo hạn này qua hạn kia thì vẫn dời hạn đang kéo', () => {
+  const two = (d: Db): Db => ({ ...d, projects: d.projects.map(p => (p.company.includes('Kính Pha Lê') ? { ...p, products: [{ id: 's1', name: 'Báo cáo một', copies: 1, deadline: '2027-01-10' }, { id: 's2', name: 'Báo cáo hai', copies: 1, deadline: '2027-01-20' }] } : p)) });
+  const was = open(two), p = find(was, 'Kính Pha Lê'), el = mark(p, 'Báo cáo một');
+  point(el, 'pointerdown', 500);
+  point(el, 'pointermove', 800);
+  point(el, 'pointerup', 800, 0);
+  const [one, other] = find(now, 'Kính Pha Lê').products.map(x => x.deadline);
+  assert.equal(other, '2027-01-20');
+  assert.isAbove(one.localeCompare('2027-01-20'), 0);
+});
