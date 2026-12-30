@@ -136,7 +136,7 @@ Hết mức A của vòng 2. Lần sau: mức B, bắt đầu từ M15, M17, M19
 | G-54 | Trung bình | Tám câu báo hiện ra lúc đang điền biểu mẫu không có `role="alert"` nên trình đọc màn hình không đọc (WCAG 4.1.3) | `views/StepForm`, `AssignForm`, `ProjectForm`, `TripForm` | `alerts.test.ts` | [#161](https://github.com/minhz99/Gantto/pull/161) |
 | G-55 | Thấp | Đặt mật khẩu mới, Đổi mật khẩu: con trỏ không đứng sẵn ở ô nào, khác với Đăng nhập | `views/Gate.tsx`: `PasswordForm` | `submit.test.tsx`, "đặt mật khẩu mới" | [#162](https://github.com/minhz99/Gantto/pull/162) |
 
-G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-43, G-47 đến G-49 đã gộp, chưa ra bản nào. G-26, G-51 đến G-55 đang chờ duyệt PR. Ảnh trước và sau nằm trong [`anh/`](anh).
+G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55 đã gộp, chưa ra bản nào. Ảnh trước và sau nằm trong [`anh/`](anh).
 
 ## Còn mở, đã tái hiện, chưa sửa
 
@@ -174,8 +174,8 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 
 - **D-02**, đã duyệt ngày 30/12/2026, làm trong [#136](https://github.com/minhz99/Gantto/pull/136): "Cấp mật khẩu tạm mới" ở Sửa tài khoản chạy ngay khi bấm, không hỏi lại. Người kia bị đăng xuất ở mọi máy và mật khẩu cũ hết dùng, không hoàn tác được. Nút nằm cùng hàng với Lưu nên dễ bấm nhầm. Giờ hỏi lại tại chỗ như nút xoá.
 - **D-03**, đã duyệt ngày 30/12/2026, làm trong [#136](https://github.com/minhz99/Gantto/pull/136): nút "Tạo lời mời" và "Huỷ lời mời" nằm bên trái chân hộp thoại, mọi nút chính khác nằm bên phải.
-- **D-04**, chờ duyệt: thêm nút hiện hoặc ẩn mật khẩu ở Đăng nhập, Đặt mật khẩu mới, Dựng công ty mới. Hiện gõ sai một chữ thì phải gõ lại cả ô mà không biết sai ở đâu.
-- **D-05**, chờ duyệt: Phân công nhóm, nút "Phân công" bị khoá mà không nói còn thiếu gì, thường là chưa chọn dự án. Đề xuất cho bấm và chỉ ra ô còn thiếu, như ở Thêm chuyến.
+- **D-04**, chủ dự án trả lời ngày 30/12/2026 là chưa cần, không đề xuất lại: thêm nút hiện hoặc ẩn mật khẩu ở Đăng nhập, Đặt mật khẩu mới, Dựng công ty mới. Hiện gõ sai một chữ thì phải gõ lại cả ô mà không biết sai ở đâu.
+- **D-05**, đã duyệt ngày 30/12/2026, làm trong [#163](https://github.com/minhz99/Gantto/pull/163): Phân công nhóm, nút "Phân công" bị khoá mà không nói còn thiếu gì, thường là chưa chọn dự án. Đề xuất cho bấm và chỉ ra ô còn thiếu, như ở Thêm chuyến.
 - **D-01**, đã duyệt ngày 30/12/2026, làm trong bản 1.8.22: nút trên điện thoại ghi "Chấm cả ngày: Chấm công", lặp từ. Đổi thành tên loại công rồi tới "cả ngày": "Chấm công cả ngày", "Công tác cả ngày".
 
 ## Báo động giả, đừng báo lại
@@ -240,3 +240,4 @@ Lần 7, ở `46087d2`: lint, các bản dựng đạt, 487/487 test. Gộp th�
 - 30/12/2026, lần 6: bắt đầu vòng 2, dò bàn phím 25 màn hình, kiểm lại 12 màn hình mức A. Sửa G-11, G-43, G-47 đến G-49, ghi G-50. Ra bản 1.8.24 đã kiểm: đủ file, chữ ký, SHA-256 khớp.
 - 30/12/2026: gộp PR #153 đến #157, chưa ra bản nào.
 - 30/12/2026, lần 7: kiểm nốt 13 màn hình mức A của vòng 2, dùng thêm bộ đo của evondevKit. Sửa G-26, G-51 đến G-55, ghi G-56, D-04, D-05.
+- 30/12/2026: gộp PR #158 đến #162, chưa ra bản nào. Chủ dự án duyệt D-05, chưa cần D-04. M37 đã kiểm lại ở ba bề rộng, sáng và tối, khi làm D-05.
