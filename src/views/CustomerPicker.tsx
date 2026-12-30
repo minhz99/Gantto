@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react';
 import { calledOf, clientsOf, findClient, plain } from '../customers';
 import { useStore } from '../store';
-import { Drop } from '../ui';
-import { useOutside } from './PeoplePicker';
+import { Drop, useOutside } from '../ui';
 
 /** Chọn khách hàng của dự án, tìm theo tên gọi hoặc tên công ty. `value` là tên gọi. `onAdd` mở biểu mẫu thêm khách hàng với tên vừa gõ, biểu mẫu đó phải nằm ngoài biểu mẫu dự án. */
 export function CustomerPicker({ value, onChange, onAdd, disabled, first }: { value: string; onChange: (called: string) => void; onAdd: (name: string) => void; disabled?: boolean; first?: boolean }) {

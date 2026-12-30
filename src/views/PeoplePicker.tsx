@@ -1,25 +1,9 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useRef, useState } from 'react';
 import { plain } from '../customers';
-import { Drop } from '../ui';
+import { Drop, useOutside } from '../ui';
 
 /** Chọn nhiều người trong một danh sách thả xuống, có ô tìm. */
 export const PeoplePicker = ({ people, ...rest }: Omit<Parameters<typeof Picker>[0], 'options' | 'none' | 'find'> & { people: Option[] }) => <Picker {...rest} options={people} none="Chưa chọn ai" find="Tìm người" />;
-
-/** Bấm hoặc chuyển sang chỗ khác thì đóng danh sách đang thả xuống. */
-export function useOutside(box: RefObject<HTMLDivElement | null>, open: boolean, close: () => void) {
-  useEffect(() => {
-    if (!open) return;
-    const out = (e: Event) => {
-      const at = e.target as Node, me = box.current;
-      // Bấm vào nhãn thì hộp thoại chứa danh sách được trỏ tới, không phải là rời đi.
-      if (!me?.contains(at) && !(e.type === 'focusin' && at.contains(me))) close();
-    };
-    document.addEventListener('pointerdown', out);
-    document.addEventListener('focusin', out);
-    return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('focusin', out); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-}
 
 interface Option { id: string; name: string }
 /** Chọn nhiều mục. Không có `find` thì không hiện ô tìm. */

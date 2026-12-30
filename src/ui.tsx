@@ -1,5 +1,5 @@
 import './palette.css';
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { ConflictError } from './changes';
 import { COLORS, HUES, hueName, TONES } from './settings';
 import { addMonths, monthDays, parseDate, today, weekday } from './logic';
@@ -121,6 +121,22 @@ export function tabKeys(e: KeyboardEvent<HTMLElement>, down = false) {
   to.click();
 }
 
+/** Bấm hoặc chuyển sang chỗ khác thì đóng khung đang thả xuống: danh sách chọn, lịch, bảng màu. */
+export function useOutside(box: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: Event) => {
+      const at = e.target as Node, me = box.current;
+      // Bấm vào nhãn thì hộp thoại chứa danh sách được trỏ tới, không phải là rời đi.
+      if (!me?.contains(at) && !(e.type === 'focusin' && at.contains(me))) close();
+    };
+    document.addEventListener('pointerdown', out);
+    document.addEventListener('focusin', out);
+    return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('focusin', out); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+}
+
 /** Khung thả xuống của lịch và danh sách chọn. Nằm ở lớp trên cùng của trang nên hộp thoại và hàng nút dính ở đáy không che mất. Đứng dưới phần tử chứa nó, dưới đó hết chỗ thì đứng phía trên, và luôn trọn trong cửa sổ. `wide` là rộng bằng phần tử chứa. */
 export function Drop({ className, label, wide, children }: { className: string; label: string; wide?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -158,12 +174,7 @@ export function DateInput({ label, value, onChange, min = '', max = '', required
   const read = typed === null ? value : parseDate(typed, today());
   const error = read === null ? 'Ngày không đúng' : read && min && read < min ? `Phải từ ${dmy(min)}` : read && max && read > max ? `Không được sau ${dmy(max)}` : '';
   useEffect(() => text.current?.setCustomValidity(error), [error]);
-  useEffect(() => {
-    if (!month) return;
-    const f = (e: globalThis.PointerEvent) => { if (!box.current?.contains(e.target as Node)) setMonth(null); };
-    document.addEventListener('pointerdown', f);
-    return () => document.removeEventListener('pointerdown', f);
-  }, [month]);
+  useOutside(box, !!month, () => setMonth(null));
   const finish = () => { if (typed !== null && read !== null) { if (read !== value) onChange(read); setTyped(null); } };
   return (
     <span className="date" ref={box} onKeyDown={e => { if (e.key === 'Escape' && month) { e.preventDefault(); e.stopPropagation(); setMonth(null); text.current?.focus(); } }}>
@@ -207,10 +218,8 @@ export function ColorPick({ label, value, disabled, onChange }: { label: string;
     if (!open) return;
     box.current?.querySelector<HTMLElement>('.palette [tabindex="0"]')?.focus();
     box.current?.querySelector('.palette')?.scrollIntoView({ block: 'nearest' });
-    const f = (e: globalThis.PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('pointerdown', f);
-    return () => document.removeEventListener('pointerdown', f);
   }, [open]);
+  useOutside(box, open, () => setOpen(false));
   const rows = [COLORS.map((_, i) => i + 1), ...Array.from({ length: TONES }, (_, t) => Array.from({ length: HUES }, (_, h) => first + h * TONES + t))];
   const move = (e: KeyboardEvent) => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return close(); }
