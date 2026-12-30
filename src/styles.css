@@ -352,7 +352,7 @@ dialog::backdrop { background: rgba(15, 19, 23, .5) }
 dialog header, dialog footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 20px; background: var(--card); position: sticky; z-index: 8 }
 dialog header { top: 0; border-bottom: 1px solid var(--line) }
 dialog footer { bottom: 0; flex-wrap: wrap; border-top: 1px solid var(--line) }
-footer .primary { margin-left: auto }
+footer .primary, footer > button:only-child { margin-left: auto }
 .ghost { background: none }
 .body { padding: 14px 20px 18px; display: grid; gap: 12px }
 .grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }

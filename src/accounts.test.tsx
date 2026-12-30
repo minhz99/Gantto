@@ -1,10 +1,21 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
-import { assert, test } from 'vitest';
+import { assert, test, vi } from 'vitest';
 import { makeSeed } from './seed';
 import { replaceAll } from './store';
-import { button, click, field, show, type } from './testui';
+import { button, click, clickAgain, field, focused, show, type } from './testui';
 import { Accounts } from './views/Accounts';
+
+/** Những lần cấp lại mật khẩu máy chủ đã nhận. */
+const resets = vi.hoisted(() => [] as string[]);
+vi.mock('./store', async load => ({
+  ...await load<typeof import('./store')>(),
+  backend: Promise.resolve({
+    openSignup: async () => false,
+    users: async () => [{ id: 'tk', username: 'phuc@vi-du.vn', name: 'Lê Hữu Phúc', role: 'nhanvien', person: 'kt2', active: true, mustChange: false }],
+    resetPassword: async (id: string) => { resets.push(id); return 'Abcdefgh123456'; },
+  }),
+}));
 
 const pick = (name: string) => {
   const el = field('Là ai trong Nhân sự') as unknown as HTMLSelectElement;
@@ -26,4 +37,18 @@ test('thêm tài khoản: chọn nhầm người rồi chọn lại thì họ t�
   type(field('Họ tên'), 'Bảo kỹ thuật');
   pick('Đỗ Khánh Lâm');
   assert.equal(field('Họ tên').value, 'Bảo kỹ thuật');
+});
+
+test('cấp mật khẩu tạm mới: phải bấm đồng ý mới cấp, bấm đúp hoặc Giữ lại thì không', async () => {
+  await act(async () => { show(<Accounts />); });
+  click(button('Lê Hữu Phúc'));
+  click(button('Cấp mật khẩu tạm mới'));
+  const sure = 'Cấp mới, mọi máy bị đăng xuất';
+  clickAgain(button(sure));
+  assert.deepEqual(resets, [], 'cú thứ hai của bấm đúp');
+  click(button('Giữ lại'));
+  assert.deepEqual([resets, focused()], [[], 'Cấp mật khẩu tạm mới']);
+  click(button('Cấp mật khẩu tạm mới'));
+  await act(async () => { button(sure).click(); });
+  assert.deepEqual([resets, document.querySelector('dialog h2')!.textContent], [['tk'], 'Mật khẩu tạm']);
 });
