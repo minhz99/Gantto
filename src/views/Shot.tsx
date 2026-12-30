@@ -120,7 +120,14 @@ function Picker({ onTake, onClose }: { onTake: Take; onClose: () => void }) {
       now.current.roll(f?.on ? f.frame : now.current.under(e.clientX, e.clientY), (e.shiftKey ? e.deltaY : e.deltaX) * k, (e.shiftKey ? 0 : e.deltaY) * k);
       now.current.draw();
     };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); now.current.onClose(); } };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); now.current.onClose(); }
+      if (e.key !== 'Tab') return;
+      // Các nút của trang đang nằm dưới lớp này, nên Tab chỉ đi quanh các nút ở đây.
+      e.preventDefault();
+      const all = [...el.querySelectorAll('button')], at = all.findIndex(b => b === document.activeElement);
+      all[(at + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
+    };
     const again = () => now.current.draw(), gone = () => now.current.onClose();
     el.addEventListener('wheel', wheel, { passive: false });
     addEventListener('keydown', key);
@@ -167,7 +174,7 @@ function Picker({ onTake, onClose }: { onTake: Take; onClose: () => void }) {
   };
   const z = pageZoom();
   return (
-    <div className="shot-cover" ref={cover} role="dialog" aria-label="Chụp ảnh" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={onClose}
+    <div className="shot-cover" ref={cover} role="dialog" aria-modal="true" aria-label="Chụp ảnh" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={onClose}
       onContextMenu={e => { e.preventDefault(); e.stopPropagation(); onClose(); }}>
       {box && <i className={dragging ? 'on' : ''} style={{ left: box.left / z, top: box.top / z, width: box.width / z, height: box.height / z }} />}
       <div className="shot-bar"><button type="button" onClick={() => onTake(page(), whole(page()))}>Cả trang</button><button type="button" onClick={onClose}>Huỷ</button></div>
