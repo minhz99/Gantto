@@ -3,9 +3,9 @@
 // hay hàm mcp, và giới hạn nhập sai tính theo từng máy như khi đăng nhập Gantto. Xem src/mcp/server.ts.
 import { useEffect, useState } from 'react';
 import '../account.css';
-import { CLOUD } from '../backend';
+import { ApiError, CLOUD } from '../backend';
 import { Field } from '../ui';
-import { Panel, useSubmit } from './Gate';
+import { LoadError, Panel, useSubmit } from './Gate';
 
 const MARK = 'claude=';
 /** Bản web tự lên bản mới, còn hàm mcp chỉ lên bản mới khi quản trị cài lại. */
@@ -20,9 +20,9 @@ export function takeRequest(): string | null {
 
 const approve = async (body: object) => {
   const r = await fetch(`${CLOUD!.url}/functions/v1/mcp/approve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
-  if (!r) throw new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
+  if (!r) throw new ApiError(0, 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
   const data = await r.json().catch(() => null) as { error?: string; to?: string; host?: string; local?: boolean; app?: string; login?: string } | null;
-  if (!r.ok || !data) throw new Error(data?.error ?? (r.status === 404 ? 'Công ty chưa cài phần kết nối MCP. Báo người quản trị.' : 'Có lỗi, hãy thử lại.'));
+  if (!r.ok || !data) throw new ApiError(r.status, data?.error ?? (r.status === 404 ? 'Công ty chưa cài phần kết nối MCP. Báo người quản trị.' : 'Có lỗi, hãy thử lại.'));
   return data;
 };
 
@@ -40,9 +40,18 @@ async function signIn(email: string, password: string): Promise<string> {
 export function ClaudeLogin({ request }: { request: string }) {
   const [ask, setAsk] = useState<{ host: string; local: boolean; app: string } | null>(null), [gone, setGone] = useState('');
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [leaving, setLeaving] = useState(false);
-  useEffect(() => {
-    approve({ request }).then(d => (d.login === 'browser' ? setAsk({ host: d.host ?? '', local: !!d.local, app: d.app ?? 'Claude' }) : setGone(OLD)), (e: Error) => setGone(e.message));
-  }, [request]);
+  const first = useSubmit(async () => {
+    try {
+      const d = await approve({ request });
+      if (d.login === 'browser') setAsk({ host: d.host ?? '', local: !!d.local, app: d.app ?? 'Claude' }); else setGone(OLD);
+    } catch (e) {
+      // Yêu cầu đã bị xoá khỏi thanh địa chỉ nên tải lại trang là mất. Mất mạng thì phải thử lại được ngay ở đây.
+      if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) throw e;
+      setGone((e as Error).message);
+    }
+  });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void first.submit(); }, [request]);
   const { submit, busy, error } = useSubmit(async () => {
     const { to } = await approve({ request, session: await signIn(email, password) });
     if (!to) throw new Error(OLD);
@@ -50,7 +59,7 @@ export function ClaudeLogin({ request }: { request: string }) {
     location.replace(to);
   });
   if (gone) return <Panel title="Không kết nối được MCP"><p className="warn" role="alert">{gone}</p></Panel>;
-  if (!ask) return <Panel title="Đang mở..." />;
+  if (!ask) return <Panel title={first.error ? 'Không kết nối được MCP' : 'Đang mở...'}><LoadError load={first} /></Panel>;
   if (leaving) return <Panel title="Đã kết nối"><p>Đang quay lại {ask.app}. Có thể đóng trang này nếu trình duyệt không tự chuyển.</p></Panel>;
   return (
     <Panel title="Kết nối MCP">

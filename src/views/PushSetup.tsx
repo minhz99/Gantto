@@ -9,7 +9,7 @@ import * as I from '../install';
 import { useSubmit } from './Gate';
 import { TokenField, TokenGuide } from './NewCompany';
 
-export function PushSetup({ site, row, reload }: { site: boolean; row?: Row; reload: () => Promise<Row[]> }) {
+export function PushSetup({ site, row, lost, reload }: { site: boolean; row?: Row; lost: boolean; reload: () => Promise<Row[]> }) {
   const [token, setToken] = useState(''), [asking, setAsking] = useState(false);
   const send = useSubmit(async () => {
     const source = (await I.sources()).push;
@@ -22,7 +22,7 @@ export function PushSetup({ site, row, reload }: { site: boolean; row?: Row; rel
   });
   return (
     <section className="panel site">
-      <div className="panel-head"><h2>Thông báo đẩy</h2><span className={row?.ready && !isOld(row) ? 'tag on' : 'tag near'}>{send.busy ? 'Đang bật' : !row ? 'Đang kiểm tra' : !row.ready ? 'Chưa bật' : isOld(row) ? `Chờ lên bản ${row.want}` : `Đang chạy, bản ${row.have}`}</span></div>
+      <div className="panel-head"><h2>Thông báo đẩy</h2>{(row || !lost) && <span className={row?.ready && !isOld(row) ? 'tag on' : 'tag near'}>{send.busy ? 'Đang bật' : !row ? 'Đang kiểm tra' : !row.ready ? 'Chưa bật' : isOld(row) ? `Chờ lên bản ${row.want}` : `Đang chạy, bản ${row.have}`}</span>}</div>
       {!site && <p className="warn">Đưa bản web lên trước, vì thông báo đi tới bản web trên điện thoại.</p>}
       {row && !asking && <div className="row"><button type="button" className={row.ready ? undefined : 'primary'} onClick={() => setAsking(true)}>{row.ready ? 'Cài lại' : 'Bật thông báo đẩy'}</button></div>}
       {asking && <form onSubmit={send.submit}>

@@ -1,19 +1,23 @@
 // Phần Hàm trên Supabase trong trang Bản web của Gantto Admin: ba hàm đang chạy bản nào, cập nhật bằng một nút, và tự cập nhật bằng mã quyền hẹp giữ trên máy.
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DESKTOP } from '../backend';
 import { browse, TOKENS } from '../external';
 import { applyToken, FNS, forgetToken, isOld, refresh, rows as ask, useFunctionsError, useKeeping, type Row } from '../functions';
 import { useStore } from '../store';
 import { DeleteButton } from '../ui';
-import { useSubmit } from './Gate';
+import { LoadError, useSubmit } from './Gate';
 import { TokenField } from './NewCompany';
 
-/** null là chưa biết: đang hỏi hoặc mất mạng. */
+/** `rows` là null khi chưa biết: đang hỏi, hoặc hỏi không được thì `first` có lỗi. */
 export function useFunctions() {
   const [rows, setRows] = useState<Row[] | null>(null);
-  const reload = useCallback(async () => { const next = await ask(); setRows(next); return next; }, []);
-  useEffect(() => { void reload().catch(() => {}); }, [reload]);
-  return { rows, reload };
+  const load = async () => { const next = await ask(); setRows(next); return next; };
+  const first = useSubmit(async () => { await load(); });
+  /** Vừa cập nhật hàm xong mà hỏi được thì lỗi của lần hỏi đầu không còn đúng nữa. */
+  const reload = async () => { const next = await load(); first.setError(''); return next; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void first.submit(); }, []);
+  return { rows, reload, first };
 }
 
 /** Nhãn theo mã nguồn mở của trang Supabase tháng 12/2026, xem AccessTokens/Scoped trong supabase/supabase. */
@@ -29,7 +33,7 @@ const Guide = () => (
 
 const stateOf = (r: Row) => (r.fn === 'push' && !r.ready ? 'Chưa bật' : isOld(r) ? (r.fn === 'mcp' && !r.have ? 'Chưa cài' : 'Còn bản cũ') : 'Bản mới nhất');
 
-export function Functions({ rows, reload }: ReturnType<typeof useFunctions>) {
+export function Functions({ rows, reload, first }: ReturnType<typeof useFunctions>) {
   const keeping = useKeeping(), failed = useFunctionsError();
   const [asking, setAsking] = useState(false), [token, setToken] = useState(''), [said, setSaid] = useState('');
   const old = rows?.filter(isOld) ?? [];
@@ -46,7 +50,8 @@ export function Functions({ rows, reload }: ReturnType<typeof useFunctions>) {
   const busy = send.busy || now.busy;
   return (
     <section className="panel site">
-      <div className="panel-head"><h2>Hàm trên Supabase</h2><span className={rows && !old.length ? 'tag on' : 'tag near'}>{busy ? 'Đang cập nhật' : !rows ? 'Đang kiểm tra' : old.length ? 'Có bản mới' : 'Bản mới nhất'}</span></div>
+      <div className="panel-head"><h2>Hàm trên Supabase</h2>{!first.error && <span className={rows && !old.length ? 'tag on' : 'tag near'}>{busy ? 'Đang cập nhật' : !rows ? 'Đang kiểm tra' : old.length ? 'Có bản mới' : 'Bản mới nhất'}</span>}</div>
+      <LoadError load={first} />
       {rows && <table><tbody>{rows.map(r => <tr key={r.fn}><td>{FNS[r.fn]}</td><td>{stateOf(r)}</td></tr>)}</tbody></table>}
       {keeping ? <>
         <p>Tự cập nhật đang bật. Mã nằm trên máy này, Windows giữ kín theo tài khoản đang dùng.</p>
