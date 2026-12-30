@@ -32,6 +32,17 @@ test('đóng hộp thoại thì con trỏ về nút đã mở nó', () => {
   assert.deepEqual([open(), focused()], [false, 'Mở']);
 });
 
+test('bấm đúp nút làm đóng hộp thoại: cú thứ hai không trúng thứ nằm bên dưới, cú bấm sau đó thì vẫn ăn', () => {
+  const under = vi.fn();
+  function Save() { const [open, setOpen] = useState(true); return <><button type="button" onClick={under}>Ô ngày</button>{open && <Modal title="Thử" onClose={() => {}}><button type="button" onClick={() => setOpen(false)}>Lưu</button></Modal>}</>; }
+  show(<Save />);
+  click(button('Lưu'));
+  clickAgain(button('Ô ngày'));
+  assert.lengthOf(under.mock.calls, 0);
+  click(button('Ô ngày'));
+  assert.lengthOf(under.mock.calls, 1);
+});
+
 test('hộp thoại đóng mà con trỏ đã đi chỗ khác thì không kéo về', () => {
   const other = document.body.appendChild(document.createElement('input'));
   other.setAttribute('aria-label', 'Ô khác');

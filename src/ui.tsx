@@ -23,6 +23,13 @@ export function useReturn() {
 
 /** Cú thứ hai của bấm đúp. Nút hỏi lại hiện ra đúng chỗ nút vừa bấm, nên không bỏ qua cú này thì bấm đúp là đồng ý luôn mà chưa kịp đọc. */
 export const secondClick = (e: { detail: number }) => e.detail > 1;
+/** Hộp thoại đóng ngay ở cú bấm đầu, nên cú thứ hai của bấm đúp trúng thứ nằm bên dưới, như ô ngày của lịch, và mở thêm một hộp khác. Bỏ cú đó. */
+function swallowSecond() {
+  const stop = (e: globalThis.MouseEvent) => { off(); if (secondClick(e)) { e.preventDefault(); e.stopPropagation(); } };
+  const off = () => removeEventListener('click', stop, true);
+  addEventListener('click', stop, true);
+  setTimeout(off, 600);
+}
 
 /** `guard` là hộp thoại có gì để mất: đã sửa mà đóng thì hỏi lại. `dirty` báo thêm những thay đổi không qua ô nhập. */
 export function Modal({ title, onClose, children, guard, dirty }: { title: string; onClose: () => void; children: ReactNode; guard?: boolean; dirty?: boolean }) {
@@ -40,6 +47,7 @@ export function Modal({ title, onClose, children, guard, dirty }: { title: strin
     // Trình duyệt tự chọn nút "Đóng" vì nó đứng đầu. Ô cần nhập trước thì tiện hơn.
     el.querySelector<HTMLElement>('[data-first]')?.focus();
   }, []);
+  useEffect(() => swallowSecond, []);
   const leave = () => { if (guard && (touched || dirty)) { stood.current = document.activeElement; setAsking(true); } else onClose(); };
   // Chọn sửa tiếp thì về đúng chỗ đang sửa. Đã bấm nút "Đóng" thì nút đó vừa được vẽ lại.
   useEffect(() => {
