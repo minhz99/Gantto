@@ -339,7 +339,8 @@ dialog:has(.steps) { width: min(900px, calc(100vw - 24px)) }
 .pick-open::after { content: ""; flex: none; width: 7px; height: 7px; margin: -3px 3px 0; border: solid var(--mute); border-width: 0 2px 2px 0; transform: rotate(45deg) }
 .pick-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto }
 .pick-open b { flex: none; font-size: var(--fs-sm); padding: 0 7px; border-radius: var(--r-pill); background: var(--zone) }
-.pick-list { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 6; display: grid; gap: 6px; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-md) }
+/* Chỗ đứng do Drop trong ui.tsx tính. */
+.drop-box { position: fixed; inset: auto; margin: 0; display: grid; gap: 6px; padding: 8px; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-md) }
 .pick-list > div { max-height: 220px; overflow-y: auto }
 .pick-list .check { min-height: 36px; padding: 0 4px; border-radius: var(--r-sm) }
 .pick-list .check:hover { background: var(--zone-soft) }
@@ -489,7 +490,6 @@ dialog .palette { scroll-margin-bottom: 104px } .body:has(.step-name .palette) {
   .own-steps.types > li > :is(:nth-child(5), :nth-child(7)):not(.danger, .details) { grid-column: 3 }
   .own-steps.holidays > li { grid-template-columns: 1fr 1fr 40px; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
   .own-steps.holidays > li > :is([data-name], select) { grid-column: 1/3 } .own-steps.holidays > li > .danger { grid-area: 1/3 }
-  .own-steps.holidays > li > .date ~ .date .cal { left: auto; right: 0 }
   .own-steps.roles .blank { display: none } .own-steps.roles .narrow { display: inline }
   .settings-part .seg { flex-wrap: wrap }
   .own-steps > li.heads { display: none }
@@ -517,7 +517,7 @@ dialog .palette { scroll-margin-bottom: 104px } .body:has(.step-name .palette) {
 .date > input:first-child::placeholder { font-size: var(--fs-sm) }
 .date > button { position: absolute; top: 1px; right: 1px; bottom: 1px; width: 32px; min-height: 0; padding: 0; border: 0; background: none; display: grid; place-items: center }
 .date svg { width: 16px; height: 16px; fill: none; stroke: var(--mute); stroke-width: 1.3 }
-.cal { position: absolute; z-index: 7; top: calc(100% + 4px); left: 0; display: grid; gap: 6px; width: 252px; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-md) }
+.cal { width: 252px }
 .cal-head { display: flex; align-items: center; justify-content: space-between; gap: 6px }
 .cal-head b { font-size: var(--fs-md) }
 .cal button { min-height: 32px; padding: 0; border: 0; border-radius: var(--r-md); background: none; font-size: var(--fs-md) }

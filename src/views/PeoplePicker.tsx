@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { plain } from '../customers';
+import { Drop } from '../ui';
 
 /** Chọn nhiều người trong một danh sách thả xuống, có ô tìm. */
 export const PeoplePicker = ({ people, ...rest }: Omit<Parameters<typeof Picker>[0], 'options' | 'none' | 'find'> & { people: Option[] }) => <Picker {...rest} options={people} none="Chưa chọn ai" find="Tìm người" />;
@@ -8,7 +9,6 @@ export const PeoplePicker = ({ people, ...rest }: Omit<Parameters<typeof Picker>
 export function useOutside(box: RefObject<HTMLDivElement | null>, open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return;
-    box.current?.querySelector('.pick-list')?.scrollIntoView({ block: 'nearest' });
     const out = (e: Event) => {
       const at = e.target as Node, me = box.current;
       // Bấm vào nhãn thì hộp thoại chứa danh sách được trỏ tới, không phải là rời đi.
@@ -40,13 +40,13 @@ export function Picker({ label, options, value, onChange, disabled, none, find }
       <button type="button" className="pick-open" disabled={disabled} aria-expanded={open} aria-label={`${label}: ${names.join(', ') || none.toLowerCase()}`} title={names.join(', ')} onClick={() => setOpen(!open)}>
         <span>{names.join(', ') || none}</span>{names.length > 1 && <b>{names.length}</b>}
       </button>
-      {open && <div className="pick-list" role="group" aria-label={label}>
+      {open && <Drop className="pick-list" label={label} wide>
         {find && <input type="search" aria-label={find} placeholder={find} autoFocus value={q} onChange={e => setQ(e.target.value)} />}
         <div>{found.map(p => (
           <label key={p.id} className="check"><input type="checkbox" checked={value.includes(p.id)}
             onChange={e => onChange(e.target.checked ? [...value, p.id] : value.filter(v => v !== p.id))} />{p.name}</label>
         ))}</div>
-      </div>}
+      </Drop>}
     </div>
   );
 }

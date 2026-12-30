@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { calledOf, clientsOf, findClient, plain } from '../customers';
 import { useStore } from '../store';
+import { Drop } from '../ui';
 import { useOutside } from './PeoplePicker';
 
 /** Chọn khách hàng của dự án, tìm theo tên gọi hoặc tên công ty. `value` là tên gọi. `onAdd` mở biểu mẫu thêm khách hàng với tên vừa gõ, biểu mẫu đó phải nằm ngoài biểu mẫu dự án. */
@@ -16,12 +17,12 @@ export function CustomerPicker({ value, onChange, onAdd, disabled, first }: { va
     <div className="field pick" ref={box}>
       <span>Khách hàng</span>
       <button type="button" className="pick-open" disabled={disabled} data-first={first || undefined} aria-expanded={open} aria-label={value ? `Khách hàng: ${value}` : 'Chọn khách hàng'} title={now?.name ?? value} onClick={() => setOpen(!open)}><span>{value || 'Chọn khách hàng'}</span></button>
-      {open && <div className="pick-list" role="group" aria-label="Khách hàng">
+      {open && <Drop className="pick-list" label="Khách hàng" wide>
         <input type="search" aria-label="Tìm khách hàng" placeholder="Tìm khách hàng" autoFocus value={q} onChange={e => setQ(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (words && found.length === 1) take(calledOf(found[0])); } }} />
         <div>{found.map(c => <button type="button" key={c.id || c.name} className="pick-one" aria-pressed={c === now} onClick={() => take(calledOf(c))}><span>{calledOf(c)}</span>{c.short && <small>{c.name}</small>}</button>)}</div>
         <button type="button" onClick={() => { onAdd(found.length ? '' : q.trim()); setOpen(false); setQ(''); }}>{q.trim() && !found.length ? `Thêm khách hàng “${q.trim()}”` : 'Thêm khách hàng'}</button>
-      </div>}
+      </Drop>}
     </div>
   );
 }

@@ -96,6 +96,24 @@ test('chọn ngày trên lịch thì ghi đúng ngày và về lại ô ngày', 
   press('Escape');
 });
 
+test('lịch đứng ngay dưới ô ngày, hết chỗ thì đứng phía trên hoặc lùi vào, không bao giờ ra ngoài cửa sổ', () => {
+  const rect = (x: number, y: number, width: number, height: number) => new DOMRect(x, y, width, height);
+  let at = rect(0, 0, 0, 0);
+  const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) { return this.classList.contains('cal') ? rect(0, 0, 252, 290) : at; });
+  const draw = show(null), stood = (x: number, y: number) => {
+    at = rect(x, y, 136, 38);
+    draw(<DateInput label="Ngày" value="2026-12-30" onChange={() => {}} />);
+    click(button('Chọn trên lịch'));
+    const { left, top } = document.querySelector<HTMLElement>('.cal')!.style;
+    draw(null);
+    return [parseInt(left), parseInt(top)];
+  };
+  assert.deepEqual(stood(100, 100), [100, 142]);
+  assert.deepEqual(stood(innerWidth - 150, 100), [innerWidth - 260, 142], 'sát mép phải');
+  assert.deepEqual(stood(100, innerHeight - 100), [100, innerHeight - 394], 'sát mép dưới');
+  spy.mockRestore();
+});
+
 test('ô ngày: gõ đủ năm thì ghi ngay, sai ngày hoặc trước mốc cho phép thì báo tại ô', () => {
   vi.useFakeTimers({ now: new Date(2026, 11, 30, 9) });
   const set = vi.fn();
