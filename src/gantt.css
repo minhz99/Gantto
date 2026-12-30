@@ -20,7 +20,7 @@
 .tl-side .period-at button { min-height: 30px }
 .tl-bar { position: relative; height: 26px; border-radius: var(--r-sm); background: var(--zone); overflow: hidden; cursor: grab; touch-action: none; user-select: none }
 .tl-bar.on, .tl-bar.on .tl-view { cursor: grabbing }
-.tl-bar > span { position: absolute; top: 0; bottom: 0; padding: 4px 0 0 6px; border-left: 1px solid var(--line); font-size: var(--fs-xs); color: var(--mute); white-space: nowrap; pointer-events: none }
+.tl-bar > span { position: absolute; top: 0; bottom: 0; padding: 4px 0 0 6px; border-left: 1px solid var(--line); font-size: var(--fs-xs); color: var(--ink); white-space: nowrap; pointer-events: none }
 .tl-now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--link); pointer-events: none }
 .tl-view { position: absolute; top: 0; bottom: 0; min-width: 28px; border: 2px solid var(--link); border-radius: var(--r-sm); background: color-mix(in srgb, var(--link) 16%, transparent); cursor: grab; transition: background-color .15s ease }
 .tl-view:hover, .tl-bar.on .tl-view { background: color-mix(in srgb, var(--link) 30%, transparent) }
