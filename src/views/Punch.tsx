@@ -1,7 +1,8 @@
 // Chấm công trên điện thoại: hôm nay và hôm qua, mỗi buổi một lần bấm. Mất mạng vẫn chấm được, có mạng lại tự gửi.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import '../attendance.css';
 import '../punch.css';
+import { TWICE } from '../actions';
 import * as A from '../attendance';
 import * as L from '../logic';
 import { dutyOpen, isOff, markAt, openMarks, settingsOf, staffMay } from '../settings';
@@ -40,7 +41,13 @@ function Day({ person, date, label, pending }: { person: string; date: string; l
   const { db } = useStore();
   const s = settingsOf(db), marks = openMarks(s);
   const list = A.punched(db.duties).filter(d => d.person === person && d.date === date);
-  const put = (shifts: Shift[], mark: string) => update(d => A.setMarks(d, [{ person, date }], shifts, mark, () => newId('d')));
+  /** Chấm cả ngày hoặc xoá thì có nút biến mất hay hiện lại, các hàng xê dịch, nên cú thứ hai của chạm đúp sẽ trúng một loại công khác. */
+  const shifted = useRef(0);
+  const put = (shifts: Shift[], mark: string) => {
+    if (Date.now() - shifted.current < TWICE) return;
+    if (!mark || shifts.length > 1) shifted.current = Date.now();
+    update(d => A.setMarks(d, [{ person, date }], shifts, mark, () => newId('d')));
+  };
   const hint = markAt(s, A.suggest(db, { person, date }));
   return (
     <section className="panel punch-day" aria-label={`${label}, ${wd(date)} ${dm(date)}`}>

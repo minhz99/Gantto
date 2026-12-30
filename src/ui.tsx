@@ -20,6 +20,9 @@ export function useReturn() {
   }, []);
 }
 
+/** Cú thứ hai của bấm đúp. Nút hỏi lại hiện ra đúng chỗ nút vừa bấm, nên không bỏ qua cú này thì bấm đúp là đồng ý luôn mà chưa kịp đọc. */
+export const secondClick = (e: { detail: number }) => e.detail > 1;
+
 /** `guard` là hộp thoại có gì để mất: đã sửa mà đóng thì hỏi lại. `dirty` báo thêm những thay đổi không qua ô nhập. */
 export function Modal({ title, onClose, children, guard, dirty }: { title: string; onClose: () => void; children: ReactNode; guard?: boolean; dirty?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null), phone = usePhone();
@@ -60,7 +63,7 @@ export function Modal({ title, onClose, children, guard, dirty }: { title: strin
       onCancel={e => { if (e.target === ref.current) { e.preventDefault(); escape(); } }}>
       {asking ? <header className="asking" role="alertdialog" aria-label="Chưa lưu thay đổi">
         <h2 id={id}>Chưa lưu thay đổi</h2>
-        <div className="row"><button type="button" autoFocus onClick={() => setAsking(false)}>Sửa tiếp</button><button type="button" className="danger" onClick={onClose}>Bỏ thay đổi</button></div>
+        <div className="row"><button type="button" autoFocus onClick={() => setAsking(false)}>Sửa tiếp</button><button type="button" className="danger" onClick={e => { if (!secondClick(e)) onClose(); }}>Bỏ thay đổi</button></div>
       </header> : <header>
         <h2 id={id}>{title}</h2>
         <button type="button" className="ghost" onClick={leave}>Đóng</button>
@@ -82,7 +85,7 @@ export function DeleteButton({ label, sure, onDelete }: { label: string; sure: s
   /** null là chưa hỏi lần nào. Giữ lại thì con trỏ về nút xoá. */
   const [ask, setAsk] = useState<boolean | null>(null);
   if (!ask) return <button type="button" className="danger" autoFocus={ask === false} onClick={() => setAsk(true)}>{label}</button>;
-  return <div className="row"><button type="button" className="danger solid" onClick={onDelete}>{sure}</button><button type="button" autoFocus onClick={() => setAsk(false)}>Giữ lại</button></div>;
+  return <div className="row"><button type="button" className="danger solid" onClick={e => { if (!secondClick(e)) onDelete(); }}>{sure}</button><button type="button" autoFocus onClick={() => setAsk(false)}>Giữ lại</button></div>;
 }
 
 /** Xoá một dòng trong danh sách sửa được. Con trỏ đang ở dòng đó thì sang nút xoá của dòng kế, hết dòng thì về nút thêm (`data-add`) hoặc ô đầu của biểu mẫu bên dưới (`data-first`), nếu không thì nó rơi về đầu trang. */

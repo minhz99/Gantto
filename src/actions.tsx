@@ -51,7 +51,7 @@ const stepName = (p: Project, m: Milestone) => [m.name, p.products.find(x => x.i
 /** Mốc đánh dấu xong được ngay từ danh sách: thời hạn và ngày ký thì không. */
 export const finishable = (access: Access, p: Project, s: L.Step) => access.can(p, 'xong') && p.milestones.some(m => m.key === s.key && !m.done);
 /** Đánh dấu xong thì danh sách dồn lên, nên cú bấm thứ hai của bấm đúp sẽ trúng mốc kế tiếp. */
-const TWICE = 600;
+export const TWICE = 600;
 let finishedAt = 0;
 export function finish(p: Project, s: L.Step) {
   if (Date.now() - finishedAt < TWICE) return;

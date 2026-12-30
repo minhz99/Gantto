@@ -2,7 +2,8 @@
 import { act, useState, type ReactNode } from 'react';
 import { afterEach, assert, test, vi } from 'vitest';
 import { useToday } from './day';
-import { button, buttons, click, field, focused, press, show, type } from './testui';
+import { askFirst, dropMenu, MenuHost } from './menu';
+import { button, buttons, click, clickAgain, field, focused, press, show, type } from './testui';
 import { Copy, DateInput, DeleteButton, dropRow, Field, Modal, tabKeys } from './ui';
 
 afterEach(() => { vi.useRealTimers(); });
@@ -130,6 +131,31 @@ test('nút xoá hỏi lại tại chỗ, con trỏ không rơi mất', () => {
   click(button('Xoá'));
   click(button('Xoá hẳn'));
   assert.equal(drop.mock.calls.length, 1);
+});
+
+test('bấm đúp thì mới hỏi, chưa làm: nút đồng ý hiện ra đúng chỗ vừa bấm nên cú thứ hai không tính', () => {
+  const drop = vi.fn(), closed = vi.fn();
+  const draw = show(<DeleteButton label="Xoá" sure="Xoá hẳn" onDelete={drop} />);
+  click(button('Xoá'));
+  clickAgain(button('Xoá hẳn'));
+  assert.deepEqual([drop.mock.calls.length, buttons()], [0, ['Xoá hẳn', 'Giữ lại']]);
+  click(button('Xoá hẳn'));
+  assert.equal(drop.mock.calls.length, 1, 'đọc xong rồi bấm thì vẫn xoá');
+  draw(<Page guard dirty onClosed={closed} />);
+  click(button('Mở'));
+  click(button('Đóng'));
+  clickAgain(button('Bỏ thay đổi'));
+  assert.deepEqual([open(), closed.mock.calls.length], [true, 0]);
+  click(button('Bỏ thay đổi'));
+  assert.deepEqual([open(), closed.mock.calls.length], [false, 1]);
+  draw(<><button type="button" onClick={e => dropMenu(e, '', [askFirst('Xoá mốc', 'Xoá mốc này?', drop)])}>Mở menu</button><MenuHost /></>);
+  click(button('Mở menu'));
+  const item = (name: string) => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].find(x => x.textContent!.startsWith(name))!;
+  click(item('Xoá mốc'));
+  clickAgain(item('Xoá'));
+  assert.equal(drop.mock.calls.length, 1);
+  click(item('Xoá'));
+  assert.equal(drop.mock.calls.length, 2);
 });
 
 /** Danh sách sửa được, mỗi dòng một nút xoá, dưới cùng là nút thêm. `byKey` là dòng mang khoá riêng, không thì theo số thứ tự. */
