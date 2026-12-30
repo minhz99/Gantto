@@ -2,7 +2,7 @@ import { useDeferredValue, useState } from 'react';
 import '../docs.css';
 import { bytes } from '../disk';
 import { becomeHub, docs, hubHere, pick, reveal, useDocs } from '../docs';
-import { clientOf, kindYear, plain } from '../customers';
+import { clientOf, kindYear, labelOf, plain } from '../customers';
 import { useKept } from '../kept';
 import { today } from '../logic';
 import { dropMenu, openDialog } from '../menu';
@@ -109,7 +109,7 @@ function ProjectDocs({ project, onClose }: { project: Pick<Project, 'id' | 'comp
   const { docs: d, jobs, live, error } = useDocs();
   const p = db.projects.find(x => x.id === project.id), list = d?.list.filter(x => x.project === project.id) ?? [], mine = jobs.filter(j => j.project === project.id);
   return (
-    <Modal title={`Hồ sơ ${project.company}`} onClose={onClose}>
+    <Modal title={`Hồ sơ ${p ? labelOf(db, p) : project.company}`} onClose={onClose}>
       <div className="body">
         {error && !d && <p className="warn" role="alert">{error}</p>}
         {d && !d.hub && <p className="warn">Chưa có máy lưu hồ sơ nên chưa gửi được file.</p>}
@@ -124,17 +124,17 @@ function ProjectDocs({ project, onClose }: { project: Pick<Project, 'id' | 'comp
 
 /** Nút nộp, hoặc nút gắn file khi đang ngồi ở máy lưu hồ sơ. */
 export function Add({ project: p }: { project: Project }) {
-  const access = useAccess(), here = useHere(), { docs: d } = useDocs();
+  const { db } = useStore(), access = useAccess(), here = useHere(), { docs: d } = useDocs(), name = labelOf(db, p);
   const run = useSubmit(async () => {});
   const go = async (folder: boolean) => {
     run.setError('');
     try {
-      for (const from of await pick(folder, here ? `Gắn vào ${p.company}` : `Nộp hồ sơ ${p.company}`)) await (here ? docs()?.attach : docs()?.submit)?.(p.id, p.company, from, folder);
+      for (const from of await pick(folder, here ? `Gắn vào ${name}` : `Nộp hồ sơ ${name}`)) await (here ? docs()?.attach : docs()?.submit)?.(p.id, p.company, from, folder);
     } catch (e) { run.setError(e instanceof Error ? e.message : String(e)); }
   };
   if (!d?.hub || (!here && (access.admin || !access.can(p, 'hoso')))) return null;
   const verb = here ? 'Gắn' : 'Nộp';
-  return <div className="row docs-add"><button type="button" aria-haspopup="menu" aria-label={`${verb} hồ sơ ${p.company}`} onClick={e => dropMenu(e, '', [{ label: `${verb} thư mục`, run: () => void go(true) }, { label: `${verb} file`, run: () => void go(false) }])}>{verb} hồ sơ</button>{run.error}</div>;
+  return <div className="row docs-add"><button type="button" aria-haspopup="menu" aria-label={`${verb} hồ sơ ${name}`} onClick={e => dropMenu(e, '', [{ label: `${verb} thư mục`, run: () => void go(true) }, { label: `${verb} file`, run: () => void go(false) }])}>{verb} hồ sơ</button>{run.error}</div>;
 }
 
 export function DocList({ list, company }: { list: Doc[]; company: string }) {
@@ -164,6 +164,7 @@ export function DocList({ list, company }: { list: Doc[]; company: string }) {
 
 const STATE: Record<Live['state'], string> = { nen: 'Đang nén', cho: 'Chờ máy lưu hồ sơ', noi: 'Đang nối', chay: '', xong: 'Xong', loi: '' };
 function JobRow({ job: j, live, withProject }: { job: Job; live?: Live; withProject?: boolean }) {
+  const { db } = useStore(), p = db.projects.find(x => x.id === j.project);
   const { docs: d } = useDocs(), s = live?.state ?? 'cho', percent = live?.total ? Math.floor(live.done / live.total * 100) : 0;
   const off = useSubmit(async () => { await docs()?.cancel(j); });
   const waiting = s === 'loi' && !d?.hub?.on;
@@ -171,7 +172,7 @@ function JobRow({ job: j, live, withProject }: { job: Job; live?: Live; withProj
     : s === 'nen' && live?.total ? `Đang nén ${percent}%` : s === 'cho' && d?.hub?.on ? 'Chờ tới lượt' : STATE[s];
   return (
     <li>
-      <div><b>{j.name}</b><small className={s === 'loi' && !waiting ? 'red' : undefined}>{withProject && `${j.company}. `}{text}</small>
+      <div><b>{j.name}</b><small className={s === 'loi' && !waiting ? 'red' : undefined}>{withProject && `${p ? labelOf(db, p) : j.company}. `}{text}</small>
         {!j.saved && (s === 'chay' || s === 'nen') && <progress max={100} value={percent} aria-label={`Tiến độ ${j.name}`} />}{off.error}</div>
       {j.saved ? <button type="button" onClick={() => void reveal(j.saved)}>Mở thư mục</button> : <>
         {s === 'loi' && !waiting && <button type="button" onClick={() => docs()?.now()}>Thử lại</button>}
