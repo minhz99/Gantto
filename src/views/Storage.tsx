@@ -19,17 +19,18 @@ export function Storage() {
   return <>{HAS_DOCS && <History />}<Space /><Running /></>;
 }
 
+const CHECKING = <span className="tag near">Đang kiểm tra</span>;
 const day = (at: string) => dmy(today(new Date(at)));
 /** Lịch sử thay đổi chuyển về máy lưu hồ sơ. Với người dùng thì không có gì khác. */
 function History() {
-  const { docs: d } = useDocs(), here = useHere(), busy = useMoving();
+  const { docs: d, error } = useDocs(), here = useHere(), busy = useMoving();
   useStored(AUTO_KEY);
   const [state, setState] = useState<HistoryState | null>(null), [asking, setAsking] = useState(false);
   const load = useCallback(async () => setState(await (await backend).historyState()), []);
   const first = useSubmit(load), go = useSubmit(async () => { await move(); });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (!busy) void first.submit(); }, [busy]);
-  if (!state || !d) return first.error || null;
+  if (!state || !d) return first.error || (!d && error ? <p className="warn" role="alert">{error}</p> : <section className="panel space"><div className="panel-head"><h2>Lịch sử thay đổi</h2>{CHECKING}</div></section>);
   const f = folder(), ready = !!f || __DEMO__;
   return (
     <section className="panel space">
@@ -86,7 +87,7 @@ function Space() {
     <section className="panel space">
       <div className="panel-head">
         <h2>Dung lượng database</h2>
-        {use && <span className={level === 'full' ? 'tag bad' : level === 'near' ? 'tag near' : 'tag on'}>{percent(share(use))}</span>}
+        {use ? <span className={level === 'full' ? 'tag bad' : level === 'near' ? 'tag near' : 'tag on'}>{percent(share(use))}</span> : !first.error && CHECKING}
       </div>
       {use && <>
         <p><b>{megabytes(use.total)}</b> / {megabytes(quota)}</p>
@@ -116,7 +117,7 @@ function Running() {
   const bad = h ? troubles(h) : [];
   return (
     <section className="panel space">
-      <div className="panel-head"><h2>Việc chạy nền</h2>{h && <span className={bad.length ? 'tag bad' : 'tag on'}>{bad.length ? 'Có lỗi' : 'Bình thường'}</span>}</div>
+      <div className="panel-head"><h2>Việc chạy nền</h2>{h ? <span className={bad.length ? 'tag bad' : 'tag on'}>{bad.length ? 'Có lỗi' : 'Bình thường'}</span> : !first.error && CHECKING}</div>
       {h && <table><tbody>
         {(['backup', 'push'] as const).map(j => {
           const b = h[j], mood = moodOf(j, b);

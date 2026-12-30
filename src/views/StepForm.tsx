@@ -80,6 +80,8 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
     update(d => swapProject(d, project, x => ({ ...x, milestones: x.milestones.map(o => (o.key === step.key ? done : o)) }), access.edit));
     onClose();
   };
+  // Mốc đã lỡ ghi xong ở ngày sau hôm nay thì vẫn sửa được phần khác.
+  const latest = first.done > L.today() ? first.done : L.today();
   const dates = !!p && access.can(p, 'moc'), tick = !!p && access.can(p, 'xong'), can = dates || tick;
   return (
     <Modal guard dirty={m !== first} title={step.name} onClose={onClose}>
@@ -89,7 +91,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
           <StepDates value={m} off={!dates} tick={tick} onChange={setM} />
           <div className="wide step-name"><StepColor value={m} off={!dates} onChange={setM} /></div>
           <label className="check wide"><input type="checkbox" checked={!!m.done} disabled={!tick} onChange={e => setM({ ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />Đã xong</label>
-          {m.done && <Field label="Ngày xong"><DateInput required disabled={!tick} value={m.done} onChange={done => done && setM({ ...m, done })} /></Field>}
+          {m.done && <Field label="Ngày xong"><DateInput required max={latest} disabled={!tick} value={m.done} onChange={done => done && setM({ ...m, done })} /></Field>}
           <Clash on={clash} />
         </div></fieldset>
         {can && <footer>

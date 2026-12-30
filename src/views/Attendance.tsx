@@ -181,6 +181,7 @@ function Month({ month, days, only, others, setOthers, children }: { month: stri
           })}</tbody>
         </table>
       </div>
+      {!people.length && <p className="empty-note">{dept ? 'Không có ai khớp' : 'Chưa có ai'}</p>}
     </>
   );
 }

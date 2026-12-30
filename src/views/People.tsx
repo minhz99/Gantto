@@ -59,7 +59,7 @@ export function People() {
             );
           })}</tbody>
         </table>
-      </div> : <p className="empty-note people-none">Không có ai khớp
+      </div> : <p className="empty-note people-none">{q || at ? 'Không có ai khớp' : 'Chưa có ai'}
         {(q || at) && <button type="button" onClick={() => { setQ(''); setUnit(''); }}>Xoá lọc</button>}</p>}
       {edit && <PersonForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}
     </>

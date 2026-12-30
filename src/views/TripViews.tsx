@@ -21,7 +21,9 @@ export function useVisits(find: string) {
   const names = useMemo(() => new Map(db.people.map(p => [p.id, p])), [db.people]);
   const words = find.trim().toLowerCase();
   const shown = words ? all.filter(v => [v.title, v.place, ...v.people.map(c => names.get(c.person)?.name ?? '')].join(' ').toLowerCase().includes(words)) : all;
-  return { db, shown, bad, names };
+  /** Đang tìm mà trong khoảng ngày này không có gì để vẽ. */
+  const none = (from: string, to: string) => !!words && !shown.some(v => !v.from || (v.from <= to && v.to >= from));
+  return { db, shown, bad, names, none };
 }
 type Names = ReturnType<typeof useVisits>['names'];
 export const crew = (v: Visit, names: Names, bad?: Set<string>) => v.people.flatMap(c => {
@@ -57,9 +59,10 @@ export function Legend({ others }: { others?: boolean }) {
     {others && jobsOf(s).filter(j => !j.off && j.key !== 'khaosat' && j.key !== 'hientruong').map(j => <span key={j.key}><i className={'k-' + j.key} />{j.name}</span>)}</p>;
 }
 
+export const NoTrip = () => <p className="empty-note">Không có chuyến nào khớp trong khoảng này</p>;
 export function TripCalendar({ span: { start, end }, find }: { span: Span; find: string }) {
   const access = useAccess();
-  const { db, shown, bad, names } = useVisits(find);
+  const { db, shown, bad, names, none } = useVisits(find);
   const s = settingsOf(db), now = L.today();
   const { live, grab, dragged } = useDrag<Visit>((v, from, to) => update(d => moveTrip(d, v, v.from && from ? L.addDays(v.from, L.diffDays(from.day, to.day)) : to.day, null, () => newId('c'))));
   const target = live?.to && { from: live.item.from && live.from ? L.addDays(live.item.from, L.diffDays(live.from.day, live.to.day)) : live.to.day, days: live.item.from ? L.diffDays(live.item.from, live.item.to) : 0 };
@@ -78,6 +81,7 @@ export function TripCalendar({ span: { start, end }, find }: { span: Span; find:
   const weeks = L.range(start, end).filter(d => L.weekday(d) === 1);
   return (
     <>
+      {none(start, end) && <NoTrip />}
       {undated.length > 0 && <div className="trip-tray"><b>Chưa có ngày</b>{undated.map(v => chip(v))}</div>}
       <div className="trip-scroll" tabIndex={0} role="region" aria-label="Lịch công tác">
         <div className={live ? 'trip-cal dragging' : 'trip-cal'}>
@@ -121,7 +125,7 @@ export function TripList({ find }: { find: string }) {
     const recent = k === 'done' && !find.trim() ? list.filter(v => v.to >= since) : list;
     return { k, name, list: recent, more: list.length - recent.length };
   }).filter(g => access.edit || g.list.length || g.more);
-  if (!groups.some(g => g.list.length || g.more)) return <p className="empty-note">Chưa có chuyến nào</p>;
+  if (!groups.some(g => g.list.length || g.more)) return <p className="empty-note">{find.trim() ? 'Không có chuyến nào khớp' : 'Chưa có chuyến nào'}</p>;
   return <div className={`trip-lists${live ? ' dragging' : ''}`}>{groups.map(g => (
     <section key={g.k} data-day={g.k} className={`panel trip-list${target === g.k ? ' over' : ''}`}>
       <div className="panel-head"><h2 className={`t-${g.k}`}>{g.name}</h2><span className="count-pill">{g.list.length}</span>{g.more > 0 && <button type="button" onClick={() => setOlder(older + 180)}>Xem cũ hơn</button>}</div>

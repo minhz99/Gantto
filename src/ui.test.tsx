@@ -108,6 +108,17 @@ test('ô ngày: gõ đủ năm thì ghi ngay, sai ngày hoặc trước mốc ch
   assert.equal(at.validationMessage, 'Phải từ 01/12/2026');
 });
 
+test('ô ngày có ngày muộn nhất: gõ quá thì báo, trên lịch thì không bấm được', () => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 30, 9) });
+  show(<DateInput label="Ngày" value="2026-12-29" max="2026-12-30" onChange={() => {}} />);
+  click(button('Chọn trên lịch'));
+  assert.deepEqual([button('29').disabled, button('30').disabled, button('31').disabled], [false, false, true]);
+  type(field('Ngày'), '31/12/2026');
+  assert.equal(field('Ngày').validationMessage, 'Không được sau 30/12/2026');
+  type(field('Ngày'), '30/12/2026');
+  assert.equal(field('Ngày').validationMessage, '');
+});
+
 test('nút xoá hỏi lại tại chỗ, con trỏ không rơi mất', () => {
   const drop = vi.fn();
   show(<DeleteButton label="Xoá" sure="Xoá hẳn" onDelete={drop} />);

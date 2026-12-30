@@ -86,13 +86,13 @@ export function DeleteButton({ label, sure, onDelete }: { label: string; sure: s
 }
 
 /** Ô ngày luôn hiện ngày/tháng/năm. Ô có sẵn của trình duyệt theo ngôn ngữ của Windows, máy tiếng Anh sẽ hiện tháng trước ngày. `label` là tên cho trình đọc màn hình khi ô không nằm trong Field. */
-export function DateInput({ label, value, onChange, min = '', required, disabled }: { label?: string; value: string; onChange: (d: string) => void; min?: string; required?: boolean; disabled?: boolean }) {
+export function DateInput({ label, value, onChange, min = '', max = '', required, disabled }: { label?: string; value: string; onChange: (d: string) => void; min?: string; max?: string; required?: boolean; disabled?: boolean }) {
   const [typed, setTyped] = useState<string | null>(null);
   /** Tháng đang mở trên lịch, null là lịch đang đóng. */
   const [month, setMonth] = useState<string | null>(null);
   const text = useRef<HTMLInputElement>(null), box = useRef<HTMLSpanElement>(null);
   const read = typed === null ? value : parseDate(typed, today());
-  const error = read === null ? 'Ngày không đúng' : read && min && read < min ? `Phải từ ${dmy(min)}` : '';
+  const error = read === null ? 'Ngày không đúng' : read && min && read < min ? `Phải từ ${dmy(min)}` : read && max && read > max ? `Không được sau ${dmy(max)}` : '';
   useEffect(() => text.current?.setCustomValidity(error), [error]);
   useEffect(() => {
     if (!month) return;
@@ -112,12 +112,12 @@ export function DateInput({ label, value, onChange, min = '', required, disabled
         }}
         onBlur={finish} onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' && read !== null && read !== value) { e.preventDefault(); finish(); } }} />
       <button type="button" disabled={disabled} tabIndex={-1} aria-label="Chọn trên lịch" aria-expanded={!!month} onClick={() => setMonth(month ? null : (value || today()).slice(0, 7))}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v9.5h-11zM2.5 7h11M5.5 2v3M10.5 2v3" /></svg></button>
-      {month && <Calendar month={month} value={value} min={min} onMonth={setMonth} onPick={d => { setTyped(null); onChange(d); setMonth(null); text.current?.focus(); }} />}
+      {month && <Calendar month={month} value={value} min={min} max={max} onMonth={setMonth} onPick={d => { setTyped(null); onChange(d); setMonth(null); text.current?.focus(); }} />}
     </span>
   );
 }
 
-function Calendar({ month, value, min, onMonth, onPick }: { month: string; value: string; min: string; onMonth: (m: string) => void; onPick: (d: string) => void }) {
+function Calendar({ month, value, min, max, onMonth, onPick }: { month: string; value: string; min: string; max: string; onMonth: (m: string) => void; onPick: (d: string) => void }) {
   const days = monthDays(month), now = today();
   return (
     <div className="cal" role="group" aria-label="Chọn ngày">
@@ -129,7 +129,7 @@ function Calendar({ month, value, min, onMonth, onPick }: { month: string; value
       <div className="cal-grid">
         {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(w => <small key={w}>{w}</small>)}
         {Array.from({ length: (weekday(days[0]) + 6) % 7 }, (_, i) => <span key={i} />)}
-        {days.map(d => <button key={d} type="button" disabled={!!min && d < min} aria-pressed={d === value} className={d === now ? 'today' : undefined} onClick={() => onPick(d)}>{Number(d.slice(8))}</button>)}
+        {days.map(d => <button key={d} type="button" disabled={(!!min && d < min) || (!!max && d > max)} aria-pressed={d === value} className={d === now ? 'today' : undefined} onClick={() => onPick(d)}>{Number(d.slice(8))}</button>)}
       </div>
     </div>
   );

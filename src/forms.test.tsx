@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { useEffect } from 'react';
+import { act, useEffect } from 'react';
 import { afterEach, assert, beforeEach, test, vi } from 'vitest';
 import * as L from './logic';
 import { update, useStore } from './store';
-import { button, click, field, press, show } from './testui';
+import { button, click, field, press, show, type } from './testui';
 import type { Db } from './types';
 import { AssignForm } from './views/AssignForm';
 import { GroupsForm } from './views/GroupsForm';
@@ -36,6 +36,23 @@ test('mốc: chọn ngày trên lịch rồi đóng thì hỏi lại, chưa đ�
   assert.deepEqual([asked(), close.mock.calls.length], [true, 1]);
   click(button('Bỏ thay đổi'));
   assert.deepEqual([close.mock.calls.length, now().plan], [2, before], 'bỏ thì mốc giữ nguyên');
+});
+
+test('mốc: không ghi được ngày xong sau hôm nay, mốc đã lỡ ghi thì vẫn sửa được phần khác', () => {
+  const { id, key, step, now } = someStep(), close = vi.fn();
+  const draw = show(<StepForm project={id} step={step} onClose={close} />);
+  click(field('Đã xong'));
+  type(field('Ngày xong'), '01/01/2030');
+  click(button('Lưu'));
+  assert.deepEqual([field('Ngày xong').validationMessage, close.mock.calls.length, now().done], ['Không được sau 30/12/2026', 0, '']);
+  type(field('Ngày xong'), '29/12/2026');
+  click(button('Lưu'));
+  assert.deepEqual([close.mock.calls.length, now().done], [1, '2026-12-29']);
+  act(() => update(d => ({ ...d, projects: d.projects.map(p => (p.id === id ? { ...p, milestones: p.milestones.map(m => (m.key === key ? { ...m, done: '2027-02-01' } : m)) } : p)) })));
+  draw(<StepForm key="2" project={id} step={step} onClose={close} />);
+  assert.equal(field('Ngày xong').validationMessage, '');
+  click(button('Lưu'));
+  assert.equal(close.mock.calls.length, 2);
 });
 
 test('phân công: đổi ngày bằng lịch rồi đóng thì hỏi lại', () => {

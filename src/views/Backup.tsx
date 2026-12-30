@@ -38,6 +38,7 @@ export function Backup({ onClose }: { onClose: () => void }) {
         {msg && !notice && <p role="status" className="good">{unsaved ? 'Đang lưu' : msg}</p>}
         {CLOUD && <section>
           <h3>Bản sao lưu trên Supabase</h3>
+          {!list && !first.error && <p role="status">Đang mở...</p>}
           {list && !list.length && <p>Chưa có bản nào.</p>}
           {!!list?.length && <div className="row">
             <Field label="Bản sao lưu"><select value={picked} onChange={e => setPicked(Number(e.target.value))}>

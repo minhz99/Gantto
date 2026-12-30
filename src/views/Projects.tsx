@@ -165,7 +165,8 @@ export function Projects() {
           </table>
         </div>
       )}
-      {!rows.length && view !== 'customers' && <p>Không có dự án nào khớp bộ lọc.{me && person === me && <> <button type="button" className="link" onClick={() => setPerson('')}>Tìm trong dự án của mọi người</button></>}</p>}
+      {!db.projects.length && view !== 'customers' && <p>Chưa có dự án nào.</p>}
+      {db.projects.length > 0 && !rows.length && view !== 'customers' && <p>Không có dự án nào khớp bộ lọc.{me && person === me && <> <button type="button" className="link" onClick={() => setPerson('')}>Tìm trong dự án của mọi người</button></>}</p>}
       {edit && <ProjectForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}
     </>
   );

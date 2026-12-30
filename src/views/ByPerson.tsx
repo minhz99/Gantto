@@ -121,7 +121,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
             </tr>
             );
           })}
-          {!people.length && <tr><td colSpan={days.length + 1}>Không có ai khớp</td></tr>}
+          {!people.length && <tr><td colSpan={days.length + 1}>{words ? 'Không có ai khớp' : 'Chưa có ai'}</td></tr>}
         </tbody>
       </table>
       {peek.card}

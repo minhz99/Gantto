@@ -40,6 +40,7 @@ export function Accounts() {
         <span>Công ty chưa có tài khoản quản lý dự án.</span>
         <button type="button" className="primary" onClick={() => setEdit(MANAGER)}>Tạo tài khoản quản lý dự án</button>
       </div>}
+      {!users && !error && <p role="status">Đang mở...</p>}
       {users && (
         <div className="scroll" tabIndex={0} role="region" aria-label="Danh sách tài khoản">
           <table>

@@ -44,7 +44,7 @@ export function Docs() {
       {error && !d && <p className="warn" role="alert">{error}</p>}
       {jobs.length > 0 && <section className="panel"><h2>Đang chuyển</h2><ul className="docs">{jobs.map(j => <JobRow key={j.id} job={j} live={live[j.id]} withProject />)}</ul></section>}
       <div className="tools"><input type="search" aria-label="Tìm dự án hoặc file" placeholder="Tìm dự án hoặc file" value={q} onChange={e => setQ(e.target.value)} />{!admin && <Machine />}</div>
-      <div className="scroll" tabIndex={0} role="region" aria-label="Hồ sơ theo dự án">
+      {!d ? !error && <p role="status">Đang mở...</p> : !rows.length && !orphans.length ? <p className="empty-note">{words ? 'Không có dự án hay file nào khớp' : 'Chưa có dự án nào'}</p> : <div className="scroll" tabIndex={0} role="region" aria-label="Hồ sơ theo dự án">
         <table className="docs-table">
           <thead><tr><th>Dự án</th><th>Hồ sơ</th><th aria-label="Thao tác" /></tr></thead>
           <tbody>
@@ -58,7 +58,7 @@ export function Docs() {
             {orphans.length > 0 && <tr><td className="name">Dự án đã xoá</td><td><DocList list={orphans} company="Dự án đã xoá" /></td><td /></tr>}
           </tbody>
         </table>
-      </div>
+      </div>}
     </>
   );
 }
@@ -115,7 +115,7 @@ function ProjectDocs({ project, onClose }: { project: Pick<Project, 'id' | 'comp
         {d && !d.hub && <p className="warn">Chưa có máy lưu hồ sơ nên chưa gửi được file.</p>}
         {d?.hub && !d.hub.on && <p className="warn">Máy lưu hồ sơ đang tắt.</p>}
         {mine.length > 0 && <ul className="docs">{mine.map(j => <JobRow key={j.id} job={j} live={live[j.id]} />)}</ul>}
-        {list.length ? <DocList list={list} company={project.company} /> : d && !mine.length && <p>Chưa có hồ sơ</p>}
+        {!d ? !error && <p role="status">Đang mở...</p> : list.length ? <DocList list={list} company={project.company} /> : !mine.length && <p>Chưa có hồ sơ</p>}
         {p && <Add project={p} />}
       </div>
     </Modal>
