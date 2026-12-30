@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import '../account.css';
 import { App } from '../App';
 import { today } from '../logic';
@@ -97,9 +97,18 @@ export function Panel({ title, children, wide }: { title: string; children?: Rea
 export function useSubmit(send: () => Promise<void>) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Nút gửi bị khoá trong lúc chờ nên con trỏ rơi về đầu trang. Chờ xong mà nút còn đó thì trả con trỏ về. */
+  const stood = useRef<Element | null>(null);
+  useEffect(() => {
+    const at = stood.current;
+    if (busy || !at) return;
+    stood.current = null;
+    if (at instanceof HTMLElement && at.isConnected && document.activeElement === document.body) at.focus();
+  }, [busy]);
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
     if (busy) return;
+    stood.current = document.activeElement;
     setBusy(true);
     setError('');
     try { await hold(send()); } catch (x) { setError(x instanceof Error ? x.message : 'Có lỗi, hãy thử lại.'); }
