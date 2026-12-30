@@ -10,7 +10,10 @@ export function usePeek() {
   useEffect(() => {
     addEventListener('scroll', hide, true);
     addEventListener('pointerdown', hide, true);
-    return () => { clearTimeout(wait.current); removeEventListener('scroll', hide, true); removeEventListener('pointerdown', hide, true); };
+    // Thẻ che các dòng bên dưới, nên phải tắt được mà không cần dời chuột (WCAG 1.4.13).
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { clearTimeout(wait.current); setCard(null); } };
+    addEventListener('keydown', key, true);
+    return () => { clearTimeout(wait.current); removeEventListener('scroll', hide, true); removeEventListener('pointerdown', hide, true); removeEventListener('keydown', key, true); };
   }, []);
   /** `body` rỗng là chỗ này không có gì để hiện. */
   const point = (e: { pointerType: string; buttons: number }, el: Element, body: () => ReactNode) => {
