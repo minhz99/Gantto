@@ -75,7 +75,7 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M47 | Kết nối MCP | `Claude` | C | **Chưa** |
 | M48 | Cài đặt cá nhân | `Personal` | B | 30/12/2026, `cb418a1`. Phần Khởi động và nút Báo thử chỉ chạy trong ứng dụng Windows |
 | M49 | Chụp ảnh | `Shot`, `Shots` | C | Một phần: mới sửa màu câu báo lỗi, xem G-16 |
-| M50 | Cập nhật phần mềm | `Update` | B | Một phần: mới xem hộp Cập nhật lúc có bản mới, phần Tauri giả lập |
+| M50 | Cập nhật phần mềm | `Update` | B | Một phần: đã xem hộp Cập nhật lúc có bản mới và ghi chú hiện sau khi cập nhật, phần Tauri giả lập |
 | M51 | Thêm, sửa tài khoản, lời mời, chuyển quyền quản trị | `Accounts` | B | 30/12/2026, `cb418a1` |
 | M52 | Sao lưu, khôi phục, khoá khôi phục | `Backup`, `AutoBackup`, `RecoveryKey` | B | **Chưa** |
 | M53 | Cài hàm Supabase, MCP, thông báo đẩy | `Functions`, `ClaudeSetup`, `PushSetup` | C | **Chưa** |

@@ -5,20 +5,33 @@ import { hasDraft } from '../draft';
 import { browse, RELEASES } from '../external';
 import { personal, store, stored } from '../personal';
 import { EVENTS, holding, quietClock } from '../quiet';
+import release from '../release.json';
 import { automatic, explain, lines, offered, retry, type Release } from '../update';
 import { dmy, Modal } from '../ui';
 
 const CHECK_MS = 3_600_000, IDLE_LOOK_MS = 30_000;
 /** Bản đã tự cài một lần trên máy này. */
 const TRIED = 'quan-ly-du-an/tu-cap-nhat';
+/** Bản mới nhất mà máy này đã xem ghi chú. */
+const SEEN = 'quan-ly-du-an/ghi-chu-da-xem';
 /** latest.json có riêng bộ cài cho từng ứng dụng, tên do scripts/release.mjs ghi. */
 const MAIN = __EDITION__ === 'admin' ? { target: 'admin' } : {}, SPARE = { target: __EDITION__ === 'admin' ? 'admin-du-phong' : 'du-phong' };
 /** Người dùng đang gõ hoặc đang mở biểu mẫu thì không chen ngang. */
 const working = () => !!document.querySelector('dialog[open]') || (document.activeElement?.matches('input, textarea, select') ?? false);
-/** Đã lâu không ai dùng thì con trỏ nằm trong ô tìm kiếm không sao, chỉ giữ lại những gì đang nhập dở. Màn hình khoá không phải biểu mẫu. */
-const drafting = () => hasDraft() || !!document.querySelector('dialog[open]:not(.lock), [data-unsaved]') || !!(document.activeElement?.closest('form:not(.lock form)') && (document.activeElement as HTMLInputElement).value);
+/** Đã lâu không ai dùng thì con trỏ nằm trong ô tìm kiếm không sao, chỉ giữ lại những gì đang nhập dở. Màn hình khoá không phải biểu mẫu, ghi chú bản mới cũng vậy: máy lưu hồ sơ không có ai ngồi trước để đóng. */
+export const drafting = () => hasDraft() || !!document.querySelector('dialog[open]:not(.lock, :has(.whats-new)), [data-unsaved]') || !!(document.activeElement?.closest('form:not(.lock form)') && (document.activeElement as HTMLInputElement).value);
 
 export const Notes = ({ list = [] }: { list?: string[] }) => list.length > 0 && <section className="release-notes"><h3>Có gì trong bản này</h3><ul>{list.map(x => <li key={x}>{x}</li>)}</ul></section>;
+
+/** Máy chưa vào công ty nào là vừa cài, không phải vừa cập nhật, nên coi như đã xem. */
+export const skipNotes = () => store(SEEN, __VERSION__);
+/** Vừa cập nhật xong thì hiện ghi chú một lần. Đóng rồi mới tính là đã xem, vì máy có thể tự cập nhật lúc không có ai. */
+export function WhatsNew() {
+  const [open, setOpen] = useState(() => stored(SEEN) !== __VERSION__);
+  return open && <Modal title={`Đã cập nhật lên bản ${__VERSION__}`} onClose={() => { skipNotes(); setOpen(false); }}>
+    <div className="body whats-new"><Notes list={release.notes} /></div>
+  </Modal>;
+}
 
 /** Đã vào phần mềm thì nút chỉ hiện khi có bản mới; `ask` tăng là người dùng bấm kiểm tra trong Cài đặt. `signedIn` sai ở các màn hình trước khi vào phần mềm: chưa hỏi được database nên ai cũng được mời cập nhật. */
 export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { admin: boolean; unsaved: boolean; signedIn?: boolean; ask?: number }) {
