@@ -101,7 +101,7 @@ Trong Gantto, bấm tên mình, chọn **MCP**, bấm **Ngắt mọi kết nối
 
 ## Khi có lỗi
 
-- **Claude hoặc ChatGPT báo không kết nối được máy chủ:** xem phần **Kết nối MCP** trong Gantto Admin. Đang chạy thì kiểm lại địa chỉ đã dán, đúng nguyên văn, không có dấu `/` ở cuối. Chưa cài thì bấm **Cài kết nối MCP**.
+- **Claude hoặc ChatGPT báo không kết nối được máy chủ:** xem phần **Kết nối MCP** trong Gantto Admin. Đang chạy thì kiểm lại địa chỉ đã dán, đúng nguyên văn, không có dấu `/` ở cuối. Chưa cài thì cập nhật ở phần **Hàm trên Supabase** cùng trang.
 - **Trang báo công ty chưa đưa bản web lên:** đưa bản web lên ở mục **Bản web** của Gantto Admin.
 - **Trang mở ra là màn hình quét mã QR:** bản web còn là bản cũ. Mở Gantto Admin, mục **Bản web**, để đưa bản mới lên.
 - **"Yêu cầu kết nối đã hết hạn":** trang đăng nhập chỉ dùng được 10 phút. Quay lại Claude hoặc ChatGPT và bấm kết nối lại.

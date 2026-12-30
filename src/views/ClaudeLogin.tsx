@@ -9,7 +9,7 @@ import { LoadError, Panel, useSubmit } from './Gate';
 
 const MARK = 'claude=';
 /** Bản web tự lên bản mới, còn hàm mcp chỉ lên bản mới khi quản trị cài lại. */
-const OLD = 'Kết nối MCP của công ty còn bản cũ. Báo người quản trị mở Gantto Admin, mục Bản web, phần Kết nối MCP, bấm Cập nhật.';
+const OLD = 'Kết nối MCP của công ty còn bản cũ. Báo người quản trị mở Gantto Admin, mục Bản web, cập nhật ở phần Hàm trên Supabase.';
 /** Lấy yêu cầu trên thanh địa chỉ rồi xoá đi, để không nằm lại trong lịch sử duyệt web. */
 export function takeRequest(): string | null {
   if (!location.hash.startsWith(`#${MARK}`)) return null;
