@@ -11,7 +11,7 @@ import { touch } from '../personal';
 import { hold } from '../quiet';
 import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore } from '../store';
 import type { Db } from '../types';
-import { Field } from '../ui';
+import { Field, secondClick } from '../ui';
 import { Preview } from './Preview';
 import { Recover } from './Recover';
 import { Join, Start, Upgrade, Waiting } from './Start';
@@ -35,6 +35,7 @@ export function Gate() {
         : <p>Dữ liệu vẫn còn. Mở trang Supabase, bấm <b>Resume project</b> rồi đợi vài phút.</p>}
       {__EDITION__ !== 'staff' && <button type="button" className="primary" onClick={() => void browse(projectPage())}>Mở trang Supabase</button>}
       <button type="button" onClick={() => location.reload()}>Thử lại</button>
+      <OtherCompany />
     </Panel>
   );
   if (phase === 'unreachable') return (
@@ -43,6 +44,7 @@ export function Gate() {
       <p>Mạng vẫn tốt thì có thể Supabase đã tạm dừng vì lâu không ai dùng. Người quản trị mở trang Supabase, chọn dự án rồi bấm <b>Resume project</b>. Dữ liệu vẫn còn.</p>
       <button type="button" className="primary" onClick={() => location.reload()}>Thử lại</button>
       <button type="button" onClick={() => void browse(projectPage())}>Mở trang Supabase</button>
+      <OtherCompany />
     </Panel>
   );
   if (__EDITION__ === 'staff' && phase !== 'login' && user?.role === 'admin') return <ToAdmin />;
@@ -58,6 +60,18 @@ export function Gate() {
       : <Panel title="Chưa có dữ liệu" />;
   }
   return <App />;
+}
+
+const leaveCompany = () => { forgetLink(); location.reload(); };
+/** Supabase của công ty có thể đã bị xoá hẳn, lúc đó máy phải nối sang công ty khác hoặc dựng lại công ty được. Cũng có thể chỉ là mất mạng nên hỏi lại trước. */
+function OtherCompany() {
+  const [ask, setAsk] = useState<boolean | null>(null);
+  if (!DESKTOP) return null;
+  if (!ask) return <button type="button" className="link" autoFocus={ask === false} onClick={() => setAsk(true)}>Đổi công ty</button>;
+  return <>
+    <p className="warn" role="alert">Máy này sẽ thôi nối với công ty đang dùng. Muốn vào lại thì cần lời mời.</p>
+    <div className="row"><button type="button" className="danger solid" onClick={e => { if (!secondClick(e)) leaveCompany(); }}>Đổi công ty</button><button type="button" autoFocus onClick={() => setAsk(false)}>Giữ lại</button></div>
+  </>;
 }
 
 /** Tài khoản quản trị đang mở ở máy khác. */
@@ -163,7 +177,7 @@ function Login({ unsaved }: { unsaved: number }) {
         <button className="primary" disabled={busy || first.busy}>Đăng nhập</button>
       </form>
       {__EDITION__ !== 'staff' && CLOUD?.target === 'app' && <button type="button" className="link" onClick={() => setLost(true)}>Quản trị quên mật khẩu</button>}
-      {DESKTOP && <button type="button" className="link" onClick={() => { forgetLink(); location.reload(); }}>Đổi công ty</button>}
+      {DESKTOP && <button type="button" className="link" onClick={leaveCompany}>Đổi công ty</button>}
     </Panel>
   );
 }
