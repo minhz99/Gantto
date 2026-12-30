@@ -67,7 +67,7 @@ Database giữ khoá công khai trong `private.release_key()`, bộ cài giữ k
 
 Cần đổi khoá thì làm khi khoá cũ còn dùng được:
 
-1. Tạo cặp khoá mới bằng `npx @tauri-apps/cli signer generate`.
+1. Tạo cặp khoá mới bằng `npx --no-install tauri signer generate`, sau khi `npm ci`.
 2. Phát hành một bản **ký bằng khoá cũ**, trong đó `pubkey` ở `tauri.conf.json` là khoá mới và có thêm một file SQL cuối cùng chỉ gồm `create or replace function private.release_key()` trả về khoá mới. Bước kiểm khoá lúc phát hành đang đòi hai khoá trùng nhau, nên phải sửa bước đó cho riêng bản này.
 3. Từ bản sau, ký bằng khoá mới.
 

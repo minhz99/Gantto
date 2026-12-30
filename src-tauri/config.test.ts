@@ -37,6 +37,21 @@ test('cập nhật phải có chữ ký, giao diện không có quyền nào kh�
   assert.equal(conf.version, read('../package.json').version);
 });
 
+test('công cụ thấy khoá ký phải lấy từ package-lock.json, để npm ci đối chiếu mã băm, không tải riêng lúc chạy', () => {
+  const { packages } = read('../package-lock.json'), { devDependencies } = read('../package.json'), cli = devDependencies['@tauri-apps/cli'];
+  assert.match(cli ?? '', /^\d+\.\d+\.\d+$/, 'ghim đúng một phiên bản');
+  // Phần chạy thật nằm trong gói riêng của từng hệ điều hành. Bộ cài dựng trên Windows 64-bit.
+  for (const name of ['@tauri-apps/cli', '@tauri-apps/cli-win32-x64-msvc']) {
+    assert.equal(packages[`node_modules/${name}`]?.version, cli, name);
+    assert.match(packages[`node_modules/${name}`].integrity, /^sha512-/, name);
+  }
+  for (const f of ['../.github/workflows/exe.yml', '../scripts/local-release.mjs']) {
+    const text = fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.notInclude(text, '@tauri-apps/cli', f);
+    assert.include(text, 'npx --no-install tauri', f); // thiếu gói thì hỏng, không tải gói khác cùng tên lệnh
+  }
+});
+
 test('đổi tên phần mềm không đụng tới chỗ lưu trên máy đang dùng', () => {
   const conf = read('./tauri.conf.json');
   assert.equal(conf.identifier, 'vn.quanlyduan.app', 'đổi là mất đăng nhập và mã công ty');

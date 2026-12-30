@@ -17,7 +17,7 @@ const git = (args, env) => execFileSync('git', args, { encoding: 'utf8', env: { 
 const key = process.env.QLDA_SIGNING_KEY ?? path.join(os.homedir(), '.quan-ly-du-an', 'cap-nhat.key');
 if (!fs.existsSync(key)) stop(`Không thấy khoá ký ở ${key}.`);
 const { version } = JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json', 'utf8'));
-const TAURI = 'npx --yes @tauri-apps/cli@2.13.1'; // cùng phiên bản với exe.yml
+const TAURI = 'npx --no-install tauri'; // bản trong package-lock.json, như exe.yml
 const nsis = 'src-tauri/target/release/bundle/nsis', out = 'src-tauri/target/phat-hanh';
 
 const env = { ...process.env, PATH: `${path.join(os.homedir(), '.cargo', 'bin')};${process.env.PATH ?? process.env.Path}` };
