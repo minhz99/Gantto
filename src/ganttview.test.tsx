@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Kéo mốc trên biểu đồ Tiến độ: chỉ mốc đang kéo được đổi ngày, dù thả ở đâu.
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { assert, beforeEach, test, vi } from 'vitest';
 import { makeSeed } from './seed';
 import { replaceAll, useStore } from './store';
@@ -10,7 +10,7 @@ import { Projects } from './views/Projects';
 
 const NOW = '2026-12-30';
 let now: Db;
-function Seen() { now = useStore().db; return null; }
+function Seen() { const { db } = useStore(); useEffect(() => { now = db; }, [db]); return null; }
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 30, 9), toFake: ['Date'] });
   localStorage.clear();
