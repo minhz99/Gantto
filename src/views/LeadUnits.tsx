@@ -1,6 +1,7 @@
 import { inUnit, leadRoles, roleAt, roleName, roleUnit, settingsOf, unitsOf } from '../settings';
 import { useStore } from '../store';
 import type { Project, Unit } from '../types';
+import { dropRow } from '../ui';
 import { unitRows, withUnits } from '../units';
 
 const MOST = 20;
@@ -40,11 +41,11 @@ export function LeadUnits({ value: p, off, onChange }: { value: Project; off: bo
               {!off && slots > 1 && u.people.length < slots && <button type="button" onClick={() => edit(u, { n: slots - 1 })}>Bớt</button>}
               {!off && slots < MOST && <button type="button" onClick={() => edit(u, { n: slots + 1 })}>Thêm người</button>}
             </div>
-            {!off && <button type="button" className="danger" aria-label={`Bỏ ${label}`} title="Bỏ vai trò" disabled={rows.length < 2} onClick={() => put(rows.filter(x => x !== u))}>✕</button>}
+            {!off && <button type="button" className="danger" aria-label={`Bỏ ${label}`} title="Bỏ vai trò" disabled={rows.length < 2} onClick={() => dropRow(() => put(rows.filter(x => x !== u)))}>✕</button>}
           </li>
         );
       })}</ul>
-      {!off && left.length > 0 && <div><button type="button" onClick={() => put([...rows, { ...left[0], people: [] }])}>Thêm vai trò</button></div>}
+      {!off && left.length > 0 && <div><button type="button" data-add onClick={() => put([...rows, { ...left[0], people: [] }])}>Thêm vai trò</button></div>}
     </div>
   );
 }

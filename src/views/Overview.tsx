@@ -168,7 +168,7 @@ export function Overview() {
               const over = isOver(s, p.n);
               return (
                 <li key={p.id} data-person={p.id} className={over ? 'over' : ''}>
-                  <a className="load-name" title={p.name} href={`#du-an/open/${p.id}`}>{p.name}</a>
+                  <a className="load-name" title={p.name} href={`#du-an/${span ? 'open' : 'lam-bao-cao'}/${p.id}`}>{p.name}</a>
                   <span className="track" role="img" aria-label={`${p.name}: ${p.n}${s.max ? ` trên tối đa ${s.max}` : ''} dự án${over ? ', vượt mức' : ''}`}>
                     {ticks.map(t => t > 0 && t < max && (
                       <span key={t} className="grid-tick" style={{ left: `${(t / max) * 100}%` }} />

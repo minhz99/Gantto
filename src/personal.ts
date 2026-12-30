@@ -65,7 +65,7 @@ export function setPersonal(part: Partial<Personal>) {
 const outer = typeof document === 'undefined' ? undefined : document.documentElement.dataset.theme;
 let zoomWindow: ((factor: number) => void) | null = null;
 /** Trong .exe thì phóng cả cửa sổ như trình duyệt, còn trên web thì phóng trang. */
-export function useWindowZoom(f: (factor: number) => void) { zoomWindow = f; look(personal()); }
+export function onWindowZoom(f: (factor: number) => void) { zoomWindow = f; look(personal()); }
 export function look(p: Personal) {
   const root = document.documentElement, theme = p.theme === 'auto' ? outer : p.theme;
   if (theme) root.dataset.theme = theme; else delete root.dataset.theme;

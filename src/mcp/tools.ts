@@ -98,7 +98,6 @@ const overlaps = (v: Trip, from: string, to: string) => (v.from ? v.from <= to &
 // ---------- Ghi ----------
 
 const newId = (prefix: string) => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const cleanStep = ({ from, ...m }: Milestone): Milestone => (from && from !== m.plan ? { ...m, from } : m);
 
 /** Người dùng được sửa phần nào của các dự án này. */
 const rightsNote = (c: Context, db: Db, changes: Change[]) => changes.filter(x => x.table === 'projects' && x.before).map(x => {
@@ -287,7 +286,7 @@ export const TOOLS: Tool[] = [
       const tech = person(db, str(a, 'phu_trach') ?? ''), sales = person(db, str(a, 'ban_hang') ?? '');
       if (tech && tech === sales) throw new ToolError('Một người chỉ giữ một vai trò phụ trách trong dự án.');
       const p: Project = {
-        ...L.newProject(s, day(a, 'ngay_ky') || c.now), id: newId('p'), company, type: joinTypes(s, types), milestones: newSteps(s, types).map(cleanStep),
+        ...L.newProject(s, day(a, 'ngay_ky') || c.now), id: newId('p'), company, type: joinTypes(s, types), milestones: newSteps(s, types).map(L.cleanStep),
         tech, sales, helpers: (list(a, 'nguoi_ho_tro') ?? []).map(x => person(db, x)).filter(x => x !== tech && x !== sales),
         deadline: day(a, 'han') ?? '', industry: str(a, 'nganh') ?? '', address: str(a, 'dia_chi') ?? '', note: str(a, 'ghi_chu') ?? '',
       };
@@ -373,7 +372,7 @@ export const TOOLS: Tool[] = [
       if (L.badRange({ ...n, plan: n.plan })) throw new ToolError('Ngày bắt đầu phải trước ngày dự kiến.');
       if (L.tooLong(n, m)) throw new ToolError(L.LONG_STEP);
       if (n.done && n.done > c.now) throw new ToolError('Ngày xong không được sau hôm nay.');
-      const fixed = cleanStep(n), np: Project = { ...p, milestones: added ? [...p.milestones, fixed] : p.milestones.map(x => (x.key === m!.key ? fixed : x)) };
+      const fixed = L.cleanStep(n), np: Project = { ...p, milestones: added ? [...p.milestones, fixed] : p.milestones.map(x => (x.key === m!.key ? fixed : x)) };
       const next = swapProject(db, p.id, () => np, c.me.role === 'dieuphoi');
       await write(c, db, next);
       return tidy({ da_luu: true, id: p.id, khach_hang: p.company, moc: n.name, them_moi: added || undefined,

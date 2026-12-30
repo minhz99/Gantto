@@ -52,14 +52,14 @@ export function People() {
               <tr key={p.id} data-person={p.id} className={p.active ? undefined : 'gone'}>
                 <td className="name">{access.admin ? <button type="button" className="link" onClick={() => setEdit(p)}>{p.name}</button> : p.name}</td>
                 <td>{unitName(s, p)}</td>
-                {access.projects && <><td className={p.dept === 'KT' && isOver(s, L.openCount(db, p.id)) ? 'n red' : 'n'}>{n ? <a href={`#du-an/open/${p.id}`}>{n}</a> : n}</td>
+                {access.projects && <><td className={p.dept === 'KT' && isOver(s, L.openCount(db, p.id)) ? 'n red' : 'n'}>{n ? <a href={`#du-an/phu-trach/${p.id}`}>{n}</a> : n}</td>
                 <td className="n">{p.dept === 'KT' || away ? away : ''}</td></>}
                 <td>{p.active ? 'Đang làm' : 'Đã nghỉ việc'}</td>
               </tr>
             );
           })}</tbody>
         </table>
-      </div> : <p className="empty-note people-none">Không có ai khớp
+      </div> : <p className="empty-note people-none">{q || at ? 'Không có ai khớp' : 'Chưa có ai'}
         {(q || at) && <button type="button" onClick={() => { setQ(''); setUnit(''); }}>Xoá lọc</button>}</p>}
       {edit && <PersonForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}
     </>

@@ -175,15 +175,16 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
         {signX >= 0 && signX < width && <span className="pg-sign" style={{ left: signX }}>{(px(num(due?.plan || end || r.signed)) - signX > textWidth(signText) + 8) && signText}</span>}
         {due && dueX >= 0 && dueX <= width && (
           <button type="button" data-step={due.key} disabled={!open} className={`pg-due${over ? ' late' : ''}${can(r, due) ? ' can' : ''}${isDragged(r, due) ? ' on' : ''}${dueFlip ? ' flip' : ''}`} style={dueFlip ? { right: width - dueX } : { left: dueX - 4 }}
-            title={`${due.name} ${dmy(due.plan)}`} aria-label={`${r.company}: ${due.name} ${dmy(due.plan)}`}
+            title={`${due.name} ${dmy(due.plan)}`} aria-label={`${r.company}: ${dueText}/${due.plan.slice(0, 4)}${due.product ? '' : ', thời hạn hợp đồng'}`}
             onPointerDown={e => onDown(e, r, due)} onPointerMove={onMove} onPointerUp={() => onUp(r, due)} onPointerCancel={() => setDrag(null)}
             onKeyDown={e => onKey(e, r, due)} onKeyUp={() => offKey(r, due)} onBlur={() => offKey(r, due)} onClick={() => onClick(r, due)}><i /><span>{dueText}</span></button>
         )}
+        {/* Tên đọc được phải chứa đúng chữ hiện cạnh mốc, để gọi bằng giọng nói được. */}
         {marks.map(({ s, x, w, isRange, from, to, full, label, flip, lane }) => {
           const said = `${s.name}, ${s.done ? 'xong' : s.state === 'late' ? 'trễ, dự kiến' : 'dự kiến'} ${isRange ? `${dmy(from)} đến ` : ''}${dmy(to)}`;
           return (
             <button type="button" key={s.key} data-step={s.key} disabled={!open} className={`pg-step c-${hue(s)} ${s.state}${isRange ? ' range' : ''}${can(r, s) ? ' can' : ''}${isDragged(r, s) ? ' on' : ''}${flip ? ' flip' : ''}`}
-              style={{ top: HEAD + lane * LANE, ...(flip ? { right: width - x - w } : { left: x }) }} title={said} aria-label={`${r.company}: ${said}`}
+              style={{ top: HEAD + lane * LANE, ...(flip ? { right: width - x - w } : { left: x }) }} title={said} aria-label={`${r.company}: ${full}/${to.slice(0, 4)}, ${s.done ? 'xong' : s.state === 'late' ? 'trễ' : 'dự kiến'}`}
               onPointerDown={e => onDown(e, r, s)} onPointerMove={onMove} onPointerUp={() => onUp(r, s)} onPointerCancel={() => setDrag(null)}
               onKeyDown={e => onKey(e, r, s)} onKeyUp={() => offKey(r, s)} onBlur={() => offKey(r, s)} onClick={() => onClick(r, s)}>
               <i style={{ width: w }} /><span data-full={full}>{label}</span>

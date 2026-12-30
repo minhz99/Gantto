@@ -1,0 +1,108 @@
+// @vitest-environment happy-dom
+// Chưa có gì, tìm không ra và đang tải là ba chuyện khác nhau, màn hình phải nói đúng chuyện nào. Ở chế độ kiểm thử, máy chủ không bao giờ trả lời nên trang cần máy chủ luôn đang tải.
+import { act, type ReactNode } from 'react';
+import { afterEach, assert, beforeEach, test, vi } from 'vitest';
+import { addDays, today, weekday } from './logic';
+import { replaceAll } from './store';
+import { makeSeed } from './seed';
+import { button, click, field, show, type } from './testui';
+import { visitsOf } from './trips';
+import type { Db } from './types';
+import { Accounts } from './views/Accounts';
+import { Customers } from './views/Customers';
+import { Docs } from './views/Docs';
+import { Finder } from './views/Finder';
+import { Load } from './views/Load';
+import { People } from './views/People';
+import { Projects } from './views/Projects';
+import { Storage } from './views/Storage';
+import { Team } from './views/Team';
+import { TripCalendar, TripList } from './views/TripViews';
+
+const NOW = '2026-12-30', SPAN = { start: '2026-12-28', end: '2027-01-24' };
+const NOTHING: Db = { version: 2, people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [], customers: [] };
+beforeEach(() => { vi.useFakeTimers({ now: new Date(2026, 11, 30, 9), toFake: ['Date'] }); localStorage.clear(); });
+afterEach(() => { vi.useRealTimers(); });
+const fill = (db: Db) => act(() => replaceAll(db));
+const text = () => document.body.textContent!;
+
+test('công ty chưa có dữ liệu thì nói là chưa có, không nói là không khớp', () => {
+  assert.equal(today(), NOW);
+  fill(NOTHING);
+  const draw = show(<Projects />);
+  assert.include(text(), 'Chưa có dự án nào');
+  draw(<Customers words="" />);
+  assert.equal(text(), 'Chưa có khách hàng nào.');
+  draw(<People />);
+  assert.include(text(), 'Chưa có ai');
+  draw(<Load span={SPAN} by="week" onPick={() => {}} />);
+  assert.include(text(), 'Chưa có ai');
+  draw(<TripList find="" />);
+  assert.include(text(), 'Chưa có chuyến nào');
+  assert.notInclude(text(), 'khớp');
+});
+
+test('có dữ liệu mà tìm không ra thì nói là không khớp', () => {
+  fill(makeSeed(NOW));
+  const draw = show(<Customers words="zzzzqq" />);
+  assert.equal(text(), 'Không có khách hàng nào khớp.');
+  draw(<Load span={SPAN} by="week" find="zzzzqq" onPick={() => {}} />);
+  assert.include(text(), 'Không có ai khớp');
+  draw(<TripList find="zzzzqq" />);
+  assert.include(text(), 'Không có chuyến nào khớp');
+  draw(<TripCalendar span={SPAN} find="zzzzqq" />);
+  assert.include(text(), 'Không có chuyến nào khớp trong khoảng này');
+  draw(<TripCalendar span={SPAN} find="" />);
+  assert.notInclude(text(), 'khớp', 'không tìm gì thì lịch trống là bình thường');
+  // Có chuyến khớp nhưng nằm ngoài những tuần đang xem thì lịch cũng trống.
+  const all = visitsOf(makeSeed(NOW), []), one = all.find(v => v.from && !all.some(x => !x.from && x.title === v.title))!;
+  const far = addDays(NOW, 4000);
+  draw(<TripCalendar span={{ start: far, end: addDays(far, 27) }} find={one.title} />);
+  assert.include(text(), 'Không có chuyến nào khớp trong khoảng này');
+  draw(<TripCalendar span={{ start: addDays(one.from, -weekday(one.from)), end: addDays(one.from, 27) }} find={one.title} />);
+  assert.notInclude(text(), 'khớp');
+});
+
+test('tìm nhanh không ra thì nói ra, và không để lại danh sách rỗng', () => {
+  fill(makeSeed(NOW));
+  show(<Finder tabs={[]} />);
+  click(button('Tìm'));
+  const box = document.querySelector('[role=combobox]')!, list = document.querySelector<HTMLElement>('[role=listbox]')!, said = document.querySelector('[role=status]')!;
+  type(field('Tìm'), 'nhà máy');
+  assert.deepEqual([box.getAttribute('aria-expanded'), list.hidden, said.textContent], ['true', false, '']);
+  type(field('Tìm'), 'zzzzqq');
+  assert.deepEqual([box.getAttribute('aria-expanded'), list.hidden, said.textContent], ['false', true, 'Không tìm thấy']);
+});
+
+test('bấm số dự án của một người thì ra đúng chừng ấy dự án', () => {
+  fill(makeSeed(NOW));
+  /** Chữ của mục lọc đang chọn khi mở từ địa chỉ này, kèm số dự án. */
+  const opened = (href: string) => {
+    location.hash = href;
+    const draw = show(<Projects key={href} />), said = document.querySelector<HTMLSelectElement>('[aria-label="Giai đoạn"]')!.selectedOptions[0].textContent;
+    draw(null);
+    return said;
+  };
+  /** Mọi con số trong cột dự án của bảng này, mỗi số là một liên kết. */
+  const numbers = (ui: ReactNode, kind: string) => {
+    const draw = show(ui), all = [...document.querySelectorAll<HTMLAnchorElement>(`td a[href^="#du-an/${kind}/"]`)].map(a => ({ href: a.getAttribute('href')!, n: parseInt(a.textContent!) }));
+    draw(null);
+    return all;
+  };
+  const people = numbers(<People />, 'phu-trach'), team = numbers(<Team />, 'lam-bao-cao');
+  assert.ok(people.length > 10 && team.length > 10);
+  assert.deepEqual(people.map(x => opened(x.href)), people.map(x => `Đang phụ trách (${x.n})`));
+  assert.deepEqual(team.map(x => opened(x.href)), team.map(x => `Còn phải làm báo cáo (${x.n})`));
+  location.hash = '';
+  assert.notInclude(opened('#du-an'), 'phụ trách');
+});
+
+test('đang tải thì nói là đang tải, trang Hồ sơ không bày dự án ra như chưa có hồ sơ', () => {
+  fill(makeSeed(NOW));
+  const draw = show(<Docs />), waiting = () => [...document.querySelectorAll('[role=status], .tag')].map(x => x.textContent);
+  assert.deepEqual([waiting(), !!document.querySelector('.docs-table')], [['Đang mở...'], false]);
+  draw(<Accounts />);
+  assert.deepEqual(waiting(), ['Đang mở...']);
+  draw(<Storage />);
+  assert.deepEqual(waiting(), ['Đang kiểm tra', 'Đang kiểm tra']);
+});

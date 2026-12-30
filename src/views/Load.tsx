@@ -58,7 +58,7 @@ export function Load({ span, by, find = '', onPick }: { span: Span; by: 'week' |
           ))}</tbody>
         </table>
       </div>
-      {!rows.length && <p className="empty-note">Không có ai khớp</p>}
+      {!rows.length && <p className="empty-note">{words ? 'Không có ai khớp' : 'Chưa có ai'}</p>}
     </>
   );
 }

@@ -7,11 +7,11 @@ import { useAccess } from '../store';
 import { stateOf, toneOf, workNames, type Visit } from '../trips';
 import { briefName, dm, wd } from '../ui';
 import { openTrip, whenOf } from './TripForm';
-import { crew, isMine, useVisits, weekOf } from './TripViews';
+import { crew, isMine, NoTrip, useVisits, weekOf } from './TripViews';
 
 export function TripPhone({ span: { start, end }, find }: { span: Span; find: string }) {
   const { me } = useAccess();
-  const { db, shown, bad, names } = useVisits(find);
+  const { db, shown, bad, names, none } = useVisits(find);
   const s = settingsOf(db), now = L.today();
   const [day, setDay] = useKept('dieu-phoi/ngay', now);
   const look = (v: Visit) => `${toneOf(v, s)} s-${stateOf(v, now)}${bad.get(v.id)?.size ? ' bad' : ''}${isMine(v, me) ? ' mine' : ''}`;
@@ -25,6 +25,7 @@ export function TripPhone({ span: { start, end }, find }: { span: Span; find: st
   const undated = shown.filter(v => !v.from).sort((a, b) => a.month.localeCompare(b.month));
   return (
     <>
+      {none(start, end) && <NoTrip />}
       <div className="tp" role="region" aria-label="Lịch công tác">
         <div className="tp-head" aria-hidden="true">{['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(d => <span key={d}>{d}</span>)}</div>
         {L.range(start, end).filter(d => L.weekday(d) === 1).map(w => {

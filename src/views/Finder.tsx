@@ -12,6 +12,7 @@ import { openClient } from './Customers';
 import { VIEW as PROJECT_VIEW, viewsOf as projectViews } from './Projects';
 import { VIEW as PLAN_VIEW, viewsOf as planViews } from './Schedule';
 import { openTrip } from './TripForm';
+import { useReturn } from '../ui';
 
 interface Row { key: string; group: string; label: string; more?: string; run: () => void }
 
@@ -41,6 +42,7 @@ function Finding({ tabs, onClose }: { tabs: { id: string; label: string }[]; onC
   const { db } = useStore(), access = useAccess(), s = settingsOf(db), now = L.today();
   const box = useRef<HTMLDialogElement>(null), list = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState(''), [at, setAt] = useState(0);
+  useReturn();
   useEffect(() => { if (!box.current?.open) box.current?.showModal(); }, []);
   useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [at, q]);
 
@@ -75,18 +77,19 @@ function Finding({ tabs, onClose }: { tabs: { id: string; label: string }[]; onC
     setAt((at + by + rows.length) % rows.length);
   };
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- bấm ra ngoài thì đóng, bàn phím dùng Esc
     <dialog ref={box} className="finder" aria-label="Tìm" onClose={onClose} onClick={e => { if (e.target === box.current) onClose(); }}>
-      <input type="search" autoFocus role="combobox" aria-expanded aria-controls="finder-list" aria-activedescendant={rows[at] && `find-${at}`} aria-label="Tìm" placeholder="Dự án, khách hàng, người, trang"
+      <input type="search" autoFocus role="combobox" aria-expanded={rows.length > 0} aria-controls="finder-list" aria-activedescendant={rows[at] && `find-${at}`} aria-label="Tìm" placeholder="Dự án, khách hàng, người, trang"
         value={q} onChange={e => { setQ(e.target.value); setAt(0); }} onKeyDown={key} />
-      <div id="finder-list" role="listbox" aria-label="Kết quả" ref={list}>
+      <div id="finder-list" role="listbox" aria-label="Kết quả" hidden={!rows.length} ref={list}>
         {rows.map((r, i) => (
           <div key={r.key} role="presentation">
             {r.group !== rows[i - 1]?.group && <p>{r.group}</p>}
             <button type="button" id={`find-${i}`} role="option" tabIndex={-1} aria-selected={i === at} onPointerMove={() => setAt(i)} onClick={() => pick(r)}><span>{r.label}</span>{r.more && <small>{r.more}</small>}</button>
           </div>
         ))}
-        {!rows.length && <p>Không tìm thấy</p>}
       </div>
+      <p role="status">{!rows.length && 'Không tìm thấy'}</p>
     </dialog>
   );
 }

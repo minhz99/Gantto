@@ -1,7 +1,7 @@
 // Phần chỉ có trong ứng dụng .exe: thông báo của Windows, mở cùng Windows và chạy nền ở khay hệ thống.
 // Bản xem thử không có Windows nên chỉ nhớ lựa chọn.
 import { APP, DESKTOP } from './backend';
-import { store, stored, useWindowZoom } from './personal';
+import { onWindowZoom, store, stored } from './personal';
 
 const BACK = 'quan-ly-du-an/chay-nen', SMALL = 'quan-ly-du-an/mo-thu-nho', AFTER = 'quan-ly-du-an/hien-sau-cap-nhat', INSTALLED = 'quan-ly-du-an/vua-cap-nhat', DEMO_AUTO = 'quan-ly-du-an/xem-thu-mo-cung', CHOSEN = 'quan-ly-du-an/da-chon-mo-cung', TRAY = 'chinh';
 /** Đóng cửa sổ thì ẩn xuống khay thay vì thoát. Đặt theo máy vì khay có từ trước khi đăng nhập. */
@@ -45,7 +45,7 @@ async function arrange() {
 export async function startDesktop() {
   if (!DESKTOP) return;
   const [{ getCurrentWebview }, { getCurrentWindow }] = await Promise.all([import('@tauri-apps/api/webview'), import('@tauri-apps/api/window')]);
-  useWindowZoom(f => void getCurrentWebview().setZoom(f).catch(() => {}));
+  onWindowZoom(f => void getCurrentWebview().setZoom(f).catch(() => {}));
   const { onAction } = await import('@tauri-apps/plugin-notification');
   await onAction(() => void show()).catch(() => {});
   await arrange().catch(() => {});

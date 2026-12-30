@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Không dùng ESLint vì typescript-eslint chưa chạy được với TypeScript 7. Oxlint hiểu các dòng eslint-disable.
+  // Chỉ bật luật tìm lỗi thật, luật nào bật là phải sạch: npm run lint có một dòng báo là hỏng.
+  "plugins": ["typescript", "react", "jsx-a11y", "oxc"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "no-unused-vars": "off", // tsc đã xét, xem noUnusedLocals và noUnusedParameters
+    // Bảng và biểu đồ cuộn ngang phải nhận bàn phím, nên các khung này có tabIndex.
+    "jsx-a11y/no-noninteractive-tabindex": ["error", { "tags": [], "roles": ["region", "group", "tabpanel"] }],
+    // Mấy luật dưới không hợp cách viết ở đây: con trỏ vào sẵn ô cần gõ, và phím Esc, mũi tên nghe ở khung bao ngoài. Phần này kiểm bằng axe khi sửa giao diện.
+    "jsx-a11y/no-autofocus": "off",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "jsx-a11y/control-has-associated-label": "off",
+    "jsx-a11y/interactive-supports-focus": "off",
+    "jsx-a11y/no-static-element-interactions": "off",
+    "jsx-a11y/no-noninteractive-element-interactions": "off",
+    // Luật của React Compiler, dự án không dùng.
+    "react/set-state-in-effect": "off",
+    "react/immutability": "off",
+    "react/refs": "off"
+  },
+  "overrides": [
+    // Chạy trên Supabase, không có React. Trong đó useOf là "dùng ở đâu", không phải hook.
+    { "files": ["src/mcp/**"], "rules": { "react/rules-of-hooks": "off" } }
+  ]
+}

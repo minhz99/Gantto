@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import '../project.css';
 import { CLOUD } from '../backend';
 import * as L from '../logic';
@@ -7,7 +7,7 @@ import { findClient, retitle } from '../customers';
 import { asStage, HELPERS, hasPart, isOver, joinTypes, roleName, setStage, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
 import type { Milestone, OwnField, Product, Project } from '../types';
 import { blend } from '../changes';
-import { Clash, dmy, DateInput, Field, Modal, unlessClash } from '../ui';
+import { Clash, DateInput, dmy, dropRow, Field, Modal, tabKeys, unlessClash } from '../ui';
 import { keepTrips } from '../trips';
 import { canOf, leadsIn, leadsOf, unitRows } from '../units';
 import { Rights } from './Rights';
@@ -19,7 +19,7 @@ import { PeoplePicker, Picker } from './PeoplePicker';
 import { DataList } from './DataList';
 import { ProjectFacts } from './ProjectFacts';
 import { pastSteps } from '../stepcolor';
-import { AfterSigned, cleanStep, missingSteps, openStep, pickStep, StepColor, StepDates, StepOptions } from './StepForm';
+import { AfterSigned, missingSteps, openStep, pickStep, StepColor, StepDates, StepOptions } from './StepForm';
 
 /** Ô nhập của một mục công ty tự đặt. Giá trị cũ không hợp với kiểu mới thì vẫn hiện như chữ, để không bị giấu mất. */
 function OwnInput({ field, value, off, onChange }: { field: OwnField; value: string; off: boolean; onChange: (v: string) => void }) {
@@ -99,11 +99,11 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
   };
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const next = { ...p, company: access.edit ? p.company.trim() : p.company, milestones: p.milestones.map(cleanStep), helpers: canHelp ? p.helpers.filter(x => !leadsOf(p).includes(x)) : p.helpers };
+    const next = { ...p, company: access.edit ? p.company.trim() : p.company, milestones: p.milestones.map(L.cleanStep), helpers: canHelp ? p.helpers.filter(x => !leadsOf(p).includes(x)) : p.helpers };
     if (!next.company) { setTab('chung'); return setAsked(true); }
     if (lateDue) return setTab('chung');
     if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(m => L.badRange(m) || L.tooLong(m, initial.milestones.find(x => x.key === m.key)))) return showWrong(e.currentTarget);
-    const saved = next.id ? unlessClash(() => blend(db.projects.find(x => x.id === next.id), { ...initial, milestones: initial.milestones.map(cleanStep) }, next)) : next;
+    const saved = next.id ? unlessClash(() => blend(db.projects.find(x => x.id === next.id), { ...initial, milestones: initial.milestones.map(L.cleanStep) }, next)) : next;
     if (!saved || L.lostProduct(saved, next)) return setClash(true);
     const was = db.projects.find(x => x.id === next.id);
     update(d => ({
@@ -132,11 +132,11 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
               <Field label="Tên mốc"><input required value={m.name} disabled={!canDate} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
               <StepColor value={m} off={!canDate} onChange={v => setStep(m, v)} />
               <StepDates value={m} off={!canDate} tick={canDone} onChange={v => setStep(m, v)} />
-              {canDate && <button type="button" className="danger" aria-label={`Xoá mốc ${m.name}`} title="Xoá mốc" onClick={() => set('milestones', p.milestones.filter(x => x !== m))}>✕</button>}
+              {canDate && <button type="button" className="danger" aria-label={`Xoá mốc ${m.name}`} title="Xoá mốc" onClick={() => dropRow(() => set('milestones', p.milestones.filter(x => x !== m)))}>✕</button>}
             </li>
           ))}
         </ul>
-        {canDate && <div className="add-steps"><button type="button" className="add-step" onClick={add}>Thêm mốc</button>
+        {canDate && <div className="add-steps"><button type="button" data-add className="add-step" onClick={add}>Thêm mốc</button>
           {types.length + past.length > 0 && <select aria-label="Thêm mốc có sẵn" value="" onChange={e => {
             const own = newId('m'), { key, ...m } = pickStep(e.target.value, s, past, own);
             if (m.name) set('milestones', [...p.milestones, openStep({ key: product && key !== own ? `${key}@${product}` : key, ...m, ...(product ? { product } : {}) }, s)]);
@@ -146,13 +146,6 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
   };
   const contacts = hasPart(s, 'lienhe') || !!(first.industry || first.address || first.contact || first.phone), asks = hasPart(s, 'solieu') || first.data.length > 0;
   const tabs = ([['chung', 'Chung'], ['moc', 'Mốc'], (contacts || asks) && ['khach', 'Khách hàng'], CLOUD && access.edit && ['xem', 'Quyền']] as const).filter(x => !!x) as [Tab, string][];
-  const onTab = (e: KeyboardEvent) => {
-    const at = tabs.findIndex(t => t[0] === tab), to = e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowLeft' ? at - 1 : -1;
-    if (!tabs[to]) return;
-    e.preventDefault();
-    setTab(tabs[to][0]);
-    document.getElementById(`the-${tabs[to][0]}`)?.focus();
-  };
   const panel = (id: Tab) => ({ role: 'tabpanel', id: `phan-${id}`, 'aria-labelledby': `the-${id}`, 'data-tab': id, hidden: tab !== id, className: 'body grid' });
   /** Ô còn thiếu nằm ở thẻ khác hoặc trong phần đang gập thì mở ra, vì trình duyệt không báo lỗi được ở ô đang ẩn. */
   const onInvalid = (e: FormEvent<HTMLFormElement>) => {
@@ -169,7 +162,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
     <>
       <Modal guard dirty={p !== first} title={p.id ? 'Sửa dự án' : 'Thêm dự án'} onClose={onClose}>
         <form className="project-form" onSubmit={save} onInvalidCapture={onInvalid}>
-          <div className="tabs" role="tablist" aria-label="Các phần của dự án" onKeyDown={onTab}>
+          <div className="tabs" role="tablist" aria-label="Các phần của dự án" onKeyDown={tabKeys}>
             {tabs.map(([id, label]) => <button type="button" key={id} role="tab" id={`the-${id}`} aria-controls={`phan-${id}`} aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)}>{label}</button>)}
           </div>
           <div {...panel('chung')}>

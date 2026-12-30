@@ -85,8 +85,9 @@ function jobOf(s: Settings, key: Kind): Job {
 }
 export const jobsOf = (s: Settings): Job[] => (Object.keys(KINDS) as Kind[]).map(key => jobOf(s, key));
 export const jobName = (s: Settings, kind: Kind) => jobOf(s, kind).name;
+/** Các chữ cái đầu, cho ô lịch chỉ đủ chỗ vài chữ. */
+export const initials = (name: string) => name.split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase();
 /** Tên ngắn trong ô lịch: việc đã đổi tên thì lấy các chữ cái đầu. */
-const initials = (name: string) => name.split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase();
 export const jobShort = (s: Settings, kind: Kind) => { const name = jobName(s, kind); return name === KINDS[kind].label ? KINDS[kind].short : initials(name); };
 export const markOfJob = (s: Settings, kind: Kind): Mark => pickMark(s, jobOf(s, kind).mark ?? FIRST[JOB_BASE[kind]], JOB_BASE[kind]);
 

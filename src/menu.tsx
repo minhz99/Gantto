@@ -127,6 +127,7 @@ function Menu({ x, y, top, title, items, onClose }: Shown & { onClose: () => voi
   };
   return (
     <>
+    {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- tấm nền chỉ để chạm ra ngoài, bàn phím dùng Esc */}
     {phone && <div className="menu-shade" onClick={onClose} />}
     <div className="menu" role="menu" aria-label={page.title} tabIndex={-1} ref={ref} style={pos} onKeyDown={key} onContextMenu={e => e.preventDefault()}>
       {path.length > 1 ? <button type="button" role="menuitem" className="menu-back" onClick={back}><span aria-hidden="true">‹</span>{page.title}</button>

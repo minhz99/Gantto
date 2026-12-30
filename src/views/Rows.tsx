@@ -1,5 +1,6 @@
 // Các phần dùng chung của danh sách sửa được trong Cài đặt: tên cột, tay nắm kéo thả, nút bớt, nút thêm.
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { dropRow } from '../ui';
 
 /** Danh sách có tên cột ở trên cùng. */
 export const List = ({ className, heads, children }: { className: string; heads?: string[]; children: ReactNode }) =>
@@ -48,7 +49,7 @@ export function Grip({ name, onMove }: { name: string; onMove: (to: string) => v
 
 /** Bớt một dòng: `keep` là dữ liệu cũ đang dùng, nên chỉ ngừng dùng và thêm lại được. */
 export const Drop = ({ name, what, keep, disabled, onOff, onDrop }: { name: string; what: string; keep: boolean; disabled?: boolean; onOff: () => void; onDrop: () => void }) =>
-  <button type="button" className="danger" aria-label={`${keep ? 'Ngừng dùng' : 'Xoá'} ${what} ${name}`} title={keep ? 'Ngừng dùng' : `Xoá ${what}`} disabled={disabled} onClick={keep ? onOff : onDrop}>✕</button>;
+  <button type="button" className="danger" aria-label={`${keep ? 'Ngừng dùng' : 'Xoá'} ${what} ${name}`} title={keep ? 'Ngừng dùng' : `Xoá ${what}`} disabled={disabled} onClick={() => dropRow(keep ? onOff : onDrop)}>✕</button>;
 
 /** Nút thêm dòng, kèm danh sách những dòng đã ngừng dùng để thêm lại. */
 export function AddRow({ label, disabled, onAdd, off = [], onBack }: { label: string; disabled?: boolean; onAdd: () => void; off?: { key: string; name: string }[]; onBack?: (key: string) => void }) {

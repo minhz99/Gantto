@@ -4,7 +4,7 @@ import { dayMenu } from '../actions';
 import * as L from '../logic';
 import { openMenu } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
-import { holidayOn, isOff, lookOf, settingsOf, unitName, workName, workShort } from '../settings';
+import { holidayOn, initials, isOff, lookOf, settingsOf, unitName, workName, workShort } from '../settings';
 import { lanes } from '../timeline';
 import { useDrag } from '../drag';
 import { daysOf, isVisit, moveTrip, stateOf, toneOf, visitsOf, workNames, type Visit } from '../trips';
@@ -13,9 +13,6 @@ import { usePeek } from './Peek';
 import { openTrip, whenOf } from './TripForm';
 import { briefName, dm, useNowShown, useSweep, wd } from '../ui';
 import type { ViewProps } from './Schedule';
-
-/** Ô một ngày trong bảng dài chỉ đủ chỗ cho vài chữ cái. */
-const initials = (name: string) => name.split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase();
 
 export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewProps, 'open'> & Partial<Pick<ViewProps, 'open'>>) {
   const access = useAccess();
@@ -98,6 +95,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
                 const chip = (a: Assignment, days: number, lane: number) => {
                   const v = tripOf(a), place = rows > 1 ? { gridRow: lane + 1 } : {};
                   if (v) return (
+                    // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- bàn phím: phím Menu ở ô này, trong đó có mục mở chuyến
                     <span key={a.id} data-trip={v.id} className={`chip go ${toneOf(v, s)} s-${stateOf(v, now)}${days > 1 ? ' long' : ''}${live?.item.v.id === v.id ? ' held' : ''}`} style={{ width: `calc(${days * 100}% + ${(days - 1) * 5}px)`, ...place }}
                       onPointerDown={e => { if (open && access.edit) lift(e, { v, person: p.id }); }} onClick={e => { if (!open) return; e.stopPropagation(); if (!dragged()) openTrip(v); }}>{tight && days < 2 ? initials(brief(a)) : brief(a)}</span>
                   );
@@ -120,7 +118,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
             </tr>
             );
           })}
-          {!people.length && <tr><td colSpan={days.length + 1}>Không có ai khớp</td></tr>}
+          {!people.length && <tr><td colSpan={days.length + 1}>{words ? 'Không có ai khớp' : 'Chưa có ai'}</td></tr>}
         </tbody>
       </table>
       {peek.card}

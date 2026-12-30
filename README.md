@@ -298,6 +298,7 @@ The repository defines scripts for development, testing, and multiple build targ
 | `npm run build:vai` | Build the role-based demo edition |
 | `npm run mcp` | Build the MCP connector function; with `--ref`, deploy it (Gantto Admin normally does this, see `docs/mcp.md`) |
 | `npm run preview` | Preview a production build |
+| `npm run lint` | Check hooks, accessibility and common mistakes with oxlint |
 | `npm test` | Run the test suite |
 | `npm run test:sim` | Run the multi-user simulation (needs Docker) |
 
@@ -398,7 +399,7 @@ Contributions are welcome.
 1. Fork the repository.
 2. Create a branch for your change.
 3. Make the change and add or update tests where appropriate.
-4. Run the relevant checks, including `npm test`.
+4. Run the relevant checks, including `npm run lint` and `npm test`.
 5. Open a pull request describing the change and its impact.
 
 Changes involving authentication, authorization, RLS policies, migrations, or file transfers should include particular care and appropriate tests.

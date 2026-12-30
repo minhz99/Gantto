@@ -2,6 +2,7 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import '../web.css';
 import { CLOUD } from '../backend';
+import { useToday } from '../day';
 import { usePhone } from '../phone';
 import { takeCode } from '../pairing';
 import { settingsOf, tabOn } from '../settings';
@@ -49,6 +50,7 @@ export function WebGate() {
 
 function Web() {
   const { db, user, online, asleep, notice } = useStore(), { me } = useAccess(), phone = usePhone();
+  useToday();
   const tabs = TABS.filter(t => tabOn(settingsOf(db), t[0]));
   const [hash, setHash] = useState(at), [full, setFull] = useState(location.hash);
   useEffect(() => {
@@ -57,7 +59,7 @@ function Web() {
     return () => removeEventListener('hashchange', f);
   }, []);
   if (hash === 'tv') return <Tv />;
-  const [id, , View] = tabs.find(t => t[0] === hash) ?? tabs[0];
+  const [id, label, View] = tabs.find(t => t[0] === hash) ?? tabs[0];
   const project = () => { location.hash = 'tv'; void document.documentElement.requestFullscreen?.().catch(() => {}); };
   return (
     <div className={phone ? 'web phone' : 'web'}>
@@ -77,6 +79,7 @@ function Web() {
       </div></div>
       <main>
         {!online && <p className="notice bad" role="status"><span aria-hidden="true" className="notice-dot" />{asleep ? 'Supabase đang tạm dừng, dữ liệu vẫn còn. Báo người quản trị bật lại.' : 'Mất kết nối, đang hiện bản cũ.'}</p>}
+        {(id === 'du-an' || id === 'dieu-phoi') && <h2 className="sr">{tabName(id, label, me)}</h2>}
         <View key={id === 'du-an' ? full : id} />
       </main>
       {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}

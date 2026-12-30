@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { newId, update, useStore } from '../store';
 import type { Group } from '../types';
 import { blendList } from '../changes';
-import { Clash, Field, Modal, unlessClash } from '../ui';
+import { Clash, dropRow, Field, Modal, unlessClash } from '../ui';
 import { PeoplePicker } from './PeoplePicker';
 
 /** Đặt sẵn các nhóm người. `picked` là những người đang chọn, để lưu nhanh thành nhóm mới. */
@@ -10,7 +10,7 @@ export function GroupsForm({ picked, onClose }: { picked: string[]; onClose: () 
   const { db } = useStore();
   const blank = (members: string[]): Group => ({ id: newId('g'), name: '', members });
   const [was] = useState(db.groups), [clash, setClash] = useState(false);
-  const [list, setList] = useState<Group[]>(() => (picked.length || !db.groups.length ? [...db.groups, blank(picked)] : db.groups));
+  const [list, setList] = useState<Group[]>(() => (picked.length || !db.groups.length ? [...db.groups, blank(picked)] : db.groups)), [first] = useState(list);
   const set = (id: string, v: Partial<Group>) => setList(list.map(g => (g.id === id ? { ...g, ...v } : g)));
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -20,17 +20,17 @@ export function GroupsForm({ picked, onClose }: { picked: string[]; onClose: () 
     onClose();
   };
   return (
-    <Modal title="Nhóm người xem" onClose={onClose}>
+    <Modal guard dirty={list !== first} title="Nhóm người xem" onClose={onClose}>
       <form onSubmit={save}>
         <div className="body">
           <ul className="ms">{list.map(g => (
             <li key={g.id}>
               <Field label="Tên nhóm"><input required pattern=".*\S.*" value={g.name} onChange={e => set(g.id, { name: e.target.value })} /></Field>
               <PeoplePicker label="Thành viên" people={db.people.filter(p => p.active || g.members.includes(p.id))} value={g.members} onChange={members => set(g.id, { members })} />
-              <button type="button" className="danger" onClick={() => setList(list.filter(x => x !== g))}>Xoá</button>
+              <button type="button" className="danger" onClick={() => dropRow(() => setList(list.filter(x => x !== g)))}>Xoá</button>
             </li>
           ))}</ul>
-          <div><button type="button" onClick={() => setList([...list, blank([])])}>Thêm nhóm</button></div>
+          <div><button type="button" data-add onClick={() => setList([...list, blank([])])}>Thêm nhóm</button></div>
           <Clash on={clash} />
         </div>
         <footer><button className="primary">Lưu</button></footer>

@@ -8,9 +8,6 @@ import { swapProject } from '../trips';
 import { blend } from '../changes';
 import { Clash, ColorPick, DateInput, dm, Field, Modal, unlessClash } from '../ui';
 
-/** Chỉ giữ `from` khi mốc kéo dài nhiều ngày. */
-export const cleanStep = ({ from, ...m }: Milestone): Milestone => (from && from !== m.plan ? { ...m, from } : m);
-
 /** Loại mốc thường kéo dài mà chưa có ngày thì để trống sẵn ngày bắt đầu. */
 export const openStep = (m: Milestone, s: Settings): Milestone => (L.isRanged(m, s) && !m.plan && !m.done ? { from: '', ...m } : m);
 
@@ -72,24 +69,26 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
   const p = db.projects.find(x => x.id === project);
   // Chỉ ghi ngày người dùng nhập, không chép ngày suy ra từ lịch vào mốc.
   const [m, setM] = useState<Milestone>(() => openStep(p?.milestones.find(x => x.key === step.key) ?? { key: step.key, name: step.name, plan: '', done: '' }, settingsOf(db)));
-  const [was] = useState(() => cleanStep(m)), [clash, setClash] = useState(false);
+  const [first] = useState(m), [was] = useState(() => L.cleanStep(m)), [clash, setClash] = useState(false);
   const save = (next: Milestone) => {
-    if (L.badRange(next) || L.tooLong(cleanStep(next), was)) return;
-    const done = unlessClash(() => blend(p?.milestones.find(o => o.key === step.key), was, cleanStep(next)));
+    if (L.badRange(next) || L.tooLong(L.cleanStep(next), was)) return;
+    const done = unlessClash(() => blend(p?.milestones.find(o => o.key === step.key), was, L.cleanStep(next)));
     if (!done || L.badRange(done)) return setClash(true);
     update(d => swapProject(d, project, x => ({ ...x, milestones: x.milestones.map(o => (o.key === step.key ? done : o)) }), access.edit));
     onClose();
   };
+  // Mốc đã lỡ ghi xong ở ngày sau hôm nay thì vẫn sửa được phần khác.
+  const latest = first.done > L.today() ? first.done : L.today();
   const dates = !!p && access.can(p, 'moc'), tick = !!p && access.can(p, 'xong'), can = dates || tick;
   return (
-    <Modal guard title={step.name} onClose={onClose}>
+    <Modal guard dirty={m !== first} title={step.name} onClose={onClose}>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); save(m); }}>
         <fieldset className="locked" disabled={!can}><div className="body grid">
           <p className="wide">{p?.company}</p>
           <StepDates value={m} off={!dates} tick={tick} onChange={setM} />
           <div className="wide step-name"><StepColor value={m} off={!dates} onChange={setM} /></div>
           <label className="check wide"><input type="checkbox" checked={!!m.done} disabled={!tick} onChange={e => setM({ ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />Đã xong</label>
-          {m.done && <Field label="Ngày xong"><DateInput required disabled={!tick} value={m.done} onChange={done => done && setM({ ...m, done })} /></Field>}
+          {m.done && <Field label="Ngày xong"><DateInput required max={latest} disabled={!tick} value={m.done} onChange={done => done && setM({ ...m, done })} /></Field>}
           <Clash on={clash} />
         </div></fieldset>
         {can && <footer>
@@ -110,7 +109,7 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
   const { db } = useStore(), p = db.projects.find(x => x.id === project), s = settingsOf(db), types = missingSteps(p, s);
   const past = pastSteps(db.projects, s, p?.milestones.filter(x => !x.product) ?? []);
   const [own] = useState(() => newId('m'));
-  const [m, setM] = useState<Milestone>(() => ({ key: own, name: '', plan: day, done: '' }));
+  const [m, setM] = useState<Milestone>(() => ({ key: own, name: '', plan: day, done: '' })), [first] = useState(m);
   const again = past.find(x => nameKey(x.name) === nameKey(m.name)), chosen = m.key !== own ? `loai ${m.key}` : again ? `cu ${again.name}` : '';
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -118,11 +117,11 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
     if (!name || L.badRange(m) || L.tooLong(m)) return;
     // Người khác vừa thêm đúng loại mốc này thì mốc của mình lấy khoá riêng: database không nhận hai mốc trùng khoá.
     const free = (x: Project) => (x.milestones.some(o => o.key === m.key) ? own : m.key);
-    update(d => ({ ...d, projects: d.projects.map(x => (x.id === project ? { ...x, milestones: [...x.milestones, cleanStep({ ...m, key: free(x), name })] } : x)) }));
+    update(d => ({ ...d, projects: d.projects.map(x => (x.id === project ? { ...x, milestones: [...x.milestones, L.cleanStep({ ...m, key: free(x), name })] } : x)) }));
     onClose();
   };
   return (
-    <Modal guard title="Thêm mốc" onClose={onClose}>
+    <Modal guard dirty={m !== first} title="Thêm mốc" onClose={onClose}>
       <form onSubmit={save}>
         <div className="body grid">
           <p className="wide">{p?.company}</p>

@@ -47,6 +47,8 @@ export const newProject = (s: Settings, signed: string): Project => ({ ...blankP
 export const MAX_TRIP_DAYS = 92;
 /** Biểu mẫu mở từ trước còn mốc của một sản phẩm mà người khác vừa xoá. `seen` là bản đang hiện trong biểu mẫu. */
 export const lostProduct = (saved: Project, seen: Project) => saved.milestones.some(m => m.product && seen.products.some(x => x.id === m.product) && !saved.products.some(x => x.id === m.product));
+/** Chỉ giữ `from` khi mốc kéo dài nhiều ngày. */
+export const cleanStep = ({ from, ...m }: Milestone): Milestone => (from && from !== m.plan ? { ...m, from } : m);
 /** Khoảng thời gian thiếu ngày cuối, hoặc ngày cuối sớm hơn ngày đầu. */
 export const badRange = (m: Milestone) => !!m.from && m.from > m.plan;
 /** Mốc kéo dài hơn chừng này là do gõ nhầm năm, năm năm. */

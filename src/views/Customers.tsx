@@ -22,7 +22,7 @@ export function Customers({ words }: { words: string }) {
   const access = useAccess();
   const [open, setOpen] = useState<string[]>([]);
   const list = clientsOf(db).filter(c => !words || matches(c, words) || c.projects.some(p => plain(`${p.industry} ${p.type}`).includes(words)));
-  if (!list.length) return <p>Không có khách hàng nào khớp.</p>;
+  if (!list.length) return <p>{words ? 'Không có khách hàng nào khớp.' : 'Chưa có khách hàng nào.'}</p>;
   const few = !!words && list.length <= 5;
   return (
     <ul className="clients">{list.map(c => {

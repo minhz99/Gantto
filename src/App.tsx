@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { APP, DESKTOP } from './backend';
+import { useToday } from './day';
 import { openByDefault } from './desktop';
 import { useDraft } from './draft';
 import { AutoDuty } from './present';
@@ -54,7 +55,9 @@ const current = () => TABS.find(t => t[0] === (location.hash.slice(1).split('/')
 export function App() {
   const { db, history, persistent, user, online, unsaved, safe, notice, said, asleep } = useStore();
   const access = useAccess(), draft = useDraft();
-  useEffect(() => { if (user && user.role !== 'admin') void openByDefault().catch(() => {}); }, [user?.id]);
+  useToday();
+  const role = user?.role;
+  useEffect(() => { if (role && role !== 'admin') void openByDefault().catch(() => {}); }, [role]);
   // Bản chung cho cả hai (bản xem thử) thì màu theo tài khoản.
   const admin = __EDITION__ === 'all' && access.admin;
   useEffect(() => {

@@ -34,7 +34,7 @@ export function Team() {
               <th scope="row"><button type="button" className="link" onClick={() => assign({ people: [p.id], from: now, to: now })}>{p.name}</button></th>
               <td>{list.map(a => <div key={a.id} className="team-job"><span className={`tag ${lookOf(s, a)}`}>{workName(s, a)}</span><span title={label(a)}>{label(a)}</span></div>)}
                 {!list.length && !off && <span className="team-free">Trống</span>}</td>
-              <td className={`n${isOver(s, n) ? ' red' : ''}`}>{known && <a href={`#du-an/open/${p.id}`}>{n}{s.max > 0 && <small>/{s.max}</small>}</a>}</td>
+              <td className={`n${isOver(s, n) ? ' red' : ''}`}>{known && <a href={`#du-an/lam-bao-cao/${p.id}`}>{n}{s.max > 0 && <small>/{s.max}</small>}</a>}</td>
               <td className="n">{known && behind > 0 && <a className="tag bad" href={`#du-an/behind/${p.id}`}>{behind}</a>}</td>
             </tr>
           );

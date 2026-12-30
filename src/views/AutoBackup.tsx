@@ -10,13 +10,14 @@ export function AutoBackup({ open = false, onOpen }: { open?: boolean; onOpen?: 
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState('');
   const may = !!CLOUD && (access.admin || access.edit);
+  const asks = !!onOpen;
   // Đóng màn hình sao lưu thì xem lại, vì có thể vừa tạo khoá.
   useEffect(() => {
-    if (!CLOUD || !access.admin || open || !onOpen) return;
+    if (!CLOUD || !access.admin || open || !asks) return;
     let live = true;
     void backend.then(b => b.backupKey()).then(k => { if (live) setMissing(!k); }, () => {});
     return () => { live = false; };
-  }, [access.admin, open, !onOpen]);
+  }, [access.admin, open, asks]);
 
   const busy = useRef(false), tick = useRef(async () => {});
   tick.current = async () => {
