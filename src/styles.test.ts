@@ -17,6 +17,12 @@ test('viền ô nhập đủ rõ trên mọi nền, sáng và tối (WCAG 1.4.11
   for (const ground of grounds) for (const i of [0, 1]) assert.isAtLeast(contrast(field[i], ground[i]), 3, `${field[i]} trên ${ground[i]}`);
 });
 
+test('viền con trỏ màu trắng chỉ dành cho thanh trên cùng, không lan vào hộp thoại mở từ đó (WCAG 2.4.7)', () => {
+  const [on] = css.match(/^\.top :focus-visible.*$/m) ?? [];
+  for (const inside of ['dialog', '.shot-cover', '.shot-done']) assert.include(on?.match(/:not\((.*?)\)/)?.[1], `${inside} *`);
+  for (const ground of pairs('card')) for (const i of [0, 1]) assert.isAtLeast(contrast(pairs('link')[0][i], ground[i]), 3);
+});
+
 test('viền đỏ chỉ dành cho ô nhập sai, vì React ghi aria-invalid="false" cho ô nhập đúng', () => {
   assert.match(css, /\[aria-invalid=true\] \{ border-color: var\(--red\) \}/);
   assert.notMatch(css, /\[aria-invalid\]/);
