@@ -54,14 +54,14 @@ export function Projects() {
   // Trang Tổng quan mở trang này kèm bộ lọc: #du-an/<giai đoạn>/<người>.
   const [, asked = '', askedPerson = ''] = location.hash.split('/');
   const filters: [Filter, string][] = [...QUICK, ...COUNTED.filter(f => f[0] === asked), ...allStages(set).map((k): [Filter, string] => [k, stageName(set, k)])];
-  // Bộ lọc từ địa chỉ thì nhớ riêng, để bấm lại thẻ Dự án là về đúng bộ lọc mình đang dùng.
-  const spot = ['du-an', asked, askedPerson].join('/');
-  const [q, setQ] = useKept(`${spot}/tim`, '');
-  const [stage, setStage] = useKept<Filter>(`${spot}/giai-doan`, () => filters.find(f => f[0] && f[0] === asked)?.[0] ?? 'open');
+  // Mở từ một con số thì luôn theo đúng địa chỉ, không nhớ bộ lọc đổi lần trước, kẻo danh sách khác con số vừa bấm. Bấm thẻ Dự án là về bộ lọc mình đang dùng.
+  const spot = (name: string) => (asked ? null : `du-an/${name}`);
+  const [q, setQ] = useKept(spot('tim'), '');
+  const [stage, setStage] = useKept<Filter>(spot('giai-doan'), () => filters.find(f => f[0] && f[0] === asked)?.[0] ?? 'open');
   /** Nhân viên bấm thẻ Dự án là thấy dự án của mình trước. Mở từ một con số thì theo đúng địa chỉ. */
   const home = asked ? askedPerson : me;
-  const [person, setPerson] = useKept(`${spot}/nguoi`, home);
-  const [period, setPeriod] = useKept<Period | null>(`${spot}/thoi-gian`, null);
+  const [person, setPerson] = useKept(spot('nguoi'), home);
+  const [period, setPeriod] = useKept<Period | null>(spot('thoi-gian'), null);
   const [sort, setSort] = useKept<{ by: number; down: boolean } | null>('du-an/xep', null);
   /** Trên điện thoại các ô lọc nằm gọn sau nút Lọc. */
   const [unfold, setUnfold] = useState(false);
