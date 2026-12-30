@@ -31,6 +31,10 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const visits = single ? visitsOf(db, others).filter(v => v.source !== 'days' && v.from && v.from <= draft.from && v.to >= draft.from) : [];
   const trips = visits.filter(v => v.source === 'trip' && v.people.some(c => c.person === single?.id));
   const surveys = single ? L.surveyWork([...db.projects, ...others], [...existing, ...L.tripWork(visits.filter(v => v.source === 'trip'), s)], draft.from, draft.from, s).filter(a => a.person === single.id) : [];
+  /** Mở từ một dự án: ngày đó dự án có ai, làm việc gì. Mỗi việc một dòng. */
+  const site = !single && draft.project && draft.from === draft.to ? [...db.projects, ...others].find(p => p.id === draft.project) : undefined;
+  const assigned = site ? L.withTrips(db).assignments : [];
+  const onSite = site ? L.groupBy([...assigned, ...L.surveyWork([site], assigned, draft.from, draft.from, s)].filter(a => a.project === site.id && a.date === draft.from), a => workName(s, a)) : new Map<string, Assignment[]>();
   const linkable = !!job?.project, needs = !!job?.need;
   const span = from && to ? L.diffDays(from, to) : -1;
   // Chỉ có một ngày thì tôn trọng đúng ngày đã chọn, kể cả ngày nghỉ.
@@ -57,13 +61,16 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   };
   const label = (a: Assignment) => [workName(s, a), [...db.projects, ...others].find(p => p.id === a.project)?.company].filter(Boolean).join(': ');
   return (
-    <Modal guard dirty={from !== draft.from || to !== draft.to} title={single ? `${single.name}, ${wd(draft.from)} ${dm(draft.from)}` : 'Phân công nhóm'} onClose={onClose}>
+    <Modal guard dirty={from !== draft.from || to !== draft.to} title={single || (site && (onSite.size > 0 || !access.edit)) ? `${single?.name ?? site?.company}, ${wd(draft.from)} ${dm(draft.from)}` : 'Phân công nhóm'} onClose={onClose}>
       {existing.length + surveys.length + trips.length > 0 && <ul className="list body">{existing.map(a => (
         <li key={a.id}><b>{label(a)}</b>
           {access.edit && <DeleteButton label="Xoá" sure="Xoá việc này" onDelete={() => dropRow(() => update(d => ({ ...d, assignments: d.assignments.filter(x => x.id !== a.id) })))} />}</li>
       ))}{trips.map(v => <li key={v.id}><button type="button" className="link" onClick={() => { onClose(); openTrip(v); }}>{v.title}</button></li>)}
         {surveys.map(a => <li key={a.id}><b>{label(a)}</b><small>Theo mốc của dự án</small></li>)}</ul>}
-      {!access.edit && !existing.length && !surveys.length && !trips.length && <p className="body">Chưa có việc nào trong ngày này.</p>}
+      {onSite.size > 0 && <ul className="list body">{[...onSite].map(([name, list]) => (
+        <li key={name}><b>{name}</b><small>{[...new Set(list.map(a => db.people.find(p => p.id === a.person)?.name))].filter(Boolean).join(', ')}</small></li>
+      ))}</ul>}
+      {!access.edit && !onSite.size && !existing.length && !surveys.length && !trips.length && <p className="body">Chưa có việc nào trong ngày này.</p>}
       {access.edit && <form onSubmit={save}>
         <div className="body grid">
           <Field label="Việc"><select data-first value={job?.id ?? ''} onChange={e => setPicked(e.target.value)}>{jobs.map(j => <option key={j.id} value={j.id}>{j.name}</option>)}</select></Field>

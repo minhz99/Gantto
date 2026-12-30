@@ -369,7 +369,8 @@ footer .primary, footer > button:only-child { margin-left: auto }
 .ghost { background: none }
 .body { padding: 14px 20px 18px; display: grid; gap: 12px }
 .grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-.list.body { gap: 0; padding-bottom: 0 }
+.list.body { gap: 0 }
+.list.body:not(:last-child) { padding-bottom: 0 }
 .wide { grid-column: 1/-1 }
 .field { display: grid; gap: 4px; align-content: start }
 .field > span, legend { font-size: var(--fs-md); font-weight: 500 }
