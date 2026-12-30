@@ -102,8 +102,10 @@ nav a { flex: none; color: #fff; text-decoration: none; padding: 9px 14px; borde
 nav .unsaved { display: inline-block; width: 7px; height: 7px; margin: 0 0 2px 6px; border-radius: 50%; background: #ffc53d }
 nav a:hover:not([aria-current]) { background: rgba(255, 255, 255, .12); color: #fff }
 nav a[aria-current] { background: var(--bg); color: var(--ink); font-weight: 600 }
-/* Hộp thoại và lớp chụp mở từ thanh này vẫn nằm trong nó về mặt HTML, nhưng nền là nền thẻ, viền trắng thì không thấy. */
-.top :focus-visible:not(dialog *, .shot-cover *, .shot-done *) { outline-color: #fff; outline-offset: -3px }
+/* Hộp thoại, lớp chụp và thẻ nhắc mở từ thanh này vẫn nằm trong nó về mặt HTML, nhưng nền là nền thẻ, viền trắng thì không thấy. Thẻ của trang đang mở cũng nền sáng.
+   Danh sách loại trừ nằm trong :where() để không tăng độ ưu tiên, kẻo đè mất viền của thanh dưới trên điện thoại trong web.css. */
+.top :focus-visible:not(:where(dialog *, .shot-cover *, .shot-done *, .due-pop *)) { outline-color: #fff; outline-offset: -3px }
+.top nav a[aria-current]:focus-visible { outline-color: var(--link) }
 main { padding-block: 14px 48px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) }
 
 .notice { display: flex; align-items: center; gap: 8px; font-size: var(--fs-md); color: var(--mute); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px }
