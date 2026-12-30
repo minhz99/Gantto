@@ -91,7 +91,7 @@ function HandOver({ heir, onClose }: { heir?: Account; onClose: () => void }) {
     </Modal>
   );
   return (
-    <Modal guard title="Chuyển quyền quản trị" onClose={onClose}>
+    <Modal guard title="Chuyển quyền quản trị" busy={busy} onClose={onClose}>
       <form onSubmit={submit}>
         <div className="body">
           <Field label="Họ tên quản trị mới"><input required {...NOT_BLANK} maxLength={200} value={to.name} onChange={e => setTo({ ...to, name: e.target.value })} /></Field>
@@ -114,6 +114,7 @@ function AccountForm({ initial, only, onClose }: { initial: Account; /** Quản 
     if (u.id) { await (await backend).updateUser(u); onClose(); } else setIssued(await (await backend).createUser(u));
   });
   const reset = useSubmit(async () => { setIssued(await (await backend).resetPassword(u.id)); });
+  const busy = save.busy || reset.busy;
   if (issued) return (
     <Modal title="Mật khẩu tạm" onClose={onClose}>
       <div className="body">
@@ -125,7 +126,7 @@ function AccountForm({ initial, only, onClose }: { initial: Account; /** Quản 
     </Modal>
   );
   return (
-    <Modal guard title={u.id ? 'Sửa tài khoản' : 'Thêm tài khoản'} onClose={onClose}>
+    <Modal guard title={u.id ? 'Sửa tài khoản' : 'Thêm tài khoản'} busy={busy} onClose={onClose}>
       <form onSubmit={save.submit}>
         <div className="body grid">
           <Field label="Là ai trong Nhân sự" wide><select value={u.person} onChange={e => {
@@ -145,8 +146,8 @@ function AccountForm({ initial, only, onClose }: { initial: Account; /** Quản 
           {save.error}{reset.error}
         </div>
         <footer>
-          {u.id && u.id !== user?.id && <DeleteButton label="Cấp mật khẩu tạm mới" sure="Cấp mới, mọi máy bị đăng xuất" onDelete={() => void reset.submit()} />}
-          <button className="primary" disabled={save.busy}>{u.id ? 'Lưu' : 'Tạo tài khoản'}</button>
+          {u.id && u.id !== user?.id && <DeleteButton label="Cấp mật khẩu tạm mới" sure="Cấp mới, mọi máy bị đăng xuất" busy={busy} onDelete={() => void reset.submit()} />}
+          <button className="primary" disabled={busy}>{u.id ? 'Lưu' : 'Tạo tài khoản'}</button>
         </footer>
       </form>
     </Modal>

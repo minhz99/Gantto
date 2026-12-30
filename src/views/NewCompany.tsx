@@ -144,7 +144,7 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
         <TokenField value={token} onChange={setToken} />
         {__PREVIEW__ && <button type="button" onClick={() => setToken(SAMPLE_TOKEN)}>Dùng mã mẫu để xem thử</button>}
         {look.error}
-        <footer className="setup-foot"><button type="button" onClick={() => setPage(0)}>Quay lại</button><button className="primary" disabled={look.busy}>{look.busy ? 'Đang kiểm tra' : 'Tiếp tục'}</button></footer>
+        <footer className="setup-foot"><button type="button" disabled={look.busy} onClick={() => setPage(0)}>Quay lại</button><button className="primary" disabled={look.busy}>{look.busy ? 'Đang kiểm tra' : 'Tiếp tục'}</button></footer>
       </form>
     </Page>
   );
@@ -166,7 +166,7 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
         <Field label={`Mật khẩu, ít nhất ${I.MIN_PASSWORD} ký tự`}><input required type="password" minLength={I.MIN_PASSWORD} autoComplete="new-password" value={admin.password} onChange={e => setAdmin({ ...admin, password: e.target.value })} /></Field>
         <Field label="Nhập lại mật khẩu"><input required type="password" autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} /></Field>
         {run.error}
-        <footer className="setup-foot"><button type="button" onClick={() => setPage(1)}>Quay lại</button><button className="primary" disabled={run.busy}>Cài đặt</button></footer>
+        <footer className="setup-foot"><button type="button" disabled={run.busy} onClick={() => setPage(1)}>Quay lại</button><button className="primary" disabled={run.busy}>Cài đặt</button></footer>
       </form>
     </Page>
   );

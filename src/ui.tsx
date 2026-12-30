@@ -31,8 +31,9 @@ function swallowSecond() {
   setTimeout(off, 600);
 }
 
-/** `guard` là hộp thoại có gì để mất: đã sửa mà đóng thì hỏi lại. `dirty` báo thêm những thay đổi không qua ô nhập. */
-export function Modal({ title, onClose, children, guard, dirty }: { title: string; onClose: () => void; children: ReactNode; guard?: boolean; dirty?: boolean }) {
+/** `guard` là hộp thoại có gì để mất: đã sửa mà đóng thì hỏi lại. `dirty` báo thêm những thay đổi không qua ô nhập.
+ * `busy` là máy chủ đang làm việc không rút lại được, đóng lúc này là mất kết quả chỉ hiện một lần, nên chưa cho đóng. */
+export function Modal({ title, onClose, children, guard, dirty, busy }: { title: string; onClose: () => void; children: ReactNode; guard?: boolean; dirty?: boolean; busy?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null), phone = usePhone();
   const id = useId();
   const [touched, setTouched] = useState(false);
@@ -48,7 +49,14 @@ export function Modal({ title, onClose, children, guard, dirty }: { title: strin
     el.querySelector<HTMLElement>('[data-first]')?.focus();
   }, []);
   useEffect(() => swallowSecond, []);
-  const leave = () => { if (guard && (touched || dirty)) { stood.current = document.activeElement; setAsking(true); } else onClose(); };
+  // Nút vừa bấm bị khoá nên con trỏ ra khỏi hộp thoại, lúc đó bấm Esc hai lần là trình duyệt tự đóng hộp mà không hỏi.
+  useEffect(() => {
+    if (!busy) return;
+    const stay = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') e.preventDefault(); };
+    addEventListener('keydown', stay, true);
+    return () => removeEventListener('keydown', stay, true);
+  }, [busy]);
+  const leave = () => { if (busy) return; if (guard && (touched || dirty)) { stood.current = document.activeElement; setAsking(true); } else onClose(); };
   // Chọn sửa tiếp thì về đúng chỗ đang sửa. Đã bấm nút "Đóng" thì nút đó vừa được vẽ lại.
   useEffect(() => {
     const at = stood.current;
@@ -72,10 +80,10 @@ export function Modal({ title, onClose, children, guard, dirty }: { title: strin
       onCancel={e => { if (e.target === ref.current) { e.preventDefault(); escape(); } }}>
       {asking ? <header className="asking" role="alertdialog" aria-label="Chưa lưu thay đổi">
         <h2 id={id}>Chưa lưu thay đổi</h2>
-        <div className="row"><button type="button" autoFocus onClick={() => setAsking(false)}>Sửa tiếp</button><button type="button" className="danger" onClick={e => { if (!secondClick(e)) onClose(); }}>Bỏ thay đổi</button></div>
+        <div className="row"><button type="button" autoFocus onClick={() => setAsking(false)}>Sửa tiếp</button><button type="button" className="danger" disabled={busy} onClick={e => { if (!secondClick(e)) onClose(); }}>Bỏ thay đổi</button></div>
       </header> : <header>
         <h2 id={id}>{title}</h2>
-        <button type="button" className="ghost" onClick={leave}>Đóng</button>
+        <button type="button" className="ghost" disabled={busy} onClick={leave}>Đóng</button>
       </header>}
       {children}
     </dialog>
@@ -90,11 +98,11 @@ export function unlessClash<T>(make: () => T): T | null {
 }
 
 /** Nút xoá hỏi lại ngay tại chỗ. */
-export function DeleteButton({ label, sure, onDelete }: { label: string; sure: string; onDelete: () => void }) {
+export function DeleteButton({ label, sure, busy, onDelete }: { label: string; sure: string; /** Đang xoá. */ busy?: boolean; onDelete: () => void }) {
   /** null là chưa hỏi lần nào. Giữ lại thì con trỏ về nút xoá. */
   const [ask, setAsk] = useState<boolean | null>(null);
-  if (!ask) return <button type="button" className="danger" autoFocus={ask === false} onClick={() => setAsk(true)}>{label}</button>;
-  return <div className="row"><button type="button" className="danger solid" onClick={e => { if (!secondClick(e)) onDelete(); }}>{sure}</button><button type="button" autoFocus onClick={() => setAsk(false)}>Giữ lại</button></div>;
+  if (!ask) return <button type="button" className="danger" autoFocus={ask === false} disabled={busy} onClick={() => setAsk(true)}>{label}</button>;
+  return <div className="row"><button type="button" className="danger solid" disabled={busy} onClick={e => { if (!secondClick(e)) onDelete(); }}>{sure}</button><button type="button" autoFocus disabled={busy} onClick={() => setAsk(false)}>Giữ lại</button></div>;
 }
 
 /** Xoá một dòng trong danh sách sửa được. Con trỏ đang ở dòng đó thì sang nút xoá của dòng kế, hết dòng thì về nút thêm (`data-add`) hoặc ô đầu của biểu mẫu bên dưới (`data-first`), nếu không thì nó rơi về đầu trang. */

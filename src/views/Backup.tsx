@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CLOUD, DESKTOP, type Snapshot } from '../backend';
 import { checked, companyOf, FILE_TYPES, openBackup, type Restored, type Staff } from '../backup';
 import { download } from '../download';
@@ -137,8 +137,12 @@ function Confirm({ ready, onBack, onDone }: { ready: Ready; onBack: () => void; 
   // File của công ty khác thì phải đánh dấu đã biết mới thay được. File cũ không ghi công ty thì chỉ nhắc.
   const other = !!CLOUD && !!ready.company && ready.company !== companyOf(CLOUD.url), unknown = !!ready.staff && !ready.company;
   const [sure, setSure] = useState(false);
+  /** Bấm Huỷ lúc còn đang chụp dữ liệu hiện tại thì không thay nữa. */
+  const left = useRef(false);
+  useEffect(() => { left.current = false; return () => { left.current = true; }; }, []);
   const { submit, busy, error } = useSubmit(async () => {
     if (CLOUD) await (await backend).takeSnapshot(true);
+    if (left.current) return;
     replaceAll(ready.db);
     onDone();
   });
@@ -155,7 +159,7 @@ function Confirm({ ready, onBack, onDone }: { ready: Ready; onBack: () => void; 
         {ready.staff && <div className="row"><button type="button" disabled={zipped.busy} onClick={() => void zipped.submit()}>Tải bản đọc được (.zip)</button></div>}
         {error}{zipped.error}
       </div>
-      <footer><button type="button" onClick={onBack}>Huỷ</button><button type="button" className="danger" disabled={busy || (other && !sure)} onClick={() => void submit()}>Thay toàn bộ dữ liệu</button></footer>
+      <footer><button type="button" onClick={onBack}>Huỷ</button><button type="button" className="danger" disabled={busy || (other && !sure)} onClick={() => void submit()}>{busy ? 'Đang thay' : 'Thay toàn bộ dữ liệu'}</button></footer>
     </Modal>
   );
 }

@@ -49,7 +49,7 @@ export function ClaudeHelp({ onClose }: { onClose: () => void }) {
         </>)}
         <section>
           <h3>Đang kết nối</h3>
-          {count ? <div className="row"><span>{count} kết nối MCP đang mở</span><DeleteButton label="Ngắt mọi kết nối MCP" sure="Ngắt hết, phải đăng nhập lại" onDelete={() => void drop.submit()} /></div>
+          {count ? <div className="row"><span>{count} kết nối MCP đang mở</span><DeleteButton label="Ngắt mọi kết nối MCP" sure="Ngắt hết, phải đăng nhập lại" busy={drop.busy} onDelete={() => void drop.submit()} /></div>
             : count === 0 && <p>Chưa có kết nối MCP nào.</p>}
           <LoadError load={open} />
           {drop.error}

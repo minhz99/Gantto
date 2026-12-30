@@ -8,12 +8,15 @@ import { Accounts } from './views/Accounts';
 
 /** Những lần cấp lại mật khẩu máy chủ đã nhận. */
 const resets = vi.hoisted(() => [] as string[]);
+/** Các lần tạo tài khoản đang chờ máy chủ, gọi thì xong. */
+const made = vi.hoisted(() => [] as (() => void)[]);
 vi.mock('./store', async load => ({
   ...await load<typeof import('./store')>(),
   backend: Promise.resolve({
     openSignup: async () => false,
     users: async () => [{ id: 'tk', username: 'phuc@vi-du.vn', name: 'Lê Hữu Phúc', role: 'nhanvien', person: 'kt2', active: true, mustChange: false }],
     resetPassword: async (id: string) => { resets.push(id); return 'Abcdefgh123456'; },
+    createUser: () => new Promise<string>(done => { made.push(() => done('Matkhau123456')); }),
   }),
 }));
 
@@ -51,4 +54,20 @@ test('cấp mật khẩu tạm mới: phải bấm đồng ý mới cấp, bấm
   click(button('Cấp mật khẩu tạm mới'));
   await act(async () => { button(sure).click(); });
   assert.deepEqual([resets, document.querySelector('dialog h2')!.textContent], [['tk'], 'Mật khẩu tạm']);
+});
+
+test('đang tạo tài khoản thì chưa đóng được hộp thoại, nếu không mật khẩu tạm mất luôn', async () => {
+  await act(async () => { show(<Accounts />); });
+  click(button('Thêm tài khoản'));
+  type(field('Họ tên'), 'Lan');
+  type(field('Email'), 'lan@vi-du.vn');
+  await act(async () => { document.querySelector('form')!.requestSubmit(); });
+  assert.isTrue(button('Đóng').disabled);
+  const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  act(() => { document.body.dispatchEvent(key); });
+  assert.isTrue(key.defaultPrevented, 'con trỏ đã ra ngoài hộp thoại, không chặn thì trình duyệt tự đóng');
+  act(() => { document.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true })); });
+  await act(async () => { made[0](); });
+  assert.include(document.querySelector('dialog')!.textContent, 'Matkhau123456');
+  assert.isFalse(button('Đóng').disabled);
 });
