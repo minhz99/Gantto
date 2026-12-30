@@ -1,9 +1,10 @@
 import './palette.css';
-import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { ConflictError } from './changes';
 import { COLORS, HUES, hueName, TONES } from './settings';
 import { addMonths, monthDays, parseDate, today, weekday } from './logic';
 import { dmy } from './dates';
+import { pageZoom } from './personal';
 import { usePhone } from './phone';
 
 export { dm, dmy, wd, leftText } from './dates';
@@ -109,6 +110,31 @@ export function tabKeys(e: KeyboardEvent<HTMLElement>, down = false) {
   to.click();
 }
 
+/** Khung thả xuống của lịch và danh sách chọn. Nằm ở lớp trên cùng của trang nên hộp thoại và hàng nút dính ở đáy không che mất. Đứng dưới phần tử chứa nó, dưới đó hết chỗ thì đứng phía trên, và luôn trọn trong cửa sổ. `wide` là rộng bằng phần tử chứa. */
+export function Drop({ className, label, wide, children }: { className: string; label: string; wide?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current!, z = pageZoom();
+    let up: boolean | undefined; // chọn một lần lúc mở, để gõ tìm cho danh sách ngắn lại thì khung không nhảy chỗ
+    const place = () => {
+      const a = el.parentElement!.getBoundingClientRect();
+      if (wide) el.style.width = `${a.width / z}px`;
+      const b = el.getBoundingClientRect(), under = a.bottom + 4, over = a.top - 4 - b.height;
+      up ??= under + b.height > innerHeight - 8 && over >= 8;
+      el.style.top = `${Math.max(8, Math.min(up ? over : under, innerHeight - b.height - 8)) / z}px`;
+      el.style.left = `${Math.max(8, Math.min(a.left, innerWidth - b.width - 8)) / z}px`;
+    };
+    el.togglePopover?.(true); // trình duyệt cũ không có thì khung vẫn hiện, chỉ là nằm trong hộp thoại
+    place();
+    const size = new ResizeObserver(place);
+    size.observe(el);
+    addEventListener('scroll', place, true);
+    addEventListener('resize', place);
+    return () => { size.disconnect(); removeEventListener('scroll', place, true); removeEventListener('resize', place); };
+  }, [wide]);
+  return <div className={`drop-box ${className}`} role="group" aria-label={label} popover="manual" ref={ref}>{children}</div>;
+}
+
 /** Tên của ô nằm trong Field. Ô ngày cần tới vì trong nhãn của nó còn có nút lịch, trình duyệt gộp cả chữ của nút vào tên. */
 const FieldName = createContext<string | undefined>(undefined);
 /** Ô ngày luôn hiện ngày/tháng/năm. Ô có sẵn của trình duyệt theo ngôn ngữ của Windows, máy tiếng Anh sẽ hiện tháng trước ngày. `label` là tên cho trình đọc màn hình khi ô không nằm trong Field. */
@@ -147,7 +173,7 @@ export function DateInput({ label, value, onChange, min = '', max = '', required
 function Calendar({ month, value, min, max, onMonth, onPick }: { month: string; value: string; min: string; max: string; onMonth: (m: string) => void; onPick: (d: string) => void }) {
   const days = monthDays(month), now = today();
   return (
-    <div className="cal" role="group" aria-label="Chọn ngày">
+    <Drop className="cal" label="Chọn ngày">
       <div className="cal-head">
         <button type="button" aria-label="Tháng trước" onClick={() => onMonth(addMonths(month, -1))}>‹</button>
         <b>Tháng {Number(month.slice(5))}/{month.slice(0, 4)}</b>
@@ -158,7 +184,7 @@ function Calendar({ month, value, min, max, onMonth, onPick }: { month: string; 
         {Array.from({ length: (weekday(days[0]) + 6) % 7 }, (_, i) => <span key={i} />)}
         {days.map(d => <button key={d} type="button" disabled={(!!min && d < min) || (!!max && d > max)} aria-pressed={d === value} className={d === now ? 'today' : undefined} onClick={() => onPick(d)}>{Number(d.slice(8))}</button>)}
       </div>
-    </div>
+    </Drop>
   );
 }
 
