@@ -157,7 +157,7 @@ section.panel, .panel { background: var(--card); border: 1px solid var(--line); 
 .list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line) }
 .list li:last-child { border-bottom: 0; padding-bottom: 2px }
 .list b { font-weight: 600 }
-.tag { flex: none; font-size: var(--fs-sm); font-weight: 600; background: var(--zone); border-radius: var(--r-sm); padding: 3px 8px; white-space: nowrap }
+.tag { flex: none; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); background: var(--zone); border-radius: var(--r-sm); padding: 3px 8px; white-space: nowrap }
 .tag.wait { background: var(--amberbg); color: var(--ink) }
 .data-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 18px }
 .data-list li { display: grid; grid-template-columns: minmax(0, 1fr) 136px 40px; gap: 6px; align-items: end }

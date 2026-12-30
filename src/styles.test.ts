@@ -26,3 +26,10 @@ test('mọi câu báo lỗi dùng một kiểu .warn, không dùng class chưa c
   const views = new URL('./views/', import.meta.url);
   for (const f of fs.readdirSync(views)) assert.notMatch(fs.readFileSync(new URL(f, views), 'utf8'), /className="[^"]*\berror\b/, f);
 });
+
+test('nhãn có màu chữ riêng và đủ rõ trên nền của mọi giai đoạn, dù nằm trong dòng chữ mờ (WCAG 1.4.3)', () => {
+  assert.match(css, /^\.tag \{[^}]*[ ;]color: var\(--ink\)/m);
+  const [ink] = pairs('ink'), stages = [...css.matchAll(/^\.s-\w+ \{ background: light-dark\((#\w+), (#\w+)\)/gm)];
+  assert.isNotEmpty(stages);
+  for (const [rule, ...ground] of stages) for (const i of [0, 1]) assert.isAtLeast(contrast(ink[i], ground[i]), 4.5, rule);
+});
