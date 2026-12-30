@@ -31,11 +31,11 @@ export function ClaudeHelp({ onClose }: { onClose: () => void }) {
     <Modal title="Kết nối MCP" onClose={onClose}>
       <div className="body">
         <LoadError load={first} />
-        {!first.error && (apps?.length === 0 ? <p className="warn">Công ty chưa cài kết nối MCP. Báo người quản trị mở Gantto Admin, mục <b>Bản web</b>, phần <b>Kết nối MCP</b>.</p> : <>
+        {!first.error && (apps?.length === 0 ? <p className="warn">Công ty chưa cài kết nối MCP. Báo người quản trị mở Gantto Admin, mục <b>Bản web</b>, cập nhật ở phần <b>Hàm trên Supabase</b>.</p> : <>
           <div className="seg" role="group" aria-label="Ứng dụng AI">
             {GUIDES.map(([k, label]) => <button type="button" key={k} aria-pressed={k === app} onClick={() => setApp(k)}>{label}</button>)}
           </div>
-          {apps && !apps.includes(app) ? <p className="warn">Kết nối MCP của công ty còn bản cũ, chưa nhận ChatGPT. Báo người quản trị mở Gantto Admin, mục <b>Bản web</b>, phần <b>Kết nối MCP</b>, bấm <b>Cập nhật</b>.</p> : app === 'chatgpt' ? <ol className="how">
+          {apps && !apps.includes(app) ? <p className="warn">Kết nối MCP của công ty còn bản cũ, chưa nhận ChatGPT. Báo người quản trị mở Gantto Admin, mục <b>Bản web</b>, cập nhật ở phần <b>Hàm trên Supabase</b>.</p> : app === 'chatgpt' ? <ol className="how">
             <li><div>Mở ChatGPT trên trình duyệt, vào <b>Plugins</b>, bấm dấu <b>+</b>, chọn <b>Add custom MCP server</b>. Gói Business: chủ hoặc quản trị workspace thêm một lần, người khác chỉ cài và đăng nhập.</div></li>
             <li><div>Tên gõ <b>Gantto</b>. Dán địa chỉ này vào phần Connection, giữ nguyên. Authentication chọn <b>OAuth</b>.<Copy label="Chép địa chỉ" text={claudeUrl()} /></div></li>
             <li><div>Bấm <b>Create as a plugin</b>, cài plugin rồi đăng nhập bằng email và mật khẩu Gantto.</div></li>
