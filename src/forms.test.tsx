@@ -97,6 +97,19 @@ test('chấm công: điền ngày trống thì báo đã điền bao nhiêu ngà
   assert.equal(days(), before);
 });
 
+test('chấm công theo nơi: nơi không có ai xuống dưới cùng, sau cả Chưa chấm', () => {
+  store('quan-ly-du-an/cham-cong', 'noi');
+  const before = db.duties, [p] = db.people;
+  act(() => update(d => ({ ...d, duties: [{ id: 'd-noi', person: p.id, date: NOW, shift: 'S', place: 'CT' }] })));
+  show(<Attendance />);
+  const lines = [...document.querySelectorAll('.places tbody tr')].map(r => ({ name: r.querySelector('th')!.textContent, empty: !r.querySelector('li') }));
+  assert.equal(lines[0].name, 'Công tác');
+  assert.isTrue(lines.some(l => l.empty));
+  assert.deepEqual(lines.map(l => l.empty), lines.map(l => l.empty).sort((a, b) => Number(a) - Number(b)));
+  act(() => update(d => ({ ...d, duties: before })));
+  store('quan-ly-du-an/cham-cong', null);
+});
+
 test('chấm công: người vừa thêm thì không điền những ngày trước đó, và nói ra', () => {
   let text = ['', ''];
   const Said = () => { const { said: x, notice } = useStore(); useEffect(() => { text = [x?.text ?? '', notice]; }); return null; };
