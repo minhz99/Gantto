@@ -5,7 +5,7 @@ import { CLOUD, type Account } from '../backend';
 import { backend, useStore } from '../store';
 import { codeOf } from '../connection';
 import { invite, inviteAdmin } from '../invite';
-import { Copy, Field, Modal } from '../ui';
+import { Copy, DeleteButton, Field, Modal } from '../ui';
 import { useSubmit } from './Gate';
 
 const CHOICES = (Object.keys(ROLES) as Role[]).filter(r => r !== 'admin'); // quản trị chỉ có một, đổi người bằng nút Chuyển quyền
@@ -144,7 +144,7 @@ function AccountForm({ initial, only, onClose }: { initial: Account; /** Quản 
           {save.error}{reset.error}
         </div>
         <footer>
-          {u.id && u.id !== user?.id && <button type="button" onClick={() => void reset.submit()} disabled={reset.busy}>Cấp mật khẩu tạm mới</button>}
+          {u.id && u.id !== user?.id && <DeleteButton label="Cấp mật khẩu tạm mới" sure="Cấp mới, mọi máy bị đăng xuất" onDelete={() => void reset.submit()} />}
           <button className="primary" disabled={save.busy}>{u.id ? 'Lưu' : 'Tạo tài khoản'}</button>
         </footer>
       </form>
