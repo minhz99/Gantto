@@ -83,7 +83,7 @@ export function Phones({ site, onClose }: { site: string; onClose: () => void })
             : state?.number ? <>
               <p className="pair-title" role="alert">{state.device} đang xin vào</p>
               <form className="pair-type" onSubmit={e => { e.preventDefault(); void answer(true); }}>
-                <label>Gõ số đang hiện trên điện thoại của bạn<input inputMode="numeric" autoComplete="off" maxLength={3} value={typed} onChange={e => setTyped(e.target.value.replace(/\D/g, ''))} data-first /></label>
+                <label>Gõ số đang hiện trên điện thoại của bạn<input inputMode="numeric" autoComplete="off" maxLength={3} value={typed} onChange={e => setTyped(e.target.value.replace(/\D/g, ''))} autoFocus /></label>
                 <div className="row"><button className="primary" disabled={typed.length !== 3}>Cho vào</button><button type="button" className="danger" onClick={() => void answer(false)}>Không phải tôi</button></div>
               </form>
             </> : pair ? <>
