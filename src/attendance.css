@@ -9,6 +9,9 @@
 .att .now, .att .now button, .att .now small { background: var(--brand); color: #fff }
 .att .clash { box-shadow: inset 0 0 0 2px var(--red) }
 .att th button, .att td button, .att th > span, .att td > span { display: grid; gap: 1px; align-content: center; width: 100%; min-width: 32px; min-height: 34px; height: 100%; padding: 2px; border: 0; border-radius: var(--r-sm); background: none; font-size: var(--fs-xs); font-weight: 600 }
+/* Các ô sát nhau trong khung cuộn, viền nằm ngoài thì bị cắt ở hàng đầu, hàng cuối. */
+.att button:focus-visible { outline-offset: -3px }
+.att .now button:focus-visible { outline-color: #fff }
 .att th button:hover, .att td button:hover { background: var(--zone) }
 .att .now button:hover { background: var(--brand); text-decoration: underline }
 .att i, .att-key i { display: block; padding: 4px 0; border-radius: var(--r-sm); font-size: var(--fs-xs); font-style: normal; font-weight: 600; line-height: 1.2 }
