@@ -97,6 +97,26 @@ test('chấm công: điền ngày trống thì báo đã điền bao nhiêu ngà
   assert.equal(days(), before);
 });
 
+test('chấm công: người vừa thêm thì không điền những ngày trước đó, và nói ra', () => {
+  let text = ['', ''];
+  const Said = () => { const { said: x, notice } = useStore(); useEffect(() => { text = [x?.text ?? '', notice]; }); return null; };
+  const add = (i: number, name: string) => update(d => ({ ...d, people: [...d.people, { ...d.people[0], id: `n${(Date.now() + i).toString(36)}abcdefgh`, name, short: name, active: true }] }));
+  const fresh = () => db.duties.filter(d => db.people.slice(-1)[0].id === d.person).map(d => d.date);
+  store('quan-ly-du-an/cham-cong', null);
+  show(<Said />);
+  act(() => add(0, 'Đỗ Văn Mới'));
+  show(<Attendance />);
+  click(button('Chấm cho người khác'));
+  click(button('Điền ngày trống theo lịch'));
+  assert.match(text[0], /^Đã điền \d+ ngày công, không tính những ngày trước khi thêm Đỗ Văn Mới vào Nhân sự$/);
+  assert.deepEqual([...new Set(fresh())], [NOW]);
+  click(button('Điền ngày trống theo lịch'));
+  assert.equal(text[1], 'Không còn ngày trống nào để điền, không tính những ngày trước khi thêm Đỗ Văn Mới vào Nhân sự.');
+  act(() => { add(1, 'Vũ Thị Hai'); });
+  click(button('Điền ngày trống theo lịch'));
+  assert.equal(text[0], 'Đã điền 1 ngày công, không tính những ngày trước khi thêm 2 người vào Nhân sự');
+});
+
 test('nhóm người xem: xoá một nhóm rồi đóng thì hỏi lại, và chưa mất nhóm nào', () => {
   const close = vi.fn();
   update(d => ({ ...d, groups: [{ id: 'g1', name: 'Tổ 1', members: [] }, { id: 'g2', name: 'Tổ 2', members: [] }] }));
