@@ -14,7 +14,7 @@ const OLD = 'Kết nối MCP của công ty còn bản cũ. Báo người quản
 export function takeRequest(): string | null {
   if (!location.hash.startsWith(`#${MARK}`)) return null;
   const request = location.hash.slice(MARK.length + 1);
-  history.replaceState(null, '', location.pathname + location.search);
+  history.replaceState(history.state, '', location.pathname + location.search);
   return /^[\w-]{20,4000}$/.test(request) ? request : null;
 }
 
