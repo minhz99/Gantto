@@ -3,11 +3,12 @@ import { isOld, type Row } from '../functions';
 import { Copy } from '../ui';
 import { claudeUrl } from './Claude';
 
-export function ClaudeSetup({ site, row }: { site: boolean; row?: Row }) {
+/** `lost` là không hỏi được hàm đang chạy bản nào, phần Hàm trên Supabase đã báo lỗi. */
+export function ClaudeSetup({ site, row, lost }: { site: boolean; row?: Row; lost: boolean }) {
   const fresh = !!row && !isOld(row);
   return (
     <section className="panel site">
-      <div className="panel-head"><h2>Kết nối MCP</h2><span className={fresh ? 'tag on' : 'tag near'}>{!row ? 'Đang kiểm tra' : fresh ? `Đang chạy, bản ${row.have}` : row.have ? `Chờ lên bản ${row.want}` : 'Chưa cài'}</span></div>
+      <div className="panel-head"><h2>Kết nối MCP</h2>{(row || !lost) && <span className={fresh ? 'tag on' : 'tag near'}>{!row ? 'Đang kiểm tra' : fresh ? `Đang chạy, bản ${row.have}` : row.have ? `Chờ lên bản ${row.want}` : 'Chưa cài'}</span>}</div>
       <p>Claude: vào <b>Settings</b>, <b>Connectors</b>, bấm <b>Add custom connector</b> rồi dán địa chỉ này.</p>
       <p>ChatGPT: vào <b>Plugins</b>, bấm dấu <b>+</b>, chọn <b>Add custom MCP server</b> rồi dán địa chỉ này, Authentication chọn <b>OAuth</b>.</p>
       {!site && <p className="warn">Đưa bản web lên trước, vì trang đăng nhập cho MCP nằm ở bản web.</p>}
