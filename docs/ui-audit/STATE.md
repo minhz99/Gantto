@@ -6,9 +6,9 @@ Liên quan: [`AUDIT.md`](../../AUDIT.md) là đợt kiểm giao diện một l�
 
 ## Vòng 2
 
-Lần chạy gần nhất: 30/12/2026, lần 6, trên commit `808bda5`, bản 1.8.24. Năm PR #153 đến #157 của lần này đã được gộp thử và chạy lại trên bản gộp, nên khi chúng vào `main` thì không tính là code mới đổi.
+Lần chạy gần nhất: 30/12/2026, lần 7, trên commit `46087d2`, bản 1.8.24. Năm PR #158 đến #162 của lần này đã được gộp thử và chạy lại trên bản gộp, nên khi chúng vào `main` thì không tính là code mới đổi.
 
-**Vòng 1 xong ở lần 5, phủ 62 trên 62 màn hình. Vòng 2 đã phủ 19%**: 12 trên 62 màn hình, là các dòng ghi `808bda5` trở đi. Vòng 2 thêm phần dò bằng bàn phím cho mọi màn hình. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. "Một phần" không tính vào phần trăm. Màn hình nào có code đổi sau commit ghi ở đây thì coi như chưa kiểm.
+**Vòng 1 xong ở lần 5, phủ 62 trên 62 màn hình. Vòng 2 đã phủ 40%**: 25 trên 62 màn hình, là các dòng ghi `808bda5` hoặc `46087d2`. Vòng 2 thêm phần dò bằng bàn phím cho mọi màn hình. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. "Một phần" không tính vào phần trăm. Màn hình nào có code đổi sau commit ghi ở đây thì coi như chưa kiểm.
 
 Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên hoặc hỏng thì kẹt việc. **C** ít dùng.
 
@@ -16,11 +16,11 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 
 | Mã | Màn hình | File trong `src/views` | Mức | Kiểm gần nhất |
 |---|---|---|---|---|
-| M01 | Đăng nhập | `Gate` | A | 30/12/2026, `c1c9197` |
-| M02 | Đặt mật khẩu mới lần đầu | `Gate` | A | 30/12/2026, `c1c9197` |
+| M01 | Đăng nhập | `Gate` | A | 30/12/2026, `46087d2` |
+| M02 | Đặt mật khẩu mới lần đầu | `Gate` | A | 30/12/2026, `46087d2` |
 | M03 | Đang mở, mất mạng, Supabase tạm dừng | `Gate`, `Web` | B | 30/12/2026, `c1c9197` |
-| M04 | Nối điện thoại: hướng dẫn, số ghép, mã hết hạn | `Pair` | A | 30/12/2026, `c1c9197`. Chưa quét bằng máy ảnh thật |
-| M05 | Vào công ty bằng lời mời | `Start` | A | 30/12/2026, `cb418a1`. Mạng giả, chưa thử vào một công ty thật |
+| M04 | Nối điện thoại: hướng dẫn, số ghép, mã hết hạn | `Pair` | A | 30/12/2026, `46087d2`. Chưa quét bằng máy ảnh thật |
+| M05 | Vào công ty bằng lời mời | `Start` | A | 30/12/2026, `46087d2`. Mới xem lại hình và bàn phím, chưa thử vào một công ty thật |
 | M06 | Dựng công ty mới | `Start`, `NewCompany` | B | 30/12/2026, `3bcfdc3`. Bản xem thử với Supabase giả, chưa dựng công ty thật |
 | M07 | Nâng cấp cơ sở dữ liệu, chờ nâng cấp | `Start` | B | 30/12/2026, `3bcfdc3`. Mạng giả |
 | M08 | Chuyển sang Gantto Admin, sai phần mềm, máy khác đang giữ | `ToAdmin`, `Gate` | B | 30/12/2026, `3bcfdc3`. Tải và cài Gantto Admin chỉ chạy trong ứng dụng Windows |
@@ -59,10 +59,10 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | Mã | Màn hình | File trong `src/views` | Mức | Kiểm gần nhất |
 |---|---|---|---|---|
 | M33 | Thêm, sửa dự án, 4 thẻ | `ProjectForm`, `LeadUnits`, `DataList` | A | 30/12/2026, `808bda5` |
-| M34 | Xem dự án | `ProjectFacts` | A | 30/12/2026, `c1c9197` |
-| M35 | Sửa mốc, Thêm mốc | `StepForm` | A | 30/12/2026, `c1c9197` |
+| M34 | Xem dự án | `ProjectFacts` | A | 30/12/2026, `46087d2` |
+| M35 | Sửa mốc, Thêm mốc | `StepForm` | A | 30/12/2026, `46087d2` |
 | M36 | Thêm, sửa, xem chuyến | `TripForm` | A | 30/12/2026, `808bda5` |
-| M37 | Phân công | `AssignForm` | A | 30/12/2026, `c1c9197` |
+| M37 | Phân công | `AssignForm` | A | 30/12/2026, `46087d2` |
 | M38 | Tìm nhanh | `Finder` | A | 30/12/2026, `808bda5` |
 | M39 | Thêm, sửa, xem khách hàng | `Customers` | B | 30/12/2026, `3bcfdc3` |
 | M40 | Sửa người | `People` | B | 30/12/2026, `cb418a1` |
@@ -71,7 +71,7 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M43 | Thông báo trong phần mềm, thẻ nhắc | `Bell`, `Reminder` | A | 30/12/2026, `808bda5` |
 | M44 | Thông báo đẩy trên điện thoại | `Notify` | B | 30/12/2026, `90292f6`. Service worker thật của trình duyệt, máy chủ đẩy là giả |
 | M45 | Tạo ứng dụng | `AddToHome` | B | 30/12/2026, `3bcfdc3`. Giả tên trình duyệt, chưa thử điện thoại thật |
-| M46 | Điện thoại: mã QR, danh sách máy | `Phones` | A | 30/12/2026, `cb418a1`. Chưa quét bằng điện thoại thật |
+| M46 | Điện thoại: mã QR, danh sách máy | `Phones` | A | 30/12/2026, `46087d2`. Chưa quét bằng điện thoại thật |
 | M47 | Kết nối MCP | `Claude` | C | 30/12/2026, `3bcfdc3` |
 | M48 | Cài đặt cá nhân | `Personal` | B | 30/12/2026, `cb418a1`. Phần Khởi động và nút Báo thử chỉ chạy trong ứng dụng Windows |
 | M49 | Chụp ảnh | `Shot`, `Shots` | C | 30/12/2026, `90292f6` |
@@ -84,17 +84,17 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 
 | Mã | Thành phần | File trong `src` | Mức | Kiểm gần nhất |
 |---|---|---|---|---|
-| M54 | Khung trang: thanh trên, thẻ, dòng báo, phím tắt | `App`, `views/Web` | A | 30/12/2026, `cb418a1`, thanh trên. Phần còn lại ở `c1c9197` |
-| M55 | Hộp thoại, nút xoá hỏi lại | `ui`: `Modal`, `DeleteButton` | A | 30/12/2026, `c1c9197` |
-| M56 | Ô ngày và lịch | `ui`: `DateInput` | A | 30/12/2026, `c1c9197` |
-| M57 | Danh sách chọn người, khách hàng | `views/PeoplePicker`, `views/CustomerPicker` | A | 30/12/2026, `c1c9197` |
+| M54 | Khung trang: thanh trên, thẻ, dòng báo, phím tắt | `App`, `views/Web` | A | 30/12/2026, `46087d2` |
+| M55 | Hộp thoại, nút xoá hỏi lại | `ui`: `Modal`, `DeleteButton` | A | 30/12/2026, `46087d2` |
+| M56 | Ô ngày và lịch | `ui`: `DateInput` | A | 30/12/2026, `46087d2` |
+| M57 | Danh sách chọn người, khách hàng | `views/PeoplePicker`, `views/CustomerPicker` | A | 30/12/2026, `46087d2` |
 | M58 | Bảng màu | `ui`: `ColorPick` | C | 30/12/2026, `3a9113a`. Còn G-10, G-26 |
-| M59 | Menu | `menu` | A | 30/12/2026, `c1c9197` |
+| M59 | Menu | `menu` | A | 30/12/2026, `46087d2` |
 | M60 | Thanh thời gian, chọn khoảng thời gian | `views/TimeBar`, `views/PeriodPicker` | B | 30/12/2026, `c1c9197` |
 | M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | 30/12/2026, `3a9113a` |
 | M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 30/12/2026, `90292f6` |
 
-Lần sau: phần mức A còn lại của vòng 2, là M01, M02, M04, M05, M34, M35, M37, M46, M54 đến M57, M59, rồi mức B. M15, M17, M19, M21, M22, M27, M28, M31 và M48 đã dò bàn phím ở lần 6 nhưng chưa xem lại ảnh nên chưa tính. Các lỗi thấp còn mở nên sửa dần theo nhóm.
+Hết mức A của vòng 2. Lần sau: mức B, bắt đầu từ M15, M17, M19, M21, M22, M27, M28, M31, M48 (đã dò bàn phím ở lần 6 nhưng chưa xem lại ảnh), rồi M03, M06 đến M09, M11, M12, M24, M29, M30, M39, M40, M44, M45, M50 đến M52, M60, M61. Các lỗi thấp còn mở nên sửa dần theo nhóm.
 
 ## Đã sửa
 
@@ -130,8 +130,13 @@ Lần sau: phần mức A còn lại của vòng 2, là M01, M02, M04, M05, M34,
 | G-49 | Thấp | Con trỏ ở nút Lùi, Tiến và ô chấm công hàng đầu, hàng cuối bị khung cắt, chỉ còn một hai vạch | `styles.css`: `.period-at`. `attendance.css` | Trình duyệt | [#155](https://github.com/minhz99/Gantto/pull/155) |
 | G-11 | Thấp | Bấm đúp "Lưu" ở Thêm chuyến: cú thứ hai trúng lịch bên dưới và mở thêm một biểu mẫu trống | `ui.tsx`: `Modal` | `ui.test.tsx`, "bấm đúp nút làm đóng hộp thoại" | [#156](https://github.com/minhz99/Gantto/pull/156) |
 | G-43 | Thấp | Điều phối, Theo người: thẻ hiện khi rê chuột không tắt được bằng Escape (WCAG 1.4.13) | `views/Peek.tsx` | `peek.test.tsx` | [#157](https://github.com/minhz99/Gantto/pull/157) |
+| G-53 | Trung bình, gồm cả G-26 | Mở lịch hoặc bảng màu rồi bấm Tab ra ngoài thì khung vẫn mở, che các ô con trỏ đang đứng (WCAG 2.4.11), và Escape đóng luôn cả biểu mẫu | `ui.tsx`: `useOutside`, `DateInput`, `ColorPick` | `ui.test.tsx`, "đi khỏi ô ngày hoặc ô màu" | [#158](https://github.com/minhz99/Gantto/pull/158) |
+| G-51 | Trung bình | Tổng quan ở cửa sổ rộng 961 đến 1200px: cột Đang làm chỉ thấy 13 đến 57% tên khách hàng, hẹp nhất là "Nh…" | `track.css`: `.team-job` | Đo ở 11 bề rộng | [#159](https://github.com/minhz99/Gantto/pull/159) |
+| G-52 | Trung bình | Thanh thời gian: tên tháng trong vùng đang chọn có tương phản 4,20:1 | `gantt.css`: `.tl-bar > span` | `styles.test.ts`, "tên tháng trên thanh thời gian" | [#160](https://github.com/minhz99/Gantto/pull/160) |
+| G-54 | Trung bình | Tám câu báo hiện ra lúc đang điền biểu mẫu không có `role="alert"` nên trình đọc màn hình không đọc (WCAG 4.1.3) | `views/StepForm`, `AssignForm`, `ProjectForm`, `TripForm` | `alerts.test.ts` | [#161](https://github.com/minhz99/Gantto/pull/161) |
+| G-55 | Thấp | Đặt mật khẩu mới, Đổi mật khẩu: con trỏ không đứng sẵn ở ô nào, khác với Đăng nhập | `views/Gate.tsx`: `PasswordForm` | `submit.test.tsx`, "đặt mật khẩu mới" | [#162](https://github.com/minhz99/Gantto/pull/162) |
 
-G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-43, G-47 đến G-49 đang chờ duyệt PR. Ảnh trước và sau nằm trong [`anh/`](anh).
+G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-43, G-47 đến G-49 đã gộp, chưa ra bản nào. G-26, G-51 đến G-55 đang chờ duyệt PR. Ảnh trước và sau nằm trong [`anh/`](anh).
 
 ## Còn mở, đã tái hiện, chưa sửa
 
@@ -145,7 +150,6 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 | G-20 | Thấp | Tên dài không có dấu cách: ở cửa sổ 768 cột Hồ sơ co còn một chữ mỗi dòng, tên máy đè lên nút Gỡ | `docs.css`, `views/Phones.tsx` | Tên công ty 80 chữ viết liền, mở Hồ sơ |
 | G-21 | Thấp | Lẫn hai cách đặt dấu: "khóa" 13 chỗ, "khoá" 177 chỗ. Màn hình khoá ghi "Mở khóa", trang Tài khoản ghi "Đã khoá" | `views/Lock.tsx`, `views/Personal.tsx`, `personal.ts` | Tìm "khóa" trong `src` |
 | G-23 | Thấp | Ô gõ số nối điện thoại định rộng 6 chữ nhưng kéo hết bề ngang, vì `styles.css` nạp sau đè `width` | `account.css`, `.pair-type input` | Nối điện thoại, tới bước gõ số |
-| G-26 | Thấp | Bảng màu mở rồi bấm Tab ra ngoài thì vẫn mở, che các ô bên dưới. Nên sửa cùng G-10 | `ui.tsx`: `ColorPick` | Cài đặt công ty, Mốc, mở ô màu, bấm Tab |
 | G-27 | Thấp | Cài đặt công ty ở cửa sổ từ 620px trở xuống: ẩn tên cột mà các ô không có tên riêng, chỉ thấy "X", "1", "0,5" | `styles.css`, `.own-steps > li.heads` | Kéo cửa sổ về 420, mở Lịch và chấm công, Loại chấm công |
 | G-28 | Thấp | Cửa sổ nhỏ nhất với cỡ chữ Lớn: ô ngày lễ mất chữ số cuối của năm, 14/14 ô. Ở Lưu trữ, chữ của ô "Tự chuyển lịch sử" rơi xuống dưới ô đánh dấu | `styles.css`, `storage.css` | Bề rộng 365 |
 | G-33 | Thấp | Chờ quản trị nâng cấp: bấm Thử lại không thấy gì thay đổi trong lúc hỏi lại, nút cũng không khoá | `views/Start.tsx`: `Waiting` | Bản theo vai với `me` trả `upgrade`, làm chậm 700ms, bấm Thử lại |
@@ -157,6 +161,7 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 | G-45 | Thấp | Chiếu TV: nút "Thoát chiếu" mờ 35% khi chưa rê chuột, không đạt tương phản chữ. Rê chuột hoặc Tab tới thì rõ | `tv.css`: `.tv .actions` | Mở `#tv`, chạy axe |
 | G-46 | Thấp | Nhóm người xem: đặt được hai nhóm cùng tên, danh sách chọn hiện hai dòng khó phân biệt | `views/GroupsForm.tsx` | Sửa dự án, Quyền, Sửa nhóm, đặt hai nhóm "Kỹ thuật" và "kỹ thuật" |
 | G-50 | Thấp | Dự án, Bảng: bảng đang cuộn ngang mà đi lùi bằng Shift+Tab thì nút xếp thứ tự "Giai đoạn" nằm dưới cột Công ty. `scroll-padding` không ăn với nút nằm trong dòng tiêu đề dính | `track.css`, `.projects` | Cửa sổ 1360, Tab tới cột cuối rồi Shift+Tab về |
+| G-56 | Thấp | Cửa sổ rộng khoảng 521 đến 560px: chữ "Thông báo" và "Hoàn tác" trên thanh trên cùng gãy thành hai dòng | `styles.css`, `.actions` | Kéo cửa sổ về 540 |
 
 ## Nghi ngờ, chưa chứng minh được
 
@@ -169,6 +174,8 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 
 - **D-02**, đã duyệt ngày 30/12/2026, làm trong [#136](https://github.com/minhz99/Gantto/pull/136): "Cấp mật khẩu tạm mới" ở Sửa tài khoản chạy ngay khi bấm, không hỏi lại. Người kia bị đăng xuất ở mọi máy và mật khẩu cũ hết dùng, không hoàn tác được. Nút nằm cùng hàng với Lưu nên dễ bấm nhầm. Giờ hỏi lại tại chỗ như nút xoá.
 - **D-03**, đã duyệt ngày 30/12/2026, làm trong [#136](https://github.com/minhz99/Gantto/pull/136): nút "Tạo lời mời" và "Huỷ lời mời" nằm bên trái chân hộp thoại, mọi nút chính khác nằm bên phải.
+- **D-04**, chờ duyệt: thêm nút hiện hoặc ẩn mật khẩu ở Đăng nhập, Đặt mật khẩu mới, Dựng công ty mới. Hiện gõ sai một chữ thì phải gõ lại cả ô mà không biết sai ở đâu.
+- **D-05**, chờ duyệt: Phân công nhóm, nút "Phân công" bị khoá mà không nói còn thiếu gì, thường là chưa chọn dự án. Đề xuất cho bấm và chỉ ra ô còn thiếu, như ở Thêm chuyến.
 - **D-01**, đã duyệt ngày 30/12/2026, làm trong bản 1.8.22: nút trên điện thoại ghi "Chấm cả ngày: Chấm công", lặp từ. Đổi thành tên loại công rồi tới "cả ngày": "Chấm công cả ngày", "Công tác cả ngày".
 
 ## Báo động giả, đừng báo lại
@@ -184,6 +191,7 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 - Dữ liệu ban đầu: bấm "Dùng dữ liệu mẫu" mà trang treo khi bộ kiểm luôn trả về dữ liệu trống. Đó là do bộ kiểm, trả lại dữ liệu bình thường trước khi bấm thì chạy được.
 - Viền 2,34:1 ở thanh "Xem bằng tài khoản": thanh này chỉ có trong bản xem thử theo vai.
 - Ô ngày của lịch và ô ở Theo người bị thanh chuyến đè lên: thanh thuộc đúng ngày đó, viền vẫn thấy quanh ô.
+- Bộ đo của evondevKit: "chữ trong nút xuống dòng" ở tên khách hàng dài là cố ý, để thấy đủ tên. "Khung giấu mất chữ" ở `.gtrack`, `.tl-bar` là phần biểu đồ nằm ngoài khoảng đang xem. "Lớp nổi bị vỡ" ở nút Sản phẩm của biểu đồ là các dòng con mở ra, không phải lớp nổi. "Thông báo" gãy dòng trên bản web là chữ ẩn dành cho trình đọc màn hình. Tương phản 1:1 đo lúc đang mở hộp thoại là do lớp phủ.
 - Chuyển sang Gantto Admin: trong trình duyệt báo "Cannot read properties of undefined (reading 'transformCallback')" vì không có Tauri. Trong ứng dụng Windows thì có.
 - Chữ "supabase.com/dashboard/account/tokens" trong hình minh hoạ bị cắt có dấu ba chấm: đó là thanh địa chỉ vẽ mẫu, nút mở trang nằm ngay bên cạnh.
 - Kịch bản tự động bấm hai lần rời nhau vẫn xoá được: đó là hai cú bấm riêng (`event.detail` bằng 1), người dùng thật bấm đúp thì cú sau bằng 2. Thử bấm đúp phải dùng chuột thật hoặc gửi `clickCount: 2`.
@@ -194,6 +202,8 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 - Bản xem thử theo vai (`npm run build:vai`) cho phần Windows. Bản web, đăng nhập và lỗi mạng: dựng tạm ngoài repo với `__WEB__`, `__DEMO__` và nơi lưu giả `src/demo.ts`. Không kết nối tới công ty nào.
 - Trạng thái đang chờ, lỗi, tên dài, máy lưu tắt: dựng tạm bản theo vai ngoài repo, bọc `demo` trong một Proxy để làm chậm hoặc làm hỏng từng hàm. Màn hình vào công ty: dùng thẳng `dist-app`, `dist-admin`, chặn `supabase.co` rồi trả lời giả. Dựng công ty mới: `npm run build:xemthu`, mở `#cai-cong-ty-moi`. Nâng cấp, sai phần mềm, máy khác giữ: bản theo vai dựng với `__EDITION__` là `staff` hoặc `admin`, cho `me` trả về trạng thái cần xem.
 - Viền con trỏ: axe không đo. Bấm Tab và Shift+Tab qua từng màn hình, ở mỗi chỗ dừng so màu `outline` với nền ngay dưới, xem viền có bị khung cắt, ô có bị phần dính hay thẻ nhắc che không. Đợi thẻ nhắc hiện ra rồi mới bấm. Sửa quy tắc `:focus-visible` thì kiểm cả bản điện thoại, vì `web.css` có viền riêng.
+- Bộ đo `probe.mjs` của [evondevKit](https://github.com/evondev/evondevKit), skill `ui-ux`, giấy phép MIT: kéo bề rộng từ 1440 xuống 375 mỗi bước 25px (`--sweep`), bơm tên dài và số lớn (`--stress`), tự mở menu và hộp thoại ở màn hẹp. Tìm được G-51, G-52 mà ba bề rộng cố định không thấy. Chỉ chạy trên bản xem thử với dữ liệu giả, để ngoài repo. Kết quả phải lọc: mục "Gu" của họ là khẩu vị, không phải lỗi.
+- Không theo luật I13 của skill đó. Luật này bỏ viền khi bấm Tab, trái với WCAG 2.4.7.
 - Bề rộng 360, 768, 1440, thêm 1360 (cửa sổ mặc định) và 420 (nhỏ nhất) cho bản Windows. Sáng và tối.
 - Chưa thử được: ứng dụng Windows thật, iPhone, Android, trình đọc màn hình thật, máy ảnh quét mã QR, thông báo đẩy thật.
 
@@ -213,6 +223,8 @@ Lần 5, ở `90292f6`: lint, 6 bản dựng đạt, 479/479 test. Gộp thử n
 
 Lần 6, ở `808bda5`: lint, các bản dựng đạt, 484/484 test. Gộp thử năm nhánh sửa: không xung đột, 487/487 test, 96 lượt trang trước và sau không có lỗi mới, dò bàn phím hai chiều qua 25 màn hình.
 
+Lần 7, ở `46087d2`: lint, các bản dựng đạt, 487/487 test. Gộp thử năm nhánh sửa: không xung đột, 491/491 test, 96 lượt trang trước và sau không có lỗi mới, 102 lượt của 13 màn hình mới kiểm không có lỗi console, không tràn ngang. Bộ đo của evondevKit chạy 22 màn hình.
+
 ## Nhật ký
 
 - 30/12/2026: lần đầu. Lập danh sách 62 màn hình, kiểm 29 màn hình thuộc luồng chính. Sửa G-01 đến G-05, ghi G-06 đến G-13.
@@ -226,3 +238,5 @@ Lần 6, ở `808bda5`: lint, các bản dựng đạt, 484/484 test. Gộp th�
 - 30/12/2026, lần 5: kiểm 7 màn hình cuối, đủ 100% vòng 1. Sửa G-37 đến G-41, ghi G-42 đến G-46.
 - 30/12/2026: gộp PR #147 đến #151, ra bản 1.8.24.
 - 30/12/2026, lần 6: bắt đầu vòng 2, dò bàn phím 25 màn hình, kiểm lại 12 màn hình mức A. Sửa G-11, G-43, G-47 đến G-49, ghi G-50. Ra bản 1.8.24 đã kiểm: đủ file, chữ ký, SHA-256 khớp.
+- 30/12/2026: gộp PR #153 đến #157, chưa ra bản nào.
+- 30/12/2026, lần 7: kiểm nốt 13 màn hình mức A của vòng 2, dùng thêm bộ đo của evondevKit. Sửa G-26, G-51 đến G-55, ghi G-56, D-04, D-05.

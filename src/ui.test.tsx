@@ -4,7 +4,7 @@ import { afterEach, assert, test, vi } from 'vitest';
 import { useToday } from './day';
 import { askFirst, dropMenu, MenuHost } from './menu';
 import { button, buttons, click, clickAgain, field, focused, press, show, type } from './testui';
-import { Copy, DateInput, DeleteButton, dropRow, Field, Modal, tabKeys } from './ui';
+import { ColorPick, Copy, DateInput, DeleteButton, dropRow, Field, Modal, tabKeys } from './ui';
 
 afterEach(() => { vi.useRealTimers(); });
 
@@ -94,6 +94,18 @@ test('Esc trên lịch chỉ đóng lịch, không đóng hộp thoại', () => 
   assert.deepEqual([!!document.querySelector('.cal'), open(), focused()], [false, true, 'Ngày']);
   press('Escape');
   assert.equal(open(), false);
+});
+
+test('đi khỏi ô ngày hoặc ô màu bằng bàn phím thì lịch và bảng màu đóng, không che ô đang đứng', () => {
+  function Form() { const [day, setDay] = useState('2026-12-30'), [color, setColor] = useState(1); return <><DateInput label="Từ ngày" value={day} onChange={setDay} /><ColorPick label="Màu" value={color} onChange={setColor} /><input aria-label="Ô kế tiếp" /></>; }
+  show(<Form />);
+  const next = field('Ô kế tiếp'), open = () => document.querySelectorAll('.cal, .palette').length;
+  for (const opener of [button('Chọn trên lịch'), document.querySelector<HTMLElement>('.color-pick button')!]) {
+    click(opener);
+    assert.equal(open(), 1);
+    act(() => next.focus());
+    assert.equal(open(), 0);
+  }
 });
 
 test('chọn ngày trên lịch thì ghi đúng ngày và về lại ô ngày', () => {
