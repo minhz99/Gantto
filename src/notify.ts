@@ -22,7 +22,15 @@ export function canPush(agent = navigator.userAgent): Can {
   return Notification.permission === 'denied' ? 'denied' : 'ok';
 }
 
-const current = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
+const current = async () => (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()) ?? null;
+/** Mạng yếu lúc mở trang thì service worker chưa cài xong, và `ready` không bao giờ trả lời. Đăng ký lại rồi chờ có hạn. */
+async function worker() {
+  const late = new Error('Trang chưa tải xong phần nhận thông báo. Kiểm tra mạng rồi thử lại.');
+  if (!await navigator.serviceWorker.register('./sw.js').catch(() => navigator.serviceWorker.getRegistration())) throw late;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const wait = new Promise<never>((_, no) => { timer = setTimeout(() => no(late), 15_000); });
+  return Promise.race([navigator.serviceWorker.ready, wait]).finally(() => clearTimeout(timer));
+}
 /** Trình duyệt trả về base64 có thể kèm dấu "=", database chỉ nhận dạng không có. */
 const clean = (s: string | undefined) => b64url(unb64url(s ?? ''));
 function partsOf(sub: PushSubscription) {
@@ -34,7 +42,7 @@ function partsOf(sub: PushSubscription) {
 export async function turnOn(key: string, prefs: PushPrefs) {
   const asked = Notification.requestPermission();
   if (await asked !== 'granted') throw new Error('Chưa được phép hiện thông báo. Bấm Cho phép khi trình duyệt hỏi, hoặc mở cài đặt trang web để cho phép.');
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await worker();
   let sub = await reg.pushManager.getSubscription();
   // Đăng ký theo khoá cũ thì không nhận được nữa.
   if (sub && clean(b64url(new Uint8Array(sub.options.applicationServerKey ?? new ArrayBuffer(0)))) !== key) { await sub.unsubscribe().catch(() => {}); sub = null; }
