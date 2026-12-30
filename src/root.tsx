@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { watchInstall } from './addtohome';
+import { watchBack } from './back';
 import { CLOUD, DESKTOP } from './backend';
 import { startDesktop } from './desktop';
 import { startWorker } from './notify';
@@ -17,6 +18,7 @@ import '@fontsource/be-vietnam-pro/700.css';
 import './styles.css';
 
 watchErrors();
+watchBack();
 if (__WEB__) { watchInstall(); startWorker(); }
 if (__EDITION__ === 'admin') document.documentElement.classList.add('admin');
 look(personal());

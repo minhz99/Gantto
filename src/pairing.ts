@@ -17,7 +17,7 @@ export function elsewhere(text: string, here: string): boolean {
 /** Lấy mã trên thanh địa chỉ rồi xoá đi, để không nằm lại trong lịch sử duyệt web. */
 export function takeCode(): string | null {
   const code = codeIn(location.hash, location.href);
-  if (location.hash.startsWith(`#${MARK}`)) history.replaceState(null, '', location.pathname + location.search);
+  if (location.hash.startsWith(`#${MARK}`)) history.replaceState(history.state, '', location.pathname + location.search);
   return code;
 }
 
