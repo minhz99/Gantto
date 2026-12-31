@@ -319,27 +319,6 @@ test('chuyến: sửa năm của Từ ngày trước thì Đến ngày cũng kh�
   assert.equal(field('Đến ngày').value, '07/01/2027');
 });
 
-test('sửa khách hàng: máy khác vừa đổi ô kia thì giữ cả hai, cùng đổi một ô thì báo, khách bị xoá thì không mất phần đang gõ', () => {
-  const close = vi.fn(), first = { id: 'kh1', name: 'Công ty An Phú', short: 'An Phú' };
-  const other = (list: Db['customers']) => act(() => update(d => ({ ...d, customers: list }))), now = () => db.customers.map(c => [c.name, c.short]);
-  const open = () => { document.body.replaceChildren(); show(<CustomerForm initial={{ ...first, projects: [] }} onClose={close} />); };
-  other([first]);
-  open();
-  type(field('Tên gọi'), 'AP');
-  other([{ ...first, name: 'Công ty TNHH An Phú' }]);
-  click(button('Lưu'));
-  assert.deepEqual([now(), close.mock.calls.length], [[['Công ty TNHH An Phú', 'AP']], 1]);
-  for (const list of [[{ ...first, short: 'APG' }], []]) {
-    other([first]);
-    open();
-    type(field('Tên gọi'), 'AP');
-    other(list);
-    click(button('Lưu'));
-    assert.deepEqual([now(), close.mock.calls.length, field('Tên gọi').value], [list.map(c => [c.name, c.short]), 1, 'AP']);
-    assert.match(document.querySelector('dialog [role=alert]')!.textContent!, /Người khác vừa sửa/);
-  }
-});
-
 test('sửa khách hàng chỉ mới có tên trong dự án: máy khác vừa đổi tên thì báo, không đè và không sinh thêm khách', () => {
   const close = vi.fn(), [p, q, r] = db.projects, OLD = 'Kính Pha Lê', seen = () => [db.projects.slice(0, 3).map(x => x.company), db.customers.map(c => c.name), db.trips.map(t => t.title)];
   const trip = { id: 't1', project: p.id, survey: false, step: '', title: OLD, place: '', from: NOW, to: NOW, month: '', firm: true, people: [], works: [], gear: [] };
@@ -362,4 +341,25 @@ test('sửa khách hàng chỉ mới có tên trong dự án: máy khác vừa �
   }
   run('Pha Lê Miền Bắc', () => set(OLD, 'Khách khác', 'Khách khác'), 'Lưu');
   assert.deepEqual([seen(), close.mock.calls.length], [[['Pha Lê Miền Bắc', 'Khách khác', 'Khách khác'], ['Bê tông Sông Lam', 'Pha Lê Miền Bắc'], ['Pha Lê Miền Bắc']], 1], 'một dự án chuyển sang khách khác thì phần còn lại vẫn đổi tên');
+});
+
+test('sửa khách hàng: máy khác vừa đổi ô kia thì giữ cả hai, cùng đổi một ô thì báo, khách bị xoá thì không mất phần đang gõ', () => {
+  const close = vi.fn(), first = { id: 'kh1', name: 'Công ty An Phú', short: 'An Phú' };
+  const other = (list: Db['customers']) => act(() => update(d => ({ ...d, customers: list }))), now = () => db.customers.map(c => [c.name, c.short]);
+  const open = () => { document.body.replaceChildren(); show(<CustomerForm initial={{ ...first, projects: [] }} onClose={close} />); };
+  other([first]);
+  open();
+  type(field('Tên gọi'), 'AP');
+  other([{ ...first, name: 'Công ty TNHH An Phú' }]);
+  click(button('Lưu'));
+  assert.deepEqual([now(), close.mock.calls.length], [[['Công ty TNHH An Phú', 'AP']], 1]);
+  for (const list of [[{ ...first, short: 'APG' }], []]) {
+    other([first]);
+    open();
+    type(field('Tên gọi'), 'AP');
+    other(list);
+    click(button('Lưu'));
+    assert.deepEqual([now(), close.mock.calls.length, field('Tên gọi').value], [list.map(c => [c.name, c.short]), 1, 'AP']);
+    assert.match(document.querySelector('dialog [role=alert]')!.textContent!, /Người khác vừa sửa/);
+  }
 });
