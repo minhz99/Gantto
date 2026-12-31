@@ -339,3 +339,27 @@ test('sửa khách hàng: máy khác vừa đổi ô kia thì giữ cả hai, c�
     assert.match(document.querySelector('dialog [role=alert]')!.textContent!, /Người khác vừa sửa/);
   }
 });
+
+test('sửa khách hàng chỉ mới có tên trong dự án: máy khác vừa đổi tên thì báo, không đè và không sinh thêm khách', () => {
+  const close = vi.fn(), [p, q, r] = db.projects, OLD = 'Kính Pha Lê', seen = () => [db.projects.slice(0, 3).map(x => x.company), db.customers.map(c => c.name), db.trips.map(t => t.title)];
+  const trip = { id: 't1', project: p.id, survey: false, step: '', title: OLD, place: '', from: NOW, to: NOW, month: '', firm: true, people: [], works: [], gear: [] };
+  const set = (...names: string[]) => act(() => update(d => ({ ...d, trips: [{ ...trip, title: names[0] }], customers: [{ id: 'kh9', name: 'Bê tông Sông Lam', short: '' }, ...(names[0] === OLD ? [] : [{ id: 'kh8', name: names[0], short: '' }])], projects: [p, q, r].map((x, i) => ({ ...x, company: names[i] })) })));
+  /** Mở hộp Sửa, gõ tên mới, nơi khác đổi dữ liệu rồi mới bấm nút. */
+  const run = (name: string, meanwhile: () => void, press: string) => {
+    document.body.replaceChildren();
+    set(OLD, OLD, 'Khách khác');
+    show(<CustomerForm initial={findClient(db, OLD)!} onClose={close} />);
+    type(field('Tên công ty'), name);
+    meanwhile();
+    const was = seen();
+    click(button(press));
+    return was;
+  };
+  for (const [name, press] of [['Pha Lê Miền Bắc', 'Lưu'], ['Bê tông Sông Lam', 'Gộp vào khách hàng này']]) {
+    const was = run(name, () => set('Pha Lê HN', 'Pha Lê HN', 'Khách khác'), press);
+    assert.deepEqual([seen(), close.mock.calls.length, field('Tên công ty').value], [was, 0, name], press);
+    assert.match([...document.querySelectorAll('dialog [role=alert]')].map(x => x.textContent).join(), /Người khác vừa sửa/);
+  }
+  run('Pha Lê Miền Bắc', () => set(OLD, 'Khách khác', 'Khách khác'), 'Lưu');
+  assert.deepEqual([seen(), close.mock.calls.length], [[['Pha Lê Miền Bắc', 'Khách khác', 'Khách khác'], ['Bê tông Sông Lam', 'Pha Lê Miền Bắc'], ['Pha Lê Miền Bắc']], 1], 'một dự án chuyển sang khách khác thì phần còn lại vẫn đổi tên');
+});
