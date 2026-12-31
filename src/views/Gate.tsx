@@ -52,14 +52,18 @@ export function Gate() {
   if (phase === 'busy') return <Busy />;
   if (phase === 'upgrade') return __EDITION__ !== 'staff' && user?.role === 'admin' && CLOUD.target === 'app' ? <Upgrade /> : <Waiting />;
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
-  if (user.mustChange) return (
-    <Panel title={user.heir ? 'Nhận quyền quản trị' : 'Đặt mật khẩu mới'}><PasswordForm known={temporary} onDone={() => { temporary = ''; void enter(); }} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
-  );
+  if (user.mustChange) return <FirstPassword title={user.heir ? 'Nhận quyền quản trị' : 'Đặt mật khẩu mới'} />;
   if (!started && user.role !== 'dieuphoi' && !db.people.length && !db.projects.length) {
     return __EDITION__ !== 'staff' && user.role === 'admin' ? <FirstData onStart={() => setStarted(true)} />
       : <Panel title="Chưa có dữ liệu" />;
   }
   return <App />;
+}
+
+/** Đang đổi thì chưa đăng xuất được: máy chủ vẫn đổi mật khẩu mà người dùng không biết, còn mật khẩu tạm thì hết dùng. */
+function FirstPassword({ title }: { title: string }) {
+  const [busy, setBusy] = useState(false);
+  return <Panel title={title}><PasswordForm known={temporary} onBusy={setBusy} onDone={() => { temporary = ''; void enter(); }} /><button type="button" className="link" disabled={busy} onClick={() => void logout()}>Đăng xuất</button></Panel>;
 }
 
 /** Phiên đăng nhập đi cùng công ty. Còn sót lại thì người dán lời mời sau đó vào thẳng bằng tài khoản của người trước. */

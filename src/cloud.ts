@@ -66,6 +66,7 @@ async function self(): Promise<Account | null> {
 const refused = (e: AuthError, wrong: string, status = 422) =>
   isAuthRetryableFetchError(e) ? new ApiError(0, OFFLINE) : e.status === 429 ? new ApiError(429, 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.') : new ApiError(status, wrong);
 
+const REDO = 'Bấm Đổi mật khẩu lại với đúng mật khẩu mới để thử lại.';
 /** Nhập lại mật khẩu trong một phiên riêng, phiên đang dùng giữ nguyên. Dùng xong phải đăng xuất phiên này. */
 async function again(password: string) {
   const { data } = await db.auth.getSession();
@@ -180,10 +181,10 @@ export const cloud: Backend = {
       const e = refused(error, error.code === 'same_password' ? 'Mật khẩu mới phải khác mật khẩu cũ.' : error.code === 'weak_password' ? 'Mật khẩu mới quá yếu.' : 'Không đổi được mật khẩu.');
       throw phones ? new ApiError(e.status, `${e.message} Các điện thoại đã nối đều bị gỡ, cần nối lại.`) : e;
     }
-    await run(db.rpc('password_changed'));
+    await run(db.rpc('password_changed')).catch(e => { throw e instanceof ApiError && (e.status === 0 || e.status >= 500) ? new ApiError(e.status, `Đã đổi mật khẩu, nhưng mất kết nối nên chưa xong. ${REDO}`) : e; });
     // Đổi mật khẩu thường là vì sợ lộ: máy khác và kết nối Claude đang đăng nhập bằng mật khẩu cũ cũng phải thoát.
     const { error: kept } = await db.auth.signOut({ scope: 'others' });
-    if (kept) throw new ApiError(isAuthRetryableFetchError(kept) ? 0 : 422, 'Đã đổi mật khẩu, nhưng chưa đăng xuất được các máy khác. Bấm Đổi mật khẩu lại với đúng mật khẩu mới để thử lại.');
+    if (kept) throw new ApiError(isAuthRetryableFetchError(kept) ? 0 : 422, `Đã đổi mật khẩu, nhưng chưa đăng xuất được các máy khác. ${REDO}`);
   },
   async takeSeat() { await seat('take'); taken = ''; },
   async check(password) { await (await again(password)).auth.signOut({ scope: 'local' }); },
