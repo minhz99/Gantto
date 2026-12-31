@@ -137,6 +137,24 @@ test('chấm công: điền ngày trống thì báo đã điền bao nhiêu ngà
   assert.equal(days(), before);
 });
 
+test('chấm công: đang lọc bộ phận và thứ thì chỉ điền ngày trống đang hiện trong bảng', () => {
+  store('quan-ly-du-an/cham-cong', null);
+  show(<Attendance />);
+  act(() => update(d => ({ ...d, duties: [] })));
+  choose(field('Lọc bộ phận'), 'KD');
+  choose(field('Lọc ngày'), '3');
+  click(button('Chấm cho người khác'));
+  click(button('Điền ngày trống theo lịch'));
+  const of = (id: string) => db.people.find(p => p.id === id)!;
+  assert.deepEqual([...new Set(db.duties.map(d => of(d.person).dept))], ['KD']);
+  assert.deepEqual([...new Set(db.duties.map(d => L.weekday(d.date)))], [3]);
+  act(() => undo());
+  assert.equal(db.duties.length, 0);
+  choose(field('Lọc bộ phận'), ''); choose(field('Lọc ngày'), '');
+  click(button('Điền ngày trống theo lịch'));
+  assert.ok(new Set(db.duties.map(d => of(d.person).dept)).size > 1);
+});
+
 test('chấm công theo nơi: nơi không có ai xuống dưới cùng, sau cả Chưa chấm', () => {
   store('quan-ly-du-an/cham-cong', 'noi');
   const before = db.duties, [p] = db.people;
