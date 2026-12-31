@@ -9,7 +9,7 @@ beforeEach(() => {
   (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
 });
 const user = { id: 'u1', username: 'a@b.vn', name: 'A', role: 'nhanvien' as const, person: 'kt1', mustChange: false }, db = makeSeed('2026-12-27');
-const last = (seq: number) => ({ user, seq, db, others: [] });
+const last = (seq: number) => ({ user, seq, db, others: [], version: '1.0.0', full: 1 });
 /** Mỗi lượt đọc hay ghi mất một nhịp, như trên máy thật. */
 function slow() {
   const d = { now: undefined as unknown, puts: 0, broken: false };
