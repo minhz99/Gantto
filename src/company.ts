@@ -1,6 +1,6 @@
 // Quy tắc sửa cài đặt công ty, dùng chung cho trang Cài đặt công ty và công cụ sua_cai_dat của MCP.
 import { same } from './changes';
-import { kindOf, STAGE } from './logic';
+import { kindOf, KINDS, STAGE } from './logic';
 import { allRoles, allStages, autoOf, HELPERS, HOLIDAYS, leadRoles, markAt, marksOf, NEAR, nameKey, openMarks, RECENT, relinkAuto, roleName, roleUnit, setStage, settingsError, settle, stagesOf, tasksOf, teamsOf, typesOf, unitOf, unitsOf, useOf, usualCan, usualRoles, waitsOf, worksOf } from './settings';
 import type { AutoCase, AutoDuty, AutoMarks, Mark, Part, Person, Project, ProjectType, Role, Rules, Settings, Stage } from './types';
 import { baseOf, unitRows } from './units';
@@ -86,32 +86,35 @@ export function setAuto(v: Settings, how: 'plan' | 'open', k: AutoCase, mark: st
 
 // ---------- Trước khi lưu ----------
 
-/** Dòng bị xoá trên biểu mẫu mà lúc này đã có nơi dùng tới thì chỉ ngừng dùng, để công, lịch và dự án đang trỏ vào đó còn đúng. Bộ phận đã có người thì giữ lại. */
+/** Dòng bị xoá trên biểu mẫu mà lúc này đã có nơi dùng tới thì chỉ ngừng dùng, để công, lịch và dự án đang trỏ vào đó còn đúng. Bộ phận đã có người thì giữ lại.
+    Danh sách đã đủ số dòng tối đa thì thôi, kẻo cả trang không lưu được. */
 export function keepUsed(v: Settings, now: Settings, u: Usage): Settings {
-  const lost = <T extends { key: string }>(was: T[], list: { key: string }[], used: (x: T) => boolean) => was.filter(x => !list.some(y => y.key === x.key) && used(x));
-  const add = <T extends { key: string }>(was: T[], list: T[], used: (x: T) => boolean, off: Partial<T>): T[] | null => {
-    const back = lost(was, list, used);
-    return back.length ? [...list, ...back.map(x => ({ ...x, ...off }))] : null;
+  const lost = <T extends { key: string }>(was: T[], list: { key: string }[], max: number, used: (x: T) => boolean) => {
+    const back = was.filter(x => !list.some(y => y.key === x.key) && used(x));
+    return list.length + back.length > max ? [] : back;
   };
-  const off = { off: true }, marked = new Set([...u.places].map(p => markAt(now, p).key));
-  const units = lost(unitsOf(now), unitsOf(v), x => u.staffed(x.key) > 0).map(x => x.key), teams = teamsOf(now).filter(t => units.includes(t.key));
-  const rules: Partial<Rules> = {
-    ...(units.length ? { gone: v.rules.gone?.filter(k => !units.includes(k)), teams: [...teamsOf(v), ...teams] } : {}),
-    ...pick('waits', add(waitsOf(now), waitsOf(v), x => u.waiting(x.key) > 0, off)),
-    ...pick('phases', add(now.rules.phases ?? [], v.rules.phases ?? [], x => u.inUse.has(`giai-doan ${x.key}`), off)),
-  };
+  const marked = new Set([...u.places].map(p => markAt(now, p).key)), off = <T,>(x: T) => ({ ...x, off: true });
+  const units = lost(unitsOf(now), unitsOf(v), 50, x => u.staffed(x.key) > 0).map(x => x.key);
+  const waits = lost(waitsOf(now), waitsOf(v), 20, x => u.waiting(x.key) > 0), phases = lost(now.rules.phases ?? [], v.rules.phases ?? [], 20, x => u.inUse.has(`giai-doan ${x.key}`));
+  const roles = lost(allRoles(now), allRoles(v), 50, x => u.inUse.has(`vai ${x.key}`));
+  const marks = lost(marksOf(now), marksOf(v), 30, x => marked.has(x.key)), types = lost(now.types, v.types, 50, x => u.typed(x.name) > 0 && !v.types.some(y => nameKey(y.name) === nameKey(x.name)));
+  const fields = lost(now.fields, v.fields, 50, x => u.field(x.key) > 0), steps = lost(now.steps, v.steps, 30, x => u.inUse.has(`moc ${x.key}`));
+  // Việc có sẵn thì xoá là ẩn khỏi danh sách, xem dropTask.
+  const works = lost(worksOf(now), worksOf(v), 20, x => u.worked.has(x.key) && !Object.hasOwn(KINDS, x.key));
+  if (![units, waits, phases, roles, marks, types, fields, steps, works].some(x => x.length)) return v;
   const next: Settings = {
-    ...v, rules: { ...v.rules, ...rules },
-    ...pick('marks', add(marksOf(now), marksOf(v), x => marked.has(x.key), off)),
-    ...pick('types', add(now.types, v.types, x => u.typed(x.name) > 0 && !v.types.some(y => nameKey(y.name) === nameKey(x.name)), off)),
-    ...pick('fields', add(now.fields, v.fields, x => u.field(x.key) > 0, off)),
-    ...pick('steps', add(now.steps, v.steps, x => u.inUse.has(`moc ${x.key}`), off)),
-    ...pick('works', add(worksOf(now), worksOf(v), x => u.worked.has(x.key), { use: '' })),
+    ...v,
+    rules: {
+      ...v.rules,
+      ...(units.length ? { gone: v.rules.gone?.filter(k => !units.includes(k)), teams: [...teamsOf(v), ...teamsOf(now).filter(t => units.includes(t.key))] } : {}),
+      ...(waits.length ? { waits: [...waitsOf(v), ...waits.map(off)] } : {}), ...(phases.length ? { phases: [...v.rules.phases ?? [], ...phases.map(off)] } : {}),
+    },
+    marks: marks.length ? [...marksOf(v), ...marks.map(off)] : v.marks, works: works.length ? [...worksOf(v), ...works.map(x => ({ ...x, use: '' as const }))] : v.works,
+    types: [...v.types, ...types.map(off)], fields: [...v.fields, ...fields.map(off)], steps: [...v.steps, ...steps.map(off)],
   };
-  const roles = lost(allRoles(now), allRoles(v), x => u.inUse.has(`vai ${x.key}`)).map(x => ({ ...x, name: roleName(now, x.key), off: true }));
-  return roles.length ? withRoles(next, [...allRoles(next), ...roles]) : next;
+  // Tên tự đặt theo bộ phận có thể dài hơn mức cho phép.
+  return roles.length ? withRoles(next, [...allRoles(next), ...roles.map(x => off({ ...x, name: roleName(now, x.key).slice(0, 40) }))]) : next;
 }
-const pick = <K extends string, T>(key: K, list: T | null) => (list ? { [key]: list } as Record<K, T> : {});
 
 /** Chỉ ghi những gì khác mặc định. */
 function tidy(v: Settings): Rules {

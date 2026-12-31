@@ -73,6 +73,50 @@ test('công ty chưa có dự án, lịch đang có loại việc riêng: chọn
   assert.equal(saved.steps.length, 4);
 });
 
+test('loại việc có sẵn đang có trong lịch: xoá, hoặc đổi nơi dùng, thì Lưu xong vẫn đúng như vừa chọn', () => {
+  const works = () => tasksOf(saved).filter(useOf).map(x => [x.name, useOf(x)]), select = (name: string) => document.querySelector<HTMLSelectElement>(`[aria-label="${name}"]`)!;
+  click(button('Lịch và chấm công'));
+  act(() => { const el = select('Nơi dùng Hiện trường'); el.value = 'ngay'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+  click(document.querySelector<HTMLButtonElement>('[aria-label="Xoá loại việc Khảo sát"]')!);
+  click(button('Lưu cài đặt'));
+  assert.notInclude(works().map(x => x[0]), 'Khảo sát');
+  assert.deepInclude(works(), ['Hiện trường', 'ngay']);
+  assert.notInclude(buttons(), 'Lưu cài đặt');
+});
+const staffed = (d: Db) => ({ people: first(d.people, { team: 'x', dept: 'KT' as const }) }), teamNames = () => [...document.querySelectorAll<HTMLInputElement>('.teams input')].map(x => x.value);
+test('xoá bộ phận mà nơi khác vừa xếp người vào: bấm Lưu thì bộ phận hiện lại, không còn gì để lưu', () => {
+  act(() => update(d => ({ ...d, settings: d.settings.map(s => ({ ...s, rules: { ...s.rules, teams: [{ key: 'x', name: 'Giám sát', base: 'KT' }] } })) })));
+  click(document.querySelector<HTMLButtonElement>('[aria-label="Xoá bộ phận Giám sát"]')!);
+  act(() => update(d => ({ ...d, ...staffed(d) })));
+  click(button('Lưu cài đặt'));
+  assert.equal(teamNames().at(-1), 'Giám sát');
+  assert.notInclude(buttons(), 'Lưu cài đặt');
+});
+test('xoá bộ phận rồi thêm bộ phận cùng tên, nơi khác vừa xếp người vào bộ phận cũ: cả hai dòng cùng hiện để sửa', () => {
+  act(() => update(d => ({ ...d, settings: d.settings.map(s => ({ ...s, rules: { ...s.rules, teams: [{ key: 'x', name: 'Giám sát', base: 'KT' }] } })) })));
+  click(document.querySelector<HTMLButtonElement>('[aria-label="Xoá bộ phận Giám sát"]')!);
+  click(button('Thêm bộ phận'));
+  type([...document.querySelectorAll<HTMLInputElement>('.teams input')].at(-1)!, 'Giám sát');
+  act(() => update(d => ({ ...d, ...staffed(d) })));
+  click(button('Lưu cài đặt'));
+  assert.match(document.querySelector('.save-row [role=alert]')!.textContent, /trùng tên/);
+  assert.equal(teamNames().filter(x => x === 'Giám sát').length, 2);
+  click(button('Bỏ thay đổi'));
+});
+test('dòng vừa có nơi dùng không làm cả trang hết lưu được: tên vai trò quá dài, danh sách đã đủ số dòng', () => {
+  const long = 'Tư vấn giám sát chất lượng công trình', waits = Array.from({ length: 20 }, (_, i) => ({ key: `w${i}`, name: `Lý do ${i}` }));
+  act(() => update(d => ({ ...d, settings: d.settings.map(s => ({ ...s, rules: { ...s.rules, waits, teams: [{ key: 'x', name: long, base: 'KT' }], roles: [...allRoles(s), { key: 'x', n: 1 }] } })) })));
+  click(button('Dự án'));
+  click(document.querySelector<HTMLButtonElement>(`[aria-label="Xoá vai trò ${long} phụ trách"]`)!);
+  click(document.querySelector<HTMLButtonElement>('[aria-label="Xoá lý do Lý do 5"]')!);
+  click(button('Thêm lý do'));
+  type([...document.querySelectorAll<HTMLInputElement>('[aria-label="Lý do chờ"]')].at(-1)!, 'Lý do mới');
+  act(() => update(d => ({ ...d, projects: first(d.projects, { waiting: 'w5', waitingSince: '2026-12-30', units: [{ key: 'x', n: 1, people: [d.people[3].id] }] }) })));
+  click(button('Lưu cài đặt'));
+  assert.equal(document.querySelector('.save-row [role=alert]'), null);
+  assert.deepEqual([saved.rules.waits?.length, saved.rules.waits?.at(-1)?.name, allRoles(saved).find(x => x.key === 'x')?.off], [20, 'Lý do mới', true]);
+});
+
 test('xoá số cũ rồi gõ số mới thì ra đúng số đã gõ', () => {
   for (const name of ['Số dự án tối đa', 'Báo sắp đến hạn trước', 'Hiện chuyến đã thực hiện trong']) {
     type(field(name), '');
