@@ -150,6 +150,9 @@ export function removeTrip(db: Db, v: Visit): Db {
   const out = without(db, v), p = db.projects.find(x => x.id === v.project), m = p && L.stepAt(p, L.boundTo(v), v);
   return p && m && !m.done && m.plan ? setDays(out, v.project, asOne(db, p, m, v).filter(x => !x.done), '', '') : out;
 }
+/** Mốc đã xong giữ ngày, nên xoá chuyến của nó thì lịch dựng lại đúng chuyến ấy với người của dự án, mất người đi đã nhập. Chuyến như vậy chỉ sửa, không xoá. */
+export const staysOn = (db: Db, others: Site[], v: Visit): boolean => !!L.boundTo(v)
+  && visitsOf(removeTrip(db, v), others).some(x => x.source === 'step' && x.project === v.project && L.boundTo(x) === L.boundTo(v) && x.from === v.from && x.to === v.to);
 /** Dời chuyến sang ngày khác, và đổi người `swap[0]` thành `swap[1]` nếu có. Mốc của dự án mà chỉ dời ngày thì không cần thêm chuyến. */
 export function moveTrip(db: Db, v: Visit, from: string, swap: [string, string] | null, id: () => string): Db {
   const to = L.addDays(from, v.from ? L.diffDays(v.from, v.to) : 0);

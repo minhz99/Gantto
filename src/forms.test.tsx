@@ -7,7 +7,7 @@ import { undo, update, useStore } from './store';
 import { store } from './personal';
 import { MenuHost } from './menu';
 import { settingsOf, skipped } from './settings';
-import { blankTrip } from './trips';
+import { blankTrip, visitsOf } from './trips';
 import { button, click, field, focused, press, show, type } from './testui';
 import type { Db } from './types';
 import { findClient } from './customers';
@@ -338,4 +338,23 @@ test('sửa khách hàng: máy khác vừa đổi ô kia thì giữ cả hai, c�
     assert.deepEqual([now(), close.mock.calls.length, field('Tên gọi').value], [list.map(c => [c.name, c.short]), 1, 'AP']);
     assert.match(document.querySelector('dialog [role=alert]')!.textContent!, /Người khác vừa sửa/);
   }
+});
+
+test('chuyến của mốc đã xong thì không có nút Xoá, vì xoá rồi lịch vẫn dựng lại chuyến đó', () => {
+  const [p, q] = db.projects.filter(x => L.isOpen(x)), day = '2026-12-22', done = { key: 'khaosat', name: 'Khảo sát', plan: day, done: day }, open = { ...done, done: '' };
+  const own = (id: string, project: string) => ({ id, project, survey: true, step: '', title: `Chuyến ${id}`, place: 'Vinh', from: day, to: day, month: '', firm: true, people: [{ person: q.tech, role: 'Trưởng nhóm' }], works: ['khaosat'], gear: [] });
+  /** Mở chuyến của dự án `p`, trả về có nút Xoá hay không. */
+  const canDelete = (step: typeof done, trips: ReturnType<typeof own>[], at = 0) => {
+    act(() => update(d => ({ ...d, assignments: [], trips, projects: d.projects.map(x => (x.id === p.id ? { ...x, status: 'auto', milestones: [step] } : { ...x, milestones: [] })) })));
+    const host = show(<MenuHost />);
+    act(() => openTrip(visitsOf(db).filter(v => v.project === (trips[at]?.project ?? p.id))[at]));
+    const has = [...document.querySelectorAll('dialog footer button')].map(b => b.textContent).includes('Xoá');
+    click(button('Đóng'));
+    host(null);
+    return has;
+  };
+  assert.deepEqual([canDelete(done, []), canDelete(open, [])], [false, true], 'chuyến suy ra từ mốc');
+  assert.deepEqual([canDelete(done, [own('a', p.id)]), canDelete(open, [own('a', p.id)])], [false, true], 'chuyến đã nhập, gắn với mốc');
+  assert.isTrue(canDelete(done, [{ ...own('a', p.id), survey: false }]), 'chuyến không gắn với mốc');
+  assert.isTrue(canDelete(done, [own('a', p.id), own('b', p.id)], 1), 'mốc còn chuyến khác giữ thì xoá là mất hẳn');
 });
