@@ -295,6 +295,19 @@ test('khảo sát ba ngày mà đã xếp tay một ngày: Lịch và phần đ�
   assert.equal(days([{ id: 'x', person: 'kt1', date: '2026-12-29', kind: 'khaosat', project: p.id }]), 1);
 });
 
+test('hai mốc khảo sát cùng ngày hiện thành một chuyến: dời, sửa hay xoá chuyến thì cả hai mốc đi theo', () => {
+  const db = base([project('p', { ...two('2027-01-05', '2027-01-05'), helpers: [] })]), [v] = visitsOf(db), plans = (d: Db) => d.projects[0].milestones.map(m => m.plan);
+  const moved = moveTrip(db, v, '2027-01-12', null, id), crew = moveTrip(db, v, v.from, ['a', 'c'], id), [trip] = visitsOf(crew);
+  assert.deepEqual([plans(moved), same(moved)], [['2027-01-12', '2027-01-12'], ['a01-12']]);
+  assert.deepEqual([plans(removeTrip(db, v)), visitsOf(removeTrip(db, v))], [['', ''], []]);
+  const later = saveTrip(crew, trip, { ...trip, from: '2027-01-12', to: '2027-01-12' }, id);
+  assert.deepEqual([plans(later), same(later)], [['2027-01-12', '2027-01-12'], ['c01-12']]);
+  assert.deepEqual(plans(removeTrip(crew, trip)), ['', '']);
+  // Mỗi mốc đã có chuyến riêng thì dời chuyến nào chỉ đổi mốc của chuyến đó.
+  const both = { ...crew, trips: [...crew.trips, { ...crew.trips[0], id: 'x', people: [{ person: 'b', role: '' }] }] };
+  assert.deepEqual(same(moveTrip(both, visitsOf(both)[0], '2027-01-12', null, id)), ['b01-05', 'c01-12']);
+});
+
 test('hai mốc khảo sát: tên mốc khi thêm chuyến là đúng mốc sẽ đổi ngày lúc lưu', () => {
   const at = (day: string) => ({ ...blankTrip(day, ['c']), project: 'p', survey: true, title: 'x' });
   const names = (d: Db, day: string) => freeSteps(d, 'p', '', undefined, at(day)).map(x => x.name), plans = (d: Db) => d.projects[0].milestones.map(m => m.plan);
