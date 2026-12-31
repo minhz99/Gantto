@@ -546,7 +546,7 @@ Lần 14, ở `77929eb`: lint, các bản dựng đạt, 554/554 test. Gộp th�
 
 Sửa G-237 đến G-240, ở `5c9f1a0` (bản 1.8.29): gộp thử ba nhánh sửa, không xung đột, lint, 563/563 test, `build:app`, `build:admin`, `build:vai`, `build:web` đạt. Chạy lại kịch bản của cả bốn lỗi trước và sau: không còn lỗi nào. Đã thử thêm Thêm mốc, Sửa dự án, hộp hỏi lại trong hộp thoại, mở bằng phím. `npm run test:sim` do CI chạy ở từng PR. Chưa thử trên ứng dụng Windows thật.
 
-Lần 15, ở `1800b13`: lint, bốn bản dựng đạt, 563/563 test. Gộp thử chín nhánh sửa (bảy của sổ này, hai của `docs/db-audit/STATE.md`): không xung đột, lint, 591/591 test, `build:app`, `build:admin`, `build:vai`, `build:web` đạt, chạy lại kịch bản tái hiện không còn lỗi nào. So 19.669 lượt bận, rảnh ngẫu nhiên và 19.661 lượt xoá chuyến ngẫu nhiên để tìm G-137, G-223. Sau khi sửa, 64.111 chuyến ngẫu nhiên đều ẩn hiện nút Xoá đúng. `npm run test:sim` do CI chạy ở từng PR. Chưa thử ở ứng dụng Windows thật và điện thoại thật.
+Lần 15, ở `1800b13`: lint, bốn bản dựng đạt, 563/563 test. Gộp thử chín nhánh sửa (bảy của sổ này, hai của `docs/db-audit/STATE.md`): không xung đột, lint, 592/592 test, `build:app`, `build:admin`, `build:vai`, `build:web` đạt, chạy lại kịch bản tái hiện không còn lỗi nào. So 19.669 lượt bận, rảnh ngẫu nhiên và 19.661 lượt xoá chuyến ngẫu nhiên để tìm G-137, G-223. Sau khi sửa, 64.111 chuyến ngẫu nhiên đều ẩn hiện nút Xoá đúng. `npm run test:sim` do CI chạy ở từng PR. Chưa thử ở ứng dụng Windows thật và điện thoại thật.
 
 ## Nhật ký
 
@@ -577,4 +577,4 @@ Lần 15, ở `1800b13`: lint, bốn bản dựng đạt, 563/563 test. Gộp th
 - 31/12/2026: chủ dự án duyệt gộp PR #200 đến #205 và cho ra bản 1.8.29.
 - 31/12/2026: chủ dự án cho sửa tiếp bốn lỗi Trung bình của lần 14. Sửa G-237 và G-239 ở PR #207, G-238 ở #208, G-240 ở #209. Không kiểm thêm màn hình nào.
 - 31/12/2026: chủ dự án duyệt gộp PR #207 đến #210 và cho ra bản 1.8.30.
-- 31/12/2026, lần 15: mở vòng 5 cùng lúc với kiểm toán database, kiểm 15 màn hình. Sửa G-137, G-185, G-186, G-223, G-258 ở PR #215, #218, #217, #216, #214, G-252 đi kèm G-258. Tìm thêm G-257, G-259, sửa luôn ở PR #224, #223 vì chủ dự án cho chia việc cho nhiều người làm. Ghi G-260 đến G-265, N-43 đến N-50. Các bản sửa qua hai lượt soi độc lập, vá thêm mười hai chỗ trước khi gộp. Chủ dự án cho gộp cả đợt vào `main`, chưa phát hành.
+- 31/12/2026, lần 15: mở vòng 5 cùng lúc với kiểm toán database, kiểm 15 màn hình. Sửa G-137, G-185, G-186, G-223, G-258 ở PR #215, #218, #217, #216, #214, G-252 đi kèm G-258. Tìm thêm G-257, G-259, sửa luôn ở PR #224, #223 vì chủ dự án cho chia việc cho nhiều người làm. Ghi G-260 đến G-265, N-43 đến N-50. Các bản sửa qua hai lượt soi độc lập, vá thêm mười lăm chỗ trước khi gộp. Chủ dự án cho gộp cả đợt vào `main`, chưa phát hành.
