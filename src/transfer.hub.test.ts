@@ -32,13 +32,13 @@ function memory() {
 }
 const call = (file: string): Call => ({ id: `c-${file}`, op: 'gui', offer: 'x', file, name: 'Báo cáo.zip', size: 1, path: '', here: false, project: 'p', company: 'A' });
 function start(calls: Call[], over: Partial<DocsApi> = {}) {
-  const m = memory(), list: Doc[] = [], done: string[] = [];
+  const m = memory(), list: Doc[] = [], done: string[] = [], warned: string[] = [];
   const api = {
     docs: async () => ({ hub: { name: 'x', on: false, device: 'd' }, list }), hubCalls: async () => calls.splice(0), answerCall: async () => {},
     fileDone: async (_: string, id: string, path: string) => { done.push(path); list.push({ id, path, ready: true } as Doc); }, offerFile: async () => 'moi', dropFile: async () => {}, ...over,
   } as unknown as DocsApi;
-  const t = transfers({ api, disk: m.disk, places: { outbox: 'cho', downloads: 'tai' }, memory: { get: () => null, set() {}, all: () => [] }, hub: () => ({ device: 'd', dir: 'kho' }) });
-  return { ...m, t, list, done };
+  const t = transfers({ api, disk: m.disk, places: { outbox: 'cho', downloads: 'tai' }, memory: { get: () => null, set() {}, all: () => [] }, hub: () => ({ device: 'd', dir: 'kho' }), warn: x => { warned.push(x); } });
+  return { ...m, t, list, done, warned };
 }
 
 test('hai người nộp file trùng tên cùng lúc thì giữ cả hai', async () => {
@@ -99,6 +99,62 @@ test('huỷ lúc đang chờ database nhận file: không gửi, gỡ khỏi dan
     s.t.stop();
     assert.deepEqual([gone, s.t.get().jobs, [...s.files.keys()]], [['f1'], [], ['goc.pdf']], down ? 'gỡ không được thì cũng không gửi' : '');
   }
+});
+
+test('mất mạng lúc ghi tên file: việc vẫn nằm trong danh sách kèm lý do, thử lại thì không chép lại', async () => {
+  let down = true, copies = 0;
+  const s = start([], { offerFile: async () => { if (down) throw new Error('Không kết nối được Supabase.'); return 'f1'; } }), copy = s.disk.copy;
+  s.disk.copy = async (a, b) => { copies++; await copy(a, b); };
+  s.files.set('goc.pdf', new Uint8Array(3));
+  await s.t.submit('p', 'A', 'goc.pdf', false);
+  const [job] = s.t.get().jobs;
+  assert.deepEqual([job.name, s.t.get().live[job.id].state, s.t.get().live[job.id].error], ['goc.pdf', 'loi', 'Không kết nối được Supabase.']);
+  assert.deepEqual([s.warned.length, s.warned[0].includes('goc.pdf'), s.t.busy()], [1, true, true]);
+  s.t.now(job);
+  await vi.waitFor(() => assert.lengthOf(s.warned, 2));
+  down = false;
+  s.t.now(job);
+  await vi.waitFor(() => assert.equal(s.t.get().jobs[0].id, 'f1'));
+  s.t.stop();
+  assert.deepEqual([s.t.get().jobs.length, copies, s.files.has(job.local)], [1, 1, true]);
+});
+
+test('thư mục có file đang bị khoá: nói rõ file nào, thử lại ra gói đúng như nén một lần, huỷ thì sạch', async () => {
+  let locked = true;
+  const s = start([], { offerFile: async () => 'f1' }), open = s.disk.open;
+  s.disk.open = async p => { if (locked && p.endsWith('/b.docx')) throw 'The process cannot access the file because it is being used by another process. (os error 32)'; return open(p); };
+  for (const n of ['a.jpg', 'b.docx']) s.files.set(`nguon/${n}`, new Uint8Array(1000));
+  const left = () => [...s.files.keys()].filter(f => !f.startsWith('nguon/'));
+  await s.t.submit('p', 'A', 'nguon', true);
+  await s.t.submit('p', 'A', 'nguon', true);
+  const [first, second] = s.t.get().jobs;
+  assert.deepEqual([s.t.get().live[first.id].error, left()], ['nguon/b.docx: File đang mở trong phần mềm khác.', []]);
+  await s.t.cancel(second);
+  assert.deepEqual(s.t.get().jobs.map(j => j.id), [first.id]);
+  locked = false;
+  s.t.now(first);
+  await vi.waitFor(() => assert.equal(s.t.get().jobs[0].id, 'f1'));
+  const again = s.files.get(first.local)!.length;
+  s.t.stop();
+  const fresh = start([], { offerFile: async () => 'f1' });
+  for (const n of ['a.jpg', 'b.docx']) fresh.files.set(`nguon/${n}`, new Uint8Array(1000));
+  await fresh.t.submit('p', 'A', 'nguon', true);
+  fresh.t.stop();
+  assert.equal(again, fresh.files.get(fresh.t.get().jobs[0].local)!.length);
+});
+
+test('gắn hồ sơ có sẵn mà database không nhận: hiện thành một dòng, thử lại được, không gắn hai lần', async () => {
+  let down = true;
+  const linked: string[] = [], s = start([], { linkFile: async (_d, _p, name) => { if (down) throw new Error('rớt mạng'); linked.push(name); } });
+  s.files.set('goc.pdf', new Uint8Array(3));
+  await s.t.attach('p', 'A', 'goc.pdf', false);
+  const [job] = s.t.get().jobs;
+  assert.deepEqual([job.name, s.t.get().live[job.id].error], ['goc.pdf', 'rớt mạng']);
+  down = false;
+  s.t.now(job);
+  await vi.waitFor(() => assert.lengthOf(s.t.get().jobs, 0));
+  s.t.stop();
+  assert.deepEqual([linked, s.files.has('goc.pdf')], [['goc.pdf'], true]);
 });
 
 test('mở phần mềm chỉ dọn file nén dở, không đụng file chờ gửi của tài khoản khác trên cùng máy', async () => {

@@ -51,3 +51,13 @@ test('nộp hồ sơ từ trong hộp thoại: danh sách nằm trong hộp, ch�
   click(document.querySelector<HTMLElement>(`[data-project="${p.id}"] .docs-add button`)!);
   assert.equal(items().length, 2, 'nút ở bảng ngoài vẫn mở như cũ');
 });
+
+test('nén hỏng lúc máy lưu hồ sơ đang tắt: vẫn thấy lý do và nút Thử lại, không ghi là đang chờ', () => {
+  const db = makeSeed('2026-12-30'), p = db.projects[0], job = (id: string) => ({ id, op: 'gui' as const, project: p.id, company: p.company, name: `${id}.pdf`, size: 1, local: '', saved: '' });
+  const bad = { state: 'loi' as const, done: 0, total: 0, error: 'File đang mở trong phần mềm khác.' };
+  at.now = { docs: { hub: { name: 'Máy', on: false, device: '' }, list: [] }, error: '', hubError: '', lost: false, jobs: [job('moi-1'), job('f1')], live: { 'moi-1': bad, f1: bad } } satisfies Shown;
+  act(() => replaceAll(db));
+  show(<Docs />);
+  const rows = [...document.querySelectorAll('section.panel .docs li')].map(li => [li.querySelector('small')!.textContent!.split('. ').at(-1), [...li.querySelectorAll('button')].map(b => b.textContent)]);
+  assert.deepEqual(rows, [['File đang mở trong phần mềm khác.', ['Thử lại', 'Huỷ']], ['Chờ máy lưu hồ sơ', ['Huỷ']]]);
+});

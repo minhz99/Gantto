@@ -100,3 +100,9 @@ export const bytes = (n: number) => {
 
 /** Cùng ổ đĩa thì hỏng ổ là mất cả bản gốc lẫn bản sao. */
 export const sameDrive = (a: string, b: string) => { const d = (p: string) => /^[a-z]:/i.exec(p)?.[0].toLowerCase(); return !!d(a) && d(a) === d(b); };
+
+/** Câu báo lỗi khi đọc, ghi file. Windows trả lời bằng tiếng Anh nên hai lỗi hay gặp được viết lại. */
+export function fileError(e: unknown): string {
+  const text = e instanceof Error ? e.message : String(e);
+  return /os error 3[23]\b/.test(text) ? 'File đang mở trong phần mềm khác.' : /os error 112\b/.test(text) ? 'Ổ đĩa đã đầy.' : text;
+}
