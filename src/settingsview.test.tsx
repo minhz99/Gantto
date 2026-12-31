@@ -2,11 +2,11 @@
 import { act, useEffect } from 'react';
 import { assert, beforeEach, test, vi } from 'vitest';
 import { makeSeed } from './seed';
-import { holidayOn, settingsOf } from './settings';
+import { allRoles, holidayOn, settingsOf, tasksOf, unitsOf, useOf, worksOf } from './settings';
 import { hasDraft } from './draft';
 import { refusedHeard, replaceAll, undo, update, useStore } from './store';
 import { button, buttons, click, field, focused, show, type } from './testui';
-import type { Settings as Values } from './types';
+import type { Db, Settings as Values } from './types';
 import { Settings } from './views/Settings';
 
 vi.mock('./store', async load => {
@@ -24,6 +24,53 @@ test('bỏ thay đổi thì mọi ô về đúng số đang lưu, kể cả ô s
   click(button('Bỏ thay đổi'));
   assert.deepEqual([day().value, saved.marks.find(m => m.name === 'Chấm công')!.day], ['1', 1]);
   assert.notInclude(buttons(), 'Bỏ thay đổi');
+});
+
+/** Xoá một dòng chưa ai dùng, trong lúc đó `other` là phần nơi khác vừa ghi, rồi Lưu. */
+function dropWhile(part: string, own: (s: Values) => Partial<Values>, drop: string, other: (d: Db) => Partial<Db>) {
+  act(() => update(d => ({ ...d, settings: d.settings.map(s => ({ ...s, ...own(s) })) })));
+  click(button(part));
+  const row = () => document.querySelector<HTMLButtonElement>(`[aria-label="${drop}"]`);
+  click(row()!);
+  assert.equal(row(), null);
+  act(() => update(d => ({ ...d, ...other(d) })));
+  click(button('Chung'));
+  type(field('Số dự án tối đa'), '7');
+  click(button('Lưu cài đặt'));
+  assert.equal(document.querySelector('.save-row [role=alert]'), null);
+  assert.equal(saved.max, 7, 'phần sửa khác vẫn được lưu');
+}
+const first = <T,>(list: T[], part: Partial<T>) => list.map((x, i) => (i ? x : { ...x, ...part }));
+const CASES: [string, string, (s: Values) => Partial<Values>, string, (d: Db) => Partial<Db>, (s: Values) => boolean | undefined][] = [
+  ['loại chấm công', 'Lịch và chấm công', s => ({ marks: [...s.marks, { key: 'x', name: 'Mới', short: 'M', base: 'lam', day: 1, sat: 0.5 }] }), 'Xoá loại chấm công Mới',
+    d => ({ duties: [...d.duties, { id: 'c1', person: d.people[0].id, date: '2026-12-30', place: 'x', shift: 'S' }] }), s => s.marks.find(x => x.key === 'x')?.off],
+  ['loại việc', 'Lịch và chấm công', s => ({ works: [...worksOf(s), { key: 'x', name: 'Mới', color: 2, use: 'ca-hai' }] }), 'Xoá loại việc Mới',
+    d => ({ assignments: [...d.assignments, { ...d.assignments[0], id: 'v1', work: 'x' }] }), s => tasksOf(s).filter(x => x.key === 'x').map(x => !useOf(x))[0]],
+  ['loại hình', 'Dự án', s => ({ types: [...s.types, { key: 'x', name: 'Mới' }] }), 'Xoá loại hình Mới', d => ({ projects: first(d.projects, { type: 'Mới' }) }), s => s.types.find(x => x.key === 'x')?.off],
+  ['mục thông tin', 'Dự án', s => ({ fields: [...s.fields, { key: 'x', name: 'Mới', kind: 'chu' }] }), 'Xoá mục Mới', d => ({ projects: first(d.projects, { extra: { x: 'đã điền' } }) }), s => s.fields.find(x => x.key === 'x')?.off],
+  ['lý do chờ', 'Dự án', s => ({ rules: { ...s.rules, waits: [{ key: 'x', name: 'Mới' }] } }), 'Xoá lý do Mới', d => ({ projects: first(d.projects, { waiting: 'x', waitingSince: '2026-12-30' }) }), s => s.rules.waits?.find(x => x.key === 'x')?.off],
+  ['vai trò', 'Dự án', s => ({ rules: { ...s.rules, roles: [...allRoles(s), { key: 'x', name: 'Mới', n: 1, unit: 'KT' }] } }), 'Xoá vai trò Mới',
+    d => ({ projects: first(d.projects, { units: [{ key: 'x', n: 1, people: [d.people[0].id] }] }) }), s => allRoles(s).find(x => x.key === 'x')?.off],
+  ['loại mốc', 'Mốc và giai đoạn', s => ({ steps: [...s.steps, { key: 'x', name: 'Mới', range: false }] }), 'Xoá mốc Mới',
+    d => ({ projects: first(d.projects, { milestones: [{ key: 'x', name: 'Mới', plan: '2027-01-05', done: '' }] }) }), s => s.steps.find(x => x.key === 'x')?.off],
+  ['giai đoạn', 'Mốc và giai đoạn', s => ({ rules: { ...s.rules, phases: [{ key: 'x', name: 'Mới' }] } }), 'Xoá giai đoạn Mới', d => ({ projects: first(d.projects, { status: 'lam', phase: 'x' }) }), s => s.rules.phases?.find(x => x.key === 'x')?.off],
+  ['bộ phận', 'Chung', s => ({ rules: { ...s.rules, teams: [{ key: 'x', name: 'Mới', base: 'KT' }] } }), 'Xoá bộ phận Mới', d => ({ people: first(d.people, { team: 'x', dept: 'KT' }) }), s => unitsOf(s).some(x => x.key === 'x')],
+];
+test.each(CASES)('xoá %s mà nơi khác vừa dùng tới: Lưu thì chỉ ngừng dùng, các phần sửa khác vẫn được lưu', (_, part, own, drop, other, kept) => {
+  dropWhile(part, own, drop, other);
+  assert.equal(kept(saved), true);
+});
+test.each(CASES)('xoá %s không ai dùng thì xoá hẳn', (_, part, own, drop, __, kept) => {
+  dropWhile(part, own, drop, () => ({}));
+  assert.isNotOk(kept(saved));
+  assert.notInclude(JSON.stringify(saved), '"key":"x"');
+});
+test('công ty chưa có dự án, lịch đang có loại việc riêng: chọn bộ mẫu rồi lưu thì loại việc đó chỉ ẩn đi', () => {
+  act(() => update(d => ({ ...d, projects: [], trips: [], settings: d.settings.map(s => ({ ...s, works: [...worksOf(s), { key: 'x', name: 'Mới', color: 2, use: 'ca-hai' as const }] })), assignments: [{ ...d.assignments[0], id: 'v1', project: '', work: 'x' }] })));
+  click(button('Tư vấn, kiểm toán'));
+  click(button('Lưu cài đặt'));
+  assert.deepEqual(tasksOf(saved).filter(x => x.key === 'x').map(x => [x.name, useOf(x)]), [['Mới', '']]);
+  assert.equal(saved.steps.length, 4);
 });
 
 test('xoá số cũ rồi gõ số mới thì ra đúng số đã gõ', () => {

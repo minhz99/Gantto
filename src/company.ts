@@ -1,7 +1,7 @@
 // Quy tắc sửa cài đặt công ty, dùng chung cho trang Cài đặt công ty và công cụ sua_cai_dat của MCP.
 import { same } from './changes';
 import { kindOf, STAGE } from './logic';
-import { allRoles, allStages, autoOf, HELPERS, HOLIDAYS, leadRoles, marksOf, NEAR, nameKey, openMarks, RECENT, relinkAuto, roleName, roleUnit, setStage, settingsError, settle, stagesOf, tasksOf, teamsOf, typesOf, unitOf, unitsOf, useOf, usualCan, usualRoles, waitsOf } from './settings';
+import { allRoles, allStages, autoOf, HELPERS, HOLIDAYS, leadRoles, markAt, marksOf, NEAR, nameKey, openMarks, RECENT, relinkAuto, roleName, roleUnit, setStage, settingsError, settle, stagesOf, tasksOf, teamsOf, typesOf, unitOf, unitsOf, useOf, usualCan, usualRoles, waitsOf, worksOf } from './settings';
 import type { AutoCase, AutoDuty, AutoMarks, Mark, Part, Person, Project, ProjectType, Role, Rules, Settings, Stage } from './types';
 import { baseOf, unitRows } from './units';
 
@@ -85,6 +85,33 @@ export function setAuto(v: Settings, how: 'plan' | 'open', k: AutoCase, mark: st
 }
 
 // ---------- Trước khi lưu ----------
+
+/** Dòng bị xoá trên biểu mẫu mà lúc này đã có nơi dùng tới thì chỉ ngừng dùng, để công, lịch và dự án đang trỏ vào đó còn đúng. Bộ phận đã có người thì giữ lại. */
+export function keepUsed(v: Settings, now: Settings, u: Usage): Settings {
+  const lost = <T extends { key: string }>(was: T[], list: { key: string }[], used: (x: T) => boolean) => was.filter(x => !list.some(y => y.key === x.key) && used(x));
+  const add = <T extends { key: string }>(was: T[], list: T[], used: (x: T) => boolean, off: Partial<T>): T[] | null => {
+    const back = lost(was, list, used);
+    return back.length ? [...list, ...back.map(x => ({ ...x, ...off }))] : null;
+  };
+  const off = { off: true }, marked = new Set([...u.places].map(p => markAt(now, p).key));
+  const units = lost(unitsOf(now), unitsOf(v), x => u.staffed(x.key) > 0).map(x => x.key), teams = teamsOf(now).filter(t => units.includes(t.key));
+  const rules: Partial<Rules> = {
+    ...(units.length ? { gone: v.rules.gone?.filter(k => !units.includes(k)), teams: [...teamsOf(v), ...teams] } : {}),
+    ...pick('waits', add(waitsOf(now), waitsOf(v), x => u.waiting(x.key) > 0, off)),
+    ...pick('phases', add(now.rules.phases ?? [], v.rules.phases ?? [], x => u.inUse.has(`giai-doan ${x.key}`), off)),
+  };
+  const next: Settings = {
+    ...v, rules: { ...v.rules, ...rules },
+    ...pick('marks', add(marksOf(now), marksOf(v), x => marked.has(x.key), off)),
+    ...pick('types', add(now.types, v.types, x => u.typed(x.name) > 0 && !v.types.some(y => nameKey(y.name) === nameKey(x.name)), off)),
+    ...pick('fields', add(now.fields, v.fields, x => u.field(x.key) > 0, off)),
+    ...pick('steps', add(now.steps, v.steps, x => u.inUse.has(`moc ${x.key}`), off)),
+    ...pick('works', add(worksOf(now), worksOf(v), x => u.worked.has(x.key), { use: '' })),
+  };
+  const roles = lost(allRoles(now), allRoles(v), x => u.inUse.has(`vai ${x.key}`)).map(x => ({ ...x, name: roleName(now, x.key), off: true }));
+  return roles.length ? withRoles(next, [...allRoles(next), ...roles]) : next;
+}
+const pick = <K extends string, T>(key: K, list: T | null) => (list ? { [key]: list } as Record<K, T> : {});
 
 /** Chỉ ghi những gì khác mặc định. */
 function tidy(v: Settings): Rules {

@@ -1,7 +1,7 @@
 import '../trips.css';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { same } from '../changes';
-import { dropPhase, dropRole, dropType, dropUnit, moveRole, ready, retireMark, sealed, setAuto, usageOf, withRoles, wrongWith, type Usage } from '../company';
+import { dropPhase, dropRole, dropType, dropUnit, keepUsed, moveRole, ready, retireMark, sealed, setAuto, usageOf, withRoles, wrongWith, type Usage } from '../company';
 import { draftFor, keepDraft, sendDraft, useReturned } from '../draft';
 import { useKept } from '../kept';
 import { moveTo } from '../order';
@@ -99,11 +99,11 @@ function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset 
   }, [dirty]);
   const save = (e: FormEvent) => {
     e.preventDefault();
-    const wrong = wrongWith(next, now);
+    const last = ready(keepUsed(v, now, usage)), wrong = wrongWith(last, now);
     if (wrong) return setError(wrong);
-    const row = sealed(next, now, places, today());
+    const row = sealed(last, now, places, today());
     sendDraft({ user: who, base: now, value: v }, row);
-    updateSaying('Đã lưu cài đặt', d => ({ ...d, settings: [row], projects: retype(d.projects, now, next) }));
+    updateSaying('Đã lưu cài đặt', d => ({ ...d, settings: [row], projects: retype(d.projects, now, last) }));
   };
   /** Enter ở tên của một dòng thì thêm dòng tiếp theo, không lưu cả trang. */
   const onEnter = (e: KeyboardEvent) => {
