@@ -294,3 +294,13 @@ test('khảo sát ba ngày mà đã xếp tay một ngày: Lịch và phần đ�
   assert.equal(days([]), 3);
   assert.equal(days([{ id: 'x', person: 'kt1', date: '2026-12-29', kind: 'khaosat', project: p.id }]), 1);
 });
+
+test('hai mốc khảo sát: tên mốc khi thêm chuyến là đúng mốc sẽ đổi ngày lúc lưu', () => {
+  const at = (day: string) => ({ ...blankTrip(day, ['c']), project: 'p', survey: true, title: 'x' });
+  const names = (d: Db, day: string) => freeSteps(d, 'p', '', undefined, at(day)).map(x => x.name), plans = (d: Db) => d.projects[0].milestones.map(m => m.plan);
+  const db = base([project('p', { ...two('2027-01-07', '2027-01-20'), helpers: [] })]);
+  assert.deepEqual([names(db, '2027-01-19'), plans(saveTrip(db, null, at('2027-01-19'), id))], [['Khảo sát, s2'], ['2027-01-07', '2027-01-19']]);
+  assert.deepEqual([names(db, '2027-01-08'), plans(saveTrip(db, null, at('2027-01-08'), id))], [['Khảo sát, s1'], ['2027-01-08', '2027-01-20']]);
+  const open = base([project('p', { ...two('2027-01-07', ''), helpers: [] })]);
+  assert.deepEqual([names(open, '2027-01-07'), plans(saveTrip(open, null, at('2027-01-07'), id))], [['Khảo sát, s2'], ['2027-01-07', '2027-01-07']]);
+});

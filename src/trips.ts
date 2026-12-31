@@ -77,10 +77,11 @@ function unclaimed(db: Db, p: Project, trip: string): Milestone[] {
   const used = new Set(db.trips.filter(t => t.project === p.id && t.id !== trip).map(t => L.stepOf(p, t)));
   return p.milestones.filter(m => !used.has(m));
 }
-/** Các mốc của dự án mà chuyến này gắn được: mốc phải lên lịch và chưa chuyến nào khác nhận. `open` là mốc chưa có ngày và chưa xong. `now` là chuyến đang mở, để mốc nó đang gắn đứng trước. */
-export function freeSteps(db: Db, project: string, trip: string, now?: Trip): { key: string; name: string; open: boolean }[] {
+/** Các mốc của dự án mà chuyến này gắn được: mốc phải lên lịch và chưa chuyến nào khác nhận. `open` là mốc chưa có ngày và chưa xong. `now` là chuyến đang mở, để mốc nó đang gắn đứng trước. `at` là chuyến theo những gì đang nhập: nhiều mốc cùng khoá thì gọi tên đúng mốc sẽ đổi ngày khi lưu. */
+export function freeSteps(db: Db, project: string, trip: string, now?: Trip, at?: Trip): { key: string; name: string; open: boolean }[] {
   const s = settingsOf(db), p = db.projects.find(x => x.id === project), own = p && now?.project === project ? L.stepOf(p, now) : undefined;
-  const list = (p ? unclaimed(db, p, trip) : []).filter(m => markOfStep(s, m)).sort((a, b) => Number(b === own) - Number(a === own))
+  const all = p ? unclaimed(db, p, trip) : [], hit = (m: Milestone) => m === own || (!!at && (!own || L.boundKey(own) !== L.boundKey(m)) && m === pickStep(all, L.boundKey(m), at));
+  const list = all.filter(m => markOfStep(s, m)).sort((a, b) => Number(b === own) - Number(a === own) || Number(hit(b)) - Number(hit(a)))
     .map(m => ({ key: L.boundKey(m), name: [m.name, p?.products.find(x => x.id === m.product)?.name].filter(Boolean).join(', '), open: !m.plan && !m.done }));
   return list.filter((x, i) => list.findIndex(y => y.key === x.key) === i);
 }
