@@ -17,7 +17,7 @@ export function People() {
   const [edit, setEdit] = useState<Person | null>(null);
   const month = L.today().slice(0, 7);
   const days = L.monthDays(month), all = L.withTrips(db).assignments;
-  const trips = [...all, ...L.surveyWork(db.projects, all, days[0], days.at(-1)!, s)].filter(a => a.date.startsWith(month) && L.onTrip(s, a));
+  const trips = [...all, ...L.surveyWork(db.projects, all, db.trips, days[0], days.at(-1)!, s)].filter(a => a.date.startsWith(month) && L.onTrip(s, a));
   const [q, setQ] = useKept('nhan-su/tim', ''), [unit, setUnit] = useKept('nhan-su/bo-phan', ''), [sort, setSort] = useKept<PersonSort>('nhan-su/xep', null);
   const words = useDeferredValue(q);
   const list = db.people.map(p => ({

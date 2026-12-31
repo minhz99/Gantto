@@ -22,7 +22,7 @@ const text = () => document.querySelector('dialog')!.textContent!;
 const rows = () => [...document.querySelectorAll('dialog .list li')].map(x => [x.querySelector('b')!.textContent, x.querySelector('small')?.textContent?.split(', ').sort()]);
 /** Việc của một dự án trong một ngày, như ô ở màn hình Theo dự án đang ghi. */
 function busyDay(own: boolean) {
-  const all = L.withTrips(db).assignments, s = settingsOf(db), work = [...all, ...L.surveyWork(db.projects, all, '1000-01-01', '9000-01-01', s)].filter(a => a.project && db.projects.some(p => p.id === a.project));
+  const all = L.withTrips(db).assignments, s = settingsOf(db), work = [...all, ...L.surveyWork(db.projects, all, db.trips, '1000-01-01', '9000-01-01', s)].filter(a => a.project && db.projects.some(p => p.id === a.project));
   const at = work.find(a => (own ? db.assignments.some(x => x.id === a.id) : L.isSurvey(a)))!, same = work.filter(a => a.project === at.project && a.date === at.date);
   const by = L.groupBy(same, a => workName(s, a)), name = (id: string) => db.people.find(p => p.id === id)!.name;
   return { project: db.projects.find(p => p.id === at.project)!, date: at.date, want: [...by].map(([job, list]) => [job, [...new Set(list.map(a => name(a.person)))].sort()]) };

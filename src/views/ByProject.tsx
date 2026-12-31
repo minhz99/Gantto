@@ -31,7 +31,7 @@ export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'fin
   // Không phụ thuộc khung đang xem, để kéo cho mượt.
   const { bad, work } = useMemo(() => {
     const assigned = L.withTrips(db).assignments.filter(a => a.project);
-    return { bad: new Set(L.conflicts(db).map(c => c.person + c.date)), work: L.groupBy([...assigned, ...L.surveyWork(db.projects, assigned, '1000-01-01', '9000-01-01', settingsOf(db))], a => a.project) };
+    return { bad: new Set(L.conflicts(db).map(c => c.person + c.date)), work: L.groupBy([...assigned, ...L.surveyWork(db.projects, assigned, db.trips, '1000-01-01', '9000-01-01', settingsOf(db))], a => a.project) };
   }, [db]);
   // Kéo thời gian không làm đổi danh sách dự án, chỉ chọn tháng, quý, năm mới lọc.
   const rows = useMemo(() => db.projects
