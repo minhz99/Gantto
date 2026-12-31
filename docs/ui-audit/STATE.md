@@ -96,7 +96,7 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | 31/12/2026, `1bf18df`. Cảm ứng giả |
 | M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 31/12/2026, `1bf18df`. Chưa xem bản tối |
 
-Lần sau: kiểm 34 màn hình còn lại của vòng 4 (đang ghi `1bf18df`), và M35, M36, M43, M59, M25 sau khi gộp #193 đến #197. Trong các lỗi còn mở, làm trước G-225, G-222, G-223, G-224, rồi G-137, G-141, G-185, G-186, G-188. G-174 đang ở [#192](https://github.com/minhz99/Gantto/pull/192).
+Lần sau: kiểm 34 màn hình còn lại của vòng 4 (đang ghi `1bf18df`), và M35, M36, M43, M59, M25 vì #193 đến #197 vừa sửa. Trong các lỗi còn mở, làm trước G-225, G-222, G-223, G-224, rồi G-137, G-141, G-185, G-186, G-188.
 
 ## Đã sửa
 
@@ -178,13 +178,14 @@ Lần sau: kiểm 34 màn hình còn lại của vòng 4 (đang ghi `1bf18df`), 
 | G-181 | Trung bình | Chuyến gắn với mốc mà chưa chọn ai đi thì người phụ trách vẫn bị tính bận, bảng công ghi "Công tác" | `logic.ts`: `openSteps` | `trips.test.ts`, "chưa chọn ai đi" | [#190](https://github.com/minhz99/Gantto/pull/190) |
 | G-182 | Trung bình | Dự án có hai mốc Khảo sát thì Lịch chỉ hiện một, Tải công việc đếm cả hai | `logic.ts`: `datedStep`. `trips.ts` | `trips.test.ts`, "hai mốc khảo sát" | [#190](https://github.com/minhz99/Gantto/pull/190) |
 | G-183 | Trung bình | Sửa Nơi đến của một ngày khảo sát xếp tay thì cả mốc hiện lại thành chuyến thứ hai | `logic.ts`: `openSteps` | `trips.test.ts`, "sửa một ngày khảo sát" | [#190](https://github.com/minhz99/Gantto/pull/190) |
-| G-217 | Cao | Sửa dự án mở từ Thông báo, thẻ nhắc: bấm Lưu là xoá mất phần người khác vừa sửa, không báo. Dự án bị xoá từ máy khác thì phần đang gõ mất theo | `views/Bell.tsx` | `bell.test.tsx` | [#193](https://github.com/minhz99/Gantto/pull/193), chờ gộp |
-| G-218 | Cao | Bấm đúp mục có mũi tên trong menu là chọn luôn mục con: đổi giai đoạn, đổi người phụ trách, thêm việc. Bấm đúp ở Tìm, menu, thẻ nhắc thì cú thứ hai mở hộp khác. Cùng loại G-01, G-11 | `menu.tsx`: `pick`. `views/Finder.tsx`, `views/Reminder.tsx` | `ui.test.tsx`, "menu: bấm đúp" | [#194](https://github.com/minhz99/Gantto/pull/194), chờ gộp |
-| G-219 | Trung bình | Sửa năm của "Từ ngày" trước rồi mới sửa ngày, tháng thì "Đến ngày" nhảy sang gần một năm sau và lưu được. Bị ở mốc và chuyến. Cùng loại G-136 | `ui.tsx`: `useEnd`. `views/StepForm.tsx`, `views/TripForm.tsx` | `forms.test.tsx`, "sửa năm của Từ ngày" | [#195](https://github.com/minhz99/Gantto/pull/195), chờ gộp |
-| G-220 | Trung bình | Dự án có hai mốc Khảo sát: Thêm chuyến ghi tên mốc của sản phẩm này mà lưu lại dời mốc của sản phẩm kia | `trips.ts`: `freeSteps` | `trips.test.ts`, "tên mốc khi thêm chuyến" | [#196](https://github.com/minhz99/Gantto/pull/196), chờ gộp |
-| G-221 | Trung bình | Chấm công trên điện thoại: từ 5 loại chấm công trở lên thì các nút bị bóp, chữ dính nhau | `punch.css` | Đo ở 360, 412, 768, 1440 | [#197](https://github.com/minhz99/Gantto/pull/197), chờ gộp |
+| G-217 | Cao | Sửa dự án mở từ Thông báo, thẻ nhắc: bấm Lưu là xoá mất phần người khác vừa sửa, không báo. Dự án bị xoá từ máy khác thì phần đang gõ mất theo | `views/Bell.tsx` | `bell.test.tsx` | [#193](https://github.com/minhz99/Gantto/pull/193) |
+| G-218 | Cao | Bấm đúp mục có mũi tên trong menu là chọn luôn mục con: đổi giai đoạn, đổi người phụ trách, thêm việc. Bấm đúp ở Tìm, menu, thẻ nhắc thì cú thứ hai mở hộp khác. Cùng loại G-01, G-11 | `menu.tsx`: `pick`. `views/Finder.tsx`, `views/Reminder.tsx` | `ui.test.tsx`, "menu: bấm đúp" | [#194](https://github.com/minhz99/Gantto/pull/194) |
+| G-219 | Trung bình | Sửa năm của "Từ ngày" trước rồi mới sửa ngày, tháng thì "Đến ngày" nhảy sang gần một năm sau và lưu được. Bị ở mốc và chuyến. Cùng loại G-136 | `ui.tsx`: `useEnd`. `views/StepForm.tsx`, `views/TripForm.tsx` | `forms.test.tsx`, "sửa năm của Từ ngày" | [#195](https://github.com/minhz99/Gantto/pull/195) |
+| G-220 | Trung bình | Dự án có hai mốc Khảo sát: Thêm chuyến ghi tên mốc của sản phẩm này mà lưu lại dời mốc của sản phẩm kia | `trips.ts`: `freeSteps` | `trips.test.ts`, "tên mốc khi thêm chuyến" | [#196](https://github.com/minhz99/Gantto/pull/196) |
+| G-221 | Trung bình | Chấm công trên điện thoại: từ 5 loại chấm công trở lên thì các nút bị bóp, chữ dính nhau | `punch.css` | Đo ở 360, 412, 768, 1440 | [#197](https://github.com/minhz99/Gantto/pull/197) |
+| G-174 | Trung bình | Vừa chọn "Tự khóa khi không dùng" là bị khoá ngay, dù đang dùng máy | `views/Personal.tsx` | `lockview.test.tsx` | [#192](https://github.com/minhz99/Gantto/pull/192) |
 
-G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. Ảnh trước và sau nằm trong [`anh/`](anh).
+G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. G-174, G-217 đến G-221 ra cùng bản 1.8.28. Ảnh trước và sau nằm trong [`anh/`](anh).
 
 ## Còn mở, đã tái hiện, chưa sửa
 
@@ -222,7 +223,6 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 | G-141 | Trung bình | Bấm "Cập nhật ngay" ở màn hình "Đang mở…" thì phần mềm tự cài và mở lại giữa lúc đang làm. Cùng loại G-60 | `views/Update.tsx`: `UpdateButton` | Mạng chậm, bấm Cập nhật ngay, đợi vào phần mềm |
 | G-142 | Trung bình | Tổng quan: biểu đồ chọn Tháng, Quý, Năm thì bấm vào số mở ra danh sách khác số | `views/Overview.tsx`, `views/Projects.tsx` | Chọn Quý, so số trên cột với danh sách |
 | G-143 | Trung bình | Trước là N-01. Nhân viên thấy "2 dự án có mốc trễ", bấm vào ra 3 | `views/Overview.tsx` | Vai nhân viên hỗ trợ dự án có việc trễ của bộ phận khác |
-| G-174 | Trung bình | Vừa chọn "Tự khóa khi không dùng" là bị khoá ngay, dù đang dùng máy | `views/Personal.tsx`: chưa gọi `touch` | Đăng nhập 20 phút, chọn 15 phút |
 | G-184 | Trung bình | Bật tự cập nhật hàm: rớt mạng lúc xét quyền thì báo nhầm mã có nhiều quyền hơn mức cần | `functions.ts` | Dán mã đúng, ngắt mạng ở các cuộc gọi dò quyền |
 | G-185 | Trung bình | Dựng công ty mới: mất câu trả lời lúc tạo dự án rồi cài lại thì có hai dự án Supabase. Gần G-94 | `install.ts`: `created` | Máy chủ tạo xong nhưng trả lời bị mất, bấm Cài đặt lại |
 | G-186 | Trung bình | Dựng lại công ty từ file: mất mạng lúc tạo tài khoản nhân viên vẫn báo "Đã cài xong", không có nút thử lại | `revive.ts` | 5 nhân viên, ngắt mạng sau người thứ hai |
@@ -504,4 +504,5 @@ Lần 13, ở `5fbaaf8`: lint, các bản dựng đạt, 548/548 test. Gộp th�
 - 31/12/2026, lần 10 làm tiếp: sửa G-126, G-127, làm D-06, gộp PR #179, #180.
 - 31/12/2026, lần 11: chia bốn nhóm, kiểm nốt 34 màn hình, xong vòng 3. Ghi 44 lỗi, G-173 đến G-216. Sửa G-138, G-135, G-139, G-134, G-128, gộp PR #181 đến #185.
 - 31/12/2026, lần 12: chỉ sửa lỗi. Sửa G-133, G-136, G-144, G-154, G-155, G-173, G-175 đến G-183, hết cả hai lỗi mức Cao. Gộp PR #186 đến #190, ra bản 1.8.27.
-- 31/12/2026, lần 13: chủ dự án cho gộp PR #191, bản 1.8.27 đã ra. Bắt đầu vòng 4, chia bốn nhóm, kiểm 28 màn hình thuộc luồng chính. Ghi 19 mã lỗi, sửa G-217 đến G-221 ở PR #193 đến #197, chờ chủ dự án duyệt.
+- 31/12/2026, lần 13: chủ dự án cho gộp PR #191, bản 1.8.27 đã ra. Bắt đầu vòng 4, chia bốn nhóm, kiểm 28 màn hình thuộc luồng chính. Ghi 19 mã lỗi, sửa G-217 đến G-221 ở PR #193 đến #197.
+- 31/12/2026: chủ dự án duyệt gộp PR #192 đến #198 và cho ra bản 1.8.28. Đợt kiểm tiếp theo chủ dự án tự chạy.
