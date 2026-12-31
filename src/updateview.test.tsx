@@ -93,3 +93,17 @@ test('hộp Cập nhật vẫn mở, hoặc đóng rồi mở lại, thì tải 
   await again.done();
   await vi.waitFor(() => assert.equal(again.install.mock.calls.length, 1));
 });
+
+test('bấm Cập nhật ngay lúc đang mở phần mềm, vào được rồi mới tải xong thì không tự cài', async () => {
+  let done = () => {};
+  const install = vi.fn(async () => {});
+  Object.assign(next, { download: () => new Promise<void>(yes => { done = yes; }), install });
+  const draw = show(<UpdateButton key="dang-mo" admin={false} unsaved={false} signedIn={false} />);
+  await vi.waitFor(() => assert.exists(document.querySelector('.bell b')));
+  await act(async () => { click(document.querySelector<HTMLElement>('.bell')!); });
+  await act(async () => { click(button('Cập nhật ngay')); });
+  draw(<input aria-label="Ghi chú" />);
+  await act(async () => { done(); });
+  await settle();
+  assert.equal(install.mock.calls.length, 0);
+});

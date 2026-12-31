@@ -52,6 +52,8 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
   useEffect(() => { pending.current = unsaved; }, [unsaved]);
   /** Người dùng đóng hộp thoại lúc đang tải nghĩa là để sau: có thể họ đang gõ ở chỗ khác. */
   const closed = useRef(false);
+  // Bấm ở màn hình "Đang mở…" rồi vào được phần mềm: hộp thoại đã mất nên cũng là để sau.
+  useEffect(() => () => { closed.current = true; }, []);
   const busy = useRef(false); // đang tải thì không hỏi lại, kẻo bỏ mất bản đang tải
 
   const byItself = async (version: string, done: Promise<boolean>) => {
