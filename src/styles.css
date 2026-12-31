@@ -567,7 +567,8 @@ details.danger-zone { border: 1px solid var(--line); border-radius: var(--radius
 /* Khung bo góc cắt phần tràn, nên viền con trỏ phải nằm trong nút. */
 .period-at button:focus-visible { outline-offset: -3px }
 .period-at button:hover { background: var(--zone) }
-.period-at .period-now { min-width: 124px; font-weight: 600; font-variant-numeric: tabular-nums; border-inline: 1px solid var(--line) }
+/* Đủ cho nhãn dài nhất, để nút Tiến không chạy khỏi con trỏ khi bấm liên tiếp. */
+.period-at .period-now { min-width: 144px; font-weight: 600; font-variant-numeric: tabular-nums; border-inline: 1px solid var(--line) }
 .view-row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between }
 
 @media (min-width: 521px) and (max-width: 620px) {

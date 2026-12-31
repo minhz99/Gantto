@@ -19,7 +19,8 @@ export function PeriodPicker({ value, units, onChange, none, compact }: { value:
         <button type="button" className="period-now" title="Về hiện tại" onClick={() => onChange({ ...value, at: today() })}>{labelOf(value)}</button>
         <button type="button" onClick={() => step(1)} aria-label="Tiến">›</button>
       </div>}
-      {away && value && <button type="button" onClick={() => onChange({ ...value, at: now })}>Hiện tại</button>}
+      {/* Luôn giữ chỗ: hiện ra rồi mới có chỗ thì đẩy cụm Lùi, Tiến đi, cú bấm Tiến kế tiếp trúng nút này. */}
+      {value && <button type="button" disabled={!away} onClick={() => onChange({ ...value, at: now })}>Hiện tại</button>}
     </div>
   );
 }
