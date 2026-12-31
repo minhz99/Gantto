@@ -1,5 +1,6 @@
 import { today } from '../logic';
 import { change, labelOf, move, spanOf, UNITS, type Period, type Unit } from '../period';
+import { swallowSecond } from '../ui';
 
 /** Chọn khoảng thời gian. `compact` thu các lựa chọn vào một ô xổ xuống. `none` là nhãn của lựa chọn "không lọc", không truyền thì luôn phải có một khoảng. */
 export function PeriodPicker({ value, units, onChange, none, compact }: { value: Period | null; units: Unit[]; onChange: (p: Period | null) => void; none?: string; compact?: boolean }) {
@@ -12,7 +13,10 @@ export function PeriodPicker({ value, units, onChange, none, compact }: { value:
       </select>}
       {!compact && (units.length > 1 || none) && <div className="seg">
         {none && <button type="button" aria-pressed={!value} onClick={() => onChange(null)}>{none}</button>}
-        {units.map(u => <button type="button" key={u} aria-pressed={value?.unit === u} onClick={() => onChange(value ? change(value, u) : { unit: u, at: today() })}>{UNITS[u]}</button>)}
+        {units.map(u => <button type="button" key={u} aria-pressed={value?.unit === u} onClick={() => {
+          if (!value) swallowSecond(); // cụm Lùi, Tiến sắp hiện ra, có thể đúng chỗ đang bấm đúp
+          onChange(value ? change(value, u) : { unit: u, at: today() });
+        }}>{UNITS[u]}</button>)}
       </div>}
       {value && <div className="period-at">
         <button type="button" onClick={() => step(-1)} aria-label="Lùi">‹</button>
