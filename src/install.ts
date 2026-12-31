@@ -180,7 +180,7 @@ const unheard = (e: unknown) => !(e instanceof InstallError) || e.status === 0 |
 
 /** Tạo dự án. Mất câu trả lời thì hỏi lại danh sách và nhận dự án vừa sinh ra, không tạo thêm. Dự án trùng tên có từ trước, hoặc nằm ở nhóm khác nhóm đang chọn, thì không nhận. */
 async function newProject(call: Call, { name, organization }: { name: string; organization: string }, tried: { current: Tried | null }, wait: (ms: number) => Promise<void>): Promise<{ ref: string; name: string }> {
-  const born = async () => { const t = tried.current; return t && (await projects(call)).find(p => p.name === t.name && !t.known.includes(p.ref) && p.status !== 'INIT_FAILED'); };
+  const born = async () => { const t = tried.current; return t && (await projects(call)).find(p => p.name === t.name && !t.known.includes(p.ref) && !['INIT_FAILED', 'GOING_DOWN', 'REMOVED'].includes(p.status)); };
   const was = tried.current, same = !!was && (!organization || organization === was.organization);
   let made = same ? await born() : null; // chưa hỏi được thì dừng ở đây, chưa tạo thêm
   if (!made) {

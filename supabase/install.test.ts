@@ -128,6 +128,7 @@ test('mất câu trả lời lúc tạo dự án: cài lại không ra dự án 
   assert.deepEqual(await run({ made: false, names: [A, A] }), { posts: 2, got: [], said: ['hỏng', 'hỏng'] }, 'chắc chắn chưa có thì lần sau tạo lại');
   assert.equal((await run({ down: 4, names: [A, A], orgs: ['org', 'khac'] })).posts, 2, 'đã chọn nhóm khác thì tạo ở nhóm đó');
   assert.equal((await run({ down: 4, names: [A, A], state: 'INIT_FAILED' })).posts, 2, 'dự án khởi tạo hỏng thì bỏ qua');
+  for (const state of ['GOING_DOWN', 'REMOVED']) assert.equal((await run({ down: 4, names: [A, A], state })).posts, 2, 'dự án đang bị xoá thì bỏ qua');
   assert.deepEqual(await run({ made: false, status: 400 }), { posts: 1, got: [], said: ['hỏng'] });
 });
 

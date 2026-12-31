@@ -83,17 +83,19 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
     if (!token.trim().startsWith('sbp_')) throw new Error('Đây chưa phải mã truy cập. Mã đúng bắt đầu bằng sbp_. Quay lại trang Supabase, bấm Copy rồi dán lại.');
     const call = await connectTo();
     const [projects, orgs] = await Promise.all([I.projects(call), I.organizations(call)]);
-    // Quay lại dán mã khác có thể là tài khoản Supabase khác: thứ đã chọn chỉ giữ khi vẫn còn trong danh sách mới.
-    setOrg(was => (orgs.some(o => o.slug === was) ? was : orgs[0]?.slug ?? ''));
-    setTarget(was => (projects.some(p => p.ref === was) ? was : ''));
-    setFound({ projects, orgs });
     if (looked.current !== token.trim()) tried.current = null;
     looked.current = token.trim();
+    // Quay lại dán mã khác có thể là tài khoản Supabase khác: thứ đã chọn chỉ giữ khi vẫn còn trong danh sách mới.
+    const slugs = orgs.map(o => o.slug), last = tried.current?.organization ?? ''; // nhóm phần mềm tự tạo ở lần dở dang
+    setOrg(was => [was, last].find(s => slugs.includes(s)) ?? slugs[0] ?? '');
+    setTarget(was => (projects.some(p => p.ref === was) ? was : ''));
+    setFound({ projects, orgs });
     run.setError('');
     setPage(2);
   });
   const run = useSubmit(async () => {
     if (admin.password !== again) throw new Error('Hai lần nhập mật khẩu không giống nhau.');
+    if (target) tried.current = null; // đã chọn hẳn một dự án thì lần tạo dở dang không còn nghĩa gì
     try {
       const done = await I.setUp({ target: target ? { ref: target } : { name: company.trim(), organization: org, tried }, admin },
         { call: await connectTo(), sources: __PREVIEW__ ? { migrations: [], accounts: '' } : await I.sources(), send: (...a) => fetch(...a), on: setStep, ...(__PREVIEW__ ? { send: fakeSend, wait: quickWait } : {}) },

@@ -53,6 +53,24 @@ test('các lần bấm Cài đặt nhớ chung lần tạo dự án chưa rõ k�
   click(button('Quay lại'));
   await next();
   assert.isNotNull(tried.current, 'quay lại rồi tiếp tục với đúng mã cũ');
+
+  // Lần đầu chưa có nhóm nào nên phần mềm tự tạo "tu-tao", rồi người dùng tạo thêm nhóm khác trên trang Supabase.
+  click(button('Quay lại'));
+  has.orgs = [];
+  await next();
+  tried.current = { name: 'A', organization: 'tu-tao', known: [] };
+  click(button('Quay lại'));
+  has.orgs = [{ slug: 'khac', name: 'Khác' }, { slug: 'tu-tao', name: 'Tự tạo' }];
+  await next();
+  assert.equal(field('Nhóm trên Supabase').value, 'tu-tao', 'người dùng chưa chọn nhóm nào thì giữ nhóm của lần dở dang');
+
+  has.projects = [{ ref: 'a', name: 'A', status: '' }];
+  click(button('Quay lại'));
+  await next();
+  pick('Nơi cất dữ liệu', 'a');
+  await next();
+  assert.isNull(tried.current, 'đã chọn hẳn một dự án có sẵn');
+  tried.current = { name: 'A', organization: 'tu-tao', known: [] };
   click(button('Quay lại'));
   type(field('Dán mã vào đây'), 'sbp_hai');
   await next();
