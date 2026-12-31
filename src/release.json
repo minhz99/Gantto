@@ -1,13 +1,14 @@
 {
-  "version": "1.8.26",
+  "version": "1.8.27",
   "notes": [
-    "Tiến độ: kéo mốc ra ngoài mép biểu đồ không còn làm đổi nhầm ngày của dự án khác.",
-    "Điện thoại: nối xong không còn báo nhầm là mã đã hết hạn.",
-    "Máy dùng chung: đổi công ty và đăng xuất xoá hẳn phiên của người trước.",
-    "Hồ sơ: nộp hỏng thì ở trang nào cũng có báo, dòng đó còn nguyên kèm lý do và nút Thử lại.",
-    "Hồ sơ: bấm Nộp hồ sơ ngay trong hộp của dự án hoặc khách hàng là chọn được thư mục, file.",
-    "Sửa dự án, Số liệu cần xin: xoá được từng dòng.",
-    "Khôi phục từ file sao lưu: bấm Huỷ là dừng thật, dữ liệu giữ nguyên.",
-    "Dựng công ty mới: đổi mã Supabase không còn mất ô Tên công ty và nơi cất dữ liệu."
+    "Cài đặt công ty: lưu xong gõ tiếp không còn mất chữ. Máy chủ không nhận thì phần đang sửa vẫn còn.",
+    "Lịch công tác: dự án có hai mốc khảo sát thì hiện đủ hai chuyến, khớp với Tải công việc và Chấm công.",
+    "Chuyến chưa chọn ai đi thì không tính là người phụ trách đi công tác.",
+    "Chấm công: đang lọc một bộ phận thì Điền ngày trống theo lịch chỉ điền cho bộ phận đó.",
+    "Ô ngày: gõ liền không dấu không còn nhảy sang năm khác.",
+    "Thêm dự án: đổi khách hàng thì địa chỉ, người liên hệ đổi theo khách mới.",
+    "Người đã nghỉ việc không còn được giao thêm việc, thêm chuyến.",
+    "Đổi mật khẩu không được thì nói đúng lý do, điện thoại đã nối vẫn giữ nguyên.",
+    "Bản web: đăng xuất khi chấm công còn chờ gửi thì được báo trước."
   ]
 }
