@@ -374,10 +374,11 @@ test('database vừa phục hồi từ bản sao lưu cũ hơn: máy đang mở 
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.doMock('react', async load => ({ ...(await load<object>()), useSyncExternalStore: (_: unknown, get: () => unknown) => get() }));
   const seed = makeSeed('2026-12-28'), id = seed.projects[0].id, asked: number[] = [];
-  let db: Db = seed, seq = 5000, behind = 0, on: Listener | undefined;
+  let db: Db = seed, seq = 5000, behind = 0, on: Listener | undefined, hold = false, late = () => {};
   vi.doMock('./cloud', () => ({ cloud: {
     me: async () => ({ user: { id: 'u1', name: 'A', username: 'a', role: 'dieuphoi', person: '', mustChange: false }, upgrade: false }),
-    load: async (from: number, base: Db) => { asked.push(from); return { seq: seq - behind, db: from < 0 || from > seq ? db : base }; }, // như pull(): số lớn hơn số mới nhất thì trả toàn bộ
+    // Như pull(): số lớn hơn số mới nhất thì trả toàn bộ.
+    load: async (from: number, base: Db) => { asked.push(from); const r = { seq: seq - behind, db: from < 0 || from > seq ? db : base }; if (hold) { hold = false; await new Promise<void>(done => { late = done; }); } return r; },
     save: async (saved: Change[]) => { db = apply(db, saved); seq++; return { from: seq - 1 - behind, seq, saved }; },
     surveys: async () => [],
     listen: (l: Listener) => { on = l; return () => {}; },
@@ -395,12 +396,17 @@ test('database vừa phục hồi từ bản sao lưu cũ hơn: máy đang mở 
   behind = 0;
   db = { ...seed, projects: seed.projects.slice(0, 5) };
   seq = 3000;
+  hold = true; // lượt đầu kẹt trên đường về, lượt sau về trước
+  on!.version(seq);
+  await rest();
   on!.version(seq);
   await rest();
   assert.deepEqual([store.useStore().db.projects.length, note()], [5, seed.projects[0].note]);
   edit('sau khi phục hồi');
   await rest();
-  assert.deepEqual([db.projects[0].note, note(), store.useStore().unsaved], ['sau khi phục hồi', 'sau khi phục hồi', 0]);
+  late();
+  await rest();
+  assert.deepEqual([db.projects[0].note, note(), store.useStore().unsaved], ['sau khi phục hồi', 'sau khi phục hồi', 0], 'lượt đầu về muộn thì bỏ');
   const was = asked.length;
   on!.version(seq);
   await rest();
