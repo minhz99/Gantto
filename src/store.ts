@@ -157,19 +157,28 @@ async function pull() {
   const back = r.seq < from, old = () => mine !== turn || (r.seq < seq && !(back && seq === from));
   if (old()) return;
   const wait = sitesAt + SITES_MS - Date.now(), late = first || r.db.projects !== base.projects || r.db.settings !== base.settings || wait <= 0;
+  // Quản lý hỏi phần đổi mà nhận cả bản: quyền có thể vừa bị hạ, bản này chỉ có phần của nhân viên.
+  if (r.whole && !first && !partial && !(await same())) return;
   const next = early ?? (late ? await ask() : sites);
   if (old()) return;
   if (back) landed = [];
   if (first || back) full = Date.now();
   clearTimeout(sitesDue);
   if (late) { sites = next; sitesAt = Date.now(); } else if (partial) sitesDue = setTimeout(() => void pull().catch(() => {}), wait);
-  // Quản lý hỏi phần đổi mà nhận cả bản: quyền có thể vừa bị hạ, bản này chỉ có phần của nhân viên. Hỏi lại mình là ai rồi tải từ đầu.
-  if (r.whole && !first && !partial) { sight = '?'; return connect(); }
   base = r.db;
   seq = r.seq;
   const seen = new Set(base.projects.map(p => p.id));
   rebase({ online: true, others: sites.filter(p => !seen.has(p.id)) });
   recent();
+}
+
+/** Máy chủ còn coi mình là người và quyền đang theo không. Khác thì nối lại từ đầu. */
+async function same() {
+  const mine = turn, { user, upgrade, other } = await (await backend).me();
+  if (mine !== turn) return false;
+  if (user && !user.mustChange && !upgrade && !other && sightOf(user) === sight) return true;
+  await connect();
+  return false;
 }
 
 /** Mất mạng thì thử lại thưa dần, tối đa 30 giây. Mỗi việc chỉ một lần hẹn, dù trong lúc mất mạng người dùng sửa bao nhiêu mục. */

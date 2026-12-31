@@ -340,44 +340,62 @@ test.each([
   assert.deepEqual(since.slice(1), [tail], 'chỉ tải lại từ đầu khi phần được thấy đã khác');
 });
 
-test.each([
-  ['vẫn đang bị hạ lúc hỏi lại', false],
-  ['đã được trả lại quyền trước lúc hỏi lại', true],
-])('quản lý bị hạ quyền rồi được trả lại, máy chỉ nghe được số thứ tự: %s', async (_, early) => {
+/** Máy của một quản lý đang mở ở số 5. `world` là máy chủ: đổi được quyền, dữ liệu, và làm hỏng lời hỏi tài khoản. */
+async function boss() {
   vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
   vi.stubGlobal('addEventListener', () => {});
   vi.stubGlobal('window', {});
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.doMock('react', async load => ({ ...(await load<object>()), useSyncExternalStore: (_: unknown, get: () => unknown) => get() }));
-  const seed = makeSeed('2026-12-28'), who = { id: 'u1', name: 'A', username: 'a', mustChange: false, role: 'dieuphoi', person: 'kt1' }, since: number[] = [];
-  let on: Listener | undefined, seq = 5, moved = -1;
-  const role = (r: string) => { who.role = r; moved = seq; };
-  vi.doMock('./cloud', () => ({ cloud: {
-    me: async () => ({ user: { ...who }, upgrade: false }),
-    // Như pull() trong database: chỉ nhân viên mới được trả cả bản khi vừa đổi quyền.
+  const world = { db: makeSeed('2026-12-28'), role: 'dieuphoi', seq: 5, moved: -1, trimmed: 0, down: false, refuse: false }, since: number[] = [];
+  let on: Listener | undefined;
+  vi.doMock('./cloud', async () => { const { ApiError } = await import('./backend'); return { cloud: {
+    me: async () => { if (world.down) throw new ApiError(0, ''); return { user: { id: 'u1', name: 'A', username: 'a', mustChange: false, role: world.role, person: 'kt1' }, upgrade: false }; },
+    // Như pull() trong database: nhân viên vừa đổi quyền, hoặc lịch sử từ số đó đã dọn, thì được trả cả bản.
     load: async (n: number, base: Db) => {
       since.push(n);
-      const boss = who.role === 'dieuphoi', whole = n < 0 || (!boss && n <= moved), r = { seq, db: whole ? { ...seed, projects: boss ? seed.projects : seed.projects.slice(0, 2) } : base, whole };
-      if (early && n >= 0 && !boss) role('dieuphoi');
-      return r;
+      const manages = world.role === 'dieuphoi', whole = n < world.trimmed || (!manages && n <= world.moved);
+      return { seq: world.seq, db: whole ? { ...world.db, projects: manages ? world.db.projects : world.db.projects.slice(0, 2) } : base, whole };
     },
-    save: async () => { throw new Error(); }, surveys: async () => [], asleep: async () => false,
+    save: async () => { if (world.refuse) throw new ApiError(409, 'Người khác vừa sửa mục này.'); throw new ApiError(0, ''); },
+    surveys: async () => [], asleep: async () => false,
     listen: (l: Listener) => { on = l; return () => {}; },
-  } }));
-  const store = await import('./store'), rest = () => new Promise(r => setTimeout(r, 10)), seen = () => [store.useStore().user?.role, store.useStore().db.projects.length];
+  } }; });
+  const store = await import('./store'), rest = () => new Promise(r => setTimeout(r, 10));
   await vi.waitFor(() => assert.ok(on));
   await rest();
+  return {
+    world, since, store,
+    role(r: string) { world.role = r; world.moved = world.seq; },
+    note(text: string) { world.db = { ...world.db, projects: world.db.projects.map((p, i) => (i ? p : { ...p, note: text })) }; world.trimmed = ++world.seq; },
+    async hear(what: 'số' | 'tài khoản') { if (what === 'số') on!.version(world.seq); else on!.account('u1'); await rest(); },
+    seen: () => { const s = store.useStore(); return [s.user?.role, s.db.projects.length, s.db.projects[0].note, s.online]; }, rest,
+  };
+}
+test('quản lý bị hạ quyền rồi được trả lại, máy chỉ nghe được số thứ tự: lúc nào cũng thấy đúng phần của mình', async () => {
+  const { world, since, role, hear, seen } = await boss(), all = world.db.projects.length, note = world.db.projects[0].note;
   role('nhanvien');
-  on!.version(++seq);
+  world.seq++;
+  await hear('số');
+  assert.deepEqual(seen(), ['nhanvien', 2, note, true]);
+  role('dieuphoi');
+  await hear('tài khoản');
+  assert.deepEqual(seen(), ['dieuphoi', all, note, true]);
+  assert.deepEqual(since, [-1, 5, -1, -1]);
+});
+test('quản lý vắng lâu, quyền không đổi: nhận luôn cả bản vừa tải. Chưa hỏi được mình là ai thì giữ bản cũ, báo mất mạng, bỏ việc bị từ chối', async () => {
+  const { world, since, note, hear, seen, store, rest } = await boss(), all = world.db.projects.length;
+  note('nơi khác sửa');
+  await hear('số');
+  assert.deepEqual([seen(), since], [['dieuphoi', all, 'nơi khác sửa', true], [-1, 5]]);
+  note('nơi khác sửa tiếp');
+  Object.assign(world, { down: true, refuse: true });
+  store.update(d => ({ ...d, projects: d.projects.map((p, i) => (i ? p : { ...p, note: 'mình sửa' })) }));
   await rest();
-  if (!early) {
-    assert.deepEqual(seen(), ['nhanvien', 2]);
-    role('dieuphoi');
-    on!.account('u1');
-    await rest();
-  }
-  assert.deepEqual(seen(), ['dieuphoi', seed.projects.length]);
-  assert.deepEqual(since, early ? [-1, 5, -1] : [-1, 5, -1, -1]);
+  assert.deepEqual([seen(), store.useStore().unsaved], [['dieuphoi', all, 'nơi khác sửa', false], 0]);
+  world.down = false;
+  await hear('số');
+  assert.deepEqual(seen(), ['dieuphoi', all, 'nơi khác sửa tiếp', true]);
 });
 
 test('đổi quyền từ nhân viên lên quản lý lúc đang mở: tải lại từ đầu, bỏ lượt tải cũ và giữ hàng chờ', async () => {
