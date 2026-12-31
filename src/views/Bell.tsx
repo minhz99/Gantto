@@ -6,6 +6,7 @@ import { entries, type Due, type Notices } from '../notices';
 import { isTime, message, shownKey } from '../reminders';
 import { backend, useStore } from '../store';
 import type { User } from '../access';
+import type { Project } from '../types';
 import { Modal } from '../ui';
 import { ProjectForm } from './ProjectForm';
 import { DueItem, DuePopup, useReminders } from './Reminder';
@@ -17,7 +18,8 @@ export function Bell({ user, onSettings }: { user: User; onSettings: () => void 
   const [notices, setNotices] = useState(NONE);
   /** Số thứ tự đã xem lúc mở, để còn tô đậm mục mới. null là đang đóng. */
   const [opened, setOpened] = useState<number | null>(null);
-  const [project, setProject] = useState<string | null>(null);
+  /** Dự án đang mở, giữ nguyên bản lúc bấm: biểu mẫu so với bản này để biết người khác vừa sửa gì. */
+  const [project, setProject] = useState<Project | null>(null);
   const now = today(), dayKey = `quan-ly-du-an/nhac/${user.id}`;
   const [remindedOn, setRemindedOn] = useState(() => localStorage.getItem(dayKey));
 
@@ -68,26 +70,26 @@ export function Bell({ user, onSettings }: { user: User; onSettings: () => void 
     setRemindedOn(now);
   };
   const company = (id: string) => db.projects.find(p => p.id === id)?.company;
-  const shown = project && db.projects.find(p => p.id === project);
+  const openProject = (id: string) => setProject(db.projects.find(p => p.id === id) ?? null);
   return (
     <>
       <button type="button" className="bell" onClick={open} aria-label={count ? `Thông báo, ${count} mục mới` : 'Thông báo'}>
         Thông báo{count > 0 && <b>{count > 99 ? '99+' : count}</b>}
       </button>
-      {popup.length > 0 && !shown && <DuePopup due={popup} onOpen={setProject} onAll={open} onClose={() => setPopup([])} />}
-      {opened !== null && !shown && <Modal title="Thông báo" onClose={() => setOpened(null)}>
+      {popup.length > 0 && !project && <DuePopup due={popup} onOpen={openProject} onAll={open} onClose={() => setPopup([])} />}
+      {opened !== null && !project && <Modal title="Thông báo" onClose={() => setOpened(null)}>
         <div className="body notices">
           <button type="button" className="set" onClick={() => { setOpened(null); onSettings(); }}>Cài đặt thông báo</button>
           {due.length > 0 && <section>
             <h3>Trễ hoặc sắp đến hạn</h3>
-            <ul>{due.map(d => <DueItem key={d.project.id + d.step.key} due={d} now={now} onOpen={setProject} />)}</ul>
+            <ul>{due.map(d => <DueItem key={d.project.id + d.step.key} due={d} now={now} onOpen={openProject} />)}</ul>
           </section>}
           {list.length > 0 && <section>
             <h3>Thay đổi trong 30 ngày</h3>
             <ul>{list.map(e => (
               <li key={e.seq} className={e.seq > opened ? 'new' : undefined}>
                 {e.projects.length === 1
-                  ? <button type="button" className="link" onClick={() => setProject(e.projects[0])}>{company(e.projects[0]) ?? 'Dự án'}</button>
+                  ? <button type="button" className="link" onClick={() => openProject(e.projects[0])}>{company(e.projects[0]) ?? 'Dự án'}</button>
                   : <b>{e.projects.length} dự án</b>}
                 {e.lines.map(l => <div key={l}>{l}</div>)}
                 <small>{e.who && `${e.who}, `}{dmTime(e.at)}</small>
@@ -97,7 +99,7 @@ export function Bell({ user, onSettings }: { user: User; onSettings: () => void 
           {!due.length && !list.length && <p className="empty-note">Chưa có thông báo</p>}
         </div>
       </Modal>}
-      {shown && <ProjectForm key={shown.id} initial={shown} onClose={() => setProject(null)} />}
+      {project && <ProjectForm key={project.id} initial={project} onClose={() => setProject(null)} />}
     </>
   );
 }
