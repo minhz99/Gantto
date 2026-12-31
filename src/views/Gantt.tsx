@@ -84,6 +84,7 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
   };
   const onKey = (e: KeyboardEvent, row: Row, s: L.Step) => {
     if (e.key === 'Escape' && drag) { e.preventDefault(); moved.current = !drag.keys; return setDrag(null); }
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const days = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!days || !can(row, s) || (drag && !drag.keys)) return;
     e.preventDefault();

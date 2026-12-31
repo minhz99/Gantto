@@ -195,7 +195,7 @@ export function TimeBar({ all, view, home, onChange, children }: { all: View; vi
       ArrowUp: () => zoom(view, 0.8, 0.5), ArrowDown: () => zoom(view, 1.25, 0.5),
       '+': () => zoom(view, 0.8, 0.5), '-': () => zoom(view, 1.25, 0.5), Home: () => home,
     };
-    if (!go[e.key]) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || !go[e.key]) return;
     e.preventDefault();
     onChange(go[e.key]());
   };
