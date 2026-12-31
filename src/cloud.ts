@@ -15,7 +15,6 @@ import { machine } from './machine';
 import type { Step } from './install';
 import type { Use } from './storage';
 import type { Call, Docs } from './transfer';
-import type { User } from './access';
 import type { Site } from './types';
 import type { BackupKey } from './vault';
 
@@ -121,11 +120,14 @@ export const cloud: Backend = {
   save: changes => run<{ from: number; seq: number; saved: Change[] }>(db.rpc('save', { changes })),
   asleep: () => isAsleep(CLOUD?.url ?? '', DESKTOP),
   listen(on, me) {
-    let over = false;
-    const shown = JSON.stringify(me), check = (u: User | null) => { if (!over && JSON.stringify(u) !== shown) on.account(''); };
+    let over = false, unsure = false;
+    const shown = JSON.stringify(me);
+    /** So tài khoản trên máy chủ với tài khoản màn hình đang theo. Hỏi không được thì nhịp hỏi kế tiếp hỏi lại. */
+    const look = () => void self().then(u => { unsure = false; if (!over && JSON.stringify(u) !== shown) on.account(''); }, () => { unsure = true; if (!over) on.down(); });
     const ask = async () => {
       try {
         on.version(await run<number>(db.rpc('version')));
+        if (unsure) look();
         // Ghi đè dòng "đã xem thông báo tới đâu" của chính tài khoản này. Số 0 không làm đổi chỗ đã xem, không vào lịch sử thay đổi.
         void beat(CLOUD?.url ?? '', today(), () => cloud.seen(0)).catch(() => {});
       } catch (e) {
@@ -134,10 +136,10 @@ export const cloud: Backend = {
     };
     const channel = db.channel('qlda', { config: { private: true } })
       .on('broadcast', { event: 'db' }, () => void ask())
-      .on('broadcast', { event: 'accounts' }, () => void self().then(check, () => on.down()));
+      .on('broadcast', { event: 'accounts' }, look);
     for (const event of ['goi', 'ho-so'] as const) channel.on('broadcast', { event }, () => on.files(event));
     // Lần nào vào được kênh, kể cả vào lại sau khi rớt mạng, cũng hỏi lại: quyền có thể đã đổi lúc chưa nghe được gì.
-    void db.realtime.setAuth().then(() => { if (!over) channel.subscribe(at => { if (at === 'SUBSCRIBED') void self().then(check, () => {}); }); }, () => {}); // hỏng thì còn hỏi định kỳ ở dưới
+    void db.realtime.setAuth().then(() => { if (!over) channel.subscribe(at => { if (at === 'SUBSCRIBED') look(); }); }, () => {}); // hỏng thì còn hỏi định kỳ ở dưới
     const timer = setInterval(() => void ask(), POLL_MS);
     const wake = () => { if (!document.hidden) void ask(); };
     document.addEventListener('visibilitychange', wake);
