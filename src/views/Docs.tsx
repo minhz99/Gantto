@@ -8,7 +8,7 @@ import { today } from '../logic';
 import { dropMenu, openDialog } from '../menu';
 import { useStored } from '../personal';
 import { useAccess, useStore } from '../store';
-import type { Doc, Job, Live } from '../transfer';
+import { isTemp, type Doc, type Job, type Live } from '../transfer';
 import type { Project } from '../types';
 import { DeleteButton, dmy, Modal } from '../ui';
 import { useSubmit } from './Gate';
@@ -167,7 +167,7 @@ function JobRow({ job: j, live, withProject }: { job: Job; live?: Live; withProj
   const { db } = useStore(), p = db.projects.find(x => x.id === j.project);
   const { docs: d } = useDocs(), s = live?.state ?? 'cho', percent = live?.total ? Math.floor(live.done / live.total * 100) : 0;
   const off = useSubmit(async () => { await docs()?.cancel(j); });
-  const waiting = s === 'loi' && !d?.hub?.on;
+  const waiting = s === 'loi' && !d?.hub?.on && !isTemp(j);
   const text = j.saved ? 'Đã tải về' : waiting ? STATE.cho : s === 'loi' ? live?.error : s === 'chay' ? `${j.op === 'gui' ? 'Đang gửi' : 'Đang tải'} ${percent}%, ${bytes(live?.done ?? 0)} / ${bytes(live?.total ?? 0)}`
     : s === 'nen' && live?.total ? `Đang nén ${percent}%` : s === 'cho' && d?.hub?.on ? 'Chờ tới lượt' : STATE[s];
   return (
@@ -175,7 +175,7 @@ function JobRow({ job: j, live, withProject }: { job: Job; live?: Live; withProj
       <div><b>{j.name}</b><small className={s === 'loi' && !waiting ? 'red' : undefined}>{withProject && `${p ? labelOf(db, p) : j.company}. `}{text}</small>
         {!j.saved && (s === 'chay' || s === 'nen') && <progress max={100} value={percent} aria-label={`Tiến độ ${j.name}`} />}{off.error}</div>
       {j.saved ? <button type="button" onClick={() => void reveal(j.saved)}>Mở thư mục</button> : <>
-        {s === 'loi' && !waiting && <button type="button" onClick={() => docs()?.now()}>Thử lại</button>}
+        {s === 'loi' && !waiting && <button type="button" onClick={() => docs()?.now(j)}>Thử lại</button>}
         {s !== 'xong' && <button type="button" className="danger" disabled={off.busy} onClick={() => void off.submit()}>Huỷ</button>}
       </>}
     </li>

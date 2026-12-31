@@ -6,7 +6,7 @@ import { setBackground, setOpensWithWindows } from './desktop';
 import { tauriDisk } from './disk';
 import { store, stored, storedAll } from './personal';
 import { watchBusy } from './quiet';
-import { backend, filesHeard } from './store';
+import { backend, filesHeard, tell } from './store';
 import { transfers, type Shown, type Transfers } from './transfer';
 
 /** Trang Hồ sơ chỉ có trong ứng dụng .exe, và trong bản xem thử với file giả. */
@@ -42,7 +42,7 @@ export function startDocs(user: User): () => void {
     const places = { outbox: `${await path.appLocalDataDir()}${disk.sep}cho-gui`, downloads: `${await path.downloadDir()}${disk.sep}Gantto` };
     if (!live) return;
     const jobs = 'quan-ly-du-an/ho-so/', key = `${jobs}${user.id}`;
-    const t = transfers({ api, disk, places, hub: () => (user.role === 'admin' ? hubHere() : null), memory: { get: () => stored(key), set: v => store(key, v === '[]' ? null : v), all: () => storedAll(jobs) } });
+    const t = transfers({ api, disk, places, hub: () => (user.role === 'admin' ? hubHere() : null), memory: { get: () => stored(key), set: v => store(key, v === '[]' ? null : v), all: () => storedAll(jobs) }, warn: tell });
     filesHeard.add(t.heard);
     stop = () => { filesHeard.delete(t.heard); t.stop(); };
     use(t);

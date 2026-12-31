@@ -7,7 +7,7 @@ import { APP, CLOUD, DESKTOP } from '../backend';
 import { forgetLink, inviteIn, takeInvite } from '../connection';
 import { MIN_PASSWORD } from '../install';
 import { browse, projectPage, RELEASES } from '../external';
-import { touch } from '../personal';
+import { forgetSession, touch } from '../personal';
 import { hold } from '../quiet';
 import { backend, enter, logout, readLocal, REMOTE, replaceAll, useStore } from '../store';
 import type { Db } from '../types';
@@ -62,7 +62,8 @@ export function Gate() {
   return <App />;
 }
 
-const leaveCompany = () => { forgetLink(); location.reload(); };
+/** Phiên đăng nhập đi cùng công ty. Còn sót lại thì người dán lời mời sau đó vào thẳng bằng tài khoản của người trước. */
+const leaveCompany = () => { forgetSession(); forgetLink(); location.reload(); };
 /** Supabase của công ty có thể đã bị xoá hẳn, lúc đó máy phải nối sang công ty khác hoặc dựng lại công ty được. Cũng có thể chỉ là mất mạng nên hỏi lại trước. */
 function OtherCompany() {
   const [ask, setAsk] = useState<boolean | null>(null);
@@ -177,7 +178,7 @@ function Login({ unsaved }: { unsaved: number }) {
         <button className="primary" disabled={busy || first.busy}>Đăng nhập</button>
       </form>
       {__EDITION__ !== 'staff' && CLOUD?.target === 'app' && <button type="button" className="link" onClick={() => setLost(true)}>Quản trị quên mật khẩu</button>}
-      {DESKTOP && <button type="button" className="link" onClick={leaveCompany}>Đổi công ty</button>}
+      <OtherCompany />
     </Panel>
   );
 }

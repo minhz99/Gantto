@@ -91,6 +91,11 @@ function moveSession(keep: boolean) {
   for (const k of Object.keys(from)) if (/^sb-.+-auth-token/.test(k)) sessionStore.setItem(k, from.getItem(k) ?? '');
 }
 
+/** Xoá phiên đăng nhập khỏi máy mà không cần tới máy chủ. */
+export function forgetSession() {
+  for (const store of [localStorage, sessionStorage]) for (const k of Object.keys(store)) if (/^sb-.+-auth-token/.test(k)) store.removeItem(k);
+}
+
 // ---------- Tự khóa ----------
 
 const LAST = 'quan-ly-du-an/dung-cuoi';
