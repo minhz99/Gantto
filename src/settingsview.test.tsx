@@ -3,8 +3,9 @@ import { act, useEffect } from 'react';
 import { assert, beforeEach, test, vi } from 'vitest';
 import { makeSeed } from './seed';
 import { holidayOn, settingsOf } from './settings';
-import { replaceAll, useStore } from './store';
-import { button, buttons, click, field, show, type } from './testui';
+import { hasDraft } from './draft';
+import { refusedHeard, replaceAll, update, useStore } from './store';
+import { button, buttons, click, field, focused, show, type } from './testui';
 import type { Settings as Values } from './types';
 import { Settings } from './views/Settings';
 
@@ -45,4 +46,47 @@ test('nhập Tết của năm sau thì cả năm không thành ngày nghỉ, ô 
   click(button('Lưu cài đặt'));
   assert.deepEqual(at(), ['02/02/2027', '10/02/2027']);
   assert.deepEqual(['2027-02-02', '2027-02-10', '2026-02-13', '2026-12-30', '2027-02-01', '2027-02-11'].map(d => holidayOn(saved, d)), ['Tết Âm lịch', 'Tết Âm lịch', 'Tết Âm lịch', '', '', '']);
+});
+
+/** Cài đặt đổi từ nơi khác, hoặc máy chủ trả bản mới về. */
+const land = (next: Values) => act(() => update(d => ({ ...d, settings: [next] })));
+/** Database trả các mục trong một dòng theo thứ tự khác lúc gửi. */
+const shuffled = (x: Values) => JSON.parse(JSON.stringify(x), (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).reverse()) : v)) as Values;
+const type1 = () => document.querySelector<HTMLInputElement>('[aria-label="Tên loại hình"]')!;
+const said = () => document.querySelector('.save-row [role=alert]')?.textContent ?? '';
+
+test('lưu xong gõ tiếp: máy chủ trả bản vừa lưu về thì chữ đang gõ và con trỏ còn nguyên', () => {
+  type(field('Số dự án tối đa'), '8');
+  click(button('Lưu cài đặt'));
+  type(type1(), 'Tư vấn năng lượng');
+  land(shuffled(saved));
+  assert.deepEqual([type1().value, focused(), buttons().includes('Lưu cài đặt')], ['Tư vấn năng lượng', 'Tên loại hình', true]);
+  click(button('Lưu cài đặt'));
+  assert.deepEqual([saved.max, saved.types[0].name], [8, 'Tư vấn năng lượng']);
+});
+
+test('nơi khác lưu cài đặt lúc đang sửa dở: phần đang sửa ghép vào bản mới, cùng sửa một chỗ thì theo bản đã lưu và có báo', () => {
+  type(type1(), 'Tư vấn năng lượng');
+  land({ ...saved, max: 7 });
+  assert.deepEqual([type1().value, field('Số dự án tối đa').value, said()], ['Tư vấn năng lượng', '7', '']);
+  type(field('Báo sắp đến hạn trước'), '9');
+  land({ ...saved, types: saved.types.map((t, i) => (i ? t : { ...t, name: 'Tư vấn thiết kế' })) });
+  assert.deepEqual([type1().value, field('Báo sắp đến hạn trước').value], ['Tư vấn thiết kế', '9']);
+  assert.match(said(), /Nơi khác vừa lưu/);
+  click(button('Lưu cài đặt'));
+  assert.deepEqual([saved.max, saved.types[0].name, saved.rules.near], [7, 'Tư vấn thiết kế', 9]);
+});
+
+test('máy chủ không nhận: phần vừa sửa thành bản nháp lại, gồm cả chỗ gõ sau khi bấm lưu', () => {
+  const was = saved;
+  type(type1(), 'Tư vấn năng lượng');
+  click(button('Lưu cài đặt'));
+  assert.isFalse(hasDraft());
+  type(field('Số dự án tối đa'), '9');
+  const batch = [{ table: 'settings', id: 'x', before: was, after: saved }] as unknown as Parameters<Parameters<typeof refusedHeard.add>[0]>[0];
+  refusedHeard.forEach(f => f(batch));
+  land(was);
+  assert.deepEqual([type1().value, field('Số dự án tối đa').value, hasDraft()], ['Tư vấn năng lượng', '9', true]);
+  click(button('Bỏ thay đổi'));
+  assert.deepEqual([type1().value, hasDraft()], [was.types[0].name, false]);
 });

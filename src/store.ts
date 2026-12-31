@@ -106,6 +106,10 @@ const CHUNK = 500;
 /** Hàng chờ đổi thì bản trên máy đổi theo. Bản xem thử không lưu gì. */
 const line = (next: Change[][]) => { queue = next; return __DEMO__ ? true : keep(owner, next); };
 
+/** Nhóm thay đổi vừa bị bỏ vì máy chủ không nhận hoặc đụng người khác. Báo trước khi màn hình về bản cũ, để nơi đã gửi giữ lại được phần vừa sửa. */
+export const refusedHeard = new Set<(batch: Change[]) => void>();
+const drop = (batch: Change[]) => refusedHeard.forEach(f => f(batch));
+
 /** Những nhóm phần mềm tự chấm. Bị từ chối vì người khác vừa chấm buổi đó thì bỏ, không báo lỗi. */
 const hushed = new WeakSet<Change[]>();
 /** Vẽ lại màn hình: bản của máy chủ cộng những gì đang chờ gửi. Nhóm không ghép được nữa thì bỏ.
@@ -119,6 +123,7 @@ function rebase(extra: Partial<State> = {}) {
     try { db = apply(db, batch); return true; } catch {
       if (i === 0 && sending && !redo) return true; // máy chủ sẽ trả lời cho nhóm đang gửi
       lost ||= !!goal || !hushed.has(batch);
+      drop(batch);
       return false;
     }
   });
@@ -264,6 +269,7 @@ async function flush() {
         }
       }
       if (queue[0] === batch) line(queue.slice(1));
+      drop(batch);
       set({ history: state.history.filter(h => h !== batch), notice: hushed.has(batch) ? state.notice : e instanceof Error ? e.message : 'Không lưu được.' });
       try { await pull(); } catch { rebase({ online: false }); }
     }

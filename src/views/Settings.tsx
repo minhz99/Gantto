@@ -2,7 +2,7 @@ import '../trips.css';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { same } from '../changes';
 import { dropPhase, dropRole, dropType, dropUnit, moveRole, ready, retireMark, sealed, setAuto, usageOf, withRoles, wrongWith, type Usage } from '../company';
-import { draftFor, keepDraft } from '../draft';
+import { draftFor, keepDraft, sendDraft } from '../draft';
 import { useKept } from '../kept';
 import { moveTo } from '../order';
 import { newId, updateSaying, useAccess, useStore } from '../store';
@@ -16,11 +16,16 @@ import { Picker } from './PeoplePicker';
 import { AddRow, Drop, Grip, List } from './Rows';
 import { Rights } from './Rights';
 
-/** Mở lại biểu mẫu mỗi khi cài đặt đổi, để không ghi đè lên bản người khác vừa lưu. */
+/** Nội dung cài đặt, không kể thứ tự các mục trong một dòng: database trả về theo thứ tự khác lúc gửi. */
+const textOf = (x: Values) => JSON.stringify(x, (_, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+
+/** Dựng lại biểu mẫu mỗi khi cài đặt đổi, phần đang sửa dở thì ghép vào bản mới, để không ghi đè lên bản nơi khác vừa lưu. */
 export function Settings() {
   const { db, user } = useStore();
   const access = useAccess();
-  const now = settingsOf(db), at = JSON.stringify(now), draftKey = `${user?.id ?? ''} ${at}`;
+  const fresh = settingsOf(db), who = user?.id ?? '';
+  const [now, setNow] = useState(fresh), at = textOf(now);
+  if (fresh !== now && textOf(fresh) !== at) setNow(fresh);
   const usage = useMemo(() => usageOf(now, { projects: db.projects, people: db.people, places: db.duties.map(d => d.place), works: [...db.assignments.flatMap(a => a.work || []), ...db.trips.flatMap(t => t.works)] }),
     [now, db.projects, db.people, db.duties, db.assignments, db.trips]);
   // Nằm ngoài biểu mẫu để lưu xong vẫn ở nguyên phần đang sửa.
@@ -33,7 +38,7 @@ export function Settings() {
     <div className="tools"><div className="seg" role="group" aria-label="Phần cài đặt">
       {(Object.entries(PARTS_OF) as [Part, string][]).map(([k, label]) => <button type="button" key={k} aria-pressed={k === part} onClick={() => setPart(k)}>{label}</button>)}
     </div></div>
-    <Form key={`${round} ${at}`} fresh={!db.projects.length} onReset={() => { keepDraft(draftKey, null); setRound(round + 1); setYears({}); }} {...{ draftKey, now, usage, part, setPart, years, setYears }} />
+    <Form key={`${round} ${at}`} fresh={!db.projects.length} onReset={() => { keepDraft(null); setRound(round + 1); setYears({}); }} {...{ who, now, usage, part, setPart, years, setYears }} />
   </>;
 }
 
@@ -41,18 +46,18 @@ type Part = 'chung' | 'du-an' | 'moc' | 'lich';
 const PARTS_OF: Record<Part, string> = { chung: 'Chung', 'du-an': 'Dự án', moc: 'Mốc và giai đoạn', lich: 'Lịch và chấm công' };
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
 
-function Form({ now, draftKey, fresh, usage, part, setPart, years, setYears, onReset }: {
+function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset }: {
   /** Công ty chưa có dự án nào thì chọn được bộ cài đặt mẫu. */
-  fresh: boolean; draftKey: string;
+  fresh: boolean; who: string;
   now: Values; usage: Usage; part: Part; setPart: (p: Part) => void; onReset: () => void;
   years: Record<string, number>; setYears: (y: Record<string, number>) => void;
 }) {
   const { places, worked, typed, waiting, staffed, inUse, field: used } = usage;
-  const [v, setV] = useState(() => draftFor(draftKey) ?? now);
+  const [start] = useState(() => draftFor(who, now)), [v, setV] = useState(start.value);
   /** Các loại mốc đang mở phần chi tiết. */
   const [wide, setWide] = useState<string[]>([]);
   const form = useRef<HTMLFormElement>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(start.clash ? 'Nơi khác vừa lưu cài đặt. Chỗ hai bên cùng sửa đã theo bản đó, xem lại trước khi lưu.' : '');
   const jumping = useRef(false);
   const set = (part: Partial<Values>) => { setV({ ...v, ...part }); setError(''); };
   const step = (i: number, part: Partial<Values['steps'][number]>) => set({ steps: v.steps.map((x, k) => (k === i ? { ...x, ...part } : x)) });
@@ -75,7 +80,7 @@ function Form({ now, draftKey, fresh, usage, part, setPart, years, setYears, onR
   const shift = <T extends { key: string }>(list: T[], key: string, to: string) => moveTo(list, x => x.key, key, to);
   const next = ready(v);
   const dirty = !same(next, now);
-  useEffect(() => { keepDraft(draftKey, dirty ? v : null); }, [v, dirty, draftKey]);
+  useEffect(() => { keepDraft(dirty ? { user: who, base: now, value: v } : null); }, [v, dirty, who, now]);
   useEffect(() => {
     const f = (e: globalThis.KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's' || document.querySelector('dialog[open]')) return;
@@ -89,7 +94,9 @@ function Form({ now, draftKey, fresh, usage, part, setPart, years, setYears, onR
     e.preventDefault();
     const wrong = wrongWith(next, now);
     if (wrong) return setError(wrong);
-    updateSaying('Đã lưu cài đặt', d => ({ ...d, settings: [sealed(next, now, places, today())], projects: retype(d.projects, now, next) }));
+    const row = sealed(next, now, places, today());
+    sendDraft({ user: who, base: now, value: v }, row);
+    updateSaying('Đã lưu cài đặt', d => ({ ...d, settings: [row], projects: retype(d.projects, now, next) }));
   };
   /** Enter ở tên của một dòng thì thêm dòng tiếp theo, không lưu cả trang. */
   const onEnter = (e: KeyboardEvent) => {
@@ -354,10 +361,10 @@ function Form({ now, draftKey, fresh, usage, part, setPart, years, setYears, onR
         </table>
       </section>}
       </div>
-      {dirty && <div className="save-row">
+      {(dirty || error) && <div className="save-row">
         {error && <p className="warn" role="alert">{error}</p>}
-        <button type="button" onClick={onReset}>Bỏ thay đổi</button>
-        <button className="primary">Lưu cài đặt</button>
+        {dirty && <><button type="button" onClick={onReset}>Bỏ thay đổi</button>
+        <button className="primary">Lưu cài đặt</button></>}
       </div>}
     </form>
   );

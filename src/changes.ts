@@ -126,6 +126,27 @@ export function blend<T extends object>(now: T | undefined, was: T, next: T): T 
   return out as T;
 }
 
+const plain = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+/** Đưa phần đang sửa dở, từ `was` thành `next`, sang bản vừa đổi ở nơi khác. Cùng sửa một chỗ thì theo bản `now`, và `clash` cho biết để báo. */
+export function carry<T>(now: T, was: T, next: T): { value: T; clash: boolean } {
+  let clash = false;
+  const go = (n: unknown, a: unknown, b: unknown): unknown => {
+    if (same(a, b) || same(n, b)) return n;
+    if (same(n, a)) return b;
+    if (plain(n) && plain(a) && plain(b)) return Object.fromEntries([...new Set([n, a, b].flatMap(Object.keys))].map(k => [k, go(n[k], a[k], b[k])]).filter(x => x[1] !== undefined));
+    if (keyed(n) && keyed(a) && keyed(b)) {
+      const [theirs, old, mine] = [n, a, b].map(list => new Map(list.map(x => [idOf(x), x])));
+      const order = (list: unknown[], other: Map<string, unknown>) => list.map(idOf).filter(id => other.has(id));
+      // Mình không xếp lại thì theo thứ tự của bản mới.
+      const ids = [n, b].map(list => list.map(idOf)), moved = !same(order(b, old), order(a, mine));
+      return [...new Set((moved ? ids.reverse() : ids).flat())].map(id => go(theirs.get(id), old.get(id), mine.get(id))).filter(x => x !== undefined);
+    }
+    clash = true;
+    return n;
+  };
+  return { value: go(now, was, next) as T, clash };
+}
+
 export const invert = (changes: Change[]): Change[] =>
   changes.map(c => ({ ...c, before: c.after, after: c.before })).reverse();
 

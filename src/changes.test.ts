@@ -1,6 +1,6 @@
 import { assert, test } from 'vitest';
 import { mayChange } from './access';
-import { apply, blend, chunks, ConflictError, diff, invert, merge, ordered, type Change, type Item } from './changes';
+import { apply, blend, carry, chunks, ConflictError, diff, invert, merge, ordered, type Change, type Item } from './changes';
 import { addProduct, removeProduct } from './logic';
 import { makeSeed } from './seed';
 import { settingsOf } from './settings';
@@ -92,4 +92,18 @@ test('biểu mẫu mở từ trước chỉ ghi phần mình sửa, phần ngư�
   assert.throws(() => blend(now, was, { ...was, milestones: [m('a', '2026-12-02'), ...was.milestones.slice(1)] }), ConflictError); // cùng một mốc
   assert.throws(() => blend(undefined, was, next), ConflictError); // đã bị xoá
   assert.deepEqual(blend<{ key: string; from?: string; plan: string }>({ key: 'a', from: '1', plan: '2' }, { key: 'a', from: '1', plan: '2' }, { key: 'a', plan: '2' }), { key: 'a', plan: '2' });
+});
+
+test('đưa phần sửa dở sang bản mới: ghép từng mục, cùng sửa một chỗ thì theo bản mới và cho biết', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map(key => ({ key, name: key })), was = { list: [a, b], deny: ['x'], rules: { near: 3, teams: [a] as unknown[] } };
+  const mine = { list: [b, { ...a, name: 'A' }, c], deny: [], rules: { near: 3, teams: [a, c], late: 1 } };
+  assert.deepEqual(carry(was, was, mine), { value: mine, clash: false });
+  const theirs = { list: [a, { ...b, name: 'B' }, { key: 'd', name: 'd' }], deny: ['x', 'y'], rules: { near: 5, teams: [b] } };
+  assert.deepEqual(carry<object>(theirs, was, mine), { value: { list: [{ ...b, name: 'B' }, { ...a, name: 'A' }, c, { key: 'd', name: 'd' }], deny: ['y'], rules: { near: 5, teams: [b, c], late: 1 } }, clash: false });
+  // Mình không xếp lại thì giữ thứ tự của bản mới.
+  assert.deepEqual(carry({ list: [b, a] }, { list: [a, b] }, { list: [{ ...a, name: 'A' }, b] }).value, { list: [b, { ...a, name: 'A' }] });
+  const both = (now: object, next: object) => carry<object>({ list: [now], n: 2 }, { list: [a], n: 1 }, { list: [next], n: 1 });
+  assert.deepEqual(both({ ...a, name: 'họ' }, { ...a, name: 'mình', short: 's' }), { value: { list: [{ ...a, name: 'họ', short: 's' }], n: 2 }, clash: true });
+  assert.deepEqual(carry<object>({ list: [{ ...a, name: 'họ' }] }, { list: [a] }, { list: [] }), { value: { list: [{ ...a, name: 'họ' }] }, clash: true }, 'xoá mục người khác vừa sửa thì giữ mục đó');
+  assert.deepEqual(carry<object>({ list: [] }, { list: [a] }, { list: [{ ...a, name: 'mình' }] }), { value: { list: [] }, clash: true }, 'sửa mục người khác vừa xoá');
 });
