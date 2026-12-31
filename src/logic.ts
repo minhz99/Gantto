@@ -432,6 +432,26 @@ const markClash = (s: Settings, marks: Duty[], a: Assignment) => {
   return a.kind === 'dihoc' ? marks.every(d => base(d) === 'nghi') : !marks.some(d => base(d) === 'di');
 };
 
+/** Một ngày đã chấm nghỉ. `whole`: nghỉ cả sáng lẫn chiều. */
+interface Rest { name: string; whole: boolean }
+const rests = new WeakMap<Db, Map<string, Map<string, Rest>>>();
+const NONE: Map<string, Rest> = new Map();
+/** Những ngày người này đã chấm nghỉ ở bảng công. Ngày có buổi đi công tác thì vẫn đi được, xem markClash. Nhiều trang hỏi cho từng người nên giữ lại tới khi dữ liệu đổi. */
+export function restsOf(db: Db, person: string): Map<string, Rest> {
+  let all = rests.get(db);
+  if (!all) {
+    rests.set(db, (all = new Map()));
+    const s = settingsOf(db);
+    for (const [k, list] of groupBy(tabOn(s, 'cham-cong') ? db.duties.filter(d => d.place !== BLANK) : [], d => `${d.date}|${d.person}`)) {
+      const marks = list.map(d => markAt(s, d.place)), off = marks.find(m => m.base === 'nghi'), who = k.slice(11);
+      if (!off || marks.some(m => m.base === 'di')) continue;
+      if (!all.has(who)) all.set(who, new Map());
+      all.get(who)!.set(k.slice(0, 10), { name: off.name, whole: marks.every(m => m.base === 'nghi') && new Set(list.map(d => d.shift)).size > 1 });
+    }
+  }
+  return all.get(person) ?? NONE;
+}
+
 const clashes = new WeakMap<Db, Conflict[]>();
 /** Mọi ngày bị trùng, gồm cả ngày suy ra từ mốc của dự án. Nhiều trang cùng hỏi nên giữ lại tới khi dữ liệu đổi. */
 export function conflicts(db: Db): Conflict[] {
@@ -478,6 +498,7 @@ export const sameWork = (a: Assignment, b: Assignment) =>
 export function loadIn(db: Db, person: string, start: string, end: string) {
   const mine = withTrips(db).assignments.filter(a => a.person === person && a.date >= start && a.date <= end);
   const off = new Set(mine.filter(a => a.kind === 'nghi').map(a => a.date));
+  restsOf(db, person).forEach((r, d) => { if (r.whole) off.add(d); });
   const busy = new Set(mine.filter(a => a.kind !== 'nghi' && a.kind !== 'trong').map(a => a.date));
   const s = settingsOf(db), days = range(start, end), workdays = days.filter(d => !isOff(s, d) && !off.has(d));
   const used = workdays.filter(d => busy.has(d)).length;

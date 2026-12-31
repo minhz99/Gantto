@@ -1,7 +1,7 @@
 import { assert, test } from 'vitest';
 import * as L from './logic';
 import { makeSeed } from './seed';
-import { DEFAULTS, EARLIER, settingsOf } from './settings';
+import { BLANK, DEFAULTS, EARLIER, settingsOf } from './settings';
 import { fillFromSchedule } from './attendance';
 import { migrate } from './migrate';
 import { blankTrip, bind, busyWith, cleanGear, daysOf, freeSteps, gearNames, gearText, keepTrips, landing, moveTrip, removeTrip, saveTrip, stateOf, swapProject, toneOf, visitsOf, workNames } from './trips';
@@ -91,6 +91,21 @@ test('tình trạng, trùng lịch, chấm công và giai đoạn', () => {
   db = put(base([project('p')]), { project: 'p', survey: true, from: '2026-12-24', to: '2026-12-26', firm: true, works: ['khaosat'] });
   const state = (day: string) => L.steps(db, db.projects[0], day).find(s => s.key === 'khaosat')!.state;
   assert.deepEqual([state('2026-12-25'), state('2026-12-27')], ['todo', 'done']);
+});
+
+test('người đã chấm nghỉ ở bảng công thì bận với chuyến đi, như xếp Nghỉ trên lịch', () => {
+  const v = { ...blankTrip('2026-12-21', []), title: 'x', works: ['hientruong'], to: '2026-12-22' };
+  const duty = (place: string, shift: 'S' | 'C' = 'S', date = '2026-12-22') => ({ id: place + shift + date, person: 'b', date, shift, place, note: '' });
+  const busy = (duties: Db['duties'], over: Partial<Db> = {}, trip = v) => busyWith({ ...base([project('p')]), duties, ...over }, [], 'b', trip);
+  assert.equal(busy([]), '');
+  assert.equal(busy([duty('NP'), duty('NP', 'C')]), 'Nghỉ', 'cả ngày');
+  assert.equal(busy([duty('NP'), duty('VP', 'C')]), 'Nghỉ', 'nghỉ sáng, chiều ở văn phòng');
+  assert.equal(busy([duty('NP')]), 'Nghỉ', 'nghỉ sáng, chiều chưa chấm');
+  assert.equal(busy([duty('NP'), duty('CT', 'C')]), '', 'nghỉ sáng, chiều đi công tác thì vẫn đi được');
+  assert.equal(busy([duty('VP'), duty(BLANK, 'C')]), '');
+  assert.equal(busy([duty('NP', 'S', '2026-12-20'), duty('NP', 'S', '2026-12-23')]), '', 'nghỉ ngoài những ngày đi');
+  assert.equal(busy([duty('NP')], {}, { ...v, from: '', to: '', month: '2026-12' }), '', 'chuyến chưa có ngày');
+  assert.equal(busy([duty('NP')], { settings: [{ ...DEFAULTS, rules: { tabsOff: ['cham-cong'] } }] }), '', 'công ty không dùng Chấm công');
 });
 
 test('màu theo loại việc, dữ liệu mẫu và bản sao lưu cũ', () => {

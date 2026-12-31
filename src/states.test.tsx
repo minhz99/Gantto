@@ -9,6 +9,7 @@ import { button, click, field, show, type } from './testui';
 import { visitsOf } from './trips';
 import type { Db } from './types';
 import { Accounts } from './views/Accounts';
+import { AssignForm } from './views/AssignForm';
 import { ByPerson } from './views/ByPerson';
 import { ByProject } from './views/ByProject';
 import { Customers } from './views/Customers';
@@ -137,4 +138,33 @@ test('mở lại từ một con số thì theo đúng con số, bộ lọc đổ
   assert.equal(visit('#du-an/open'), 'open', 'con số "dự án chưa kết thúc" không theo bộ lọc của thẻ Dự án');
   assert.equal(visit('#du-an'), 'waiting');
   location.hash = '';
+});
+
+test('người đã chấm nghỉ cả ngày không được đếm là còn trống', () => {
+  const seed = makeSeed(NOW), [a, b] = seed.people.filter(p => p.dept === 'KT' && p.active), quiet: Db = { ...seed, projects: [], assignments: [], duties: [], trips: [] };
+  const duty = (person: string, shift: 'S' | 'C', place: string) => ({ id: person + shift, person, date: NOW, shift, place, note: '' });
+  const free = () => Number(document.querySelector('[aria-label$="người còn trống"][aria-label^="30/12"]')!.getAttribute('aria-label')!.match(/(\d+) người/)![1]);
+  const idle = () => [Number(document.querySelector('.count-pill')!.textContent!.split(' ')[0]), document.querySelector(`[data-person="${a.id}"] .team-free`)!.textContent, document.querySelector(`[data-person="${b.id}"] .team-free`)!.textContent];
+  fill(quiet);
+  const draw = show(<ByPerson span={SPAN} find="" open={() => {}} />), all = free();
+  fill({ ...quiet, duties: [duty(a.id, 'S', 'NP'), duty(a.id, 'C', 'NP'), duty(b.id, 'S', 'NP'), duty(b.id, 'C', 'VP')] });
+  assert.equal(free(), all - 1, 'nghỉ một buổi thì vẫn đếm');
+  draw(<Team />);
+  assert.deepEqual(idle(), [all - 1, 'Nghỉ', 'Trống']);
+  draw(<AssignForm draft={{ people: [a.id, b.id], from: NOW, to: NOW }} onClose={() => {}} />);
+  assert.deepEqual([a, b].map(p => [...document.querySelectorAll('fieldset label')].find(l => l.textContent!.startsWith(p.name))!.querySelector('small')?.textContent), ['Đã có việc', undefined]);
+});
+
+test('lịch tô đỏ người đã chấm nghỉ ở chuyến đã nhập, không tô ở chuyến mới suy ra từ mốc', () => {
+  const seed = makeSeed(NOW), p = seed.projects[0], step = { key: 'khaosat', name: 'Khảo sát', plan: NOW, done: '' };
+  const bare: Db = { ...seed, projects: [{ ...p, status: 'auto', milestones: [step] }], assignments: [], trips: [], duties: [{ id: 'd', person: p.tech, date: NOW, shift: 'S', place: 'NP' }] };
+  const red = () => [...document.querySelectorAll('.red')].map(x => x.textContent);
+  fill(bare);
+  const draw = show(<TripCalendar span={SPAN} find="" />);
+  assert.include(text(), p.company);
+  assert.deepEqual(red(), []);
+  const { rows: _, source: __, ...trip } = visitsOf(bare)[0];
+  fill({ ...bare, trips: [{ ...trip, id: 't' }] });
+  draw(<TripCalendar key="2" span={SPAN} find="" />);
+  assert.deepEqual(red(), [seed.people.find(x => x.id === p.tech)!.short]);
 });
