@@ -1,5 +1,5 @@
 // Cài đặt cho công ty mới, viết cho người chưa từng biết Supabase: mỗi màn hình một việc.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import '../setup.css';
 import type { Restored } from '../backup';
 import { codeOf, saveLink, type Link } from '../connection';
@@ -76,6 +76,7 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
   const [again, setAgain] = useState('');
   const [step, setStep] = useState<I.StepName | null>(null);
   const [link, setLink] = useState<Link | null>(null);
+  const tried = useRef<I.Tried | null>(null), looked = useRef('');
   const installing = step !== null;
   useEffect(() => { window.scrollTo(0, 0); }, [page, installing, link]);
   const connectTo = async () => (__PREVIEW__ ? fakeCall(token) : caller(token));
@@ -84,8 +85,11 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
     if (!token.trim().startsWith('sbp_')) throw new Error('Đây chưa phải mã truy cập. Mã đúng bắt đầu bằng sbp_. Quay lại trang Supabase, bấm Copy rồi dán lại.');
     const call = await connectTo();
     const [projects, orgs] = await Promise.all([I.projects(call), I.organizations(call)]);
+    if (looked.current !== token.trim()) tried.current = null;
+    looked.current = token.trim();
     // Quay lại dán mã khác có thể là tài khoản Supabase khác: thứ đã chọn chỉ giữ khi vẫn còn trong danh sách mới.
-    setOrg(was => (orgs.some(o => o.slug === was) ? was : orgs[0]?.slug ?? ''));
+    const slugs = orgs.map(o => o.slug), last = tried.current?.organization ?? ''; // nhóm phần mềm tự tạo ở lần dở dang
+    setOrg(was => [was, last].find(s => slugs.includes(s)) ?? slugs[0] ?? '');
     setTarget(was => (projects.some(p => p.ref === was) ? was : ''));
     setFound({ projects, orgs });
     run.setError('');
@@ -93,10 +97,11 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
   });
   const run = useSubmit(async () => {
     if (admin.password !== again) throw new Error('Hai lần nhập mật khẩu không giống nhau.');
+    if (target) tried.current = null; // đã chọn hẳn một dự án thì lần tạo dở dang không còn nghĩa gì
     try {
-      const done = await I.setUp({ target: target ? { ref: target } : { name: company.trim(), organization: org }, admin },
+      const done = await I.setUp({ target: target ? { ref: target } : { name: company.trim(), organization: org, tried }, admin },
         { call: await connectTo(), sources: __PREVIEW__ ? { migrations: [], accounts: '' } : await I.sources(), send: (...a) => fetch(...a), on: setStep, ...(__PREVIEW__ ? { send: fakeSend, wait: quickWait } : {}) },
-        ref => { setTarget(ref); setFound(f => ({ ...f, projects: [...f.projects, { ref, name: company.trim(), status: '' }] })); });
+        (ref, name) => { setTarget(ref); setFound(f => ({ ...f, projects: [...f.projects.filter(p => p.ref !== ref), { ref, name, status: '' }] })); });
       if (from) setInvited(await revive(done, admin, from, (...a) => fetch(...a), setStep));
       if (!__PREVIEW__) saveLink(done);
       setToken('');
