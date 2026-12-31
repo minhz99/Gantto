@@ -113,7 +113,7 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
       ...d,
       projects: next.id ? d.projects.map(x => (x.id === next.id ? saved : x)) : [...d.projects, { ...next, id: newId('p') }],
       // Chuyến đi mang tên khách hàng thì đổi tên theo.
-      trips: next.id ? retitle(access.edit && was ? keepTrips(d.trips, was, saved) : d.trips, new Set([next.id]), () => initial.company, saved.company) : d.trips,
+      trips: was ? retitle(access.edit ? keepTrips(d.trips, was, saved) : d.trips, new Set([was.id]), () => was.company, saved.company) : d.trips,
     }));
     onClose();
   };
