@@ -22,7 +22,7 @@ test('mật khẩu đã đổi nhưng bước ghi nhận bị rớt mạng: bấ
   };
   vi.doMock('@supabase/supabase-js', () => ({ createClient: () => ({ auth, rpc }), FunctionsHttpError: class extends Error {}, isAuthRetryableFetchError: () => false }));
   const { cloud } = await import('./cloud'), said = (p: Promise<void>) => p.then(() => '', (e: Error) => e.message);
-  assert.notEqual(await said(cloud.password('tam-123', 'moi-456')), '');
+  assert.match(await said(cloud.password('tam-123', 'moi-456')), /^Đã đổi mật khẩu, .* với đúng mật khẩu mới/);
   assert.equal(real, 'moi-456');
   assert.match(await said(cloud.password('tam-123', 'khac-789')), /hiện tại không đúng/);
   assert.equal(await said(cloud.password('tam-123', 'moi-456')), '');
