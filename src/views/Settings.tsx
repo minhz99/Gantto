@@ -2,7 +2,7 @@ import '../trips.css';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { same } from '../changes';
 import { dropPhase, dropRole, dropType, dropUnit, moveRole, ready, retireMark, sealed, setAuto, usageOf, withRoles, wrongWith, type Usage } from '../company';
-import { draftFor, keepDraft, sendDraft } from '../draft';
+import { draftFor, keepDraft, sendDraft, useReturned } from '../draft';
 import { useKept } from '../kept';
 import { moveTo } from '../order';
 import { newId, updateSaying, useAccess, useStore } from '../store';
@@ -45,6 +45,7 @@ export function Settings() {
 type Part = 'chung' | 'du-an' | 'moc' | 'lich';
 const PARTS_OF: Record<Part, string> = { chung: 'Chung', 'du-an': 'Dự án', moc: 'Mốc và giai đoạn', lich: 'Lịch và chấm công' };
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
+const CLASH = 'Nơi khác vừa lưu cài đặt. Chỗ hai bên cùng sửa đã theo bản đó, xem lại trước khi lưu.';
 
 function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset }: {
   /** Công ty chưa có dự án nào thì chọn được bộ cài đặt mẫu. */
@@ -53,11 +54,17 @@ function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset 
   years: Record<string, number>; setYears: (y: Record<string, number>) => void;
 }) {
   const { places, worked, typed, waiting, staffed, inUse, field: used } = usage;
-  const [start] = useState(() => draftFor(who, now)), [v, setV] = useState(start.value);
+  const returned = useReturned(), [start, setStart] = useState(() => ({ ...draftFor(who, now), returned })), [v, setV] = useState(start.value);
   /** Các loại mốc đang mở phần chi tiết. */
   const [wide, setWide] = useState<string[]>([]);
   const form = useRef<HTMLFormElement>(null);
-  const [error, setError] = useState(start.clash ? 'Nơi khác vừa lưu cài đặt. Chỗ hai bên cùng sửa đã theo bản đó, xem lại trước khi lưu.' : '');
+  const [error, setError] = useState(start.clash ? CLASH : '');
+  // Máy chủ trả lại phần vừa lưu khi bản của nơi khác đã hiện sẵn thì cài đặt không đổi nữa: ghép phần đó vào biểu mẫu đang mở, con trỏ và chữ đang gõ còn nguyên.
+  if (returned !== start.returned) {
+    const next = { ...draftFor(who, now), returned };
+    setStart(next);
+    if (!same(next.value, v)) { setV(next.value); setError(next.clash ? CLASH : ''); }
+  }
   const jumping = useRef(false);
   const set = (part: Partial<Values>) => { setV({ ...v, ...part }); setError(''); };
   const step = (i: number, part: Partial<Values['steps'][number]>) => set({ steps: v.steps.map((x, k) => (k === i ? { ...x, ...part } : x)) });
@@ -379,19 +386,20 @@ const MarkSelect = ({ label, list, value, none, off = false, onChange }: { label
 
 /** Các lựa chọn, cách nhau bằng dấu phẩy. */
 function Options({ label, value, onChange }: { label: string; value: string[]; onChange: (list: string[]) => void }) {
-  const [text, setText] = useState(value.join(', '));
-  return <input required className="row" aria-label={label} placeholder="Lựa chọn 1, Lựa chọn 2" value={text} onChange={e => {
-    setText(e.target.value);
-    onChange([...new Set(e.target.value.split(',').map(x => x.trim()).filter(Boolean))]);
+  const now = value.join(', '), [typed, setTyped] = useState({ text: now, of: now });
+  return <input required className="row" aria-label={label} placeholder="Lựa chọn 1, Lựa chọn 2" value={typed.of === now ? typed.text : now} onChange={e => {
+    const list = [...new Set(e.target.value.split(',').map(x => x.trim()).filter(Boolean))];
+    setTyped({ text: e.target.value, of: list.join(', ') });
+    onChange(list);
   }} />;
 }
 
 /** Nhận cả dấu phẩy và dấu chấm. */
 function Amount({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
-  const [text, setText] = useState(String(value).replace('.', ','));
-  return <input required aria-label={label} inputMode="decimal" pattern="\d{1,2}([.,]\d{1,3})?" value={text} onChange={e => {
-    setText(e.target.value);
-    const n = Number(e.target.value.trim().replace(',', '.'));
-    if (e.target.value.trim() && Number.isFinite(n)) onChange(n);
+  const now = String(value).replace('.', ','), [typed, setTyped] = useState({ text: now, of: value });
+  return <input required aria-label={label} inputMode="decimal" pattern="\d{1,2}([.,]\d{1,3})?" value={typed.of === value ? typed.text : now} onChange={e => {
+    const n = Number(e.target.value.trim().replace(',', '.')), ok = !!e.target.value.trim() && Number.isFinite(n);
+    setTyped({ text: e.target.value, of: ok ? n : value });
+    if (ok) onChange(n);
   }} />;
 }

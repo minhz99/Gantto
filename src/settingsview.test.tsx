@@ -100,3 +100,20 @@ test('máy chủ không nhận: phần vừa sửa thành bản nháp lại, g�
   click(button('Bỏ thay đổi'));
   assert.deepEqual([type1().value, hasDraft()], [was.types[0].name, false]);
 });
+
+test('bản của nơi khác về trước, máy chủ mới từ chối: phần vừa lưu hiện lại, gồm cả chỗ gõ trong lúc chờ', () => {
+  const was = saved, credit = [...document.querySelectorAll<HTMLInputElement>('input')].find(x => x.inputMode === 'decimal')!.getAttribute('aria-label')!;
+  type(field(credit), '0,25');
+  type(type1(), 'Tư vấn năng lượng');
+  click(button('Lưu cài đặt'));
+  const batch = [{ table: 'settings', id: 'x', before: was, after: saved }] as unknown as Parameters<Parameters<typeof refusedHeard.add>[0]>[0];
+  land({ ...was, max: 7 });
+  assert.notEqual(field(credit).value, '0,25');
+  assert.equal(type1().value, was.types[0].name);
+  type(field('Báo sắp đến hạn trước'), '9');
+  act(() => refusedHeard.forEach(f => f(batch)));
+  assert.deepEqual([type1().value, field('Số dự án tối đa').value, field('Báo sắp đến hạn trước').value, field(credit).value, buttons().includes('Lưu cài đặt')], ['Tư vấn năng lượng', '7', '9', '0,25', true]);
+  assert.equal(document.activeElement, field('Báo sắp đến hạn trước'), 'con trỏ vẫn ở ô đang gõ');
+  click(button('Lưu cài đặt'));
+  assert.deepEqual([saved.types[0].name, saved.max, saved.rules.near], ['Tư vấn năng lượng', 7, 9]);
+});

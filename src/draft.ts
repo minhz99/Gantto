@@ -9,6 +9,8 @@ interface Draft { user: string; base: Settings; value: Settings }
 let draft: Draft | null = null;
 /** Lần lưu gần nhất, `as` là dòng đã gửi. Máy chủ không nhận thì phần đó thành bản nháp lại. */
 let sent: Draft & { as: Settings } | null = null;
+/** Máy chủ đã trả lại phần vừa lưu bao nhiêu lần. */
+let returned = 0;
 const listeners = new Set<() => void>();
 const put = (next: Draft | null) => { if (next === draft) return; draft = next; for (const f of listeners) f(); };
 
@@ -17,9 +19,13 @@ export const keepDraft = (next: Draft | null) => put(next);
 export function sendDraft(next: Draft, as: Settings) { sent = { ...next, as }; put(null); }
 refusedHeard.add(batch => {
   if (!sent || !batch.some(c => c.table === 'settings' && same(c.after, sent!.as))) return;
-  // Lưu xong mà gõ tiếp thì phần gõ tiếp nằm ở bản nháp, dựa trên bản vừa gửi.
-  put({ user: sent.user, base: sent.base, value: draft?.user === sent.user ? draft.value : sent.value });
+  // Lưu xong mà gõ tiếp thì phần gõ tiếp nằm ở bản nháp, dựa trên bản vừa gửi. Bản của nơi khác về trước rồi mới gõ thì bản nháp chưa có phần vừa gửi, phải ghép vào.
+  const more = draft?.user === sent.user ? draft : null;
+  returned++;
+  put({ user: sent.user, base: sent.base, value: !more ? sent.value : same(more.base, sent.as) ? more.value : carry(more.value, sent.base, sent.value).value });
   sent = null;
 });
 export const hasDraft = () => !!draft;
-export const useDraft = () => useSyncExternalStore(f => { listeners.add(f); return () => { listeners.delete(f); }; }, hasDraft);
+const listen = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+export const useDraft = () => useSyncExternalStore(listen, hasDraft);
+export const useReturned = () => useSyncExternalStore(listen, () => returned);
