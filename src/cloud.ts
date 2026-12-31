@@ -136,8 +136,8 @@ export const cloud: Backend = {
       .on('broadcast', { event: 'db' }, () => void ask())
       .on('broadcast', { event: 'accounts' }, () => void self().then(check, () => on.down()));
     for (const event of ['goi', 'ho-so'] as const) channel.on('broadcast', { event }, () => on.files(event));
-    void self().then(check, () => {}); // tải dữ liệu lâu thì quyền có thể đã đổi tiếp trong lúc đó
-    void db.realtime.setAuth().then(() => { if (!over) channel.subscribe(); }, () => {}); // hỏng thì còn hỏi định kỳ ở dưới
+    // Lần nào vào được kênh, kể cả vào lại sau khi rớt mạng, cũng hỏi lại: quyền có thể đã đổi lúc chưa nghe được gì.
+    void db.realtime.setAuth().then(() => { if (!over) channel.subscribe(at => { if (at === 'SUBSCRIBED') void self().then(check, () => {}); }); }, () => {}); // hỏng thì còn hỏi định kỳ ở dưới
     const timer = setInterval(() => void ask(), POLL_MS);
     const wake = () => { if (!document.hidden) void ask(); };
     document.addEventListener('visibilitychange', wake);
