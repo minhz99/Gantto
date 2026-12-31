@@ -153,8 +153,8 @@ const FULL_MS = 24 * 60 * 60_000; // mỗi ngày tải lại đủ một lần, 
 async function pull() {
   const mine = turn, b = await backend, from = seq, first = from < 0, ask = () => (partial ? b.surveys() : []);
   const [r, early] = await Promise.all([b.load(from, base), first ? ask() : null]);
-  /** Số thứ tự lùi lại là database vừa được phục hồi từ bản sao lưu. Khi đó máy chủ trả lại toàn bộ, nhận bản đó. */
-  const back = r.seq < from, old = () => mine !== turn || (r.seq < seq && !back);
+  /** Số thứ tự lùi lại là database vừa được phục hồi từ bản sao lưu. Khi đó máy chủ trả lại toàn bộ, nhận bản đó, trừ khi lượt khác đã nhận trước. */
+  const back = r.seq < from, old = () => mine !== turn || (r.seq < seq && !(back && seq === from));
   if (old()) return;
   const wait = sitesAt + SITES_MS - Date.now(), late = first || r.db.projects !== base.projects || r.db.settings !== base.settings || wait <= 0;
   const next = early ?? (late ? await ask() : sites);
