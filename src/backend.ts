@@ -61,7 +61,7 @@ export interface Backend extends DocsApi, HistoryApi {
   /** Chuyển tài khoản quản trị sang máy này, mọi máy khác bị đăng xuất. */
   takeSeat(): Promise<void>;
   /** `since` và `base` là bản đang có, để chỉ phải tải phần mới. */
-  load(since: number, base: Db): Promise<{ seq: number; db: Db }>;
+  load(since: number, base: Db): Promise<{ seq: number; db: Db; whole?: boolean }>;
   /** Mốc khảo sát của mọi dự án, kể cả dự án tài khoản này không được xem. */
   surveys(): Promise<Site[]>;
   save(changes: Change[]): Promise<{ from: number; seq: number; saved: Change[] }>;

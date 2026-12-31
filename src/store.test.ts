@@ -340,6 +340,46 @@ test.each([
   assert.deepEqual(since.slice(1), [tail], 'chỉ tải lại từ đầu khi phần được thấy đã khác');
 });
 
+test.each([
+  ['vẫn đang bị hạ lúc hỏi lại', false],
+  ['đã được trả lại quyền trước lúc hỏi lại', true],
+])('quản lý bị hạ quyền rồi được trả lại, máy chỉ nghe được số thứ tự: %s', async (_, early) => {
+  vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
+  vi.stubGlobal('addEventListener', () => {});
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+  vi.doMock('react', async load => ({ ...(await load<object>()), useSyncExternalStore: (_: unknown, get: () => unknown) => get() }));
+  const seed = makeSeed('2026-12-28'), who = { id: 'u1', name: 'A', username: 'a', mustChange: false, role: 'dieuphoi', person: 'kt1' }, since: number[] = [];
+  let on: Listener | undefined, seq = 5, moved = -1;
+  const role = (r: string) => { who.role = r; moved = seq; };
+  vi.doMock('./cloud', () => ({ cloud: {
+    me: async () => ({ user: { ...who }, upgrade: false }),
+    // Như pull() trong database: chỉ nhân viên mới được trả cả bản khi vừa đổi quyền.
+    load: async (n: number, base: Db) => {
+      since.push(n);
+      const boss = who.role === 'dieuphoi', whole = n < 0 || (!boss && n <= moved), r = { seq, db: whole ? { ...seed, projects: boss ? seed.projects : seed.projects.slice(0, 2) } : base, whole };
+      if (early && n >= 0 && !boss) role('dieuphoi');
+      return r;
+    },
+    save: async () => { throw new Error(); }, surveys: async () => [], asleep: async () => false,
+    listen: (l: Listener) => { on = l; return () => {}; },
+  } }));
+  const store = await import('./store'), rest = () => new Promise(r => setTimeout(r, 10)), seen = () => [store.useStore().user?.role, store.useStore().db.projects.length];
+  await vi.waitFor(() => assert.ok(on));
+  await rest();
+  role('nhanvien');
+  on!.version(++seq);
+  await rest();
+  if (!early) {
+    assert.deepEqual(seen(), ['nhanvien', 2]);
+    role('dieuphoi');
+    on!.account('u1');
+    await rest();
+  }
+  assert.deepEqual(seen(), ['dieuphoi', seed.projects.length]);
+  assert.deepEqual(since, early ? [-1, 5, -1] : [-1, 5, -1, -1]);
+});
+
 test('đổi quyền từ nhân viên lên quản lý lúc đang mở: tải lại từ đầu, bỏ lượt tải cũ và giữ hàng chờ', async () => {
   const seed = makeSeed('2026-12-28'), partialDb: Db = { ...seed, projects: seed.projects.slice(0, 2) };
   const [first] = partialDb.projects, sent: string[] = [], since: number[] = [];
