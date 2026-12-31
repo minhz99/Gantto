@@ -38,6 +38,8 @@ interface Parts {
   api: DocsApi; disk: Disk; places: Places; memory: Memory;
   /** Khác null khi máy này là máy lưu hồ sơ. */
   hub(): { device: string; dir: string } | null;
+  /** Có chỗ nào đang hiện danh sách hồ sơ hay không. */
+  watching?(): boolean;
   /** Báo việc chuẩn bị file bị hỏng, vì lúc đó người dùng có thể đã sang trang khác. */
   warn?(text: string): void;
   config?: RTCConfiguration;
@@ -62,7 +64,7 @@ function kept(raw: string | null): Job[] {
   } catch { return []; }
 }
 
-export function transfers({ api, disk, places, memory, hub, warn, config }: Parts) {
+export function transfers({ api, disk, places, memory, hub, watching = () => true, warn, config }: Parts) {
   let shown: Shown = { docs: null, error: '', jobs: kept(memory.get()), live: {}, hubError: '', lost: false };
   let stopped = false, running = false, fails = 0, retry: ReturnType<typeof setTimeout> | undefined, preparing = 0;
   const listeners = new Set<() => void>(), waiting = new Set<() => void>(), pipes = new Set<Pipe>();
@@ -84,11 +86,13 @@ export function transfers({ api, disk, places, memory, hub, warn, config }: Part
       if (docs.hub?.on && !was) { fails = 0; void run(); }
     } catch (e) { set({ error: said(e) }); }
   }
-  let asking = false, missed = false, due: ReturnType<typeof setTimeout> | undefined;
+  let asking = false, missed = false, stale = false, due: ReturnType<typeof setTimeout> | undefined;
+  const eager = () => !!hub() || todo().length > 0 || watching();
   /** Hỏi lại khi tới giờ hoặc được báo. Mỗi lúc một lượt: được báo dồn dập, như khi ai đó nộp nhiều file, thì gộp vào lượt kế. */
   async function keepUp() {
     if (asking) { missed = true; return; }
     asking = true;
+    stale = false;
     clearTimeout(due);
     const from = Date.now();
     await Promise.race([refresh(), pause(30_000)]); // yêu cầu bị treo thì không chờ mãi
@@ -379,7 +383,13 @@ export function transfers({ api, disk, places, memory, hub, warn, config }: Part
     busy: () => running || serving.size > 0 || shown.jobs.some(isTemp),
     subscribe: (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; },
     /** Database vừa báo có thay đổi. */
-    heard(kind: 'goi' | 'ho-so') { if (kind === 'goi') { waiting.forEach(f => f()); void look(); } else void keepUp(); },
+    heard(kind: 'goi' | 'ho-so') {
+      if (kind === 'goi') { waiting.forEach(f => f()); void look(); }
+      else if (eager()) void keepUp();
+      else stale = true;
+    },
+    /** Vừa mở chỗ hiện danh sách: nếu trong lúc đóng có thay đổi chưa tải thì tải ngay. */
+    watch() { if (stale) void keepUp(); },
     refresh, look, submit, fetchDoc, cancel, attach,
     clearHubError: () => set({ hubError: '' }),
     async drop(id: string) { await api.dropFile(id); await refresh(); },

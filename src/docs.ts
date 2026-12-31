@@ -27,10 +27,10 @@ export type Engine = Pick<Transfers, 'get' | 'busy' | 'subscribe' | 'refresh' | 
 let engine: Engine | null = null;
 watchBusy(() => engine?.busy() ?? false);
 const listeners = new Set<() => void>();
-let unhook = () => {};
-const use = (e: Engine | null) => { unhook(); engine = e; unhook = e?.subscribe(() => listeners.forEach(f => f())) ?? (() => {}); listeners.forEach(f => f()); };
+let unhook = () => {}, wake = () => {};
+const use = (e: Engine | null, onWatch = () => {}) => { unhook(); engine = e; wake = onWatch; unhook = e?.subscribe(() => listeners.forEach(f => f())) ?? (() => {}); listeners.forEach(f => f()); };
 export const docs = () => engine;
-export const useDocs = () => useSyncExternalStore(f => { listeners.add(f); return () => { listeners.delete(f); }; }, () => engine?.get() ?? EMPTY);
+export const useDocs = () => useSyncExternalStore(f => { const was = listeners.size; listeners.add(f); if (!was) wake(); return () => { listeners.delete(f); }; }, () => engine?.get() ?? EMPTY);
 
 /** Chạy suốt lúc còn đăng nhập. Trả về hàm dừng. */
 export function startDocs(user: User): () => void {
@@ -42,10 +42,10 @@ export function startDocs(user: User): () => void {
     const places = { outbox: `${await path.appLocalDataDir()}${disk.sep}cho-gui`, downloads: `${await path.downloadDir()}${disk.sep}Gantto` };
     if (!live) return;
     const jobs = 'quan-ly-du-an/ho-so/', key = `${jobs}${user.id}`;
-    const t = transfers({ api, disk, places, hub: () => (user.role === 'admin' ? hubHere() : null), memory: { get: () => stored(key), set: v => store(key, v === '[]' ? null : v), all: () => storedAll(jobs) }, warn: tell });
+    const t = transfers({ api, disk, places, hub: () => (user.role === 'admin' ? hubHere() : null), watching: () => listeners.size > 0, memory: { get: () => stored(key), set: v => store(key, v === '[]' ? null : v), all: () => storedAll(jobs) }, warn: tell });
     filesHeard.add(t.heard);
     stop = () => { filesHeard.delete(t.heard); t.stop(); };
-    use(t);
+    use(t, t.watch);
   })();
   return () => { live = false; stop(); use(null); };
 }
