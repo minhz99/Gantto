@@ -30,7 +30,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const existing = single ? db.assignments.filter(a => a.person === single.id && a.date === draft.from) : [];
   const visits = single ? visitsOf(db, others).filter(v => v.source !== 'days' && v.from && v.from <= draft.from && v.to >= draft.from) : [];
   const trips = visits.filter(v => v.source === 'trip' && v.people.some(c => c.person === single?.id));
-  const surveys = single ? L.surveyWork([...db.projects, ...others], [...existing, ...L.tripWork(visits.filter(v => v.source === 'trip'), s)], draft.from, draft.from, s).filter(a => a.person === single.id) : [];
+  const surveys = single ? L.surveyWork([...db.projects, ...others], [...db.assignments, ...L.tripWork(visits.filter(v => v.source === 'trip'), s)], draft.from, draft.from, s).filter(a => a.person === single.id) : [];
   /** Mở từ một dự án: ngày đó dự án có ai, làm việc gì. Mỗi việc một dòng. */
   const site = !single && draft.project && draft.from === draft.to ? [...db.projects, ...others].find(p => p.id === draft.project) : undefined;
   const assigned = site ? L.withTrips(db).assignments : [];

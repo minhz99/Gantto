@@ -252,15 +252,17 @@ const kindFor = (mark: Mark): Kind => (mark.base === 'di' ? 'hientruong' : 'baoc
 const SURVEY = 'moc:';
 /** Ô suy ra từ mốc của dự án, không phải lịch người dùng đã xếp. */
 export const isSurvey = (a: { id: string }) => a.id.startsWith(SURVEY);
-/** Mốc được gán loại chấm công thành lịch của những vai được chọn cho mốc đó trong Cài đặt. Chỉ để hiện và tính, không lưu. Ngày nào đã xếp tay khảo sát cho đúng dự án đó thì thôi. */
+/** Mốc được gán loại chấm công thành lịch của những vai được chọn cho mốc đó trong Cài đặt. Chỉ để hiện và tính, không lưu.
+    Khảo sát đã xếp tay ngày nào trong khoảng của mốc thì cả mốc theo phần xếp tay, như visitsOf. `assigned` phải là toàn bộ lịch, không chỉ khung đang xem. */
 export function surveyWork(sites: Site[], assigned: Assignment[], start: string, end: string, s: Settings): Assignment[] {
   const planned = new Set(assigned.filter(a => isTrip(a) && a.step).map(a => `${a.project} ${a.step}`)); // đã có chuyến thay cho mốc
-  const have = new Set(assigned.filter(a => a.kind === 'khaosat').map(a => `${a.person} ${a.project} khaosat ${a.date}`)), out: Assignment[] = [];
+  const surveys = assigned.filter(a => a.kind === 'khaosat'), have = new Set(surveys.map(a => `${a.person} ${a.project} khaosat ${a.date}`)), out: Assignment[] = [];
+  const manual = groupBy(surveys.filter(a => a.project && !isTrip(a)), a => a.project);
   for (const p of sites) for (const { m, mark } of placedSteps(p, s)) {
     const step = boundKey(m), survey = step === 'khaosat';
     if (planned.has(`${p.id} ${step}`)) continue;
     const { from, to } = extent(m), last = addDays(from, MAX_STEP_DAYS), stop = to < last ? to : last, a = from > start ? from : start, b = stop < end ? stop : end;
-    if (a > b) continue;
+    if (a > b || (survey && manual.get(p.id)?.some(x => x.date >= from && x.date <= to))) continue;
     for (const date of range(a, b)) for (const person of goersOf(s, p, m)) {
       const key = `${person} ${p.id} ${step} ${date}`;
       if (have.has(key)) continue;
@@ -431,13 +433,7 @@ function findConflicts(db: Db): Conflict[] {
   };
   const assigned = withTrips(db).assignments;
   assigned.forEach(a => slot(a.person, a.date).work.push(a));
-  // Khảo sát đã xếp tay ngày nào trong khoảng của mốc thì lịch theo phần xếp tay, như visitsOf.
-  const manual = groupBy(assigned.filter(a => a.kind === 'khaosat' && a.project && !isTrip(a)), a => a.project);
-  const sites = db.projects.map(p => {
-    const days = manual.get(p.id);
-    return days ? { ...p, milestones: p.milestones.filter(m => { const { from, to } = extent(m); return boundKey(m) !== 'khaosat' || !days.some(a => a.date >= from && a.date <= to); }) } : p;
-  });
-  surveyWork(sites, assigned, '1000-01-01', '9000-01-01', set).forEach(a => slot(a.person, a.date).steps.push(a));
+  surveyWork(db.projects, assigned, '1000-01-01', '9000-01-01', set).forEach(a => slot(a.person, a.date).steps.push(a));
   if (tabOn(set, 'cham-cong')) db.duties.forEach(d => { if (d.place !== BLANK) slot(d.person, d.date).duty.push(d); });
   const out: Conflict[] = [];
   for (const s of by.values()) {

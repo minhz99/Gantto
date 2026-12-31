@@ -1,7 +1,7 @@
 import { assert, test } from 'vitest';
 import * as L from './logic';
 import { makeSeed } from './seed';
-import { DEFAULTS, EARLIER } from './settings';
+import { DEFAULTS, EARLIER, settingsOf } from './settings';
 import { fillFromSchedule } from './attendance';
 import { migrate } from './migrate';
 import { blankTrip, bind, busyWith, cleanGear, freeSteps, gearNames, gearText, keepTrips, landing, moveTrip, removeTrip, saveTrip, stateOf, swapProject, toneOf, visitsOf, workNames } from './trips';
@@ -238,4 +238,16 @@ test('khảo sát xếp theo ngày trùng với mốc: sửa hay kéo thì mốc
   // Chỉ xếp một phần ngày của mốc thì không động tới mốc.
   const part = { ...db, assignments: [work('2027-01-05')] } as Db, [w] = visitsOf(part);
   assert.deepEqual(step(saveTrip(part, w, { ...w, firm: false }, () => 'c1')), ['2027-01-05', '2027-01-06', '']);
+});
+
+test('khảo sát ba ngày mà đã xếp tay một ngày: Lịch và phần đếm ngày bận cho cùng một kết quả', () => {
+  const seed = makeSeed('2026-12-28'), p = { ...seed.projects[0], status: 'auto' as const, tech: 'kt1', helpers: [], units: [], milestones: [{ key: 'khaosat', name: 'Khảo sát', from: '2026-12-28', plan: '2026-12-30', done: '' }] };
+  const days = (assignments: Assignment[]) => {
+    const db = { ...seed, projects: [p], trips: [], assignments }, shown = visitsOf(db).flatMap(v => L.range(v.from, v.to));
+    const counted = [...assignments, ...L.surveyWork(db.projects, assignments, '2026-12-28', '2026-12-31', settingsOf(db))].filter(a => a.person === 'kt1').map(a => a.date);
+    assert.deepEqual(counted.sort(), shown.sort());
+    return shown.length;
+  };
+  assert.equal(days([]), 3);
+  assert.equal(days([{ id: 'x', person: 'kt1', date: '2026-12-29', kind: 'khaosat', project: p.id }]), 1);
 });
