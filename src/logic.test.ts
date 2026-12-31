@@ -246,7 +246,9 @@ test('mốc khảo sát thành lịch của người phụ trách và người h
   const said = (list: { person: string; date: string }[]) => list.map(x => `${x.person}${x.date.slice(8)}`).join(' ');
   const run = (over = {}, have: Parameters<typeof L.surveyWork>[1] = []) => said(L.surveyWork([site(over)], have, '2026-12-24', '2026-12-31', EARLIER));
   assert.equal(run(), 'a24 b24 a25 b25', 'cắt theo khung, không lặp người');
-  assert.equal(run({}, [{ id: 'x', person: 'a', date: '2026-12-24', kind: 'khaosat', project: 'p' }]), 'b24 a25 b25', 'đã xếp tay thì không hiện đôi');
+  assert.equal(run({}, [{ id: 'x', person: 'a', date: '2026-12-24', kind: 'khaosat', project: 'p' }]), '', 'đã xếp tay một ngày trong khoảng của mốc thì cả mốc theo phần xếp tay');
+  assert.equal(run({}, [{ id: 'x', person: 'a', date: '2026-12-23', kind: 'khaosat', project: 'p' }]), '', 'kể cả ngày nằm ngoài khung đang xem');
+  assert.equal(run({}, [{ id: 'x', person: 'a', date: '2026-12-20', kind: 'khaosat', project: 'p' }]), 'a24 b24 a25 b25', 'ngoài khoảng của mốc thì không tính');
   assert.equal(run({}, [{ id: 'x', person: 'a', date: '2026-12-24', kind: 'hientruong', project: 'q' }]), 'a24 b24 a25 b25', 'việc khác cùng ngày thì thấy cả hai');
   assert.equal(run({ status: 'tamdung' }), '');
   assert.equal(run({ tech: '', helpers: [] }), '');
