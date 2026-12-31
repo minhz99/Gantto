@@ -98,6 +98,10 @@ let redo = false; // nhóm vừa gửi bị từ chối, chờ tải bản mới
 let sending = false;
 let stop: (() => void) | null = null; // ngừng nghe thay đổi
 let partial = false; // tài khoản chỉ thấy một phần dự án
+/** Quyền và người gắn với tài khoản lúc tải dữ liệu đang có. Khác đi thì phần đang thấy cũng khác, phải tải lại từ đầu.
+    Máy chủ chỉ tự nhận ra khi máy chưa lưu gì từ lúc đổi quyền. */
+let sight = '';
+const sightOf = (u: User) => `${u.role} ${u.person}`;
 let owner = ''; // hàng chờ thuộc về ai, để không gửi nhầm dưới tên người khác
 let turn = 0; // tăng mỗi lần đăng xuất hoặc đổi người. Việc bắt đầu từ lượt trước mà về muộn thì bỏ kết quả
 /** Supabase dừng mỗi câu lệnh sau 8 giây, nên thay đổi lớn như khôi phục cả file sao lưu được gửi thành nhiều lần, mỗi lần không quá chừng này. */
@@ -151,6 +155,8 @@ async function pull() {
   const back = r.seq < from, old = () => mine !== turn || (r.seq < seq && !(back && seq === from));
   if (old()) return;
   const wait = sitesAt + SITES_MS - Date.now(), late = first || r.db.projects !== base.projects || r.db.settings !== base.settings || wait <= 0;
+  // Quản lý hỏi phần đổi mà nhận cả bản: quyền có thể vừa bị hạ, bản này chỉ có phần của nhân viên.
+  if (r.whole && !first && !partial && !(await same())) return;
   const next = early ?? (late ? await ask() : sites);
   if (old()) return;
   if (back) landed = [];
@@ -161,6 +167,15 @@ async function pull() {
   const seen = new Set(base.projects.map(p => p.id));
   rebase({ online: true, others: sites.filter(p => !seen.has(p.id)) });
   recent();
+}
+
+/** Máy chủ còn coi mình là người và quyền đang theo không. Khác thì nối lại từ đầu. */
+async function same() {
+  const mine = turn, { user, upgrade, other } = await (await backend).me();
+  if (mine !== turn) return false;
+  if (user && !user.mustChange && !upgrade && !other && sightOf(user) === sight) return true;
+  await connect();
+  return false;
 }
 
 /** Mất mạng thì thử lại thưa dần, tối đa 30 giây. Mỗi việc chỉ một lần hẹn, dù trong lúc mất mạng người dùng sửa bao nhiêu mục. */
@@ -313,7 +328,9 @@ export async function connect() {
     if (owner && owner !== user.id) { mine = ++turn; queue = []; landed = []; goal = null; base = EMPTY; seq = -1; set({ db: EMPTY, others: [], history: [], unsaved: 0 }); }
     const first = owner !== user.id;
     owner = user.id;
-    if (partial && user.role !== 'nhanvien') { mine = ++turn; seq = -1; }
+    const now = sightOf(user);
+    if (sight && sight !== now) { mine = ++turn; seq = -1; }
+    sight = now;
     partial = user.role === 'nhanvien';
     sitesAt = 0; // quyền có thể vừa đổi
     if (first && !__DEMO__) queue = kept(owner); // lần trước đóng phần mềm khi chưa gửi hết. Phải nạp trước khi dừng chờ đổi mật khẩu, kẻo lần nối sau ghi đè mất
@@ -331,7 +348,7 @@ export async function connect() {
       const last = __WEB__ ? await recall() : null;
       if (mine !== turn) return;
       if (last) {
-        owner = last.user.id; partial = last.user.role === 'nhanvien'; base = last.db; seq = last.seq; landed = []; queue = kept(owner);
+        owner = last.user.id; sight = sightOf(last.user); partial = last.user.role === 'nhanvien'; base = last.db; seq = last.seq; landed = []; queue = kept(owner);
         rebase({ user: last.user, others: last.others, phase: 'ready' });
         offline();
       } else offline({ phase: 'unreachable' });
