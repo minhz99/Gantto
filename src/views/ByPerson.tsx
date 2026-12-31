@@ -37,9 +37,11 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
   const work = useMemo(() => [...daysOf(visits, start, end, s), ...db.assignments.filter(a => a.date >= start && a.date <= end && !isVisit(a))], [db.assignments, visits, start, end, s]);
   const tripOf = (a: Assignment): Visit | undefined => (L.isTrip(a) ? trips.get(L.tripId(a)) : undefined);
   // Kéo thanh chuyến đi: ngang là dời ngày, sang dòng khác là đổi người.
-  const { live, grab: lift, dragged } = useDrag<{ v: Visit; person: string }>(({ v, person }, from, to) => { if (from) update(d => moveTrip(d, v, L.addDays(v.from, L.diffDays(from.day, to.day)), [person, to.row], () => newId('c'))); });
+  /** Người đã nghỉ việc không nhận chuyến của người khác. */
+  const takes = (row: string, person: string) => row === person || !!db.people.find(p => p.id === row)?.active;
+  const { live, grab: lift, dragged } = useDrag<{ v: Visit; person: string }>(({ v, person }, from, to) => { if (from && takes(to.row, person)) update(d => moveTrip(d, v, L.addDays(v.from, L.diffDays(from.day, to.day)), [person, to.row], () => newId('c'))); });
   const landing = (person: string, d: string) => {
-    if (!live?.to || !live.from || live.to.row !== person) return false;
+    if (!live?.to || !live.from || live.to.row !== person || !takes(person, live.item.person)) return false;
     const at = L.addDays(live.item.v.from, L.diffDays(live.from.day, live.to.day));
     return d >= at && d <= L.addDays(at, L.diffDays(live.item.v.from, live.item.v.to));
   };
@@ -109,7 +111,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
                     className={side(d) + (isBad ? 'clash' : '') + (swept(p.id, d) ? ' swept' : '') + (landing(p.id, d) ? ' over' : '')}
                     onPointerEnter={() => over(`${p.id}|${d}`)} onPointerLeave={peek.hide}
                     onPointerOver={e => { const bar = (e.target as Element).closest('[data-trip]'); peek.point(e, bar ?? e.currentTarget, () => about(bar ? items.filter(a => tripOf(a)?.id === bar.getAttribute('data-trip')) : items, isBad)); }}>
-                    <button type="button" disabled={!open} onPointerDown={e => { if (access.edit) grab(e, `${p.id}|${d}`); }} aria-label={`${p.name} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`}
+                    <button type="button" disabled={!open} onPointerDown={e => { if (access.edit && p.active) grab(e, `${p.id}|${d}`); }} aria-label={`${p.name} ${dm(d)}: ${said}${isBad ? ', trùng lịch' : ''}`}
                       onClick={() => open?.({ people: [p.id], from: d, to: d })}>
                       {row.filter(b => b.from === i).map(b => chip(b.a, b.to - b.from + 1, b.lane))}
                     </button>

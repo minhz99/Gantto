@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, useEffect, useState } from 'react';
 import { afterEach, assert, beforeEach, test, vi } from 'vitest';
+import { dayMenu, workMenu } from './actions';
 import * as L from './logic';
 import { undo, update, useStore } from './store';
 import { store } from './personal';
@@ -165,6 +166,20 @@ test('thêm dự án: đổi khách hàng thì thông tin liên hệ theo khách
   type(field('Địa chỉ'), 'Lô 5, KCN Mới');
   pick(a.company);
   assert.deepEqual(now(), of({ ...last(a), address: 'Lô 5, KCN Mới' }));
+});
+
+test('người đã nghỉ việc: xem được việc cũ, không có đường nào giao thêm việc', () => {
+  const a = db.assignments.find(x => x.kind === 'hientruong')!, access = { edit: true, own: () => true } as unknown as Parameters<typeof dayMenu>[1], labels = () => dayMenu(db, access, db.people.find(p => p.id === a.person)!, a.date, []).flatMap(x => (x && x !== '-' ? [x.label] : []));
+  const copy = () => workMenu(db, access, db.projects[0], a.date, [a]).some(x => x && x !== '-' && x.label.startsWith('Chép cả nhóm'));
+  assert.ok(labels().includes('Phân công') && copy());
+  act(() => update(d => ({ ...d, people: d.people.map(p => (p.id === a.person ? { ...p, active: false } : p)) })));
+  assert.ok(!copy());
+  assert.deepEqual(labels().filter(x => !/^(Mở|Xoá) /.test(x)), ['Xem ngày này']);
+  const draw = show(<AssignForm draft={{ people: [a.person], from: a.date, to: a.date }} onClose={() => {}} />);
+  assert.deepEqual([document.querySelectorAll('dialog form').length, document.querySelectorAll('dialog .list li').length > 0], [0, true]);
+  const still = db.people.find(p => p.active && p.dept === 'KT')!;
+  draw(<AssignForm key="2" draft={{ people: [a.person, still.id], from: NOW, to: NOW }} onClose={() => {}} />);
+  assert.equal(document.querySelectorAll('dialog fieldset input:checked').length, 1, 'chỉ còn người đang làm được chọn');
 });
 
 test('chấm công: điền ngày trống thì báo đã điền bao nhiêu ngày, và hoàn tác được', () => {
