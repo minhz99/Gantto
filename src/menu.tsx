@@ -1,5 +1,6 @@
 // Menu chuột phải và hộp thoại mở từ menu. Cả ứng dụng chỉ có một chỗ hiện, là <MenuHost /> trong App.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { pageZoom } from './personal';
 import { usePhone } from './phone';
 import { secondClick } from './ui';
@@ -17,8 +18,8 @@ export interface Action {
 /** '-' là đường kẻ. Giá trị rỗng bị bỏ qua, để viết điều kiện ngay trong danh sách. */
 export type Entry = Action | '-' | false | null | undefined | '';
 
-/** `top` là mép trên của chỗ vừa bấm: bên dưới không đủ chỗ thì menu nằm phía trên nó. */
-interface Shown { x: number; y: number; top?: number; title: string; items: Entry[]; closed?: () => void }
+/** `top` là mép trên của chỗ vừa bấm: bên dưới không đủ chỗ thì menu nằm phía trên nó. `within` là hộp thoại chứa chỗ đó: hộp thoại che và khoá mọi thứ ở ngoài, nên menu phải nằm trong nó. */
+interface Shown { x: number; y: number; top?: number; within?: Element | null; title: string; items: Entry[]; closed?: () => void }
 let show: (m: Shown | null) => void = () => {};
 let showDialog: (d: ((close: () => void) => ReactNode) | null) => void = () => {};
 
@@ -37,7 +38,7 @@ export function openMenu(e: Click, title: string, items: Entry[]) {
 export function dropMenu(e: { currentTarget: HTMLElement; preventDefault: () => void }, title: string, items: Entry[], closed?: () => void) {
   const b = e.currentTarget.getBoundingClientRect();
   e.preventDefault();
-  if (tidy(items).length) show({ x: b.left, y: b.bottom + 4, top: b.top - 4, title, items, closed });
+  if (tidy(items).length) show({ x: b.left, y: b.bottom + 4, top: b.top - 4, within: e.currentTarget.closest('dialog'), title, items, closed });
 }
 export const openDialog = (render: (close: () => void) => ReactNode) => showDialog(render);
 
@@ -54,9 +55,10 @@ export function MenuHost() {
     showDialog = render => setDialog(render && { render, id: ++id });
     return () => { show = () => {}; showDialog = () => {}; };
   }, []);
+  const list = menu && <Menu key={`${menu.x} ${menu.y} ${menu.title}`} {...menu} onClose={() => show(null)} />;
   return (
     <>
-      {menu && <Menu key={`${menu.x} ${menu.y} ${menu.title}`} {...menu} onClose={() => show(null)} />}
+      {menu?.within ? createPortal(list, menu.within) : list}
       {dialog && <Fragment key={dialog.id}>{dialog.render(() => setDialog(null))}</Fragment>}
     </>
   );
