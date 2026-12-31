@@ -145,12 +145,15 @@ let sites: Site[] = [], sitesAt = 0, sitesDue: ReturnType<typeof setTimeout> | u
 /** Bản web giữ bản vừa tải để mở được lúc mất mạng. */
 const recent = () => { if (__WEB__ && state.user) void remember({ user: state.user, seq, db: base, others: state.others }); };
 async function pull() {
-  const mine = turn, b = await backend, first = seq < 0, ask = () => (partial ? b.surveys() : []);
-  const [r, early] = await Promise.all([b.load(seq, base), first ? ask() : null]);
-  if (mine !== turn || r.seq < seq) return;
+  const mine = turn, b = await backend, from = seq, first = from < 0, ask = () => (partial ? b.surveys() : []);
+  const [r, early] = await Promise.all([b.load(from, base), first ? ask() : null]);
+  /** Số thứ tự lùi lại là database vừa được phục hồi từ bản sao lưu. Khi đó máy chủ trả lại toàn bộ, nhận bản đó, trừ khi lượt khác đã nhận trước. */
+  const back = r.seq < from, old = () => mine !== turn || (r.seq < seq && !(back && seq === from));
+  if (old()) return;
   const wait = sitesAt + SITES_MS - Date.now(), late = first || r.db.projects !== base.projects || r.db.settings !== base.settings || wait <= 0;
   const next = early ?? (late ? await ask() : sites);
-  if (mine !== turn || r.seq < seq) return;
+  if (old()) return;
+  if (back) landed = [];
   clearTimeout(sitesDue);
   if (late) { sites = next; sitesAt = Date.now(); } else if (partial) sitesDue = setTimeout(() => void pull().catch(() => {}), wait);
   base = r.db;
@@ -288,7 +291,7 @@ async function listen(me: User) {
   stop = (await backend).listen({
     version: n => {
       if (!state.online) { set({ online: true }); void flush(); }
-      if (n > seq && !sending) refresh();
+      if (n !== seq && !sending) refresh();
       else if (sending) setTimeout(() => { if (n > seq) refresh(); }, 500);
     },
     account: id => { if (!id || id === state.user?.id) void connect(); },
