@@ -7,11 +7,11 @@ import { startDocs, useDocs } from './docs';
 import { filesHeard } from './store';
 import { show } from './testui';
 
-const server = vi.hoisted(() => ({ asked: 0 }));
+const server = vi.hoisted(() => ({ asked: 0, down: false }));
 vi.mock('./backend', async load => ({ ...await load<object>(), DESKTOP: true }));
 vi.mock('./disk', async load => ({ ...await load<object>(), tauriDisk: async () => ({ sep: '/', list: async () => [] }) }));
 vi.mock('@tauri-apps/api/path', () => ({ appLocalDataDir: async () => 'may/', downloadDir: async () => 'tai/' }));
-vi.mock('./store', async load => ({ ...await load<object>(), backend: Promise.resolve({ docs: async () => { server.asked++; return { hub: null, list: [] }; } }) }));
+vi.mock('./store', async load => ({ ...await load<object>(), backend: Promise.resolve({ docs: async () => { server.asked++; if (server.down) throw new Error('Mất kết nối.'); return { hub: null, list: [] }; } }) }));
 
 const Panel = ({ name }: { name: string }) => <p>{name}: {useDocs().docs ? 'có danh sách' : 'đang tải'}</p>;
 const wait = () => act(() => new Promise(r => { setTimeout(r, 20); }));
@@ -36,5 +36,13 @@ test('chỉ tải lại danh sách hồ sơ khi có chỗ đang hiện, vừa m�
   assert.equal(await heard(), 1, 'đóng một trong hai chỗ thì vẫn còn chỗ đang xem');
   draw(null);
   assert.equal(await heard(), 0, 'đóng hết');
+
+  server.down = true;
+  assert.equal(await drawn(() => draw(<Panel key="4" name="Hồ sơ" />)), 1, 'mở ra lúc mất mạng thì tải hỏng');
+  server.down = false;
+  draw(null);
+  assert.equal(await drawn(() => draw(<Panel key="5" name="Hồ sơ" />)), 1, 'lần trước tải hỏng thì danh sách vẫn đang cũ');
+  assert.equal(await drawn(() => draw(<Panel key="6" name="Khách hàng" />)), 0, 'tải được rồi thì thôi');
+  draw(null);
   stop();
 });

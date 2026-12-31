@@ -80,19 +80,19 @@ export function transfers({ api, disk, places, memory, hub, watching = () => tru
   // ---------- Danh sách ----------
 
   async function refresh() {
+    stale = false;
     try {
       const docs = await api.docs(), was = shown.docs?.hub?.on;
       set({ docs, error: '' });
       if (docs.hub?.on && !was) { fails = 0; void run(); }
-    } catch (e) { set({ error: said(e) }); }
+    } catch (e) { stale = true; set({ error: said(e) }); }
   }
   let asking = false, missed = false, stale = false, due: ReturnType<typeof setTimeout> | undefined;
-  const eager = () => !!hub() || todo().length > 0 || watching();
+  const eager = () => !!hub() || shown.jobs.some(j => !j.saved) || watching();
   /** Hỏi lại khi tới giờ hoặc được báo. Mỗi lúc một lượt: được báo dồn dập, như khi ai đó nộp nhiều file, thì gộp vào lượt kế. */
   async function keepUp() {
     if (asking) { missed = true; return; }
     asking = true;
-    stale = false;
     clearTimeout(due);
     const from = Date.now();
     await Promise.race([refresh(), pause(30_000)]); // yêu cầu bị treo thì không chờ mãi

@@ -30,7 +30,9 @@ const listeners = new Set<() => void>();
 let unhook = () => {}, wake = () => {};
 const use = (e: Engine | null, onWatch = () => {}) => { unhook(); engine = e; wake = onWatch; unhook = e?.subscribe(() => listeners.forEach(f => f())) ?? (() => {}); listeners.forEach(f => f()); };
 export const docs = () => engine;
-export const useDocs = () => useSyncExternalStore(f => { const was = listeners.size; listeners.add(f); if (!was) wake(); return () => { listeners.delete(f); }; }, () => engine?.get() ?? EMPTY);
+/** Để ngoài useDocs: viết thẳng vào đó thì mỗi lần vẽ lại là một lần đăng ký lại, tải hỏng sẽ gọi `wake` mãi không dừng. */
+const subscribe = (f: () => void) => { const was = listeners.size; listeners.add(f); if (!was) wake(); return () => { listeners.delete(f); }; };
+export const useDocs = () => useSyncExternalStore(subscribe, () => engine?.get() ?? EMPTY);
 
 /** Chạy suốt lúc còn đăng nhập. Trả về hàm dừng. */
 export function startDocs(user: User): () => void {
