@@ -18,7 +18,8 @@ export function Team() {
   const late = L.lateCounts(db, now);
   // Người không xem được lịch thì không ghi là trống, chỉ hiện khi biết họ đang có việc.
   const people = db.people.filter(p => (p.dept === 'KT' && p.active && access.sees(p.id)) || work.has(p.id));
-  const free = people.filter(p => access.sees(p.id) && !work.has(p.id)).length, off = isOff(s, now);
+  const rest = (id: string) => { const r = L.restsOf(db, id).get(now); return r?.whole ? r.name : ''; };
+  const free = people.filter(p => access.sees(p.id) && !work.has(p.id) && !rest(p.id)).length, off = isOff(s, now);
   return (
     <section className="panel team">
       <div className="panel-head">
@@ -33,7 +34,7 @@ export function Team() {
             <tr key={p.id} data-person={p.id}>
               <th scope="row"><button type="button" className="link" onClick={() => assign({ people: [p.id], from: now, to: now })}>{p.name}</button></th>
               <td>{list.map(a => <div key={a.id} className="team-job"><span className={`tag ${lookOf(s, a)}`}>{workName(s, a)}</span><span title={label(a)}>{label(a)}</span></div>)}
-                {!list.length && !off && <span className="team-free">Trống</span>}</td>
+                {!list.length && !off && <span className="team-free">{rest(p.id) || 'Trống'}</span>}</td>
               <td className={`n${isOver(s, n) ? ' red' : ''}`}>{known && <a href={`#du-an/lam-bao-cao/${p.id}`}>{n}{s.max > 0 && <small>/{s.max}</small>}</a>}</td>
               <td className="n">{known && behind > 0 && <a className="tag bad" href={`#du-an/behind/${p.id}`}>{behind}</a>}</td>
             </tr>

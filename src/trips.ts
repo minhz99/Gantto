@@ -69,7 +69,9 @@ export function busyWith(db: Db, all: Visit[], person: string, v: Trip): string 
   const s = settingsOf(db), out = isOut(s, v), other = out && all.find(x => x.from && x.from <= v.to && x.to >= v.from && x.id !== v.id && !(v.project && x.project === v.project) && x.people.some(c => c.person === person) && isOut(s, x));
   if (other) return other.title;
   const off = db.assignments.find(a => a.person === person && a.date >= v.from && a.date <= v.to && (a.kind === 'nghi' || (out && (a.kind === 'dihoc' || (!isVisit(a) && a.project !== v.project && L.onTrip(s, a))))));
-  return off ? workName(s, off) : '';
+  if (off) return workName(s, off);
+  if (out) for (const [d, rest] of L.restsOf(db, person)) if (d >= v.from && d <= v.to) return rest.name;
+  return '';
 }
 
 /** Các mốc chưa chuyến nào khác nhận. */

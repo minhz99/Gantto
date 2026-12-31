@@ -138,3 +138,16 @@ test('mở lại từ một con số thì theo đúng con số, bộ lọc đổ
   assert.equal(visit('#du-an'), 'waiting');
   location.hash = '';
 });
+
+test('người đã chấm nghỉ cả ngày không được đếm là còn trống', () => {
+  const seed = makeSeed(NOW), [a, b] = seed.people.filter(p => p.dept === 'KT' && p.active), quiet: Db = { ...seed, projects: [], assignments: [], duties: [], trips: [] };
+  const duty = (person: string, shift: 'S' | 'C', place: string) => ({ id: person + shift, person, date: NOW, shift, place, note: '' });
+  const free = () => Number(document.querySelector('[aria-label$="người còn trống"][aria-label^="30/12"]')!.getAttribute('aria-label')!.match(/(\d+) người/)![1]);
+  const idle = () => [Number(document.querySelector('.count-pill')!.textContent!.split(' ')[0]), document.querySelector(`[data-person="${a.id}"] .team-free`)!.textContent, document.querySelector(`[data-person="${b.id}"] .team-free`)!.textContent];
+  fill(quiet);
+  const draw = show(<ByPerson span={SPAN} find="" open={() => {}} />), all = free();
+  fill({ ...quiet, duties: [duty(a.id, 'S', 'NP'), duty(a.id, 'C', 'NP'), duty(b.id, 'S', 'NP'), duty(b.id, 'C', 'VP')] });
+  assert.equal(free(), all - 1, 'nghỉ một buổi thì vẫn đếm');
+  draw(<Team />);
+  assert.deepEqual(idle(), [all - 1, 'Nghỉ', 'Trống']);
+});

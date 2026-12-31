@@ -75,7 +75,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
     {isBad && <div><p className="red">Trùng lịch</p></div>}
   </>;
   const active = people.filter(p => p.dept === 'KT' && p.active && access.sees(p.id));
-  const free = (d: string) => active.filter(p => !at(p.id, d).length).length;
+  const free = (d: string) => active.filter(p => !at(p.id, d).length && !L.restsOf(db, p.id).get(d)?.whole).length;
   const box = useNowShown(start + end);
   const side = (d: string) => (isOff(s, d) ? 'sun ' : '') + (L.weekday(d) === 1 ? 'mon ' : '') + (d === now ? 'today ' : '');
   return (

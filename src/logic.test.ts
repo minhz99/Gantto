@@ -66,6 +66,12 @@ test('tải công việc theo tuần', () => {
   assert.deepEqual(L.loadIn(db, 'b', '2026-05-04', '2026-05-10'), { used: 0, capacity: 5, free: 5, weekend: 0 });
 });
 
+test('tải công việc trừ ngày đã chấm nghỉ cả ngày, không trừ ngày nghỉ một buổi', () => {
+  const duty = (date: string, place: string, shift: 'S' | 'C') => ({ id: date + shift, person: 'a', date, shift, place, note: '' });
+  const db = { ...base([work('hientruong', 'p1', 'a', '2026-05-04')]), duties: [duty('2026-05-05', 'NP', 'S'), duty('2026-05-05', 'NP', 'C'), duty('2026-05-06', 'NP', 'S'), duty('2026-05-06', 'VP', 'C')] };
+  assert.deepEqual(L.loadIn(db, 'a', '2026-05-04', '2026-05-10'), { used: 1, capacity: 4, free: 3, weekend: 0 });
+});
+
 test('giai đoạn tự suy ra từ mốc và lịch', () => {
   const at = (p: Project, ...a: Assignment[]) => L.stageOf({ ...base(a), projects: [p] }, p, '2026-05-10');
   const visit = (date: string) => work('hientruong', 'p1', 'a', date);
