@@ -31,6 +31,12 @@ function swallowSecond() {
   setTimeout(off, 600);
 }
 
+/** Đến ngày bị đẩy khi Từ ngày vượt qua nó. Sửa năm trước rồi mới tới ngày, tháng thì giữa chừng là một ngày xa hơn hẳn, nên nhớ Đến ngày chưa bị đẩy để tính lại từ đó. */
+export function useEnd(end: string): (from: string) => string {
+  const [last, setLast] = useState({ real: end, shown: end }), real = last.shown === end ? last.real : end;
+  return from => { const shown = real && from > real ? from : real; setLast({ real, shown }); return shown; };
+}
+
 /** `guard` là hộp thoại có gì để mất: đã sửa mà đóng thì hỏi lại. `dirty` báo thêm những thay đổi không qua ô nhập.
  * `busy` là máy chủ đang làm việc không rút lại được, đóng lúc này là mất kết quả chỉ hiện một lần, nên chưa cho đóng. */
 export function Modal({ title, onClose, children, guard, dirty, busy }: { title: string; onClose: () => void; children: ReactNode; guard?: boolean; dirty?: boolean; busy?: boolean }) {

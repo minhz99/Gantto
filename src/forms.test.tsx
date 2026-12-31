@@ -5,7 +5,9 @@ import { dayMenu, workMenu } from './actions';
 import * as L from './logic';
 import { undo, update, useStore } from './store';
 import { store } from './personal';
+import { MenuHost } from './menu';
 import { settingsOf, skipped } from './settings';
+import { blankTrip } from './trips';
 import { button, click, field, focused, press, show, type } from './testui';
 import type { Db } from './types';
 import { findClient } from './customers';
@@ -15,6 +17,7 @@ import { CustomerForm } from './views/Customers';
 import { GroupsForm } from './views/GroupsForm';
 import { PersonForm } from './views/People';
 import { ProjectForm } from './views/ProjectForm';
+import { openTrip } from './views/TripForm';
 import { AddStep, AfterSigned, StepDates, StepForm } from './views/StepForm';
 
 const NOW = '2026-12-30';
@@ -275,4 +278,27 @@ test('ô tên chỉ gõ dấu cách thì bị chặn như ô trống, không im 
       assert.equal(field(name).checkValidity(), ok, `${name}: "${typed}"`);
     }
   }
+});
+
+test('sửa năm của Từ ngày trước rồi mới sửa ngày, tháng: Đến ngày không nhảy theo ngày giữa chừng', () => {
+  let step = { key: 'a', name: 'Viết báo cáo', from: '2026-12-25', plan: '2027-01-07', done: '' } as unknown as L.Step;
+  function Dates() { const [m, setM] = useState(step); return <StepDates value={m} tick onChange={x => { step = x as L.Step; setM(step); }} />; }
+  show(<Dates />);
+  type(field('Từ ngày'), '25/12/2027');
+  assert.equal(step.plan, '2027-12-25');
+  type(field('Từ ngày'), '03/01/2027');
+  assert.deepEqual([step.from, step.plan], ['2027-01-03', '2027-01-07']);
+  type(field('Đến ngày'), '09/01/2027');
+  type(field('Từ ngày'), '12/01/2027');
+  assert.equal(step.plan, '2027-01-12', 'vượt qua thì vẫn đẩy');
+  type(field('Từ ngày'), '08/01/2027');
+  assert.equal(step.plan, '2027-01-09');
+});
+
+test('chuyến: sửa năm của Từ ngày trước thì Đến ngày cũng không nhảy theo', () => {
+  show(<MenuHost />);
+  act(() => openTrip({ ...blankTrip('2026-12-25'), to: '2027-01-07', title: 'Đi Vinh' }));
+  type(field('Từ ngày'), '25/12/2027');
+  type(field('Từ ngày'), '03/01/2027');
+  assert.equal(field('Đến ngày').value, '07/01/2027');
 });

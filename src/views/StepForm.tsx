@@ -6,7 +6,7 @@ import { pastSteps } from '../stepcolor';
 import type { Milestone, Project, Settings } from '../types';
 import { swapProject } from '../trips';
 import { blend } from '../changes';
-import { Clash, ColorPick, DateInput, dm, Field, Modal, NOT_BLANK, unlessClash } from '../ui';
+import { Clash, ColorPick, DateInput, dm, Field, Modal, NOT_BLANK, unlessClash, useEnd } from '../ui';
 
 /** Loại mốc thường kéo dài mà chưa có ngày thì để trống sẵn ngày bắt đầu. */
 export const openStep = (m: Milestone, s: Settings): Milestone => (L.isRanged(m, s) && !m.plan && !m.done ? { from: '', ...m } : m);
@@ -37,7 +37,8 @@ export function StepDates({ value: m, off, tick, onChange }: { value: Milestone;
   const [was, setWas] = useState(false);
   const start = m.from || m.plan, late = m.plan ? !!m.done && m.done > m.plan : was;
   const put = (part: { from?: string; plan: string }) => { setWas(late); onChange({ ...m, ...part, ...(tick && m.done && part.plan && !late ? { done: L.doneDay({ plan: part.plan }, L.today()) } : {}) }); };
-  const setStart = (from: string) => put({ from, plan: !many || (m.plan && from && m.plan < from) ? from : m.plan });
+  const push = useEnd(m.plan);
+  const setStart = (from: string) => put({ from, plan: many ? push(from) : from });
   return (
     <>
       <Field label="Từ ngày"><DateInput value={start} disabled={off} onChange={setStart} /></Field>

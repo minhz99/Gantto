@@ -8,7 +8,7 @@ import { newId, update, useAccess, useStore } from '../store';
 import { bind, busyWith, freeSteps, gearNames, gearText, placeOf, removeTrip, saveTrip, visitsOf, workNames, type Visit } from '../trips';
 import type { Gear } from '../types';
 import { blend } from '../changes';
-import { Clash, DateInput, DeleteButton, dmy, dropRow, Field, Modal, unlessClash } from '../ui';
+import { Clash, DateInput, DeleteButton, dmy, dropRow, Field, Modal, unlessClash, useEnd } from '../ui';
 
 export const openTrip = (v: Visit) => openDialog(close => <TripForm initial={v} onClose={close} />);
 export const whenOf = (v: Pick<Visit, 'from' | 'to' | 'month'>) => (!v.from ? `Trong tháng ${Number(v.month.slice(5))}/${v.month.slice(0, 4)}` : v.from === v.to ? dmy(v.from) : `${v.from.slice(0, 4) === v.to.slice(0, 4) ? dmy(v.from).slice(0, 5) : dmy(v.from)} – ${dmy(v.to)}`);
@@ -23,6 +23,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
   const [dirty, setDirty] = useState(false), [clash, setClash] = useState(false);
   /** Đã bấm Lưu mà còn thiếu. */
   const [asked, setAsked] = useState(false), title = useRef<HTMLInputElement>(null);
+  const push = useEnd(v.to);
   const set = (part: Partial<Visit>) => { setV(old => ({ ...old, ...part })); setDirty(true); };
   const company = (id: string) => db.projects.find(p => p.id === id)?.company ?? '';
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
@@ -74,7 +75,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
           {steps.length > 0 && <Field label="Mốc của dự án" wide><select value={L.boundTo(v)} onChange={e => set(bind(e.target.value))}><option value="">Không gắn với mốc</option>{steps.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</select></Field>}
           <Field label="Nơi đến" wide><input maxLength={300} value={v.place} onChange={e => set({ place: e.target.value })} /></Field>
           {v.from ? <>
-            <Field label="Từ ngày"><DateInput required value={v.from} onChange={d => d && set({ from: d, to: v.to < d ? d : v.to })} /></Field>
+            <Field label="Từ ngày"><DateInput required value={v.from} onChange={d => d && set({ from: d, to: push(d) })} /></Field>
             <Field label="Đến ngày"><DateInput required min={v.from} value={v.to} onChange={d => d && set({ to: d })} /></Field>
           </> : <Field label="Trong tháng" wide><select value={v.month} onChange={e => set({ month: e.target.value })}>{months.map(m => <option key={m} value={m}>Tháng {Number(m.slice(5))}/{m.slice(0, 4)}</option>)}</select></Field>}
           <div className="trip-checks wide">
