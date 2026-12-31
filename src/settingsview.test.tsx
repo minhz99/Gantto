@@ -101,6 +101,52 @@ test('máy chủ không nhận: phần vừa sửa thành bản nháp lại, g�
   assert.deepEqual([type1().value, hasDraft()], [was.types[0].name, false]);
 });
 
+const refuse = (was: Values) => {
+  click(button('Lưu cài đặt'));
+  const batch = [{ table: 'settings', id: 'x', before: was, after: saved }] as unknown as Parameters<Parameters<typeof refusedHeard.add>[0]>[0];
+  act(() => refusedHeard.forEach(f => f(batch)));
+  land(was);
+};
+
+test('máy chủ từ chối tên vai trò: nội dung còn nguyên và nút lưu hiện lại', () => {
+  const was = saved;
+  click(button('Dự án'));
+  const name = [...document.querySelectorAll<HTMLInputElement>('[aria-label="Tên vai trò"]')][0];
+  type(name, 'Điều phối dự án');
+  refuse(was);
+  assert.deepEqual([([...document.querySelectorAll<HTMLInputElement>('[aria-label="Tên vai trò"]')][0]).value, buttons().includes('Lưu cài đặt')], ['Điều phối dự án', true]);
+});
+
+test('máy chủ từ chối nhắc việc: lựa chọn còn nguyên và nút lưu hiện lại', () => {
+  const was = saved;
+  click(button('Dự án'));
+  const reminder = field('Người hỗ trợ được nhắc việc');
+  click(reminder);
+  const expected = reminder.checked;
+  refuse(was);
+  assert.deepEqual([field('Người hỗ trợ được nhắc việc').checked, buttons().includes('Lưu cài đặt')], [expected, true]);
+});
+
+test('máy chủ từ chối quyền dự án: lựa chọn còn nguyên và nút lưu hiện lại', () => {
+  const was = saved;
+  click(button('Dự án'));
+  const permission = field('Người hỗ trợ: Nộp hồ sơ');
+  click(permission);
+  const expected = permission.checked;
+  refuse(was);
+  assert.deepEqual([field('Người hỗ trợ: Nộp hồ sơ').checked, buttons().includes('Lưu cài đặt')], [expected, true]);
+});
+
+test('máy chủ từ chối thêm vai trò: vai trò còn nguyên và nút lưu hiện lại', () => {
+  const was = saved;
+  click(button('Dự án'));
+  click(button('Thêm vai trò'));
+  const names = [...document.querySelectorAll<HTMLInputElement>('[aria-label="Tên vai trò"]')];
+  type(names[names.length - 1], 'Điều phối');
+  refuse(was);
+  assert.deepEqual([([...document.querySelectorAll<HTMLInputElement>('[aria-label="Tên vai trò"]')].at(-1))!.value, buttons().includes('Lưu cài đặt')], ['Điều phối', true]);
+});
+
 test('bản của nơi khác về trước, máy chủ mới từ chối: phần vừa lưu hiện lại, gồm cả chỗ gõ trong lúc chờ', () => {
   const was = saved, credit = [...document.querySelectorAll<HTMLInputElement>('input')].find(x => x.inputMode === 'decimal')!.getAttribute('aria-label')!;
   type(field(credit), '0,25');
