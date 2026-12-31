@@ -4,10 +4,10 @@
     "Tiến độ: kéo mốc ra ngoài mép biểu đồ không còn làm đổi nhầm ngày của dự án khác.",
     "Điện thoại: nối xong không còn báo nhầm là mã đã hết hạn.",
     "Máy dùng chung: đổi công ty và đăng xuất xoá hẳn phiên của người trước.",
+    "Hồ sơ: nộp hỏng thì ở trang nào cũng có báo, dòng đó còn nguyên kèm lý do và nút Thử lại.",
     "Hồ sơ: bấm Nộp hồ sơ ngay trong hộp của dự án hoặc khách hàng là chọn được thư mục, file.",
     "Sửa dự án, Số liệu cần xin: xoá được từng dòng.",
     "Khôi phục từ file sao lưu: bấm Huỷ là dừng thật, dữ liệu giữ nguyên.",
-    "Đang tạo tài khoản, chuyển quyền hay gỡ bản web thì hộp thoại không đóng ngang giữa chừng.",
     "Dựng công ty mới: đổi mã Supabase không còn mất ô Tên công ty và nơi cất dữ liệu."
   ]
 }

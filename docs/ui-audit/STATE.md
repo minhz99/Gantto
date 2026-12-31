@@ -6,7 +6,7 @@ Liên quan: [`AUDIT.md`](../../AUDIT.md) là đợt kiểm giao diện một l�
 
 ## Vòng 3
 
-Lần chạy gần nhất: 31/12/2026, lần 9, trên commit `dddbacb` (bản 1.8.25). Các PR #170 đến #176 không tính là code mới đổi.
+Lần chạy gần nhất: 31/12/2026, lần 9, trên commit `dddbacb` (bản 1.8.25). Các PR #170 đến #178 không tính là code mới đổi.
 
 **Vòng 1 xong ở lần 5, vòng 2 xong ở lần 8, đều phủ 62 trên 62 màn hình. Vòng 3 đã phủ 28 trên 62, tức 45%**, là các dòng ghi `dddbacb` ở cột cuối, riêng M31 mới xong một phần nên chưa tính. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. Phần không thử được ghi ở cột cuối.
 
@@ -96,7 +96,7 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | 30/12/2026, `3bcc044`. Cảm ứng giả |
 | M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 30/12/2026, `3bcc044` |
 
-Lần sau: sửa G-125, G-126 trước, rồi kiểm 34 màn hình còn lại của vòng 3, bắt đầu từ M06, M30, M31, M52 vì còn nhiều lỗi mở.
+Lần sau: sửa G-126, G-127 trước, rồi kiểm 34 màn hình còn lại của vòng 3, bắt đầu từ M06, M30, M31, M52 vì còn nhiều lỗi mở.
 
 ## Đã sửa
 
@@ -153,14 +153,15 @@ Lần sau: sửa G-125, G-126 trước, rồi kiểm 34 màn hình còn lại c�
 | G-124 | Cao | Mất kết nối, bấm "Đổi công ty", có mạng lại rồi dán lời mời của người khác cùng công ty: vào thẳng bằng tài khoản người cũ, không hỏi mật khẩu | `views/Gate.tsx`: `leaveCompany`. `views/Start.tsx`: `enter`. `personal.ts`: `forgetSession` | `gateview.test.tsx` | [#176](https://github.com/minhz99/Gantto/pull/176) |
 | G-129 | Trung bình | Đăng nhập: bấm "Đổi công ty" là thôi nối ngay, không hỏi. Ở màn hình mất kết nối thì có hỏi | `views/Gate.tsx`: `Login` | `gateview.test.tsx` | [#176](https://github.com/minhz99/Gantto/pull/176) |
 | G-146 | Thấp | Đăng xuất lúc máy chủ chậm thì vẫn ở trong phần mềm tới 30 giây, không báo gì | `store.ts`: `logout` | `store.test.ts` | [#176](https://github.com/minhz99/Gantto/pull/176) |
+| G-125 | Cao | Hồ sơ: nộp hỏng lúc đang ở trang khác thì dòng đang nộp biến mất, không báo gì | `transfer.ts`: `prepare` | `transfer.hub.test.ts`, `docsview.test.tsx` | [#178](https://github.com/minhz99/Gantto/pull/178) |
+| G-140 | Trung bình | Hồ sơ: chọn nhiều file, một file hỏng thì các file sau bị bỏ, câu báo không nói file nào | `transfer.ts`: `submit`, `attach`. `zipper.ts`. `disk.ts`: `fileError` | `transfer.hub.test.ts` | [#178](https://github.com/minhz99/Gantto/pull/178) |
 
-G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-124, G-129, G-146, G-148 ra cùng bản 1.8.26. Ảnh trước và sau nằm trong [`anh/`](anh).
+G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. Ảnh trước và sau nằm trong [`anh/`](anh).
 
 ## Còn mở, đã tái hiện, chưa sửa
 
 | Mã | Mức | Lỗi | Chỗ | Tái hiện |
 |---|---|---|---|---|
-| G-125 | Cao | Hồ sơ: nộp hỏng lúc đang ở trang khác thì dòng đang nộp biến mất, không báo gì | `transfer.ts`, `views/Docs.tsx`: `Add` | Nộp file, sang trang khác, làm hỏng bước ghi tên file |
 | G-64 | Trung bình | Cài vào dự án đã có quản trị thì báo "Đã cài xong, đăng nhập bằng email và mật khẩu bạn vừa đặt", nhưng tài khoản đó không được tạo | `install.ts`, `views/NewCompany.tsx` | Bước 3 chọn dự án của công ty đang chạy, gõ email khác |
 | G-65 | Trung bình | Dựng công ty mới: cài hỏng thì trang cuộn về đầu, câu báo ở cuối biểu mẫu nên không thấy | `views/NewCompany.tsx` | Cửa sổ 1360 x 700, làm hỏng bước tạo dự án |
 | G-67 | Trung bình | Nhân viên vào công ty chưa có dữ liệu thì chỉ thấy "Chưa có dữ liệu", không có nút nào, không đăng xuất được | `views/Gate.tsx` | Vai nhân viên, dữ liệu trống |
@@ -200,7 +201,6 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 | G-137 | Trung bình | Người đã chấm Nghỉ vẫn ghi "Rảnh" khi thêm chuyến, và vẫn đếm ở dòng Còn trống | `trips.ts`: `busyWith`. `views/ByPerson.tsx` | Chấm Nghỉ cho một người, thêm chuyến cùng ngày |
 | G-138 | Trung bình | Chấm công: đang lọc một bộ phận, "Điền ngày trống theo lịch" vẫn điền cho cả công ty | `views/Attendance.tsx`, `attendance.ts`: `blanks` | Lọc Kinh doanh, bấm Điền ngày trống |
 | G-139 | Trung bình | Người đã nghỉ việc vẫn nhận thêm việc và chuyến, bị giao kèm khi giao cho người khác | `views/AssignForm.tsx`, `ByPerson.tsx`, `actions.tsx`: `dayMenu`, `views/TripForm.tsx` | Theo người, bấm ô của người đã nghỉ việc còn chuyến |
-| G-140 | Trung bình | Hồ sơ: chọn nhiều file, một file hỏng thì bỏ luôn các file sau, câu báo không nói file nào | `views/Docs.tsx`: `Add` | Chọn ba file, làm hỏng file thứ hai |
 | G-141 | Trung bình | Bấm "Cập nhật ngay" ở màn hình "Đang mở…" thì phần mềm tự cài và mở lại giữa lúc đang làm. Cùng loại G-60 | `views/Update.tsx`: `UpdateButton` | Mạng chậm, bấm Cập nhật ngay, đợi vào phần mềm |
 | G-142 | Trung bình | Tổng quan: biểu đồ chọn Tháng, Quý, Năm thì bấm vào số mở ra danh sách khác số | `views/Overview.tsx`, `views/Projects.tsx` | Chọn Quý, so số trên cột với danh sách |
 | G-143 | Trung bình | Trước là N-01. Nhân viên thấy "2 dự án có mốc trễ", bấm vào ra 3 | `views/Overview.tsx` | Vai nhân viên hỗ trợ dự án có việc trễ của bộ phận khác |
@@ -399,4 +399,4 @@ Lần 9, ở `dddbacb`: lint, các bản dựng đạt, 504/504 test. Gộp cả
 - 30/12/2026, lần 8: chia năm nhóm, kiểm nốt 37 màn hình còn lại, xong vòng 2. Ghi 69 lỗi. Sửa G-57 đến G-61, ghi G-62 đến G-119, D-06, N-05 đến N-11.
 - 30/12/2026: gộp PR #163 đến #168, ra bản 1.8.25.
 - 31/12/2026, lần 9: bắt đầu vòng 3, chia bốn nhóm, kiểm 28 màn hình và phần Ngày lễ của M31, thử nhiều người dùng, mạng hỏng và máy chủ từ chối. Sửa G-62, G-63, G-66, G-120 đến G-122, ghi G-123 đến G-172, N-12 đến N-18.
-- 31/12/2026: gộp PR #170 đến #174. Lần 10 bắt đầu bằng G-123, G-124, G-129, G-146, G-148, gộp PR #175, #176, ra bản 1.8.26.
+- 31/12/2026: gộp PR #170 đến #174. Lần 10 bắt đầu bằng G-123 đến G-125, G-129, G-140, G-146, G-148, gộp PR #175, #176, #178, ra bản 1.8.26.
