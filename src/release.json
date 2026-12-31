@@ -1,14 +1,11 @@
 {
-  "version": "1.8.27",
+  "version": "1.8.28",
   "notes": [
-    "Cài đặt công ty: lưu xong gõ tiếp không còn mất chữ. Máy chủ không nhận thì phần đang sửa vẫn còn.",
-    "Lịch công tác: dự án có hai mốc khảo sát thì hiện đủ hai chuyến, khớp với Tải công việc và Chấm công.",
-    "Chuyến chưa chọn ai đi thì không tính là người phụ trách đi công tác.",
-    "Chấm công: đang lọc một bộ phận thì Điền ngày trống theo lịch chỉ điền cho bộ phận đó.",
-    "Ô ngày: gõ liền không dấu không còn nhảy sang năm khác.",
-    "Thêm dự án: đổi khách hàng thì địa chỉ, người liên hệ đổi theo khách mới.",
-    "Người đã nghỉ việc không còn được giao thêm việc, thêm chuyến.",
-    "Đổi mật khẩu không được thì nói đúng lý do, điện thoại đã nối vẫn giữ nguyên.",
-    "Bản web: đăng xuất khi chấm công còn chờ gửi thì được báo trước."
+    "Sửa dự án mở từ Thông báo: bấm Lưu không còn làm mất phần người khác vừa sửa.",
+    "Bấm đúp một mục trong menu chuột phải không còn tự đổi giai đoạn, người phụ trách của dự án.",
+    "Mốc và chuyến: sửa năm của Từ ngày trước thì Đến ngày không còn nhảy sang năm sau.",
+    "Thêm chuyến: dự án có hai mốc khảo sát thì ghi đúng tên mốc sẽ đổi ngày.",
+    "Chấm công trên điện thoại: có nhiều loại chấm công thì các nút tự xuống dòng, không dính chữ.",
+    "Vừa bật tự khoá thì màn hình không còn bị khoá ngay."
   ]
 }
