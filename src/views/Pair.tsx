@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import '../account.css';
 import { codeIn, deviceName, elsewhere, secret } from '../pairing';
-import { backend, enter } from '../store';
+import { backend, enter, useStore } from '../store';
 import { AddToHome } from './AddToHome';
 import { Panel } from './Gate';
 
@@ -14,7 +14,7 @@ const GONE = 'Mã đã hết hạn hoặc bị từ chối. Tạo mã mới tron
 /** `onFail` nhận câu báo khi mã mở từ liên kết không dùng được, `why` là câu báo hiện sẵn. */
 export function Pair({ code: first, why = '', onDone, onFail }: { code: string | null; why?: string; onDone: () => void; onFail?: (text: string) => void }) {
   const [code, setCode] = useState(first), [number, setNumber] = useState('');
-  const [error, setError] = useState(why), [scanning, setScanning] = useState(false);
+  const [error, setError] = useState(why), [scanning, setScanning] = useState(false), { unsaved } = useStore();
   useEffect(() => {
     if (!code) return;
     let live = true, timer: ReturnType<typeof setTimeout>;
@@ -45,6 +45,7 @@ export function Pair({ code: first, why = '', onDone, onFail }: { code: string |
   return (
     <Panel title={document.title}>
       {error && <p className="warn" role="alert">{error}</p>}
+      {unsaved > 0 && <p className="warn">Còn {unsaved} thay đổi chưa gửi. Vào lại đúng tài khoản cũ để gửi tiếp.</p>}
       {scanning ? <Scanner onCode={c => { setScanning(false); setError(''); setCode(c); }} onFail={m => { setScanning(false); setError(m); }} onClose={() => setScanning(false)} /> : <>
         <ol className="pair-how"><li>Trên máy tính, mở Gantto</li><li>Bấm tên của bạn ở góc trên, chọn <b>Điện thoại</b></li><li>Quét mã QR hiện ra</li></ol>
         <button type="button" className="primary" onClick={() => setScanning(true)}>Quét mã QR</button>

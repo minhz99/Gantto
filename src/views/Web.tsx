@@ -52,7 +52,7 @@ export function WebGate() {
 }
 
 function Web() {
-  const { db, user, online, asleep, notice } = useStore(), { me } = useAccess(), phone = usePhone();
+  const { db, user, online, unsaved, asleep, notice } = useStore(), { me } = useAccess(), phone = usePhone();
   useToday();
   const tabs = TABS.filter(t => tabOn(settingsOf(db), t[0]));
   const [hash, setHash] = useState(at), [full, setFull] = useState(location.hash);
@@ -76,7 +76,7 @@ function Web() {
           <Notify />
           <button type="button" className="to-tv" onClick={project}>Chiếu lên TV</button>
           <button type="button" className="me" aria-label={`Tài khoản ${user?.name}`} aria-haspopup="menu" onClick={e => dropMenu(e, user?.name ?? '', [
-            { label: 'Đăng xuất', danger: true, title: 'Vào lại phải quét mã QR', items: [{ label: 'Đăng xuất', danger: true, run: () => void logout() }, { label: 'Ở lại', run: () => {} }] },
+            { label: 'Đăng xuất', danger: true, title: unsaved ? `Còn ${unsaved} thay đổi chưa gửi, vào lại đúng tài khoản này mới gửi tiếp` : 'Vào lại phải quét mã QR', items: [{ label: 'Đăng xuất', danger: true, run: () => void logout() }, { label: 'Ở lại', run: () => {} }] },
           ])}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.4 0-8 2.3-8 5.2V21h16v-1.8c0-2.9-3.6-5.2-8-5.2z" /></svg><span>{user?.name}</span></button>
         </div>
       </div></div>
