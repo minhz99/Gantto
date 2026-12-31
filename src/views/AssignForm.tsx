@@ -15,7 +15,9 @@ export interface Draft { people: string[]; from: string; to: string; project?: s
 export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   const { db, others } = useStore();
   const access = useAccess();
-  const [people, setPeople] = useState(draft.people);
+  /** Người đã nghỉ việc thì chỉ xem và xoá việc cũ, không nhận thêm. */
+  const works = (id: string) => !!db.people.find(p => p.id === id)?.active;
+  const [people, setPeople] = useState(() => draft.people.filter(works));
   const [from, setFrom] = useState(draft.from);
   const [to, setTo] = useState(draft.to);
   const s = settingsOf(db), jobs = dayJobs(s);
@@ -35,6 +37,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const site = !single && draft.project && draft.from === draft.to ? [...db.projects, ...others].find(p => p.id === draft.project) : undefined;
   const assigned = site ? L.withTrips(db).assignments : [];
   const onSite = site ? L.groupBy([...assigned, ...L.surveyWork([site], assigned, draft.from, draft.from, s)].filter(a => a.project === site.id && a.date === draft.from), a => workName(s, a)) : new Map<string, Assignment[]>();
+  const adds = access.edit && (!draft.people.length || draft.people.some(works));
   const linkable = !!job?.project, needs = !!job?.need;
   const span = from && to ? L.diffDays(from, to) : -1;
   // Chỉ có một ngày thì tôn trọng đúng ngày đã chọn, kể cả ngày nghỉ.
@@ -70,8 +73,8 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
       {onSite.size > 0 && <ul className="list body">{[...onSite].map(([name, list]) => (
         <li key={name}><b>{name}</b><small>{[...new Set(list.map(a => db.people.find(p => p.id === a.person)?.name))].filter(Boolean).join(', ')}</small></li>
       ))}</ul>}
-      {!access.edit && !onSite.size && !existing.length && !surveys.length && !trips.length && <p className="body">Chưa có việc nào trong ngày này.</p>}
-      {access.edit && <form onSubmit={save}>
+      {!adds && !onSite.size && !existing.length && !surveys.length && !trips.length && <p className="body">Chưa có việc nào trong ngày này.</p>}
+      {adds && <form onSubmit={save}>
         <div className="body grid">
           <Field label="Việc"><select data-first value={job?.id ?? ''} onChange={e => setPicked(e.target.value)}>{jobs.map(j => <option key={j.id} value={j.id}>{j.name}</option>)}</select></Field>
           {linkable && <Field label="Dự án"><select ref={which} aria-required={needs || undefined} aria-invalid={asked && noProject ? true : undefined} value={project} onChange={e => setProject(e.target.value)}>
@@ -85,7 +88,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
           {asked && allOff && <p className="warn wide" role="alert">Các ngày đã chọn đều là ngày nghỉ.</p>}
           {asked && nobody && <p className="warn wide" role="alert">Chưa chọn người tham gia.</p>}
           <fieldset className="wide" ref={crew}><legend>Người tham gia</legend>
-            {db.people.filter(p => p.dept === 'KT' && p.active).map(p => (
+            {db.people.filter(p => p.active && (p.dept === 'KT' || draft.people.includes(p.id))).map(p => (
               <label key={p.id} className="check"><input type="checkbox" checked={people.includes(p.id)}
                 onChange={e => setPeople(e.target.checked ? [...people, p.id] : people.filter(x => x !== p.id))} /><span>{p.name}{busy(p.id) > 0 && <small>{days.length > 1 ? `Có việc ${busy(p.id)}/${days.length} ngày` : 'Đã có việc'}</small>}</span></label>
             ))}

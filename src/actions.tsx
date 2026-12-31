@@ -126,8 +126,7 @@ const addWork = (list: Omit<Assignment, 'id'>[]) => update(d => ({
 }));
 const dropWork = (ids: string[]) => update(d => ({ ...d, assignments: d.assignments.filter(a => !ids.includes(a.id)) }));
 
-/** Một người trong một ngày của lịch điều phối. */
-/** `trips` là các chuyến của người đó trong ngày. */
+/** Một người trong một ngày của lịch điều phối. `trips` là các chuyến của người đó trong ngày. Người đã nghỉ việc thì không có các mục thêm việc. */
 export function dayMenu(db: Db, access: Access, person: Person, date: string, trips: Visit[]): Entry[] {
   const here = db.assignments.filter(a => a.person === person.id && a.date === date);
   const project = (id: string) => db.projects.find(p => p.id === id);
@@ -135,16 +134,16 @@ export function dayMenu(db: Db, access: Access, person: Person, date: string, tr
   const said = (a: Assignment) => [workName(s, a), project(a.project)?.company].filter(Boolean).join(': ');
   const open = db.projects.filter(L.isOpen).sort((a, b) => a.company.localeCompare(b.company, 'vi'));
   const linked = [...here, ...trips].flatMap(a => project(a.project) ?? []).filter((p, i, all) => all.indexOf(p) === i);
-  const next = L.addDays(date, 1);
+  const next = L.addDays(date, 1), adds = access.edit && person.active;
   return [
     ...trips.map((v): Entry => ({ label: `${access.edit ? 'Sửa' : 'Xem'} chuyến ${v.title}`, run: () => openTrip(v) })),
-    access.edit && { label: 'Thêm chuyến', run: () => openTrip(blankTrip(date, [person.id])) },
-    { label: access.edit ? 'Phân công' : 'Xem ngày này', run: () => assign({ people: [person.id], from: date, to: date }) },
-    ...(access.edit ? dayJobs(s).map(({ kind, work, name, project: linkable, need }): Entry => (linkable
+    adds && { label: 'Thêm chuyến', run: () => openTrip(blankTrip(date, [person.id])) },
+    { label: adds ? 'Phân công' : 'Xem ngày này', run: () => assign({ people: [person.id], from: date, to: date }) },
+    ...(adds ? dayJobs(s).map(({ kind, work, name, project: linkable, need }): Entry => (linkable
       ? { label: name, items: [!need && { label: 'Không thuộc dự án', run: () => addWork([{ person: person.id, date, kind, work, project: '' }]) }, ...open.map(p => ({ label: labelOf(db, p), run: () => addWork([{ person: person.id, date, kind, work, project: p.id }]) }))] }
       : { label: name, run: () => addWork([{ person: person.id, date, kind, work, project: '' }]) })) : []),
     '-',
-    access.edit && here.length > 0 && { label: `Chép sang ${dm(next)}`, run: () => addWork(here.map(({ id: _, ...a }) => ({ ...a, date: next }))) },
+    adds && here.length > 0 && { label: `Chép sang ${dm(next)}`, run: () => addWork(here.map(({ id: _, ...a }) => ({ ...a, date: next }))) },
     ...linked.map((p): Entry => ({ label: `Mở ${labelOf(db, p)}`, run: () => editProject(p) })),
     '-',
     ...(access.edit ? here.map((a): Entry => askFirst(`Xoá ${said(a)}`, `Xoá việc của ${person.short} ngày ${dm(date)}?`, () => dropWork([a.id]))) : []),
@@ -154,9 +153,10 @@ export function dayMenu(db: Db, access: Access, person: Person, date: string, tr
 /** Một ô ngày của dự án trong lịch: mọi người đi hôm đó. */
 export function workMenu(db: Db, access: Access, p: Project, date: string, list: Assignment[]): Entry[] {
   const next = L.addDays(date, 1), name = (id: string) => db.people.find(x => x.id === id)?.name ?? '';
+  const still = list.filter(a => db.people.find(x => x.id === a.person)?.active);
   return [
     access.edit && { label: 'Phân công thêm người', run: () => assign({ people: [], from: date, to: date, project: p.id }) },
-    access.edit && list.length > 0 && { label: `Chép cả nhóm sang ${dm(next)}`, run: () => addWork(list.map(({ id: _, ...a }) => ({ ...a, date: next }))) },
+    access.edit && still.length > 0 && { label: `Chép cả nhóm sang ${dm(next)}`, run: () => addWork(still.map(({ id: _, ...a }) => ({ ...a, date: next }))) },
     { label: access.own(p) ? 'Sửa dự án' : 'Xem dự án', run: () => editProject(p) },
     '-',
     ...(access.edit ? list.map((a): Entry => askFirst(`Xoá ${name(a.person)}`, `Xoá việc của ${name(a.person)} ngày ${dm(date)}?`, () => dropWork([a.id]))) : []),
