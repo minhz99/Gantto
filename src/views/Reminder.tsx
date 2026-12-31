@@ -8,7 +8,7 @@ import { store, useStored } from '../personal';
 import { MAX_DAYS, message, prefsKey, readPrefs, shownKey, type Prefs } from '../reminders';
 import { useAccess, useStore } from '../store';
 import { urgency } from '../track';
-import { dmy, Field, leftText } from '../ui';
+import { dmy, Field, leftText, swallowSecond } from '../ui';
 
 export function DueItem({ due: { project, step }, now, onOpen }: { due: Due; now: string; onOpen: (id: string) => void }) {
   return (
@@ -23,6 +23,7 @@ export function DueItem({ due: { project, step }, now, onOpen }: { due: Due; now
 export function DuePopup({ due, onOpen, onAll, onClose }: { due: Due[]; onOpen: (id: string) => void; onAll: () => void; onClose: () => void }) {
   const now = today(), first = due.slice(0, 3);
   const card = useRef<HTMLDivElement>(null), [up, setUp] = useState(false);
+  useEffect(() => swallowSecond, []);
   // Con trỏ bàn phím đi vào đúng chỗ thẻ đang che thì thẻ sang đầu kia của màn hình. Chờ một nhịp cho trang cuộn xong.
   useEffect(() => {
     const look = ({ target: el }: FocusEvent) => requestAnimationFrame(() => {

@@ -23,8 +23,8 @@ export function useReturn() {
 
 /** Cú thứ hai của bấm đúp. Nút hỏi lại hiện ra đúng chỗ nút vừa bấm, nên không bỏ qua cú này thì bấm đúp là đồng ý luôn mà chưa kịp đọc. */
 export const secondClick = (e: { detail: number }) => e.detail > 1;
-/** Hộp thoại đóng ngay ở cú bấm đầu, nên cú thứ hai của bấm đúp trúng thứ nằm bên dưới, như ô ngày của lịch, và mở thêm một hộp khác. Bỏ cú đó. */
-function swallowSecond() {
+/** Hộp thoại, menu, thẻ nổi đóng ngay ở cú bấm đầu, nên cú thứ hai của bấm đúp trúng thứ nằm bên dưới, như ô ngày của lịch, và mở thêm một hộp khác. Bỏ cú đó. */
+export function swallowSecond() {
   const stop = (e: globalThis.MouseEvent) => { off(); if (secondClick(e)) { e.preventDefault(); e.stopPropagation(); } };
   const off = () => removeEventListener('click', stop, true);
   addEventListener('click', stop, true);

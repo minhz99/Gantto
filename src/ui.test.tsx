@@ -286,3 +286,17 @@ test('để mở qua nửa đêm thì màn hình tự vẽ lại theo ngày mớ
   act(() => { vi.advanceTimersByTime(60_000); });
   assert.equal(document.body.textContent, '2026-12-31');
 });
+
+test('menu: bấm đúp mục có danh sách con thì chỉ mở danh sách, bấm đúp mục làm luôn thì cú sau không trúng thứ bên dưới', () => {
+  const run = vi.fn(), under = vi.fn();
+  show(<><button type="button" onClick={e => dropMenu(e, 'Dự án', [{ label: 'Giai đoạn', items: [{ label: 'Đã xong', run }] }, { label: 'Mở', run }])}>Mở menu</button><button type="button" onClick={under}>Ô ngày</button><MenuHost /></>);
+  click(button('Mở menu'));
+  click(button('Giai đoạn›'));
+  clickAgain(button('Đã xong'));
+  assert.deepEqual([run.mock.calls.length, buttons().includes('Đã xong')], [0, true]);
+  click(button('Đã xong'));
+  clickAgain(button('Ô ngày'));
+  assert.deepEqual([run.mock.calls.length, under.mock.calls.length], [1, 0]);
+  click(button('Ô ngày'));
+  assert.lengthOf(under.mock.calls, 1);
+});
