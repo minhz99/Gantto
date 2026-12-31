@@ -3,7 +3,7 @@ import { ROLES, type User } from '../access';
 import { DESKTOP } from '../backend';
 import { inBackground, opensWithWindows, setBackground, setOpensWithWindows, setStartsSmall, startsSmall } from '../desktop';
 import { pickShots, shotsDir } from '../pictures';
-import { DEFAULTS, LOCKS, setPersonal, SIZES, SPANS, store, THEMES, usePersonal } from '../personal';
+import { DEFAULTS, LOCKS, setPersonal, SIZES, SPANS, store, THEMES, touch, usePersonal } from '../personal';
 import { prefsKey } from '../reminders';
 import { backend, logout, useAccess, useStore } from '../store';
 import release from '../release.json';
@@ -110,6 +110,8 @@ function Startup() {
   );
 }
 
+/** Lúc đang tắt tự khoá thì giờ dùng cuối không được ghi, nên phải ghi trước khi bật, nếu không là khoá ngay. */
+const lockAfter = (lock: ReturnType<typeof usePersonal>['lock']) => { touch(); setPersonal({ lock }); };
 function SignIn({ onBusy }: { onBusy: (busy: boolean) => void }) {
   const { unsaved } = useStore();
   const p = usePersonal();
@@ -119,7 +121,7 @@ function SignIn({ onBusy }: { onBusy: (busy: boolean) => void }) {
     <>
       <Check label="Giữ đăng nhập khi mở lại phần mềm" on={p.keep} onChange={keep => setPersonal({ keep })} />
       <Field label="Tự khóa khi không dùng">
-        <select value={p.lock} onChange={e => setPersonal({ lock: Number(e.target.value) as typeof p.lock })}>{LOCKS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select>
+        <select value={p.lock} onChange={e => lockAfter(Number(e.target.value) as typeof p.lock)}>{LOCKS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select>
       </Field>
       <section>
         {changing ? <PasswordForm onBusy={onBusy} onDone={() => { setChanging(false); setDone('Đã đổi mật khẩu. Các máy khác, điện thoại và kết nối MCP phải đăng nhập lại.'); }} />
