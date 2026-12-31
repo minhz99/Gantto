@@ -35,10 +35,12 @@ export function StepDates({ value: m, off, tick, onChange }: { value: Milestone;
   const [many, setMany] = useState(() => !!m.from && m.from !== m.plan);
   /** Xoá trống Đến ngày để gõ lại thì vẫn nhớ là mốc đã xong trễ. */
   const [was, setWas] = useState(false);
-  const start = m.from || m.plan, late = m.plan ? !!m.done && m.done > m.plan : was;
+  /** Vừa xoá trống Từ ngày của mốc nhiều ngày để gõ lại: để trống, không điền Đến ngày vào. */
+  const [blank, setBlank] = useState(false);
+  const start = m.from || (blank ? '' : m.plan), late = m.plan ? !!m.done && m.done > m.plan : was;
   const put = (part: { from?: string; plan: string }) => { setWas(late); onChange({ ...m, ...part, ...(tick && m.done && part.plan && !late ? { done: L.doneDay({ plan: part.plan }, L.today()) } : {}) }); };
   const push = useEnd(m.plan);
-  const setStart = (from: string) => put({ from, plan: many ? push(from) : from });
+  const setStart = (from: string) => { setBlank(many && !from); put({ from, plan: many ? push(from) : from }); };
   return (
     <>
       <Field label="Từ ngày"><DateInput value={start} disabled={off} onChange={setStart} /></Field>

@@ -295,6 +295,22 @@ test('sửa năm của Từ ngày trước rồi mới sửa ngày, tháng: Đ�
   assert.equal(step.plan, '2027-01-09');
 });
 
+test('mốc nhiều ngày: xoá trống Từ ngày thì ô để trống cho gõ lại, Đến ngày giữ nguyên', () => {
+  let step = { key: 'a', name: 'Viết báo cáo', from: '2026-12-16', plan: '2026-12-29', done: '' } as unknown as L.Step;
+  function Dates() { const [m, setM] = useState(step); return <StepDates value={m} tick onChange={x => { step = x as L.Step; setM(step); }} />; }
+  const draw = show(<Dates />);
+  type(field('Từ ngày'), '');
+  assert.deepEqual([field('Từ ngày').value, field('Đến ngày').value], ['', '29/12/2026']);
+  type(field('Đến ngày'), '30/12/2026');
+  assert.equal(field('Từ ngày').value, '');
+  type(field('Từ ngày'), '20/12/2026');
+  assert.deepEqual([step.from, step.plan], ['2026-12-20', '2026-12-30']);
+  step = { ...step, from: '', plan: '' };
+  draw(<Dates key="2" />);
+  type(field('Đến ngày'), '30/12/2026');
+  assert.equal(field('Từ ngày').value, '30/12/2026', 'chưa đụng tới Từ ngày thì vẫn theo Đến ngày');
+});
+
 test('chuyến: sửa năm của Từ ngày trước thì Đến ngày cũng không nhảy theo', () => {
   show(<MenuHost />);
   act(() => openTrip({ ...blankTrip('2026-12-25'), to: '2027-01-07', title: 'Đi Vinh' }));
