@@ -157,6 +157,8 @@ async function pull() {
   if (mine !== turn || r.seq < seq) return;
   clearTimeout(sitesDue);
   if (late) { sites = next; sitesAt = Date.now(); } else if (partial) sitesDue = setTimeout(() => void pull().catch(() => {}), wait);
+  // Quản lý hỏi phần đổi mà nhận cả bản: quyền có thể vừa bị hạ, bản này chỉ có phần của nhân viên. Hỏi lại mình là ai rồi tải từ đầu.
+  if (r.whole && !first && !partial) { sight = '?'; return connect(); }
   base = r.db;
   seq = r.seq;
   const seen = new Set(base.projects.map(p => p.id));

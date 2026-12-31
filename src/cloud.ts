@@ -114,7 +114,7 @@ export const cloud: Backend = {
   },
   async load(since, base) {
     const r = await run<{ seq: number } & Received>(db.rpc('pull', since < 0 ? {} : { since }));
-    return { seq: r.seq, db: received(base, r) };
+    return { seq: r.seq, db: received(base, r), whole: r.whole };
   },
   surveys: () => fresh<Site[]>('surveys'),
   save: changes => run<{ from: number; seq: number; saved: Change[] }>(db.rpc('save', { changes })),
