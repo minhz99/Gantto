@@ -7,7 +7,7 @@ import { browse, caller, SIGN_UP, TOKENS } from '../external';
 import * as I from '../install';
 import { fakeCall, fakeSend, quickWait, SAMPLE_TOKEN } from '../preview';
 import { invite } from '../invite';
-import { revive, type Invited } from '../revive';
+import { inviteAgain, revive, type Invited } from '../revive';
 import { Copy, Field, NOT_BLANK } from '../ui';
 import { useSubmit } from './Gate';
 import { CopyShot, DeleteShot, GenerateShot, LegacyShot, NewTokenShot, SignUpShot } from './Shots';
@@ -40,7 +40,7 @@ export function TokenGuide() {
   );
 }
 
-function Invites({ list, code }: { list: Invited[]; code: string }) {
+function Invites({ list, code, redo }: { list: Invited[]; code: string; redo: ReturnType<typeof useSubmit> }) {
   if (!list.length) return <p>File sao lưu này không kèm danh sách tài khoản. Vào trang <b>Tài khoản</b> để thêm từng người.</p>;
   const good = list.filter(x => x.password);
   return (
@@ -51,6 +51,8 @@ function Invites({ list, code }: { list: Invited[]; code: string }) {
           <tr key={s.username}><td className="name">{s.name}</td><td>{s.username}</td><td>{password || <span className="red">{error}</span>}</td><td>{password && <Copy label="Chép" text={invite(s, password, code)} />}</td></tr>
         ))}</tbody>
       </table></div>
+      {redo.error}
+      {good.length < list.length && <button type="button" disabled={redo.busy} onClick={() => void redo.submit()}>{redo.busy ? 'Đang thử lại' : 'Thử lại'}</button>}
       {good.length > 1 && <Copy label="Chép tất cả lời mời" text={good.map(x => invite(x.staff, x.password, code)).join('\n\n')} />}
     </>
   );
@@ -101,14 +103,19 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
       setLink(done);
     } catch (e) { setStep(null); throw e; }
   });
+  /** Người đã có mật khẩu tạm thì giữ nguyên, vì có thể đã gửi lời mời cho họ. */
+  const redo = useSubmit(async () => {
+    const got = await inviteAgain(link!, admin, invited.filter(x => !x.password).map(x => x.staff), (...a) => fetch(...a));
+    setInvited(list => list.map(x => got.find(g => g.staff === x.staff) ?? x));
+  });
 
-  const enter = <li><div><b>Đăng nhập</b> bằng email <b>{admin.email.trim().toLowerCase()}</b> và mật khẩu bạn vừa đặt.<button type="button" className="primary" onClick={onDone}>Đăng nhập</button></div></li>;
+  const enter = <li><div><b>Đăng nhập</b> bằng email <b>{admin.email.trim().toLowerCase()}</b> và mật khẩu bạn vừa đặt.<button type="button" className="primary" disabled={redo.busy} onClick={onDone}>Đăng nhập</button></div></li>;
   if (link) return (
     <Page at={4} title="Đã cài xong">
       <ol className="how">
         {!from && enter}
         {from ? <li><div><b>Gửi lời mời mới cho nhân viên.</b> Dữ liệu đã vào đủ: {from.db.projects.length} dự án, {from.db.people.length} người. Mật khẩu cũ không còn dùng được, mỗi người cần mật khẩu tạm dưới đây, chỉ hiện ở màn hình này.
-          <Invites list={invited} code={codeOf(link)} /></div></li>
+          <Invites list={invited} code={codeOf(link)} redo={redo} /></div></li>
           : <li><div><b>Mời nhân viên.</b> Vào trang <b>Tài khoản</b>, bấm <b>Thêm tài khoản</b> cho từng người, rồi bấm <b>Chép lời mời</b> và gửi qua Zalo hoặc email. Lời mời có sẵn mã công ty:<p className="issued code">{codeOf(link)}</p><Copy text={codeOf(link)} /></div></li>}
         <li><div><b>Xoá mã truy cập</b> cho an toàn. Bấm nút ba chấm ở dòng <b>cai dat</b>, chọn <b>Delete token</b>. Nếu quên, mã cũng tự hết hạn sau 24 giờ.<Open url={TOKENS}>Mở trang mã truy cập</Open></div><DeleteShot /></li>
         {from && enter}
