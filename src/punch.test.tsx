@@ -18,8 +18,9 @@ const Peek = () => { const now = useStore().db; useEffect(() => { db = now; }, [
 beforeEach(() => { vi.useFakeTimers({ now: new Date(2026, 11, 30, 9), toFake: ['Date'] }); show(<Peek />); });
 afterEach(() => { vi.useRealTimers(); });
 const today = () => punched(db.duties).filter(d => d.person === 'kt2' && d.date === '2026-12-30').map(d => `${d.shift} ${d.place}`).sort();
-/** Nút loại công buổi sáng của hôm nay, vì thẻ hôm nay nằm trên cùng. */
-const morning = (name: string) => [...document.querySelector('[aria-label="Chấm buổi sáng"]')!.querySelectorAll('button')].find(b => b.textContent === name)!;
+/** Nút loại công của hôm nay, vì thẻ hôm nay nằm trên cùng. */
+const mark = (shift: string, name: string) => [...document.querySelector(`[aria-label="Chấm buổi ${shift}"]`)!.querySelectorAll('button')].find(b => b.textContent === name)!;
+const morning = (name: string) => mark('sáng', name);
 
 const later = (ms: number) => act(() => { vi.setSystemTime(Date.now() + ms); });
 
@@ -41,4 +42,23 @@ test('chạm đúp nút chấm cả ngày hoặc nút xoá thì cú thứ hai kh
   click(morning('Xoá'));
   click(morning('Nghỉ'));
   assert.equal(today().length, 1, 'nút Xoá biến mất, nút bên cạnh giãn ra đúng chỗ đó');
+});
+
+test('chạm đúp một loại công lúc buổi đó còn trống thì công vừa ghi còn nguyên', () => {
+  show(<Punch />);
+  for (const shift of ['sáng', 'chiều']) if (mark(shift, 'Xoá')) { click(mark(shift, 'Xoá')); later(1000); }
+  let had = today();
+  assert.deepEqual(had, []);
+  for (const shift of ['sáng', 'chiều']) {
+    click(mark(shift, 'Công tác'));
+    const now = today();
+    assert.equal(now.length, had.length + 1);
+    click(mark(shift, 'Xoá'));
+    click(mark('sáng', 'Nghỉ'));
+    assert.deepEqual(today(), now, `buổi ${shift}: nút Xoá hiện ra, hàng xê dịch vào đúng chỗ vừa chạm`);
+    later(1000);
+    had = now;
+  }
+  click(mark('chiều', 'Xoá'));
+  assert.equal(today().length, 1, 'một giây sau thì xoá được như thường');
 });

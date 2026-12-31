@@ -41,11 +41,11 @@ function Day({ person, date, label, pending }: { person: string; date: string; l
   const { db } = useStore();
   const s = settingsOf(db), marks = openMarks(s);
   const list = A.punched(db.duties).filter(d => d.person === person && d.date === date);
-  /** Chấm cả ngày hoặc xoá thì có nút biến mất hay hiện lại, các hàng xê dịch, nên cú thứ hai của chạm đúp sẽ trúng một loại công khác. */
+  /** Chấm buổi còn trống hoặc xoá thì có nút biến mất hay hiện ra, các hàng xê dịch, nên cú thứ hai của chạm đúp sẽ trúng nút khác, có khi là nút Xoá. */
   const shifted = useRef(0);
   const put = (shifts: Shift[], mark: string) => {
     if (Date.now() - shifted.current < TWICE) return;
-    if (!mark || shifts.length > 1) shifted.current = Date.now();
+    if (!mark || shifts.some(x => !list.some(d => d.shift === x))) shifted.current = Date.now();
     update(d => A.setMarks(d, [{ person, date }], shifts, mark, () => newId('d')));
   };
   const hint = markAt(s, A.suggest(db, { person, date }));
