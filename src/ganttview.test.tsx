@@ -2,6 +2,7 @@
 // Kéo mốc trên biểu đồ Tiến độ: chỉ mốc đang kéo được đổi ngày, dù thả ở đâu.
 import { act, useEffect } from 'react';
 import { assert, beforeEach, test, vi } from 'vitest';
+import * as L from './logic';
 import { makeSeed } from './seed';
 import { replaceAll, useStore } from './store';
 import { MenuHost } from './menu';
@@ -25,6 +26,11 @@ const mark = (project: Project, text: string) => {
   return el!;
 };
 const point = (el: Element, type: string, x: number, buttons = 1) => act(() => { el.dispatchEvent(new PointerEvent(type, { clientX: x, buttons, button: 0, pointerId: 1, bubbles: true })); });
+const key = (el: Element, type: 'keydown' | 'keyup', value: string, mods: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent(type, { key: value, bubbles: true, cancelable: true, ...mods });
+  act(() => { el.dispatchEvent(event); });
+  return event.defaultPrevented;
+};
 /** Những dự án khác trước. */
 const changed = (before: Db) => now.projects.filter(p => p !== before.projects.find(x => x.id === p.id)).map(p => p.company);
 const find = (d: Db, name: string) => d.projects.find(p => p.company.includes(name))!;
@@ -39,6 +45,57 @@ test('kéo mốc ra ngoài khung thì mốc còn trên trang, thả ra thì đ�
   assert.deepEqual(changed(was), [p.company]);
   const step = (x: Project) => x.milestones.find(m => m.name === 'In BC')!.plan;
   assert.isAbove(step(find(now, 'Kính Pha Lê')).localeCompare(step(p)), 0);
+});
+
+test('phím có Alt, Ctrl hoặc Shift không dời mốc hay chặn phím của trình duyệt', () => {
+  const p = find(open(), 'Kính Pha Lê'), el = mark(p, 'In BC'), old = p.milestones.find(m => m.name === 'In BC')!.plan;
+  for (const [value, mods] of [['ArrowLeft', { altKey: true }], ['ArrowRight', { altKey: true }], ['ArrowRight', { ctrlKey: true }], ['ArrowRight', { shiftKey: true }]] as const) {
+    assert.isFalse(key(el, 'keydown', value, mods), `${value} không bị chặn`);
+    key(el, 'keyup', value, mods);
+    assert.equal(find(now, 'Kính Pha Lê').milestones.find(m => m.name === 'In BC')!.plan, old);
+  }
+});
+
+test('thanh thời gian: Alt và Ctrl để cho trình duyệt, dấu cộng có Shift vẫn phóng to', () => {
+  open();
+  const bar = document.querySelector('.tl-bar [role=slider]')!, at = () => document.querySelector('.tl > strong')!.textContent, was = at();
+  for (const [value, mods] of [['ArrowLeft', { altKey: true }], ['-', { ctrlKey: true }], ['+', { ctrlKey: true, shiftKey: true }], ['Home', { ctrlKey: true }]] as const) assert.isFalse(key(bar, 'keydown', value, mods), value);
+  assert.equal(at(), was);
+  assert.isTrue(key(bar, 'keydown', '+', { shiftKey: true }));
+  assert.notEqual(at(), was);
+});
+
+test('mũi tên thường dời một ngày và lưu khi thả', () => {
+  const p = find(open(), 'Kính Pha Lê'), el = mark(p, 'In BC'), old = p.milestones.find(m => m.name === 'In BC')!.plan;
+  assert.isTrue(key(el, 'keydown', 'ArrowRight'));
+  key(el, 'keyup', 'ArrowRight');
+  assert.equal(L.addDays(old, 1), find(now, 'Kính Pha Lê').milestones.find(m => m.name === 'In BC')!.plan);
+});
+
+test('giữ mũi tên nhiều nhịp thì cộng ngày rồi chỉ lưu một lần khi thả', () => {
+  const p = find(open(), 'Kính Pha Lê'), el = mark(p, 'In BC'), old = p.milestones.find(m => m.name === 'In BC')!.plan;
+  key(el, 'keydown', 'ArrowRight');
+  key(el, 'keydown', 'ArrowRight', { repeat: true });
+  key(el, 'keydown', 'ArrowRight', { repeat: true });
+  key(el, 'keyup', 'ArrowRight');
+  assert.equal(L.addDays(old, 3), find(now, 'Kính Pha Lê').milestones.find(m => m.name === 'In BC')!.plan);
+});
+
+test('Escape bỏ lần dời đang giữ', () => {
+  const p = find(open(), 'Kính Pha Lê'), el = mark(p, 'In BC'), old = p.milestones.find(m => m.name === 'In BC')!.plan;
+  key(el, 'keydown', 'ArrowRight');
+  key(el, 'keydown', 'Escape');
+  key(el, 'keyup', 'ArrowRight');
+  assert.equal(find(now, 'Kính Pha Lê').milestones.find(m => m.name === 'In BC')!.plan, old);
+});
+
+test('Alt giữa lúc đang dời mốc vẫn thả và lưu lượt mũi tên trước đó', () => {
+  const p = find(open(), 'Kính Pha Lê'), el = mark(p, 'In BC'), old = p.milestones.find(m => m.name === 'In BC')!.plan;
+  key(el, 'keydown', 'ArrowRight');
+  assert.isFalse(key(el, 'keydown', 'ArrowLeft', { altKey: true }));
+  key(el, 'keyup', 'ArrowLeft', { altKey: true });
+  key(el, 'keyup', 'ArrowRight');
+  assert.equal(L.addDays(old, 1), find(now, 'Kính Pha Lê').milestones.find(m => m.name === 'In BC')!.plan);
 });
 
 test('lượt kéo dang dở rồi bấm vào mốc của dự án khác thì không dời gì', () => {
