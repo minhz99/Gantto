@@ -1,12 +1,13 @@
 {
-  "version": "1.8.25",
+  "version": "1.8.26",
   "notes": [
-    "Đang gõ mà bấm Back hoặc lùi trang: ở lại và hỏi trước, không mất phần vừa gõ.",
-    "Điều phối, Theo dự án: bấm vào ô có việc thì thấy ai làm việc gì trong ngày.",
-    "Phân công nhóm: còn thiếu gì thì báo ngay tại ô, nút Phân công không còn bị khoá.",
-    "Đóng hộp Cập nhật lúc đang tải thì phần mềm không tự cài khi bạn đang làm việc khác.",
-    "Không vào được máy chủ thì vẫn đổi sang công ty khác được.",
-    "Dùng bàn phím: luôn thấy con trỏ đang ở đâu, cả trên điện thoại.",
-    "Gantto Admin: nhập ngày lễ của năm sau không còn biến cả tháng thành ngày nghỉ."
+    "Tiến độ: kéo mốc ra ngoài mép biểu đồ không còn làm đổi nhầm ngày của dự án khác.",
+    "Điện thoại: nối xong không còn báo nhầm là mã đã hết hạn.",
+    "Máy dùng chung: đổi công ty và đăng xuất xoá hẳn phiên của người trước.",
+    "Hồ sơ: nộp hỏng thì ở trang nào cũng có báo, dòng đó còn nguyên kèm lý do và nút Thử lại.",
+    "Hồ sơ: bấm Nộp hồ sơ ngay trong hộp của dự án hoặc khách hàng là chọn được thư mục, file.",
+    "Sửa dự án, Số liệu cần xin: xoá được từng dòng.",
+    "Khôi phục từ file sao lưu: bấm Huỷ là dừng thật, dữ liệu giữ nguyên.",
+    "Dựng công ty mới: đổi mã Supabase không còn mất ô Tên công ty và nơi cất dữ liệu."
   ]
 }
