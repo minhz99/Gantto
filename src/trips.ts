@@ -152,7 +152,7 @@ export function removeTrip(db: Db, v: Visit): Db {
 }
 /** Mốc đã xong giữ ngày, nên xoá chuyến của nó, hoặc chuyến khảo sát đang đứng thay nó, thì lịch dựng lại một chuyến với người của dự án, mất người đi đã nhập. Chuyến như vậy chỉ sửa, không xoá. */
 export function staysOn(db: Db, others: Site[], v: Visit): boolean {
-  const finished = (d: Db) => visitsOf(d, others).filter(x => x.project === v.project && x.source === 'step' && x.firm).map(x => x.from + x.to), before = finished(db);
+  const finished = (d: Db) => visitsOf(d, others).filter(x => x.project === v.project && x.source === 'step' && x.firm).map(x => [x.step, x.from, x.to].join()), before = finished(db);
   return !!v.project && ((v.source === 'step' && v.firm) || finished(removeTrip(db, v)).some(x => !before.includes(x)));
 }
 /** Dời chuyến sang ngày khác, và đổi người `swap[0]` thành `swap[1]` nếu có. Mốc của dự án mà chỉ dời ngày thì không cần thêm chuyến. */

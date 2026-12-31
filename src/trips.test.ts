@@ -40,6 +40,9 @@ test('chỉ giữ chuyến khi xoá sẽ dựng lại mốc đã xong', () => {
   const firstOf = (db: Db) => visitsOf(db).find(v => v.from === day)!;
   assert.isTrue(staysOn(two(day), [], firstOf(two(day))), 'hai mốc cùng ngày, một đã xong: bỏ ngày mốc kia thì chuyến vẫn còn');
   assert.isFalse(staysOn(two('2027-01-05'), [], firstOf(two('2027-01-05'))), 'mốc đã xong ở ngày khác không liên quan');
+  const mark = { mem: 'CT', cung: 'CT' } as Record<string, string>, both = { ...base([project('p', { milestones: L.defaultMilestones().map(m => (m.key in mark ? { ...m, plan: day, done: day } : m)) })]), settings: [{ ...DEFAULTS, steps: DEFAULTS.steps.map(x => ({ ...x, mark: mark[x.key] ?? x.mark })) }] } as Db;
+  const mem = saveTrip(both, null, { ...blankTrip(day, ['a']), project: 'p', ...bind('mem'), title: 'Gửi' }, id);
+  assert.isTrue(staysOn(mem, [], visitsOf(mem).find(v => v.source === 'trip')!), 'mốc khác loại cũng xong cùng ngày không che được mốc này');
 });
 
 test('mốc khảo sát của dự án tự thành chuyến, không phải nhập hai lần', () => {
