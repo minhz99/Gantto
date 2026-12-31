@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
 import type { Backend } from './backend';
+import { apply, type Change } from './changes';
 import type { Db } from './types';
 import { makeSeed } from './seed';
 
@@ -364,6 +365,46 @@ test('đổi quyền từ nhân viên lên quản lý lúc đang mở: tải l�
   await vi.waitFor(() => assert.equal(sent.length, 1));
   assert.ok(sent[0].includes('đang chờ'));
   assert.equal(store.useStore().db.projects.find(p => p.id === first.id)?.note, 'đang chờ');
+});
+
+test('database vừa phục hồi từ bản sao lưu cũ hơn: máy đang mở theo đúng bản đó và vẫn lưu được', async () => {
+  vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
+  vi.stubGlobal('addEventListener', () => {});
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+  vi.doMock('react', async load => ({ ...(await load<object>()), useSyncExternalStore: (_: unknown, get: () => unknown) => get() }));
+  const seed = makeSeed('2026-12-28'), id = seed.projects[0].id, asked: number[] = [];
+  let db: Db = seed, seq = 5000, behind = 0, on: Listener | undefined;
+  vi.doMock('./cloud', () => ({ cloud: {
+    me: async () => ({ user: { id: 'u1', name: 'A', username: 'a', role: 'dieuphoi', person: '', mustChange: false }, upgrade: false }),
+    load: async (from: number, base: Db) => { asked.push(from); return { seq: seq - behind, db: from < 0 || from > seq ? db : base }; }, // như pull(): số lớn hơn số mới nhất thì trả toàn bộ
+    save: async (saved: Change[]) => { db = apply(db, saved); seq++; return { from: seq - 1 - behind, seq, saved }; },
+    surveys: async () => [],
+    listen: (l: Listener) => { on = l; return () => {}; },
+    asleep: async () => false,
+  } }));
+  const store = await import('./store'), rest = () => new Promise(r => setTimeout(r, 10)), note = () => store.useStore().db.projects.find(p => p.id === id)!.note;
+  const edit = (text: string) => store.update(d => ({ ...d, projects: d.projects.map(p => (p.id === id ? { ...p, note: text } : p)) }));
+  await vi.waitFor(() => assert.ok(on));
+  await rest();
+  behind = 1; // bản tải về đọc từ trước khi lần lưu này được ghi, nên phần vừa lưu còn được ghép thêm
+  edit('trước khi phục hồi');
+  await rest();
+  assert.equal(note(), 'trước khi phục hồi');
+
+  behind = 0;
+  db = { ...seed, projects: seed.projects.slice(0, 5) };
+  seq = 3000;
+  on!.version(seq);
+  await rest();
+  assert.deepEqual([store.useStore().db.projects.length, note()], [5, seed.projects[0].note]);
+  edit('sau khi phục hồi');
+  await rest();
+  assert.deepEqual([db.projects[0].note, note(), store.useStore().unsaved], ['sau khi phục hồi', 'sau khi phục hồi', 0]);
+  const was = asked.length;
+  on!.version(seq);
+  await rest();
+  assert.equal(asked.length, was, 'đã theo kịp thì thôi hỏi');
 });
 
 test('bản web mở từ bản giữ trên máy khi mất mạng rồi có mạng lại với quyền đã đổi: tải lại từ đầu và giữ hàng chờ', async () => {
