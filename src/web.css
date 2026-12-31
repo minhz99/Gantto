@@ -121,6 +121,7 @@ section > .tp-day { border-top: 1px solid var(--line); background: var(--zone-so
 .phone.phone .actions > button { justify-content: center; min-width: 44px }
 .phone.phone .seg button { min-height: 44px }
 .phone.phone .period-at button { min-width: 44px; min-height: 44px }
+.phone.phone .period-at .period-now { min-width: 144px }
 .phone.phone :is(.tl-side, .work .panel-head) :is(button, select) { min-height: 44px }
 .phone.phone :is(.work-head, .work .more, .toast button) { min-height: 44px }
 .phone.phone .expand { width: 44px; min-height: 44px; margin-left: -7px; border: 7px solid transparent; border-radius: var(--r-pill); background: var(--zone) padding-box } /* nhìn thấy 30px, chạm được 44px */
@@ -146,6 +147,8 @@ section > .tp-day { border-top: 1px solid var(--line); background: var(--zone-so
   .phone.phone .filters :is(select, .period) { width: 100%; max-width: none }
   .phone.phone .filters select { padding-inline: 8px 2px }
   .phone.phone .filters .period:has(.period-at) { grid-column: 1 / -1 } .phone.phone .filters .period:has(.period-at) select { flex: 1 1 0 }
+  .phone.phone .filters .period-at { order: 1; flex: 1 0 100% } .phone.phone .filters .period-now { flex: 1 } /* riêng một hàng, đủ chỗ cho cả ba nút và ô chọn */
+  .phone.phone :is(.filters, .tl-side) .period-now { min-width: 0 } /* đã chiếm hết phần còn lại của hàng nên không cần bề rộng tối thiểu, kẻo chữ to trên máy nhỏ thì nút Tiến bị cắt */
   .phone.phone .team thead th:first-child { width: 30% } .phone.phone .team .n { width: 58px }
   /* Tải công việc: khoảng thời gian và ô tìm chung một hàng. */
   .phone.phone .plan-tools > .period:has(.seg) { display: contents }

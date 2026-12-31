@@ -12,8 +12,9 @@
 
 /* Thanh ngang chọn khoảng thời gian */
 .tl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 12px }
-.tl strong { font-size: var(--fs-md); font-variant-numeric: tabular-nums }
-.tl-bar { flex: 1 1 360px }
+/* Rộng bằng ngày dài nhất: chữ co giãn theo ngày thì có lúc cả cụm nút bên phải rơi xuống hàng dưới, khỏi con trỏ đang bấm. */
+.tl strong { min-width: 220px; font-size: var(--fs-md); font-variant-numeric: tabular-nums }
+.tl-bar { flex: 1 1 340px }
 .tl-side { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
 .tl-side button, .tl-side select { width: auto; min-height: 32px; padding: 3px 11px; font-size: var(--fs-md) }
 .tl-side .period { gap: 6px }
@@ -47,7 +48,9 @@
   .tl strong { display: none }
   .tl-side { order: -1; flex: 1 0 100% }
   .tl-side > button { flex: 1 0 auto; padding-inline: 8px }
-  .tl-side .period { flex: 1 1 128px } .tl-side .period select { flex: 1; min-width: 0; padding-inline: 8px }
+  .tl-side .period { flex: 1 1 128px } .tl-side .period select { flex: 1; min-width: 96px; padding-inline: 8px }
+  /* Cụm Lùi, Tiến riêng một hàng ở trên, để nút nào hiện thêm cũng không đẩy nó đi. */
+  .tl-side .period:has(.period-at) { display: contents } .tl-side .period-at { order: -1; flex: 1 0 100% } .tl-side .period-now { flex: 1 }
   .tl-side .drop { justify-content: center } .tl-side .drop ~ button:last-child { display: none } /* nằm trong Hiển thị */
 }
 
