@@ -56,7 +56,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
     </Modal>
   );
   /** Mốc đang gắn vẫn hiện, kể cả khi Cài đặt không còn cho lên lịch. */
-  const at = L.boundTo(v), free = freeSteps(db, v.project, initial.id), steps = at && !free.some(x => x.key === at) ? [...free, { key: at, name: stepLook(s, { key: at }).name || at }] : free;
+  const at = L.boundTo(v), free = freeSteps(db, v.project, initial.id, initial), steps = at && !free.some(x => x.key === at) ? [...free, { key: at, name: stepLook(s, { key: at }).name || at }] : free;
   const staff = db.people.filter(p => (p.active && p.dept === 'KT') || [...initial.people, ...v.people].some(c => c.person === p.id));
   const rest = db.people.filter(p => p.active && !staff.includes(p));
   const known = gearNames(db.trips);

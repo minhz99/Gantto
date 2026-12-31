@@ -32,11 +32,11 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const existing = single ? db.assignments.filter(a => a.person === single.id && a.date === draft.from) : [];
   const visits = single ? visitsOf(db, others).filter(v => v.source !== 'days' && v.from && v.from <= draft.from && v.to >= draft.from) : [];
   const trips = visits.filter(v => v.source === 'trip' && v.people.some(c => c.person === single?.id));
-  const surveys = single ? L.surveyWork([...db.projects, ...others], [...db.assignments, ...L.tripWork(visits.filter(v => v.source === 'trip'), s)], draft.from, draft.from, s).filter(a => a.person === single.id) : [];
+  const surveys = single ? L.surveyWork([...db.projects, ...others], [...db.assignments, ...L.tripWork(visits.filter(v => v.source === 'trip'), s)], db.trips, draft.from, draft.from, s).filter(a => a.person === single.id) : [];
   /** Mở từ một dự án: ngày đó dự án có ai, làm việc gì. Mỗi việc một dòng. */
   const site = !single && draft.project && draft.from === draft.to ? [...db.projects, ...others].find(p => p.id === draft.project) : undefined;
   const assigned = site ? L.withTrips(db).assignments : [];
-  const onSite = site ? L.groupBy([...assigned, ...L.surveyWork([site], assigned, draft.from, draft.from, s)].filter(a => a.project === site.id && a.date === draft.from), a => workName(s, a)) : new Map<string, Assignment[]>();
+  const onSite = site ? L.groupBy([...assigned, ...L.surveyWork([site], assigned, db.trips, draft.from, draft.from, s)].filter(a => a.project === site.id && a.date === draft.from), a => workName(s, a)) : new Map<string, Assignment[]>();
   const adds = access.edit && (!draft.people.length || draft.people.some(works));
   const linkable = !!job?.project, needs = !!job?.need;
   const span = from && to ? L.diffDays(from, to) : -1;

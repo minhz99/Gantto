@@ -233,14 +233,23 @@ export const doneDay = (m: { plan: string }, now: string) => (m.plan && m.plan <
 export const boundKey = (m: { key: string }) => (kindOf(m) === 'khaosat' ? 'khaosat' : m.key);
 /** Mốc mà chuyến đi này gắn vào, rỗng là không gắn. */
 export const boundTo = (t: Pick<Trip, 'survey' | 'step'>) => t.step || (t.survey ? 'khaosat' : '');
-const datedStep = <M extends Pick<Milestone, 'key' | 'plan' | 'done'>>(p: { milestones: M[] }, key: string) => p.milestones.find(m => boundKey(m) === key && (m.done || m.plan));
+type Days = Pick<Trip, 'from' | 'to'>;
+type Dated = Pick<Milestone, 'key' | 'from' | 'plan' | 'done'>;
+const undated = (m: Dated) => !m.done && !m.plan;
+/** Mốc có ngày mang khoá này. Nhiều sản phẩm cùng có mốc khảo sát thì khoá giống nhau: lấy mốc có ngày gần `at` nhất, `at` chưa có ngày thì là của mốc chưa có ngày. */
+function datedStep<M extends Dated>(p: { milestones: M[] }, key: string, at?: Days): M | undefined {
+  const same = p.milestones.filter(m => boundKey(m) === key);
+  if (same.length > 1 && at && !at.from && same.some(undated)) return;
+  const far = (m: M) => { const x = extent(m); return Math.abs(diffDays(x.from, at!.from)) + Math.abs(diffDays(x.to, at!.to)); };
+  const dated = same.filter(m => !undated(m));
+  return at?.from && dated.length > 1 ? dated.reduce((a, b) => (far(b) < far(a) ? b : a)) : dated[0];
+}
 /** Khoá của mốc sau khi dự án tách thành nhiều sản phẩm: mốc cũ nay là của sản phẩm đầu tiên. */
 const movedKey = (p: { milestones: { key: string }[] }, key: string) => (!key || key.includes('@') || p.milestones.some(m => boundKey(m) === key) ? key : p.milestones.find(m => kindOf(m) === key)?.key ?? key);
-/** Mốc mà chuyến lấy ngày. Nhiều sản phẩm cùng có mốc khảo sát thì chỉ một mốc là của chuyến: mốc đúng những ngày `at`, không có thì mốc đầu tiên có ngày. */
-export const stepAt = (p: Project, key: string, at?: Pick<Trip, 'from' | 'to'>): Milestone | undefined => {
-  const same = at?.to ? p.milestones.find(m => { const x = extent(m); return boundKey(m) === key && x.from === at.from && x.to === at.to; }) : undefined;
-  return same ?? datedStep(p, key) ?? p.milestones.find(m => boundKey(m) === key);
-};
+/** Mốc mà chuyến đi những ngày `at` lấy ngày, xem datedStep. */
+export const stepAt = <M extends Dated>(p: { milestones: M[] }, key: string, at?: Days): M | undefined => datedStep(p, key, at) ?? p.milestones.find(m => boundKey(m) === key && undated(m));
+/** Mốc mà chuyến này gắn vào. */
+export const stepOf = <M extends Dated>(p: { milestones: M[] }, t: Trip): M | undefined => (boundTo(t) ? stepAt(p, movedKey(p, boundTo(t)), t) : undefined);
 /** Các mốc có ngày và được gán loại chấm công trong Cài đặt, nên phải lên lịch. Dự án tạm dừng thì chỉ còn mốc đã xong. */
 export const placedSteps = (p: Site | Project, s: Settings) => p.milestones.flatMap(m => {
   const mark = m.done || (m.plan && p.status !== 'tamdung') ? markOfStep(s, m) : undefined;
@@ -252,17 +261,26 @@ const kindFor = (mark: Mark): Kind => (mark.base === 'di' ? 'hientruong' : 'baoc
 const SURVEY = 'moc:';
 /** Ô suy ra từ mốc của dự án, không phải lịch người dùng đã xếp. */
 export const isSurvey = (a: { id: string }) => a.id.startsWith(SURVEY);
-/** Mốc được gán loại chấm công thành lịch của những vai được chọn cho mốc đó trong Cài đặt. Chỉ để hiện và tính, không lưu.
-    Khảo sát đã xếp tay ngày nào trong khoảng của mốc thì cả mốc theo phần xếp tay, như visitsOf. `assigned` phải là toàn bộ lịch, không chỉ khung đang xem. */
-export function surveyWork(sites: Site[], assigned: Assignment[], start: string, end: string, s: Settings): Assignment[] {
-  const planned = new Set(assigned.filter(a => isTrip(a) && a.step).map(a => `${a.project} ${a.step}`)); // đã có chuyến thay cho mốc
-  const surveys = assigned.filter(a => a.kind === 'khaosat'), have = new Set(surveys.map(a => `${a.person} ${a.project} khaosat ${a.date}`)), out: Assignment[] = [];
-  const manual = groupBy(surveys.filter(a => a.project && !isTrip(a)), a => a.project);
-  for (const p of sites) for (const { m, mark } of placedSteps(p, s)) {
+/** Các mốc tự thành lịch vì chưa ai xếp: chưa chuyến nào gắn vào. Với khảo sát thì trong những ngày của mốc cũng chưa xếp tay ngày nào và chưa có chuyến khảo sát nào của dự án.
+    Lịch, phần đếm ngày bận và chấm công cùng lấy từ đây. `days` và `trips` phải là toàn bộ, không chỉ khung đang xem. */
+export function openSteps<P extends Site | Project>(sites: P[], trips: Trip[], days: Assignment[], s: Settings): { p: P; m: P['milestones'][number]; mark: Mark }[] {
+  const id = (project: string, step: string, at: Days) => `${project} ${step} ${at.from} ${at.to}`, shown = trips.map(t => tripAt(t, sites));
+  const taken = new Set(shown.filter(boundTo).map(t => id(t.project, boundTo(t), t)));
+  const surveys = groupBy([...shown.filter(t => t.from && !boundTo(t) && t.works.includes('khaosat')), ...days.flatMap(a => (a.kind === 'khaosat' && !isTrip(a) ? [{ project: a.project, from: a.date, to: a.date }] : []))], x => x.project);
+  return sites.flatMap(p => placedSteps(p, s).flatMap(({ m, mark }) => {
+    const at = extent(m), key = id(p.id, boundKey(m), at);
+    if (taken.has(key) || (boundKey(m) === 'khaosat' && surveys.get(p.id)?.some(x => x.from <= at.to && x.to >= at.from))) return [];
+    taken.add(key);
+    return [{ p, m, mark }];
+  }));
+}
+/** Các mốc chưa ai xếp, xem openSteps, thành lịch của những vai được chọn cho mốc đó trong Cài đặt. Chỉ để hiện và tính, không lưu. */
+export function surveyWork(sites: (Site | Project)[], assigned: Assignment[], trips: Trip[], start: string, end: string, s: Settings): Assignment[] {
+  const have = new Set(assigned.filter(a => a.kind === 'khaosat').map(a => `${a.person} ${a.project} khaosat ${a.date}`)), out: Assignment[] = [];
+  for (const { p, m, mark } of openSteps(sites, trips, assigned, s)) {
     const step = boundKey(m), survey = step === 'khaosat';
-    if (planned.has(`${p.id} ${step}`)) continue;
     const { from, to } = extent(m), last = addDays(from, MAX_STEP_DAYS), stop = to < last ? to : last, a = from > start ? from : start, b = stop < end ? stop : end;
-    if (a > b || (survey && manual.get(p.id)?.some(x => x.date >= from && x.date <= to))) continue;
+    if (a > b) continue;
     for (const date of range(a, b)) for (const person of goersOf(s, p, m)) {
       const key = `${person} ${p.id} ${step} ${date}`;
       if (have.has(key)) continue;
@@ -280,11 +298,11 @@ export const tripId = (a: { id: string }) => a.id.split(':')[2];
 export const isPlanned = (a: { id: string }) => a.id.startsWith(`${TRIP}p`);
 /** Chuyến gắn với mốc của dự án thì ngày luôn theo mốc, khi mốc đang có ngày và dự án không tạm dừng. */
 /** Những ngày của mốc này, không có là mốc đã bỏ hoặc chưa có ngày. */
-export const extentOf = (p: Project, key: string) => { const m = datedStep(p, movedKey(p, key)); return m && extent(m); };
+export const extentOf = (p: Project, key: string, at?: Days) => { const m = datedStep(p, movedKey(p, key), at); return m && extent(m); };
 export function tripAt(t: Trip, sites: (Site | Project)[]): Trip {
   const p = boundTo(t) ? sites.find(x => x.id === t.project) : undefined;
   if (!p) return t;
-  const key = movedKey(p, boundTo(t)), step = datedStep(p, key), at = key === boundTo(t) ? t : { ...t, step: key };
+  const key = movedKey(p, boundTo(t)), step = datedStep(p, key, t), at = key === boundTo(t) ? t : { ...t, step: key };
   return step ? { ...at, ...extent(step), month: '' } : at;
 }
 /** Loại chấm công của những ngày đi: theo mốc nếu gắn với mốc, không thì theo loại việc. */
@@ -343,7 +361,7 @@ function findSteps(db: Db, p: Project, now: string): Step[] {
   const label = (name: string, id = '') => (id ? `${name} ${p.products.find(x => x.id === id)?.name ?? ''}`.trim() : name);
   const printed = (id = '') => { const hard = p.milestones.filter(m => kindOf(m) === 'cung' && (!id || m.product === id)); return hard.length > 0 && hard.every(m => m.done); };
   /** Chuyến chính thức gắn với mốc này đã đi xong ngày nào. */
-  const went = (m: Milestone) => (m.done || m.key === 'khaosat' ? '' : ofProject(db.trips, p.id).filter(t => t.firm && boundTo(t) === boundKey(m) && stepAt(p, boundTo(t)) === m).map(t => tripAt(t, [p]).to).find(d => d && d < now) ?? '');
+  const went = (m: Milestone) => (m.done || m.key === 'khaosat' ? '' : ofProject(db.trips, p.id).filter(t => t.firm && stepOf(p, t) === m).map(t => tripAt(t, [p]).to).find(d => d && d < now) ?? '');
   const middle = p.milestones.map((m): Step => ({ ...middleStep(m), ...(m.color ? { color: m.color, tint: m.tint } : {}) }));
   function middleStep(m: Milestone): Step {
     const s = step(m.key, label(m.name, m.product), m.plan, m.done || went(m), m.from, m.product);
@@ -433,7 +451,7 @@ function findConflicts(db: Db): Conflict[] {
   };
   const assigned = withTrips(db).assignments;
   assigned.forEach(a => slot(a.person, a.date).work.push(a));
-  surveyWork(db.projects, assigned, '1000-01-01', '9000-01-01', set).forEach(a => slot(a.person, a.date).steps.push(a));
+  surveyWork(db.projects, assigned, db.trips, '1000-01-01', '9000-01-01', set).forEach(a => slot(a.person, a.date).steps.push(a));
   if (tabOn(set, 'cham-cong')) db.duties.forEach(d => { if (d.place !== BLANK) slot(d.person, d.date).duty.push(d); });
   const out: Conflict[] = [];
   for (const s of by.values()) {
