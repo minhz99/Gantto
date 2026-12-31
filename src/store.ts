@@ -281,7 +281,7 @@ async function flush() {
 /** Phần hồ sơ (src/docs.ts) nghe ở đây. */
 export const filesHeard = new Set<(kind: 'goi' | 'ho-so') => void>();
 
-async function listen() {
+async function listen(me: User) {
   stop?.();
   stop = null;
   const mine = turn, refresh = () => void pull().catch(e => { if (mine !== turn) return; if (e instanceof ApiError && e.status === 401) signedOut(); else offline(); });
@@ -294,7 +294,7 @@ async function listen() {
     account: id => { if (!id || id === state.user?.id) void connect(); },
     files: kind => filesHeard.forEach(f => f(kind)),
     down: () => offline(),
-  });
+  }, me);
 }
 
 /** Hỏi máy chủ xem đang là ai, rồi tải dữ liệu. Gọi lúc mở trang và sau khi đăng nhập. */
@@ -319,7 +319,7 @@ export async function connect() {
     if (mine !== turn) return;
     set({ user, phase: 'ready', online: true, other: '' });
     recent(); // lần tải ngay lúc mở chưa biết là của ai
-    await listen();
+    await listen(user);
     void flush();
   } catch {
     if (mine !== turn) return;

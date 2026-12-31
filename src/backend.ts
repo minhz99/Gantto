@@ -65,8 +65,8 @@ export interface Backend extends DocsApi, HistoryApi {
   /** Mốc khảo sát của mọi dự án, kể cả dự án tài khoản này không được xem. */
   surveys(): Promise<Site[]>;
   save(changes: Change[]): Promise<{ from: number; seq: number; saved: Change[] }>;
-  /** Trả về hàm ngừng nghe. */
-  listen(on: Listener): () => void;
+  /** `me` là tài khoản màn hình đang theo, máy chủ có khác thì báo `account`. Trả về hàm ngừng nghe. */
+  listen(on: Listener, me: User): () => void;
   /** Không tới được nơi lưu là vì dự án Supabase đang tạm dừng. */
   asleep(): Promise<boolean>;
   login(username: string, password: string): Promise<void>;

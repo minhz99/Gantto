@@ -15,6 +15,7 @@ import { machine } from './machine';
 import type { Step } from './install';
 import type { Use } from './storage';
 import type { Call, Docs } from './transfer';
+import type { User } from './access';
 import type { Site } from './types';
 import type { BackupKey } from './vault';
 
@@ -119,7 +120,9 @@ export const cloud: Backend = {
   surveys: () => fresh<Site[]>('surveys'),
   save: changes => run<{ from: number; seq: number; saved: Change[] }>(db.rpc('save', { changes })),
   asleep: () => isAsleep(CLOUD?.url ?? '', DESKTOP),
-  listen(on) {
+  listen(on, me) {
+    let over = false;
+    const shown = JSON.stringify(me), check = (u: User | null) => { if (!over && JSON.stringify(u) !== shown) on.account(''); };
     const ask = async () => {
       try {
         on.version(await run<number>(db.rpc('version')));
@@ -131,10 +134,9 @@ export const cloud: Backend = {
     };
     const channel = db.channel('qlda', { config: { private: true } })
       .on('broadcast', { event: 'db' }, () => void ask())
-      .on('broadcast', { event: 'accounts' }, () => void self().then(u => { if (JSON.stringify(u) !== mine) on.account(''); }, () => on.down()));
+      .on('broadcast', { event: 'accounts' }, () => void self().then(check, () => on.down()));
     for (const event of ['goi', 'ho-so'] as const) channel.on('broadcast', { event }, () => on.files(event));
-    let mine = '', over = false;
-    void self().then(u => { mine = JSON.stringify(u); }, () => {});
+    void self().then(check, () => {}); // tải dữ liệu lâu thì quyền có thể đã đổi tiếp trong lúc đó
     void db.realtime.setAuth().then(() => { if (!over) channel.subscribe(); }, () => {}); // hỏng thì còn hỏi định kỳ ở dưới
     const timer = setInterval(() => void ask(), POLL_MS);
     const wake = () => { if (!document.hidden) void ask(); };
