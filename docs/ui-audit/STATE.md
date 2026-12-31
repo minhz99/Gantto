@@ -6,7 +6,7 @@ Liên quan: [`AUDIT.md`](../../AUDIT.md) là đợt kiểm giao diện một l�
 
 ## Vòng 5
 
-Lần kiểm màn hình gần nhất: 31/12/2026, lần 16, trên commit `cd4f2e4` (sau bản 1.8.30, chưa phát hành).
+Lần kiểm màn hình gần nhất: 31/12/2026, lần 16, trên commit `cd4f2e4` (sau bản 1.8.30).
 
 **Vòng 5 đã kiểm 27 trên 62 màn hình, 44%**: M02, M06, M13, M14, M16 đến M22, M25, M26, M31, M33 đến M39, M48, M50, M54, M55, M59, M60. Các dòng còn ghi `77929eb` hoặc `5fbaaf8` là của vòng 4. Vòng 1 xong ở lần 5, vòng 2 ở lần 8, vòng 3 ở lần 11, vòng 4 ở lần 14. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. Phần không thử được ghi ở cột cuối.
 
@@ -210,7 +210,7 @@ Lần sau: làm tiếp vòng 5, trước hết là các màn hình bị ảnh h�
 | G-267 | Trung bình | Tiến độ: con trỏ ở một mốc mà bấm Alt+Trái để lùi trang, hoặc Ctrl, Shift kèm mũi tên thì mốc bị dời một ngày và lưu, không báo | `views/Gantt.tsx`: `onKey` | `ganttview.test.tsx`, "phím có Alt, Ctrl hoặc Shift" | [#232](https://github.com/minhz99/Gantto/pull/232) |
 | G-274 | Trung bình | Đang mở Sửa dự án mà nơi khác thêm chữ vào cuối tên khách rồi bấm Lưu: tên chuyến bị thêm phần đó lần nữa. Nhân viên thì cả lần lưu bị từ chối, mất phần vừa gõ | `views/ProjectForm.tsx`: `save` | `forms.test.tsx`, "tên chuyến chỉ đổi theo lần đổi tên khách" | [#230](https://github.com/minhz99/Gantto/pull/230) |
 
-G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. G-174, G-217 đến G-221 ra cùng bản 1.8.28. G-141, G-192, G-222, G-224, G-225, G-236 ra cùng bản 1.8.29. G-237 đến G-240 ra cùng bản 1.8.30. G-137, G-185, G-186, G-223, G-252, G-257 đến G-259 đã gộp, chưa phát hành. Ảnh trước và sau nằm trong [`anh/`](anh).
+G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. G-174, G-217 đến G-221 ra cùng bản 1.8.28. G-141, G-192, G-222, G-224, G-225, G-236 ra cùng bản 1.8.29. G-237 đến G-240 ra cùng bản 1.8.30. G-69, G-100, G-137, G-185 đến G-187, G-223, G-252, G-257 đến G-259, G-266, G-267, G-274, G-279 ra cùng bản 1.8.31. Ảnh trước và sau nằm trong [`anh/`](anh).
 
 ## Còn mở, đã tái hiện, chưa sửa
 
@@ -608,3 +608,4 @@ Lần 16, ở `cd4f2e4`: lint, bốn bản dựng đạt, 592/592 test. Gộp th
 - 31/12/2026: chủ dự án duyệt gộp PR #207 đến #210 và cho ra bản 1.8.30.
 - 31/12/2026, lần 15: mở vòng 5 cùng lúc với kiểm toán database, kiểm 15 màn hình. Sửa G-137, G-185, G-186, G-223, G-258 ở PR #215, #218, #217, #216, #214, G-252 đi kèm G-258. Tìm thêm G-257, G-259, sửa luôn ở PR #224, #223 vì chủ dự án cho chia việc cho nhiều người làm. Ghi G-260 đến G-265, N-43 đến N-50. Các bản sửa qua hai lượt soi độc lập, vá thêm mười lăm chỗ trước khi gộp. Chủ dự án cho gộp cả đợt vào `main`, chưa phát hành.
 - 01/01/2027, lần 16: kiểm tiếp vòng 5 cùng lúc với kiểm toán database lần 3: 14 màn hình, trong đó 12 màn hình lần đầu ở vòng này. Sửa G-187, G-69, G-274, G-266, G-267 ở PR #227, #229, #230, #231, #232. G-279 đi kèm G-187, G-100 đi kèm G-267. Ghi G-268 đến G-273, G-275 đến G-278, G-280, G-281, N-51 đến N-56, D-07. Các bản sửa qua hai lượt soi độc lập, vá thêm chín chỗ do chính bản sửa gây ra.
+- 01/01/2027: chủ dự án duyệt gộp PR #225 đến #234 và cho ra bản 1.8.31.

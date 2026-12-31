@@ -1,9 +1,12 @@
 {
-  "version": "1.8.30",
+  "version": "1.8.31",
   "notes": [
-    "Bấm đúp nút quay lại trong menu chuột phải không còn tự thêm việc sang ngày khác.",
-    "Bấm đúp một chuyến không còn tự đổi người đi hoặc loại việc. Trên điện thoại, hộp không còn đóng lại ngay.",
-    "Mốc nhiều ngày: xoá trống Từ ngày thì gõ lại được.",
-    "Cài đặt công ty: người khác lưu trước thì phần vừa sửa hiện lại để lưu tiếp, không còn mất."
+    "Bấm Tiến, Lùi liên tiếp không còn bị đưa về kỳ hiện tại, bấm đúp Tháng, Quý, Năm không nhảy sang kỳ khác.",
+    "Đổi quyền một tài khoản thì máy đang mở thấy đúng phần dữ liệu theo quyền mới.",
+    "Xoá mục trong Cài đặt công ty mà nơi khác vừa dùng tới thì mục đó chỉ ngừng dùng, không làm hỏng dữ liệu cũ.",
+    "Hai người cùng đổi tên một khách hàng thì có báo, không đè tên của nhau.",
+    "Bản web mở nhanh hơn và tốn ít dữ liệu mạng hơn. Thẻ dự án trên điện thoại không còn đè chữ.",
+    "Xếp chuyến: người đã chấm Nghỉ không còn ghi Rảnh.",
+    "Dựng lại công ty từ file: người chưa tạo được tài khoản thì thử lại được."
   ]
 }
