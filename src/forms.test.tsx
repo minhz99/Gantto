@@ -8,6 +8,7 @@ import { store } from './personal';
 import { settingsOf, skipped } from './settings';
 import { button, click, field, focused, press, show, type } from './testui';
 import type { Db } from './types';
+import { findClient } from './customers';
 import { AssignForm } from './views/AssignForm';
 import { Attendance } from './views/Attendance';
 import { CustomerForm } from './views/Customers';
@@ -120,6 +121,23 @@ test('phân công: xoá một việc thì hỏi lại trước', async () => {
   assert.deepEqual([left(), rest, document.activeElement?.hasAttribute('data-first')], [false, 0, true], 'hết việc thì con trỏ vào ô đầu của biểu mẫu bên dưới');
 });
 
+test('thêm dự án: đổi khách hàng thì thông tin liên hệ theo khách mới, phần tự gõ vẫn giữ', () => {
+  const [a, b] = db.projects, close = vi.fn(), pick = (name: string) => { click(document.querySelector<HTMLElement>('.pick-open')!); click([...document.querySelectorAll<HTMLElement>('.pick-one')].find(x => x.querySelector('span')!.textContent === name)!); };
+  act(() => update(d => ({ ...d, customers: [{ id: 'moi', name: 'Khách chưa có dự án', short: '' }] })));
+  show(<ProjectForm initial={L.blankProject()} onClose={close} />);
+  const now = () => ['Ngành nghề', 'Địa chỉ', 'Người liên hệ', 'Số điện thoại'].map(k => (field(k) as HTMLInputElement).value), of = (p: typeof a) => [p.industry, p.address, p.contact, p.phone].map(x => x.replace(/\n+/g, ', '));
+  const last = (p: typeof a) => findClient(db, p.company)!.projects[0];
+  pick(a.company);
+  assert.deepEqual(now(), of(last(a)));
+  pick(b.company);
+  assert.deepEqual(now(), of(last(b)));
+  pick('Khách chưa có dự án');
+  assert.deepEqual(now(), ['', '', '', '']);
+  type(field('Địa chỉ'), 'Lô 5, KCN Mới');
+  pick(a.company);
+  assert.deepEqual(now(), of({ ...last(a), address: 'Lô 5, KCN Mới' }));
+});
+
 test('người đã nghỉ việc: xem được việc cũ, không có đường nào giao thêm việc', () => {
   const a = db.assignments.find(x => x.kind === 'hientruong')!, access = { edit: true, own: () => true } as unknown as Parameters<typeof dayMenu>[1], labels = () => dayMenu(db, access, db.people.find(p => p.id === a.person)!, a.date, []).flatMap(x => (x && x !== '-' ? [x.label] : []));
   const copy = () => workMenu(db, access, db.projects[0], a.date, [a]).some(x => x && x !== '-' && x.label.startsWith('Chép cả nhóm'));
@@ -150,6 +168,24 @@ test('chấm công: điền ngày trống thì báo đã điền bao nhiêu ngà
   assert.deepEqual([said()[1], days() - before], ['Không còn ngày trống nào để điền.', n]);
   act(() => undo());
   assert.equal(days(), before);
+});
+
+test('chấm công: đang lọc bộ phận và thứ thì chỉ điền ngày trống đang hiện trong bảng', () => {
+  store('quan-ly-du-an/cham-cong', null);
+  show(<Attendance />);
+  act(() => update(d => ({ ...d, duties: [] })));
+  choose(field('Lọc bộ phận'), 'KD');
+  choose(field('Lọc ngày'), '3');
+  click(button('Chấm cho người khác'));
+  click(button('Điền ngày trống theo lịch'));
+  const of = (id: string) => db.people.find(p => p.id === id)!;
+  assert.deepEqual([...new Set(db.duties.map(d => of(d.person).dept))], ['KD']);
+  assert.deepEqual([...new Set(db.duties.map(d => L.weekday(d.date)))], [3]);
+  act(() => undo());
+  assert.equal(db.duties.length, 0);
+  choose(field('Lọc bộ phận'), ''); choose(field('Lọc ngày'), '');
+  click(button('Điền ngày trống theo lịch'));
+  assert.ok(new Set(db.duties.map(d => of(d.person).dept)).size > 1);
 });
 
 test('chấm công theo nơi: nơi không có ai xuống dưới cùng, sau cả Chưa chấm', () => {

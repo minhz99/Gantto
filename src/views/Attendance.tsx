@@ -7,7 +7,7 @@ import { dropMenu, type Entry } from '../menu';
 import { store, useStored } from '../personal';
 import { newId, tell, update, updateSaying, useAccess, useStore } from '../store';
 import { holidayOn, inUnit, isOff, markAt, openMarks, settingsOf, unitsOf } from '../settings';
-import type { Base, Db, Duty, Settings, Shift } from '../types';
+import type { Base, Db, Duty, Person, Settings, Shift } from '../types';
 import { dm, Stepper, useNowShown, useSweep, wd } from '../ui';
 
 const num = (n: number) => String(n).replace('.', ',');
@@ -133,9 +133,10 @@ function Month({ month, days, only, others, setOthers, children }: { month: stri
   const scroll = useNowShown(`${month} ${only}`);
   const canFill = `${month}-01` <= now;
   const fill = () => {
-    const run = (d: Db) => A.fillFromSchedule(d, month, now, () => newId('d')), marked = (d: Db) => new Set(A.punched(d.duties).map(x => x.person + x.date)).size;
+    const shown = (p: Person, date: string) => inUnit(s, p, dept) && days.includes(date);
+    const run = (d: Db) => A.fillFromSchedule(d, month, now, () => newId('d'), shown), marked = (d: Db) => new Set(A.punched(d.duties).map(x => x.person + x.date)).size;
     const n = marked(run(db)) - marked(db);
-    const early = A.tooEarly(db, month, now), who = early.length === 1 ? db.people.find(p => p.id === early[0])!.name : `${early.length} người`;
+    const early = A.tooEarly(db, month, now, shown), who = early.length === 1 ? db.people.find(p => p.id === early[0])!.name : `${early.length} người`;
     const but = early.length ? `, không tính những ngày trước khi thêm ${who} vào Nhân sự` : '';
     if (n) updateSaying(`Đã điền ${n} ngày công${but}`, run); else tell(`Không còn ngày trống nào để điền${but}.`);
   };

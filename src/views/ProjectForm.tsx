@@ -40,6 +40,8 @@ function OwnInput({ field, value, off, onChange }: { field: OwnField; value: str
 }
 
 type Tab = 'chung' | 'moc' | 'khach' | 'xem';
+/** Các ô về khách hàng, lấy sẵn từ dự án trước của họ. */
+const CONTACT = ['industry', 'address', 'contact', 'phone'] as const;
 
 /** Người không sửa được thì xem trang tóm tắt, không phải biểu mẫu bị khoá. */
 export function ProjectForm(props: { initial: Project; onClose: () => void }) {
@@ -71,13 +73,14 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
   const droppable = (x: Product) => canDue || !x.deadline || (!initial.products.some(y => y.id === x.id) && x.deadline !== initial.deadline);
   const fields = s.fields.filter(f => !f.off || first.extra[f.key]);
   const kinds = typesOf(s, p.type), client = findClient(db, p.company);
-  /** Dự án mới của khách cũ thì lấy sẵn thông tin liên hệ của dự án gần nhất. */
+  /** Dự án mới của khách cũ thì lấy sẵn thông tin liên hệ của dự án gần nhất. Chọn lại khách khác thì thay thông tin của khách trước, chỉ giữ phần tự gõ. */
   const choose = (company: string) => {
-    const last = findClient(db, company)?.projects.find(x => x.id !== p.id);
-    setP({ ...p, company, ...(last && !p.id ? { industry: last.industry, address: last.address, contact: last.contact, phone: last.phone } : {}) });
+    const last = findClient(db, company)?.projects[0], before = client?.projects ?? [];
+    const kept = p.id ? [] : CONTACT.filter(k => !p[k] || before.some(x => x[k] === p[k]));
+    setP({ ...p, company, ...Object.fromEntries(kept.map(k => [k, last?.[k] ?? ''])) });
     setAsked(false);
   };
-  const text = (k: 'industry' | 'address' | 'contact' | 'phone') =>
+  const text = (k: (typeof CONTACT)[number]) =>
     <input value={p[k].replace(/\n+/g, ', ')} type={k === 'phone' ? 'tel' : 'text'} disabled={!canContact} onChange={e => set(k, e.target.value)} />;
   const date = (k: 'signed' | 'deadline' | 'waitingSince') =>
     <DateInput value={p[k]} disabled={k === 'waitingSince' ? !canInfo : !canDue} onChange={d => set(k, d)} />;
