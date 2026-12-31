@@ -80,14 +80,17 @@ export function transfers({ api, disk, places, memory, hub, watching = () => tru
   // ---------- Danh sách ----------
 
   async function refresh() {
-    stale = false;
+    const at = told;
     try {
       const docs = await api.docs(), was = shown.docs?.hub?.on;
       set({ docs, error: '' });
       if (docs.hub?.on && !was) { fails = 0; void run(); }
-    } catch (e) { stale = true; set({ error: said(e) }); }
+      got = at;
+    } catch (e) { got = -1; set({ error: said(e) }); }
   }
-  let asking = false, missed = false, stale = false, due: ReturnType<typeof setTimeout> | undefined;
+  /** Đã nghe bao nhiêu tin đổi danh sách, và bản đang có đã tính tới tin thứ mấy. Lệch nhau là bản đang có đã cũ. */
+  let told = 0, got = -1;
+  let asking = false, missed = false, opened = false, due: ReturnType<typeof setTimeout> | undefined;
   const eager = () => !!hub() || shown.jobs.some(j => !j.saved) || watching();
   /** Hỏi lại khi tới giờ hoặc được báo. Mỗi lúc một lượt: được báo dồn dập, như khi ai đó nộp nhiều file, thì gộp vào lượt kế. */
   async function keepUp() {
@@ -98,7 +101,9 @@ export function transfers({ api, disk, places, memory, hub, watching = () => tru
     await Promise.race([refresh(), pause(30_000)]); // yêu cầu bị treo thì không chờ mãi
     asking = false;
     if (stopped) return;
-    if (missed) { missed = false; return void keepUp(); }
+    const again = missed || (opened && got !== told); // vừa mở trang mà lượt đang chờ lại hỏng thì tải lại, một lần thôi
+    missed = opened = false;
+    if (again) return void keepUp();
     due = setTimeout(() => void keepUp(), restAfter(Date.now() - from));
   }
 
@@ -385,11 +390,10 @@ export function transfers({ api, disk, places, memory, hub, watching = () => tru
     /** Database vừa báo có thay đổi. */
     heard(kind: 'goi' | 'ho-so') {
       if (kind === 'goi') { waiting.forEach(f => f()); void look(); }
-      else if (eager()) void keepUp();
-      else stale = true;
+      else { told++; if (eager()) void keepUp(); }
     },
     /** Vừa mở chỗ hiện danh sách: nếu trong lúc đóng có thay đổi chưa tải thì tải ngay. */
-    watch() { if (stale) void keepUp(); },
+    watch() { if (asking) opened = true; else if (got !== told) void keepUp(); },
     refresh, look, submit, fetchDoc, cancel, attach,
     clearHubError: () => set({ hubError: '' }),
     async drop(id: string) { await api.dropFile(id); await refresh(); },
