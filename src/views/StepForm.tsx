@@ -15,13 +15,14 @@ export const openStep = (m: Milestone, s: Settings): Milestone => (L.isRanged(m,
 export function AfterSigned({ signed, value, off, onChange }: { signed: string; value: string; off?: boolean; onChange: (d: string) => void }) {
   const s = settingsOf(useStore().db);
   const [unit, setUnit] = useState<L.Unit>('ngay');
-  const [typed, setTyped] = useState('');
+  const [typed, setTyped] = useState<string | null>(null);
   const at = (n: string, u: L.Unit) => (signed && /^\d{1,4}$/.test(n) ? L.addSpan(signed, Number(n), u, d => isOff(s, d)) : '');
-  const shown = typed && at(typed, unit) === value ? typed : unit === 'ngay' && signed && value && value >= signed ? String(L.diffDays(signed, value)) : '';
+  // Đang xoá để gõ lại thì để trống, rời ô mới hiện lại số tính từ thời hạn.
+  const shown = typed !== null && (!typed || at(typed, unit) === value) ? typed : unit === 'ngay' && signed && value && value >= signed ? String(L.diffDays(signed, value)) : '';
   const apply = (n: string, u: L.Unit) => { setTyped(n); setUnit(u); const d = at(n, u); if (d) onChange(d); };
   return (
     <div className="field"><span>Sau ngày ký</span><div className="after">
-      <input type="number" min={0} max={9999} step={1} aria-label="Số, tính từ ngày ký" disabled={!signed || off} value={shown} onChange={e => apply(e.target.value, unit)} />
+      <input type="number" min={0} max={9999} step={1} aria-label="Số, tính từ ngày ký" disabled={!signed || off} value={shown} onChange={e => apply(e.target.value, unit)} onBlur={() => { if (!typed) setTyped(null); }} />
       <select aria-label="Đơn vị" disabled={!signed || off} value={unit} onChange={e => apply(shown, e.target.value as L.Unit)}>
         {Object.entries(L.UNITS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
       </select>
@@ -32,8 +33,10 @@ export function AfterSigned({ signed, value, off, onChange }: { signed: string; 
 /** Đến ngày đi theo Từ ngày cho tới khi người dùng sửa nó khác đi. Mốc đã xong thì ngày xong theo ngày cuối, trừ khi đã ghi là xong trễ. */
 export function StepDates({ value: m, off, tick, onChange }: { value: Milestone; off?: boolean; /** Được đổi cả ngày xong. */ tick: boolean; onChange: (m: Milestone) => void }) {
   const [many, setMany] = useState(() => !!m.from && m.from !== m.plan);
-  const start = m.from || m.plan;
-  const put = (part: { from?: string; plan: string }) => onChange({ ...m, ...part, ...(tick && m.done && part.plan && !(m.plan && m.done > m.plan) ? { done: L.doneDay({ plan: part.plan }, L.today()) } : {}) });
+  /** Xoá trống Đến ngày để gõ lại thì vẫn nhớ là mốc đã xong trễ. */
+  const [was, setWas] = useState(false);
+  const start = m.from || m.plan, late = m.plan ? !!m.done && m.done > m.plan : was;
+  const put = (part: { from?: string; plan: string }) => { setWas(late); onChange({ ...m, ...part, ...(tick && m.done && part.plan && !late ? { done: L.doneDay({ plan: part.plan }, L.today()) } : {}) }); };
   const setStart = (from: string) => put({ from, plan: !many || (m.plan && from && m.plan < from) ? from : m.plan });
   return (
     <>

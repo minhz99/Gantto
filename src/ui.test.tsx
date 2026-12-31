@@ -150,6 +150,25 @@ test('ô ngày: gõ đủ năm thì ghi ngay, sai ngày hoặc trước mốc ch
   assert.equal(at.validationMessage, 'Phải từ 01/12/2026');
 });
 
+test('ô ngày: gõ liền không dấu thì đủ tám số mới ghi, đừng hiểu 2012 là ngày 20 tháng 12 của năm nay', () => {
+  vi.useFakeTimers({ now: new Date(2027, 0, 2, 9) });
+  const set = vi.fn(), at = () => field('Ngày');
+  show(<DateInput label="Ngày" value="2026-12-18" onChange={set} />);
+  for (const x of ['2012', '201220', '20122026']) type(at(), x);
+  assert.deepEqual(set.mock.calls, [['2026-12-20']]);
+  type(at(), '2112');
+  act(() => { at().focus(); at().blur(); });
+  assert.deepEqual(set.mock.calls.slice(1), [['2027-12-21']], 'gõ tắt thì rời ô mới ghi');
+});
+
+test('ô ngày: đang có chữ gõ sai mà ngày được đặt từ chỗ khác thì hiện ngày mới', () => {
+  const draw = show(<DateInput label="Ngày" value="2026-12-18" onChange={() => {}} />), at = field('Ngày');
+  type(at, '31/2/2027');
+  assert.deepEqual([at.value, at.validationMessage], ['31/2/2027', 'Ngày không đúng']);
+  draw(<DateInput label="Ngày" value="2027-02-16" onChange={() => {}} />);
+  assert.deepEqual([at.value, at.validationMessage], ['16/02/2027', '']);
+});
+
 test('ô ngày có ngày muộn nhất: gõ quá thì báo, trên lịch thì không bấm được', () => {
   vi.useFakeTimers({ now: new Date(2026, 11, 30, 9) });
   show(<DateInput label="Ngày" value="2026-12-29" max="2026-12-30" onChange={() => {}} />);
