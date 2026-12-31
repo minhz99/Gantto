@@ -11,6 +11,7 @@ import { migrate } from './migrate';
 import { keep, kept } from './outbox';
 import { autoFill, phoneDays } from './attendance';
 import { forget, recall, remember } from './offline';
+import { forgetSession } from './personal';
 import { makeSeed } from './seed';
 import { dutyOpen, openDuties, settingsOf, staffMay } from './settings';
 import type { Db, Project, Right, Site } from './types';
@@ -328,8 +329,11 @@ export async function connect() {
     connecting.later();
   }
 }
+/** Máy chủ chậm thì chỉ chờ chừng này rồi thoát luôn. Lời báo thoát vẫn được gửi tiếp. */
+const GOODBYE_MS = 1000;
 export async function logout() {
-  await (await backend).logout();
+  await Promise.race([(await backend).logout(), new Promise(done => setTimeout(done, GOODBYE_MS))]);
+  forgetSession();
   signedOut();
   // Máy dùng chung: không để dữ liệu của người vừa thoát nằm lại trong bộ nhớ.
   if (!queue.length) { landed = []; goal = null; base = EMPTY; seq = -1; owner = ''; set({ db: EMPTY, others: [], history: [] }); }
