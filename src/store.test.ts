@@ -281,6 +281,20 @@ test('bị máy khác thay chỗ: lời gọi nào báo hết phiên trước c�
   assert.equal(useStore().other, '');
 });
 
+test('vừa đăng nhập xong mà tải dữ liệu hỏng: ra màn hình báo mất kết nối, không đứng im ở chỗ cũ', async () => {
+  const s = await shared();
+  await s.store.logout();
+  s.as('B');
+  const go = s.hold(true), opening = s.store.enter();
+  assert.equal(s.state().phase, 'loading', 'hiện Đang mở... ngay');
+  await s.rest();
+  go();
+  await opening;
+  assert.deepEqual([s.state().phase, s.state().user], ['unreachable', null]);
+  await s.store.connect();
+  assert.deepEqual([s.state().phase, s.state().user?.id], ['ready', 'B']);
+});
+
 test('đăng xuất lúc máy chủ không trả lời: vẫn thoát sau một giây, máy không còn phiên và dữ liệu', async () => {
   const s = await shared(), token = 'sb-thu-auth-token';
   vi.stubGlobal('sessionStorage', { [token]: 'phiên', removeItem(k: string) { delete (this as unknown as Record<string, unknown>)[k]; } });
