@@ -171,6 +171,27 @@ test('thêm dự án: đổi khách hàng thì thông tin liên hệ theo khách
   assert.deepEqual(now(), of({ ...last(a), address: 'Lô 5, KCN Mới' }));
 });
 
+test('sửa dự án: tên chuyến chỉ đổi theo lần đổi tên khách của chính biểu mẫu này', () => {
+  const trip = db.trips.find(t => db.projects.some(p => p.id === t.project && t.title.startsWith(p.company)))!, project = () => db.projects.find(p => p.id === trip.project)!;
+  const title = () => db.trips.find(t => t.id === trip.id)!.title, old = project().company, longer = `${old} cơ sở 2`, rest = title().slice(old.length), close = vi.fn();
+  let draw = show(<ProjectForm initial={project()} onClose={close} />);
+  type(field('Ghi chú'), 'Gõ trong lúc máy khác đổi tên khách');
+  act(() => update(d => ({ ...d, projects: d.projects.map(p => (p.company === old ? { ...p, company: longer } : p)), trips: d.trips.map(t => (t.id === trip.id ? { ...t, title: longer + rest } : t)) })));
+  const trips = db.trips;
+  click(button('Lưu'));
+  assert.deepEqual([close.mock.calls.length, project().company, project().note], [1, longer, 'Gõ trong lúc máy khác đổi tên khách']);
+  assert.deepEqual(db.trips, trips, 'nhân viên không được sửa chuyến, nên đụng tới chuyến là cả lần lưu bị từ chối');
+  draw(null);
+
+  act(() => update(d => ({ ...d, customers: [...d.customers, { id: 'khac', name: 'Khách khác', short: '' }] })));
+  draw = show(<ProjectForm initial={project()} onClose={close} />);
+  click(document.querySelector<HTMLElement>('.pick-open')!);
+  click([...document.querySelectorAll<HTMLElement>('.pick-one')].find(x => x.querySelector('span')!.textContent === 'Khách khác')!);
+  click(button('Lưu'));
+  assert.deepEqual([close.mock.calls.length, project().company, title()], [2, 'Khách khác', `Khách khác${rest}`]);
+  draw(null);
+});
+
 test('người đã nghỉ việc: xem được việc cũ, không có đường nào giao thêm việc', () => {
   const a = db.assignments.find(x => x.kind === 'hientruong')!, access = { edit: true, own: () => true } as unknown as Parameters<typeof dayMenu>[1], labels = () => dayMenu(db, access, db.people.find(p => p.id === a.person)!, a.date, []).flatMap(x => (x && x !== '-' ? [x.label] : []));
   const copy = () => workMenu(db, access, db.projects[0], a.date, [a]).some(x => x && x !== '-' && x.label.startsWith('Chép cả nhóm'));
