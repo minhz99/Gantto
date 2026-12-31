@@ -63,7 +63,7 @@ function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset 
   if (returned !== start.returned) {
     const next = { ...draftFor(who, now), returned };
     setStart(next);
-    if (!same(next.value, v)) { setV(next.value); setError(next.clash ? CLASH : ''); }
+    if (!same(ready(next.value), ready(v))) { setV(next.value); setError(next.clash ? CLASH : ''); }
   }
   const jumping = useRef(false);
   const set = (part: Partial<Values>) => { setV({ ...v, ...part }); setError(''); };
