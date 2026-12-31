@@ -8,7 +8,7 @@ import { received, type Change, type Received } from './changes';
 import { OFFLINE, problem, type Failure } from './failure';
 import { today } from './logic';
 import type { Notices } from './notices';
-import { sessionStore } from './personal';
+import { forgetSession, sessionStore } from './personal';
 import type { Health } from './health';
 import type { HistoryState, Pack } from './history';
 import { machine } from './machine';
@@ -87,6 +87,8 @@ async function upToDate(): Promise<boolean> {
   }
 }
 
+/** Đăng xuất mà máy chủ chậm thì chỉ chờ chừng này rồi thoát luôn. Lời báo cho máy chủ vẫn được gửi tiếp. */
+const GOODBYE_MS = 1000;
 /** Xem Backend.takenBy. */
 let taken = '';
 
@@ -157,7 +159,12 @@ export const cloud: Backend = {
     await db.auth.signOut({ scope: 'local' });
     throw new ApiError(403, user ? 'Mật khẩu tạm đã hết hạn. Nhờ người quản trị cấp lại.' : 'Tài khoản chưa được cấp quyền hoặc đã bị khoá.');
   },
-  async logout() { had.clear(); taken = ''; await db.auth.signOut({ scope: 'local' }); },
+  async logout() {
+    had.clear();
+    taken = '';
+    await Promise.race([db.auth.signOut({ scope: 'local' }), new Promise(done => setTimeout(done, GOODBYE_MS))]);
+    forgetSession();
+  },
   async password(current, next) {
     // Lần trước đổi xong mà rớt mạng trước khi ghi nhận: mật khẩu mới đã là mật khẩu hiện tại, chỉ còn phải ghi nhận.
     let changed = false;

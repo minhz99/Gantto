@@ -4,18 +4,19 @@ import { saveLink, savedLink } from './connection';
 import { button, buttons, click, clickAgain, focused, show } from './testui';
 import { Gate } from './views/Gate';
 
-const at = vi.hoisted(() => ({ asleep: false, reload: 0 }));
+const at = vi.hoisted(() => ({ asleep: false, reload: 0, phase: 'unreachable' }));
 vi.mock('@tauri-apps/plugin-updater', () => ({ check: async () => null }));
 vi.mock('./backend', async load => ({ ...await load<typeof import('./backend')>(), DESKTOP: true, CLOUD: { url: 'https://abcdefghijklmnopqrst.supabase.co', key: 'k', target: 'app' } }));
 vi.mock('./store', async load => {
   const real = await load<typeof import('./store')>();
-  return { ...real, REMOTE: true, useStore: () => ({ ...real.useStore(), phase: 'unreachable', asleep: at.asleep }) };
+  return { ...real, REMOTE: true, useStore: () => ({ ...real.useStore(), phase: at.phase, asleep: at.asleep }) };
 });
+const SESSION = 'sb-abcdefghijklmnopqrst-auth-token';
 const link = { url: 'https://abcdefghijklmnopqrst.supabase.co', key: 'sb_publishable_abcdefghijkl' };
 beforeEach(() => {
   localStorage.clear();
   saveLink(link);
-  at.reload = 0;
+  Object.assign(at, { reload: 0, phase: 'unreachable', asleep: false });
   vi.spyOn(location, 'reload').mockImplementation(() => { at.reload++; });
 });
 
@@ -35,6 +36,20 @@ test('không vào được Supabase của công ty thì vẫn đổi sang công 
     click(button('Đổi công ty'));
     click(button('Đổi công ty'));
     assert.deepEqual([savedLink(), at.reload], [null, 1]);
+    draw(null);
+  }
+});
+
+test('đổi công ty thì phiên đăng nhập của người trước cũng bị xoá, ở màn Đăng nhập cũng hỏi lại', () => {
+  for (const phase of ['unreachable', 'login']) {
+    at.phase = phase;
+    saveLink(link);
+    localStorage.setItem(SESSION, '{"user":"người trước"}');
+    const draw = show(<Gate key={phase} />);
+    click(button('Đổi công ty'));
+    assert.deepEqual([!!savedLink(), !!localStorage.getItem(SESSION)], [true, true], 'mới hỏi, chưa làm gì');
+    click(button('Đổi công ty'));
+    assert.deepEqual([savedLink(), localStorage.getItem(SESSION)], [null, null]);
     draw(null);
   }
 });

@@ -1,4 +1,4 @@
-// Đổi mật khẩu khi mạng rớt giữa chừng, với máy chủ đăng nhập giả.
+// Đổi mật khẩu khi mạng rớt giữa chừng và đăng xuất lúc máy chủ treo, với máy chủ đăng nhập giả.
 import { afterEach, assert, test, vi } from 'vitest';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.doUnmock('@supabase/supabase-js'); vi.resetModules(); });
@@ -28,4 +28,21 @@ test('mật khẩu đã đổi nhưng bước ghi nhận bị rớt mạng: bấ
   assert.equal(await said(cloud.password('tam-123', 'moi-456')), '');
   assert.deepEqual([real, marked], ['moi-456', 1]);
   assert.equal(others, 1, 'đổi xong thì các máy khác và kết nối Claude phải thoát');
+});
+
+test('đăng xuất lúc máy chủ không trả lời: vẫn thoát sau một giây và máy không còn phiên', async () => {
+  vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
+  vi.stubGlobal('window', {});
+  const token = 'sb-thu-auth-token', disk: Record<string, unknown> = { [token]: 'phiên', removeItem: (k: string) => { delete disk[k]; } };
+  vi.stubGlobal('localStorage', disk);
+  vi.stubGlobal('sessionStorage', {});
+  vi.doMock('@supabase/supabase-js', () => ({ createClient: () => ({ auth: { signOut: () => new Promise(() => {}) } }), FunctionsHttpError: class extends Error {}, isAuthRetryableFetchError: () => false }));
+  const { cloud } = await import('./cloud');
+  vi.useFakeTimers();
+  try {
+    const out = cloud.logout();
+    await vi.advanceTimersByTimeAsync(1000);
+    await out;
+    assert.notProperty(disk, token);
+  } finally { vi.useRealTimers(); }
 });

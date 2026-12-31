@@ -4,6 +4,7 @@ import { ApiError, APP, CLOUD } from '../backend';
 import type { Restored } from '../backup';
 import { useHubMeanwhile } from '../docs';
 import { inviteIn, keepInvite, linkOf, refOf, saveLink, type Link } from '../connection';
+import { forgetSession } from '../personal';
 import { caller } from '../external';
 import * as I from '../install';
 import { hold } from '../quiet';
@@ -36,7 +37,8 @@ export function Start() {
     </Panel>
   );
 }
-const enter = (link: Link) => { saveLink(link); location.reload(); };
+/** Máy chưa nối công ty nào mà còn phiên đăng nhập thì đó là phiên cũ bỏ lại. */
+const enter = (link: Link) => { forgetSession(); saveLink(link); location.reload(); };
 const Back = ({ busy, onBack }: { busy?: boolean; onBack: () => void }) => <button type="button" className="link" disabled={busy} onClick={onBack}>Quay lại</button>;
 
 /** Không còn máy nào đăng nhập để xem mã công ty: tìm lại bằng tài khoản Supabase đã dùng lúc cài. */
