@@ -208,7 +208,7 @@ async function flush() {
         again = TRIES;
         if (size < CHUNK) { size = Math.min(CHUNK, size * 2); line(chunks(queue.flat(), size)); }
       }
-      if (mine !== turn) { if (ours) rebase(); continue; }
+      if (mine !== turn) { if (ours) { landed.push({ seq: r.seq, batch }); rebase(); } continue; }
       if (r.from === seq) {
         base = apply(base, r.saved);
         seq = r.seq;
@@ -310,6 +310,7 @@ export async function connect() {
     if (owner && owner !== user.id) { mine = ++turn; queue = []; landed = []; goal = null; base = EMPTY; seq = -1; set({ db: EMPTY, others: [], history: [], unsaved: 0 }); }
     const first = owner !== user.id;
     owner = user.id;
+    if (partial && user.role !== 'nhanvien') { mine = ++turn; seq = -1; }
     partial = user.role === 'nhanvien';
     sitesAt = 0; // quyền có thể vừa đổi
     if (first && !__DEMO__) queue = kept(owner); // lần trước đóng phần mềm khi chưa gửi hết. Phải nạp trước khi dừng chờ đổi mật khẩu, kẻo lần nối sau ghi đè mất

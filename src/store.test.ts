@@ -303,3 +303,109 @@ test('đăng xuất lúc máy chủ không trả lời: vẫn thoát sau một g
   assert.deepEqual([s.state().phase, s.seen().projects.length], ['login', 0]);
   assert.ok(!(token in sessionStorage));
 });
+
+test('đổi quyền từ nhân viên lên quản lý lúc đang mở: tải lại từ đầu, bỏ lượt tải cũ và giữ hàng chờ', async () => {
+  const seed = makeSeed('2026-12-28'), partialDb: Db = { ...seed, projects: seed.projects.slice(0, 2) };
+  const [first] = partialDb.projects, sent: string[] = [], since: number[] = [];
+  vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
+  vi.stubGlobal('addEventListener', () => {});
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+  vi.doMock('react', async load => ({ ...(await load<object>()), useSyncExternalStore: (_: unknown, get: () => unknown) => get() }));
+  const who = { id: 'u1', name: 'A', username: 'a', role: 'nhanvien', person: 'kt1', mustChange: false };
+  let on!: Listener, seq = 5, holdLoad: (() => void) | null = null, holdSave = true, releaseSave!: () => void;
+  const saveGate = new Promise<void>(r => { releaseSave = r; });
+  vi.doMock('./cloud', () => ({ cloud: {
+    me: async () => ({ user: { ...who }, upgrade: false }),
+    load: async (from: number, base: Db) => {
+      since.push(from);
+      if (from >= 0 && holdLoad === null) {
+        await new Promise<void>(r => { holdLoad = r; });
+        return { seq: 5, db: partialDb };
+      }
+      return { seq, db: from < 0 ? (who.role === 'nhanvien' ? partialDb : seed) : base };
+    },
+    surveys: async () => [],
+    save: async (saved: unknown) => {
+      if (holdSave) await saveGate;
+      sent.push(JSON.stringify(saved));
+      return { from: seq, seq: ++seq, saved };
+    },
+    listen: (l: Listener) => { on = l; return () => {}; },
+    asleep: async () => false,
+  } }));
+  const store = await import('./store');
+  await vi.waitFor(() => assert.ok(on));
+  assert.equal(store.useStore().db.projects.length, 2);
+
+  // Lượt tải cũ (bản một phần) đang dở khi đổi quyền
+  on.version(6);
+  await vi.waitFor(() => assert.ok(holdLoad));
+
+  // Có thay đổi đang chờ gửi trong hàng chờ
+  store.update(db => ({ ...db, projects: db.projects.map(p => (p.id === first.id ? { ...p, note: 'đang chờ' } : p)) }));
+  assert.equal(store.useStore().unsaved, 1);
+
+  // Quản trị đổi quyền lên quản lý
+  who.role = 'dieuphoi';
+  on.account('u1');
+  await vi.waitFor(() => assert.equal(store.useStore().user?.role, 'dieuphoi'));
+  assert.equal(since.at(-1), -1, 'phải gọi tải lại từ đầu');
+  assert.equal(store.useStore().db.projects.length, seed.projects.length, 'phải thấy đủ mọi dự án');
+
+  // Lượt tải cũ về muộn không được ghi đè bản đầy đủ
+  holdLoad!();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(store.useStore().db.projects.length, seed.projects.length, 'bỏ lượt tải cũ về muộn');
+
+  // Hàng chờ còn nguyên và được gửi lên
+  holdSave = false;
+  releaseSave();
+  await vi.waitFor(() => assert.equal(sent.length, 1));
+  assert.ok(sent[0].includes('đang chờ'));
+  assert.equal(store.useStore().db.projects.find(p => p.id === first.id)?.note, 'đang chờ');
+});
+
+test('bản web mở từ bản giữ trên máy khi mất mạng rồi có mạng lại với quyền đã đổi: tải lại từ đầu và giữ hàng chờ', async () => {
+  const seed = makeSeed('2026-12-28'), partialDb: Db = { ...seed, projects: seed.projects.slice(0, 2) };
+  const duty = { id: 'd-off', person: 'kt1', date: '2026-12-28', shift: 'S' as const, kind: 'lam' as const, note: 'offline' };
+  const key = 'quan-ly-du-an/cho-gui/u1';
+  const disk = new Map([[key, JSON.stringify([[{ table: 'duties', id: duty.id, before: null, after: duty }]])]]);
+  vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
+  vi.stubGlobal('__WEB__', true);
+  vi.stubGlobal('addEventListener', () => {});
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => disk.set(k, v), removeItem: (k: string) => disk.delete(k) });
+  vi.doMock('react', async load => ({ ...(await load<object>()), useSyncExternalStore: (_: unknown, get: () => unknown) => get() }));
+  vi.doMock('./offline', () => ({
+    recall: async () => ({ user: { id: 'u1', name: 'A', username: 'a', role: 'nhanvien', person: 'kt1', mustChange: false }, seq: 5, db: partialDb, others: [] }),
+    remember: async () => {},
+    forget: async () => {},
+  }));
+  let online = false;
+  const since: number[] = [], sent: string[] = [];
+  vi.doMock('./cloud', () => ({ cloud: {
+    me: async () => {
+      if (!online) throw new Error('mất mạng');
+      return { user: { id: 'u1', name: 'A', username: 'a', role: 'dieuphoi', person: 'kt1', mustChange: false }, upgrade: false };
+    },
+    load: async (from: number, base: Db) => { since.push(from); return { seq: 6, db: from < 0 ? seed : base }; },
+    surveys: async () => [],
+    save: async (saved: unknown) => { sent.push(JSON.stringify(saved)); return { from: 6, seq: 7, saved }; },
+    listen: () => () => {},
+    asleep: async () => false,
+  } }));
+  const store = await import('./store');
+  await vi.waitFor(() => assert.equal(store.useStore().phase, 'ready'));
+  assert.equal(store.useStore().online, false);
+  assert.equal(store.useStore().db.projects.length, 2);
+  assert.equal(store.useStore().unsaved, 1);
+
+  online = true;
+  await store.connect();
+  assert.equal(since.at(-1), -1, 'phải gọi tải lại từ đầu sau khi quyền đổi');
+  assert.equal(store.useStore().db.projects.length, seed.projects.length);
+  await vi.waitFor(() => assert.equal(sent.length, 1));
+  assert.ok(sent[0].includes('d-off'));
+  vi.doUnmock('./offline');
+});
