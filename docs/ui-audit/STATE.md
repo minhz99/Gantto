@@ -445,7 +445,7 @@ Lần 8, ở `3bcc044`: lint, các bản dựng đạt, 493/493 test. Gộp th�
 
 Lần 9, ở `dddbacb`: lint, các bản dựng đạt, 504/504 test. Gộp cả năm nhánh sửa: không xung đột, 511/511 test, các bản dựng đạt.
 
-Lần 12, ở `17e9795` gộp thêm #190: lint, các bản dựng đạt, @TEST@ test. `npm run test:sim` do CI chạy ở từng PR.
+Lần 12, ở `17e9795` gộp thêm #190: lint, các bản dựng đạt, 548/548 test. `npm run test:sim` do CI chạy ở từng PR.
 
 ## Nhật ký
 
