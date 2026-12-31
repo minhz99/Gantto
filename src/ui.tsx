@@ -175,27 +175,28 @@ const FieldName = createContext<string | undefined>(undefined);
 /** Ô ngày luôn hiện ngày/tháng/năm. Ô có sẵn của trình duyệt theo ngôn ngữ của Windows, máy tiếng Anh sẽ hiện tháng trước ngày. `label` là tên cho trình đọc màn hình khi ô không nằm trong Field. */
 export function DateInput({ label, value, onChange, min = '', max = '', required, disabled }: { label?: string; value: string; onChange: (d: string) => void; min?: string; max?: string; required?: boolean; disabled?: boolean }) {
   const named = useContext(FieldName);
-  const [typed, setTyped] = useState<string | null>(null);
+  /** Chữ đang gõ, và ngày lúc gõ. Ngày đổi từ chỗ khác thì bỏ chữ gõ dở. */
+  const [draft, setDraft] = useState<{ text: string; of: string } | null>(null);
   /** Tháng đang mở trên lịch, null là lịch đang đóng. */
   const [month, setMonth] = useState<string | null>(null);
   const text = useRef<HTMLInputElement>(null), box = useRef<HTMLSpanElement>(null);
-  const read = typed === null ? value : parseDate(typed, today());
+  const typed = draft && (draft.of === value || parseDate(draft.text, today()) === value) ? draft.text : null, read = typed === null ? value : parseDate(typed, today());
   const error = read === null ? 'Ngày không đúng' : read && min && read < min ? `Phải từ ${dmy(min)}` : read && max && read > max ? `Không được sau ${dmy(max)}` : '';
   useEffect(() => text.current?.setCustomValidity(error), [error]);
   useOutside(box, !!month, () => setMonth(null));
-  const finish = () => { if (typed !== null && read !== null) { if (read !== value) onChange(read); setTyped(null); } };
+  const finish = () => { if (typed !== null && read !== null) { if (read !== value) onChange(read); setDraft(null); } };
   return (
     <span className="date" ref={box} onKeyDown={e => { if (e.key === 'Escape' && month) { e.preventDefault(); e.stopPropagation(); setMonth(null); text.current?.focus(); } }}>
       <input ref={text} aria-label={label} aria-labelledby={label ? undefined : named} disabled={disabled} inputMode="numeric" autoComplete="off" placeholder="dd/mm/yyyy" required={required} aria-invalid={error ? true : undefined} value={typed ?? dmy(value)}
         onChange={e => {
-          setTyped(e.target.value);
-          // Gõ đủ năm thì ghi ngay, gõ tắt thì đợi rời ô.
+          setDraft({ text: e.target.value, of: value });
+          // Gõ đủ năm thì ghi ngay, gõ tắt thì đợi rời ô. Gõ liền thì đủ 8 số mới là đủ năm: 2012 có thể là đoạn đầu của 20122026.
           const d = parseDate(e.target.value, today());
-          if (d !== null && (!d || /\d{4}$|^\d{4}-/.test(e.target.value.trim())) && d !== value) onChange(d);
+          if (d !== null && (!d || /\D\d{4}$|^\d{8}$|^\d{4}-/.test(e.target.value.trim())) && d !== value) onChange(d);
         }}
         onBlur={finish} onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' && read !== null && read !== value) { e.preventDefault(); finish(); } }} />
       <button type="button" disabled={disabled} tabIndex={-1} aria-label="Chọn trên lịch" aria-expanded={!!month} onClick={() => setMonth(month ? null : (value || today()).slice(0, 7))}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v9.5h-11zM2.5 7h11M5.5 2v3M10.5 2v3" /></svg></button>
-      {month && <Calendar month={month} value={value} min={min} max={max} onMonth={setMonth} onPick={d => { setTyped(null); onChange(d); setMonth(null); text.current?.focus(); }} />}
+      {month && <Calendar month={month} value={value} min={min} max={max} onMonth={setMonth} onPick={d => { setDraft(null); onChange(d); setMonth(null); text.current?.focus(); }} />}
     </span>
   );
 }

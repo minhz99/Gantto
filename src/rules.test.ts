@@ -195,6 +195,9 @@ test('gõ ngày của năm khác cho lễ lặp lại thì cả kỳ nghỉ theo
   const winter: Holiday = { key: 'dong', name: 'Nghỉ đông', from: '2026-12-30', to: '2027-01-02', yearly: true };
   assert.deepEqual([{ from: '2027-01-01' }, { to: '2027-01-03' }, { to: '2026-12-31' }, { from: '2026-12-29' }].map(x => edit(winter, x)),
     ['2027-01-01 2027-01-02', '2026-12-30 2027-01-03', '2026-12-30 2026-12-31', '2026-12-29 2027-01-02'], 'kỳ nghỉ vắt qua năm mới');
+  const april: Holiday = { key: 'giai-phong', name: 'Ngày Giải phóng', from: '2026-04-30', to: '2026-04-30', yearly: true }, half = { ...april, ...S.holidayWith(april, { to: '2026-04-03' }, 2026) };
+  assert.deepEqual(S.holidayIn(half, 2026), half, 'gõ ngày cuối trước ngày đầu: ô hiện đúng ngày vừa gõ để báo sai, không nhảy sang năm sau');
+  assert.deepEqual([{ from: '2026-04-01' }, { from: '2026-04-29' }].map(x => edit(half, x)), ['2026-04-01 2026-04-03', '2026-04-29 2026-04-29'], 'rồi gõ ngày đầu');
   const once: Holiday = { key: 'mot', name: 'Nghỉ bù', from: '2026-12-28', to: '2026-12-29', yearly: false };
   assert.deepEqual([{ from: '2027-03-01' }, { to: '2027-04-30' }].map(x => edit(once, x)), ['2027-03-01 2027-03-01', '2026-12-28 2027-04-30'], 'lễ một lần thì theo đúng ngày đã gõ');
 });

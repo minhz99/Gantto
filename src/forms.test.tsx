@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, useEffect } from 'react';
+import { act, useEffect, useState } from 'react';
 import { afterEach, assert, beforeEach, test, vi } from 'vitest';
 import * as L from './logic';
 import { undo, update, useStore } from './store';
@@ -14,7 +14,7 @@ import { CustomerForm } from './views/Customers';
 import { GroupsForm } from './views/GroupsForm';
 import { PersonForm } from './views/People';
 import { ProjectForm } from './views/ProjectForm';
-import { AddStep, StepForm } from './views/StepForm';
+import { AddStep, AfterSigned, StepDates, StepForm } from './views/StepForm';
 
 const NOW = '2026-12-30';
 let db: Db;
@@ -43,6 +43,36 @@ test('mốc: chọn ngày trên lịch rồi đóng thì hỏi lại, chưa đ�
   assert.deepEqual([asked(), close.mock.calls.length], [true, 1]);
   click(button('Bỏ thay đổi'));
   assert.deepEqual([close.mock.calls.length, now().plan], [2, before], 'bỏ thì mốc giữ nguyên');
+});
+
+test('sau ngày ký: xoá hết ô để gõ số khác được, bỏ trống rồi rời ô thì hiện lại số cũ', () => {
+  let due = '';
+  function Due() { const [day, setDay] = useState('2026-03-08'); return <AfterSigned signed="2026-01-01" value={day} onChange={d => { due = d; setDay(d); }} />; }
+  show(<Due />);
+  const at = field('Số, tính từ ngày ký');
+  assert.equal(at.value, '66');
+  type(at, '6');
+  type(at, '');
+  assert.deepEqual([at.value, due], ['', '2026-01-07']);
+  type(at, '9');
+  type(at, '90');
+  assert.deepEqual([at.value, due], ['90', '2026-04-01']);
+  type(at, '');
+  act(() => { at.focus(); at.blur(); });
+  assert.deepEqual([at.value, due], ['90', '2026-04-01']);
+});
+
+test('mốc đã xong trễ: xoá trống Đến ngày rồi gõ lại thì ngày xong giữ nguyên, mốc xong đúng hẹn thì đi theo', () => {
+  let step: L.Step;
+  function Dates({ from }: { from: L.Step }) { const [m, setM] = useState(from); return <StepDates value={m} tick onChange={x => { step = x as L.Step; setM(step); }} />; }
+  const m = { ...someStep().step, from: '', plan: '2026-12-15', done: '2026-12-16' }, draw = show(<Dates from={m} />);
+  type(field('Đến ngày'), '');
+  type(field('Đến ngày'), '14/12/2026');
+  assert.deepEqual([step!.plan, step!.done], ['2026-12-14', '2026-12-16']);
+  draw(<Dates key="2" from={{ ...m, done: '2026-12-15' }} />);
+  type(field('Đến ngày'), '');
+  type(field('Đến ngày'), '14/12/2026');
+  assert.deepEqual([step!.plan, step!.done], ['2026-12-14', '2026-12-14']);
 });
 
 test('mốc: không ghi được ngày xong sau hôm nay, mốc đã lỡ ghi thì vẫn sửa được phần khác', () => {
