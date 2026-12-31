@@ -9,6 +9,7 @@ import { button, click, field, show, type } from './testui';
 import { visitsOf } from './trips';
 import type { Db } from './types';
 import { Accounts } from './views/Accounts';
+import { AssignForm } from './views/AssignForm';
 import { ByPerson } from './views/ByPerson';
 import { ByProject } from './views/ByProject';
 import { Customers } from './views/Customers';
@@ -150,4 +151,20 @@ test('người đã chấm nghỉ cả ngày không được đếm là còn tr�
   assert.equal(free(), all - 1, 'nghỉ một buổi thì vẫn đếm');
   draw(<Team />);
   assert.deepEqual(idle(), [all - 1, 'Nghỉ', 'Trống']);
+  draw(<AssignForm draft={{ people: [a.id, b.id], from: NOW, to: NOW }} onClose={() => {}} />);
+  assert.deepEqual([a, b].map(p => [...document.querySelectorAll('fieldset label')].find(l => l.textContent!.startsWith(p.name))!.querySelector('small')?.textContent), ['Đã có việc', undefined]);
+});
+
+test('lịch tô đỏ người đã chấm nghỉ ở chuyến đã nhập, không tô ở chuyến mới suy ra từ mốc', () => {
+  const seed = makeSeed(NOW), p = seed.projects[0], step = { key: 'khaosat', name: 'Khảo sát', plan: NOW, done: '' };
+  const bare: Db = { ...seed, projects: [{ ...p, status: 'auto', milestones: [step] }], assignments: [], trips: [], duties: [{ id: 'd', person: p.tech, date: NOW, shift: 'S', place: 'NP' }] };
+  const red = () => [...document.querySelectorAll('.red')].map(x => x.textContent);
+  fill(bare);
+  const draw = show(<TripCalendar span={SPAN} find="" />);
+  assert.include(text(), p.company);
+  assert.deepEqual(red(), []);
+  const { rows: _, source: __, ...trip } = visitsOf(bare)[0];
+  fill({ ...bare, trips: [{ ...trip, id: 't' }] });
+  draw(<TripCalendar key="2" span={SPAN} find="" />);
+  assert.deepEqual(red(), [seed.people.find(x => x.id === p.tech)!.short]);
 });

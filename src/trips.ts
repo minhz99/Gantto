@@ -63,14 +63,14 @@ export const toneOf = (v: Trip, s: Settings) => { const list = looks(v, s); retu
 
 /** Phải có mặt ở nơi khác. Mốc hay việc làm tại công ty thì làm kèm việc khác được. */
 const isOut = (s: Settings, v: Trip) => L.markOfTrip(s, v).base === 'di';
-/** Người này bận gì trong những ngày của chuyến. Rỗng là rảnh. */
-export function busyWith(db: Db, all: Visit[], person: string, v: Trip): string {
+/** Người này bận gì trong những ngày của chuyến. Rỗng là rảnh. `guess`: người đi mới suy ra từ mốc nên không so với bảng công, như findConflicts. */
+export function busyWith(db: Db, all: Visit[], person: string, v: Trip, guess = false): string {
   if (!v.from) return '';
   const s = settingsOf(db), out = isOut(s, v), other = out && all.find(x => x.from && x.from <= v.to && x.to >= v.from && x.id !== v.id && !(v.project && x.project === v.project) && x.people.some(c => c.person === person) && isOut(s, x));
   if (other) return other.title;
   const off = db.assignments.find(a => a.person === person && a.date >= v.from && a.date <= v.to && (a.kind === 'nghi' || (out && (a.kind === 'dihoc' || (!isVisit(a) && a.project !== v.project && L.onTrip(s, a))))));
   if (off) return workName(s, off);
-  if (out) for (const [d, rest] of L.restsOf(db, person)) if (d >= v.from && d <= v.to) return rest.name;
+  if (out && !guess) for (const [d, rest] of L.restsOf(db, person)) if (d >= v.from && d <= v.to) return rest.name;
   return '';
 }
 

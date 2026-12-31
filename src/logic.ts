@@ -432,7 +432,7 @@ const markClash = (s: Settings, marks: Duty[], a: Assignment) => {
   return a.kind === 'dihoc' ? marks.every(d => base(d) === 'nghi') : !marks.some(d => base(d) === 'di');
 };
 
-/** Một ngày đã chấm nghỉ. `whole`: mọi buổi đã chấm trong ngày đều là nghỉ. */
+/** Một ngày đã chấm nghỉ. `whole`: nghỉ cả sáng lẫn chiều. */
 interface Rest { name: string; whole: boolean }
 const rests = new WeakMap<Db, Map<string, Map<string, Rest>>>();
 const NONE: Map<string, Rest> = new Map();
@@ -441,13 +441,12 @@ export function restsOf(db: Db, person: string): Map<string, Rest> {
   let all = rests.get(db);
   if (!all) {
     rests.set(db, (all = new Map()));
-    const s = settingsOf(db), marks = new Map<string, Mark[]>();
-    if (tabOn(s, 'cham-cong')) for (const d of db.duties) if (d.place !== BLANK) { const k = `${d.date}|${d.person}`, had = marks.get(k); if (had) had.push(markAt(s, d.place)); else marks.set(k, [markAt(s, d.place)]); }
-    for (const [k, list] of marks) {
-      const off = list.find(m => m.base === 'nghi'), who = k.slice(11);
-      if (!off || list.some(m => m.base === 'di')) continue;
+    const s = settingsOf(db);
+    for (const [k, list] of groupBy(tabOn(s, 'cham-cong') ? db.duties.filter(d => d.place !== BLANK) : [], d => `${d.date}|${d.person}`)) {
+      const marks = list.map(d => markAt(s, d.place)), off = marks.find(m => m.base === 'nghi'), who = k.slice(11);
+      if (!off || marks.some(m => m.base === 'di')) continue;
       if (!all.has(who)) all.set(who, new Map());
-      all.get(who)!.set(k.slice(0, 10), { name: off.name, whole: list.every(m => m.base === 'nghi') });
+      all.get(who)!.set(k.slice(0, 10), { name: off.name, whole: marks.every(m => m.base === 'nghi') && new Set(list.map(d => d.shift)).size > 1 });
     }
   }
   return all.get(person) ?? NONE;

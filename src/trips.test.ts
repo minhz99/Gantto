@@ -100,6 +100,7 @@ test('người đã chấm nghỉ ở bảng công thì bận với chuyến đi
   assert.equal(busy([]), '');
   assert.equal(busy([duty('NP'), duty('NP', 'C')]), 'Nghỉ', 'cả ngày');
   assert.equal(busy([duty('NP'), duty('VP', 'C')]), 'Nghỉ', 'nghỉ sáng, chiều ở văn phòng');
+  assert.equal(busy([duty('NP')]), 'Nghỉ', 'nghỉ sáng, chiều chưa chấm');
   assert.equal(busy([duty('NP'), duty('CT', 'C')]), '', 'nghỉ sáng, chiều đi công tác thì vẫn đi được');
   assert.equal(busy([duty('VP'), duty(BLANK, 'C')]), '');
   assert.equal(busy([duty('NP', 'S', '2026-12-20'), duty('NP', 'S', '2026-12-23')]), '', 'nghỉ ngoài những ngày đi');

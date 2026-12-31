@@ -18,7 +18,7 @@ const GROUPS: [State, string][] = [['done', 'Đã thực hiện'], ['firm', 'K�
 export function useVisits(find: string) {
   const { db, others } = useStore();
   const all = useMemo(() => visitsOf(db, others), [db, others]);
-  const bad = useMemo(() => new Map(all.map(v => [v.id, new Set(v.people.filter(c => busyWith(db, all, c.person, v)).map(c => c.person))])), [db, all]);
+  const bad = useMemo(() => new Map(all.map(v => [v.id, new Set(v.people.filter(c => busyWith(db, all, c.person, v, v.source === 'step')).map(c => c.person))])), [db, all]);
   const names = useMemo(() => new Map(db.people.map(p => [p.id, p])), [db.people]);
   const words = plain(find.trim());
   const shown = words ? all.filter(v => plain([v.title, v.place, ...v.people.map(c => names.get(c.person)?.name ?? '')].join(' ')).includes(words)) : all;
