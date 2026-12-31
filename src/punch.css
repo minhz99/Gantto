@@ -8,7 +8,7 @@
 .punch-shift:first-of-type { border-top: 0 }
 .punch-shift p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px }
 .punch-shift p i { padding: 2px 8px; border-radius: var(--r-sm); font-style: normal; font-weight: 600; font-size: var(--fs-md) }
-.punch-shift .seg { justify-self: stretch }
+.punch-shift .seg { justify-self: stretch; flex-wrap: wrap }
 .punch-shift .seg button { min-height: 40px; flex: 1 1 auto }
 .punch-hint { margin: 0; color: var(--mute); font-size: var(--fs-md) }
 .punch-sum { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 10px }
