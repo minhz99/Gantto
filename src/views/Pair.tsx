@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import '../account.css';
 import { codeIn, deviceName, elsewhere, secret } from '../pairing';
-import { backend, connect } from '../store';
+import { backend, enter } from '../store';
 import { AddToHome } from './AddToHome';
 import { Panel } from './Gate';
 
@@ -11,20 +11,21 @@ const ASK_MS = 2000;
 const OTHER = 'Mã QR này là của một địa chỉ khác trang đang mở, có thể bản web vừa đổi tên miền. Quét mã bằng máy ảnh của điện thoại để mở đúng trang, rồi thêm lại Gantto vào màn hình chính.';
 const GONE = 'Mã đã hết hạn hoặc bị từ chối. Tạo mã mới trong Gantto rồi quét lại.';
 
-export function Pair({ code: first, onDone }: { code: string | null; onDone: () => void }) {
+/** `onFail` nhận câu báo khi mã mở từ liên kết không dùng được, `why` là câu báo hiện sẵn. */
+export function Pair({ code: first, why = '', onDone, onFail }: { code: string | null; why?: string; onDone: () => void; onFail?: (text: string) => void }) {
   const [code, setCode] = useState(first), [number, setNumber] = useState('');
-  const [error, setError] = useState(''), [scanning, setScanning] = useState(false);
+  const [error, setError] = useState(why), [scanning, setScanning] = useState(false);
   useEffect(() => {
     if (!code) return;
     let live = true, timer: ReturnType<typeof setTimeout>;
     const phone = secret();
-    const stop = (text: string) => { if (live) { setError(text); setCode(null); setNumber(''); } };
+    const stop = (text: string) => { if (!live) return; if (onFail) return onFail(text); setError(text); setCode(null); setNumber(''); };
     const ask = async () => {
       try {
         const state = await (await backend).pairEnter(code, phone);
         if (!live) return;
         if (state === 'gone') return stop(GONE);
-        if (state === 'in') { onDone(); return await connect(); }
+        if (state === 'in') { const opening = enter(); onDone(); return await opening; }
       } catch (e) {
         // Mạng chập chờn thì hỏi tiếp, mã hết hạn thì máy chủ sẽ báo.
         if ((e as { status?: number }).status !== 0) return stop((e as Error).message);

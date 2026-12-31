@@ -7,7 +7,7 @@ import { inviteIn, keepInvite, linkOf, refOf, saveLink, type Link } from '../con
 import { caller } from '../external';
 import * as I from '../install';
 import { hold } from '../quiet';
-import { backend, connect, logout, useStore } from '../store';
+import { backend, enter as open, logout, useStore } from '../store';
 import { Field } from '../ui';
 import { OpenFile } from './Backup';
 import { Panel, useSubmit } from './Gate';
@@ -99,7 +99,7 @@ const SignOut = () => <button type="button" className="link" onClick={() => void
 /** API của Supabase cần vài giây mới thấy bảng và hàm mới. */
 async function enterUpgraded() {
   for (let i = 0; i < 15 && (await (await backend).me()).upgrade; i++) await new Promise(r => setTimeout(r, 1000));
-  await connect();
+  await open();
 }
 /** Database tự nâng cấp bằng các file đã ký. false là bản này phải dán mã truy cập. */
 async function byItself(): Promise<boolean> {
@@ -155,7 +155,7 @@ export function Upgrade() {
 export function Waiting() {
   return (
     <Panel wide title="Chờ quản trị nâng cấp cơ sở dữ liệu">
-      <button type="button" className="primary" onClick={() => void connect()}>Thử lại</button>
+      <button type="button" className="primary" onClick={() => void open()}>Thử lại</button>
       <SignOut />
     </Panel>
   );

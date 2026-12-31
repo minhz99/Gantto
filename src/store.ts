@@ -328,6 +328,12 @@ export async function connect() {
     connecting.later();
   }
 }
+/** Vừa đăng nhập, đổi mật khẩu, nối điện thoại hay nâng cấp xong: hiện "Đang mở..." trong lúc tải, tải hỏng thì ra màn hình báo mất kết nối và tự thử lại. */
+export async function enter() {
+  set({ phase: 'loading' });
+  if (__WEB__) await forget(); // bản giữ trên máy có thể là của người dùng điện thoại này trước đó
+  await connect();
+}
 export async function logout() {
   await (await backend).logout();
   signedOut();

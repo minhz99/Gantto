@@ -6,7 +6,7 @@ import { useToday } from '../day';
 import { usePhone } from '../phone';
 import { takeCode } from '../pairing';
 import { settingsOf, tabOn } from '../settings';
-import { dismiss, logout, useAccess, useStore } from '../store';
+import { dismiss, logout, tell, useAccess, useStore } from '../store';
 import { tabName } from '../tabs';
 import { AddToHome } from './AddToHome';
 import { ClaudeLogin, takeRequest } from './ClaudeLogin';
@@ -31,21 +31,24 @@ const at = () => location.hash.slice(1).split('/')[0];
 /** Quyết định hiện gì trước khi vào: nối bằng mã QR, chờ, hoặc báo lỗi. */
 export function WebGate() {
   const { phase, user, asleep } = useStore();
-  const [code, setCode] = useState(takeCode), [claude, setClaude] = useState(takeRequest);
+  const [code, setCode] = useState(takeCode), [claude, setClaude] = useState(takeRequest), [bad, setBad] = useState('');
   useEffect(() => {
     const f = () => { const c = takeCode(), r = takeRequest(); if (c) setCode(c); if (r) setClaude(r); };
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);
+  // Mã hỏng mà điện thoại vẫn đang đăng nhập thì vào thẳng phần mềm, câu báo hiện ở góc dưới.
+  const inside = phase === 'ready' && !!user;
+  useEffect(() => { if (bad && inside) { tell(bad); setBad(''); } }, [bad, inside]);
   const again = <button type="button" className="primary" onClick={() => location.reload()}>Thử lại</button>;
   if (!CLOUD?.url) return <Panel title="Trang này chưa thuộc công ty nào" />;
   if (claude) return <ClaudeLogin key={claude} request={claude} />;
-  if (code) return <Pair key={code} code={code} onDone={() => setCode(null)} />;
+  if (code) return <Pair key={code} code={code} onDone={() => setCode(null)} onFail={text => { setCode(null); setBad(text); }} />;
   if (phase === 'loading') return <Panel title="Đang mở..." />;
   if (phase === 'unreachable') return asleep ? <Panel title="Supabase đang tạm dừng"><p>Dữ liệu vẫn còn. Báo người quản trị mở Gantto Admin để bật lại.</p>{again}</Panel>
     : <Panel title="Không kết nối được máy chủ"><p>Kiểm tra mạng rồi thử lại.</p>{again}</Panel>;
   if (phase === 'upgrade') return <Panel title="Đang chờ nâng cấp"><p>Báo người quản trị mở Gantto Admin để nâng cấp.</p>{again}</Panel>;
-  return phase === 'login' || !user ? <Pair code={null} onDone={() => {}} /> : <Web />;
+  return phase === 'login' || !user ? <Pair code={null} why={bad} onDone={() => setBad('')} /> : <Web />;
 }
 
 function Web() {

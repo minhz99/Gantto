@@ -9,7 +9,7 @@ import { MIN_PASSWORD } from '../install';
 import { browse, projectPage, RELEASES } from '../external';
 import { touch } from '../personal';
 import { hold } from '../quiet';
-import { backend, connect, logout, readLocal, REMOTE, replaceAll, useStore } from '../store';
+import { backend, enter, logout, readLocal, REMOTE, replaceAll, useStore } from '../store';
 import type { Db } from '../types';
 import { Field, secondClick } from '../ui';
 import { Preview } from './Preview';
@@ -53,7 +53,7 @@ export function Gate() {
   if (phase === 'upgrade') return __EDITION__ !== 'staff' && user?.role === 'admin' && CLOUD.target === 'app' ? <Upgrade /> : <Waiting />;
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
   if (user.mustChange) return (
-    <Panel title={user.heir ? 'Nhận quyền quản trị' : 'Đặt mật khẩu mới'}><PasswordForm known={temporary} onDone={() => { temporary = ''; void connect(); }} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
+    <Panel title={user.heir ? 'Nhận quyền quản trị' : 'Đặt mật khẩu mới'}><PasswordForm known={temporary} onDone={() => { temporary = ''; void enter(); }} /><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>
   );
   if (!started && user.role !== 'dieuphoi' && !db.people.length && !db.projects.length) {
     return __EDITION__ !== 'staff' && user.role === 'admin' ? <FirstData onStart={() => setStarted(true)} />
@@ -77,7 +77,7 @@ function OtherCompany() {
 /** Tài khoản quản trị đang mở ở máy khác. */
 function Busy() {
   const { other } = useStore();
-  const { submit, busy, error } = useSubmit(async () => { await (await backend).takeSeat(); await connect(); });
+  const { submit, busy, error } = useSubmit(async () => { await (await backend).takeSeat(); await enter(); });
   return (
     <Panel title="Tài khoản quản trị đang mở ở máy khác">
       <p>Máy đang dùng: <b>{other}</b></p>
@@ -143,19 +143,19 @@ function Login({ unsaved }: { unsaved: number }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [lost, setLost] = useState(false);
-  const enter = async (email: string, secret: string) => {
+  const signIn = async (email: string, secret: string) => {
     await (await backend).login(email, secret);
     temporary = secret;
     touch();
-    await connect();
+    await enter();
   };
-  const { submit, busy, error } = useSubmit(() => enter(username, password));
+  const { submit, busy, error } = useSubmit(() => signIn(username, password));
   const [invited] = useState(takeInvite);
   const first = useSubmit(async () => {
     if (!invited) return;
     setUsername(invited.email);
     setPassword(invited.password);
-    await enter(invited.email, invited.password);
+    await signIn(invited.email, invited.password);
   });
   // eslint-disable-next-line react-hooks/exhaustive-deps -- thư mời chỉ dùng một lần, lúc mở trang
   useEffect(() => { if (invited) void first.submit(); }, [invited]);
