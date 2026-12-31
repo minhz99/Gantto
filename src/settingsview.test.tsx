@@ -4,7 +4,7 @@ import { assert, beforeEach, test, vi } from 'vitest';
 import { makeSeed } from './seed';
 import { holidayOn, settingsOf } from './settings';
 import { hasDraft } from './draft';
-import { refusedHeard, replaceAll, update, useStore } from './store';
+import { refusedHeard, replaceAll, undo, update, useStore } from './store';
 import { button, buttons, click, field, focused, show, type } from './testui';
 import type { Settings as Values } from './types';
 import { Settings } from './views/Settings';
@@ -63,6 +63,16 @@ test('lưu xong gõ tiếp: máy chủ trả bản vừa lưu về thì chữ đ
   assert.deepEqual([type1().value, focused(), buttons().includes('Lưu cài đặt')], ['Tư vấn năng lượng', 'Tên loại hình', true]);
   click(button('Lưu cài đặt'));
   assert.deepEqual([saved.max, saved.types[0].name], [8, 'Tư vấn năng lượng']);
+});
+
+test('lưu, gõ tiếp rồi bấm Hoàn tác: chỉ phần vừa lưu về như cũ, chữ đang gõ còn nguyên', () => {
+  const was = saved;
+  type(type1(), 'Tư vấn năng lượng');
+  click(button('Lưu cài đặt'));
+  type(field('Số dự án tối đa'), '9');
+  act(undo);
+  assert.deepEqual([type1().value, field('Số dự án tối đa').value, said()], [was.types[0].name, '9', '']);
+  click(button('Bỏ thay đổi'));
 });
 
 test('nơi khác lưu cài đặt lúc đang sửa dở: phần đang sửa ghép vào bản mới, cùng sửa một chỗ thì theo bản đã lưu và có báo', () => {
