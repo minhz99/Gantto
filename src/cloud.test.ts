@@ -29,3 +29,44 @@ test('mật khẩu đã đổi nhưng bước ghi nhận bị rớt mạng: bấ
   assert.deepEqual([real, marked], ['moi-456', 1]);
   assert.equal(others, 1, 'đổi xong thì các máy khác và kết nối Claude phải thoát');
 });
+
+/** Máy chủ đăng nhập giả: mật khẩu, số điện thoại đang nối, và câu trả lời hỏng cho từng việc. */
+async function company(at: { real: string; phones: number; signIn?: object; update?: object }) {
+  vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+  const auth = {
+    getSession: async () => ({ data: { session: { user: { id: 'u', email: 'a@vi-du.test' } } }, error: null }),
+    signInWithPassword: async ({ password }: { password: string }) => ({ error: at.signIn ?? (password === at.real ? null : { status: 400 }) }),
+    updateUser: async ({ password }: { password: string }) => { if (at.update) return { error: at.update }; at.real = password; return { error: null }; },
+    signOut: async () => ({ error: null }),
+  };
+  const rpc = async (name: string) => {
+    if (name === 'drop_phones') at.phones = 0;
+    return { data: name === 'my_phones' ? Array(at.phones).fill({}) : null, error: null, status: 200 };
+  };
+  vi.doMock('@supabase/supabase-js', () => ({ createClient: () => ({ auth, rpc }), FunctionsHttpError: class extends Error {}, isAuthRetryableFetchError: (e: { net?: boolean }) => !!e.net }));
+  const { cloud } = await import('./cloud');
+  return { cloud, said: (p: Promise<void>) => p.then(() => 'xong', (e: Error) => e.message) };
+}
+const SLOW = 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.', DROPPED = ' Các điện thoại đã nối đều bị gỡ, cần nối lại.';
+
+test('hỏi lại mật khẩu: thử quá nhiều lần hoặc mất mạng thì nói đúng việc đó, không bảo sai mật khẩu', async () => {
+  const at: Parameters<typeof company>[0] = { real: 'cu-12345', phones: 0 }, { cloud, said } = await company(at);
+  const ask = async (signIn?: object) => { at.signIn = signIn; return [await said(cloud.check('cu-12345')), await said(cloud.login('a@vi-du.test', 'cu-12345'))]; };
+  assert.deepEqual(await ask({ status: 429 }), [SLOW, SLOW]);
+  assert.deepEqual(await ask({ status: 400 }), ['Mật khẩu hiện tại không đúng.', 'Email hoặc mật khẩu không đúng.']);
+  assert.equal((await ask({ net: true }))[0], 'Không kết nối được Supabase.');
+});
+
+test('đổi mật khẩu không thành: trùng mật khẩu cũ thì điện thoại còn nguyên, hỏng sau khi đã gỡ thì có nói', async () => {
+  const at: Parameters<typeof company>[0] = { real: 'cu-12345', phones: 2 }, { cloud, said } = await company(at);
+  assert.equal(await said(cloud.password('cu-12345', 'cu-12345')), 'Mật khẩu mới phải khác mật khẩu cũ.');
+  assert.equal(at.phones, 2);
+  at.update = { net: true };
+  assert.equal(await said(cloud.password('cu-12345', 'moi-6789')), `Không kết nối được Supabase.${DROPPED}`);
+  at.update = { status: 422, code: 'weak_password' };
+  assert.equal(await said(cloud.password('cu-12345', 'moi-6789')), 'Mật khẩu mới quá yếu.', 'không còn điện thoại nào thì không nhắc');
+  at.update = undefined;
+  assert.deepEqual([await said(cloud.password('cu-12345', 'moi-6789')), at.real], ['xong', 'moi-6789']);
+});

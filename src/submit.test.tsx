@@ -4,12 +4,15 @@ import { act } from 'react';
 import { assert, test, vi } from 'vitest';
 import { button, click, field, focused, press, show, type } from './testui';
 import { PasswordForm, useSubmit } from './views/Gate';
+import { PersonalSettings } from './views/Personal';
 import { Phones } from './views/Phones';
 
 const answers = vi.hoisted(() => [] as unknown[][]);
+const sent = vi.hoisted(() => ({ end: (_: string) => {} }));
 vi.mock('./store', async load => ({
   ...await load<typeof import('./store')>(),
   backend: Promise.resolve({
+    password: () => new Promise<void>((ok, no) => { sent.end = why => (why ? no(new Error(why)) : ok()); }),
     phones: async () => [], pairStart: async () => 'ma', pairState: async () => ({ device: 'iPhone', number: '482', allowed: false }),
     pairAnswer: async (...a: unknown[]) => { answers.push(a); },
   }),
@@ -60,4 +63,21 @@ test('đặt mật khẩu mới: gõ được ngay, đã biết mật khẩu t�
     show(<PasswordForm known={known} onDone={() => {}} />);
     assert.strictEqual(document.activeElement, field(name));
   }
+});
+
+test('đang đổi mật khẩu thì chưa đóng hộp và chưa sang thẻ khác được, có kết quả rồi mới được', async () => {
+  const close = vi.fn(), user = { id: 'u', username: 'a@vi-du.test', name: 'Trang', role: 'dieuphoi', person: '', mustChange: false } as const;
+  await act(async () => { show(<PersonalSettings user={user} at="dang-nhap" tabs={[]} onUpdate={() => {}} onClose={close} />); });
+  click(button('Đổi mật khẩu'));
+  for (const [name, text] of [['Mật khẩu hiện tại', 'cu-12345'], ['Mật khẩu mới', 'moi-6789'], ['Nhập lại', 'moi-6789']]) type(field(name), text);
+  const send = () => act(async () => { document.querySelector('form')!.requestSubmit(); }), can = () => [button('Đóng').disabled, button('Màn hình').disabled];
+  await send();
+  assert.deepEqual(can(), [true, true]);
+  await act(async () => sent.end('Mật khẩu hiện tại không đúng.'));
+  assert.deepEqual([can(), document.querySelector('[role=alert]')!.textContent], [[false, false], 'Mật khẩu hiện tại không đúng.']);
+  await send();
+  await act(async () => sent.end(''));
+  assert.deepEqual(can(), [false, false]);
+  assert.match(document.querySelector('[role=status]')!.textContent!, /^Đã đổi mật khẩu/);
+  assert.equal(close.mock.calls.length, 0);
 });

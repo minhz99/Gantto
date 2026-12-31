@@ -1,5 +1,5 @@
 // Nối với Supabase. Mọi quyền do Postgres quyết định, xem supabase/migrations.
-import { createClient, FunctionsHttpError, isAuthRetryableFetchError } from '@supabase/supabase-js';
+import { createClient, FunctionsHttpError, isAuthRetryableFetchError, type AuthError } from '@supabase/supabase-js';
 import type { Role } from './access';
 import { ASLEEP, beat, isAsleep, patient } from './awake';
 import { ApiError, CLOUD, DESKTOP, type Account, type Backend, type Pairing, type Phone, type Snapshot } from './backend';
@@ -62,12 +62,16 @@ async function self(): Promise<Account | null> {
   return row?.active ? account(row) : null;
 }
 
+/** Chỉ nói là sai khi máy chủ thật sự bảo sai. Mất mạng hay thử quá nhiều lần thì nói đúng việc đó, kẻo người dùng gõ lại mãi. */
+const refused = (e: AuthError, wrong: string, status = 422) =>
+  isAuthRetryableFetchError(e) ? new ApiError(0, OFFLINE) : e.status === 429 ? new ApiError(429, 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.') : new ApiError(status, wrong);
+
 /** Nhập lại mật khẩu trong một phiên riêng, phiên đang dùng giữ nguyên. Dùng xong phải đăng xuất phiên này. */
 async function again(password: string) {
   const { data } = await db.auth.getSession();
   const aside = createClient(CLOUD?.url ?? '', CLOUD?.key ?? '', { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'thu-mat-khau' } });
   const { error } = await aside.auth.signInWithPassword({ email: data.session?.user.email ?? '', password });
-  if (error) throw isAuthRetryableFetchError(error) ? new ApiError(0, OFFLINE) : new ApiError(422, 'Mật khẩu hiện tại không đúng.');
+  if (error) throw refused(error, 'Mật khẩu hiện tại không đúng.');
   return aside;
 }
 
@@ -148,8 +152,8 @@ export const cloud: Backend = {
   async login(email, password) {
     const { error } = await db.auth.signInWithPassword({ email: email.trim(), password });
     if (error) {
-      if (isAuthRetryableFetchError(error)) throw new ApiError(0, await cloud.asleep() ? ASLEEP : OFFLINE);
-      throw new ApiError(error.status ?? 400, error.status === 429 ? 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.' : 'Email hoặc mật khẩu không đúng.');
+      if (isAuthRetryableFetchError(error) && await cloud.asleep()) throw new ApiError(0, ASLEEP);
+      throw refused(error, 'Email hoặc mật khẩu không đúng.', error.status ?? 400);
     }
     taken = '';
     const user = await self();
@@ -168,9 +172,14 @@ export const cloud: Backend = {
       return now;
     });
     await aside.auth.signOut({ scope: 'local' });
+    if (!changed && next === current) throw new ApiError(422, 'Mật khẩu mới phải khác mật khẩu cũ.'); // hỏi trước khi gỡ điện thoại
+    const phones = await cloud.phones().then(x => x.length).catch(() => 0);
     await run(db.rpc('drop_phones')); // còn điện thoại đang nối thì database không cho đổi
     const { error } = changed ? { error: null } : await db.auth.updateUser({ password: next });
-    if (error) throw new ApiError(422, error.code === 'same_password' ? 'Mật khẩu mới phải khác mật khẩu cũ.' : error.code === 'weak_password' ? 'Mật khẩu mới quá yếu.' : 'Không đổi được mật khẩu.');
+    if (error) {
+      const e = refused(error, error.code === 'same_password' ? 'Mật khẩu mới phải khác mật khẩu cũ.' : error.code === 'weak_password' ? 'Mật khẩu mới quá yếu.' : 'Không đổi được mật khẩu.');
+      throw phones ? new ApiError(e.status, `${e.message} Các điện thoại đã nối đều bị gỡ, cần nối lại.`) : e;
+    }
     await run(db.rpc('password_changed'));
     // Đổi mật khẩu thường là vì sợ lộ: máy khác và kết nối Claude đang đăng nhập bằng mật khẩu cũ cũng phải thoát.
     const { error: kept } = await db.auth.signOut({ scope: 'others' });
