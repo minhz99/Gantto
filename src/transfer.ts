@@ -38,6 +38,8 @@ interface Parts {
   api: DocsApi; disk: Disk; places: Places; memory: Memory;
   /** Khác null khi máy này là máy lưu hồ sơ. */
   hub(): { device: string; dir: string } | null;
+  /** Có chỗ nào đang hiện danh sách hồ sơ hay không. */
+  watching?(): boolean;
   /** Báo việc chuẩn bị file bị hỏng, vì lúc đó người dùng có thể đã sang trang khác. */
   warn?(text: string): void;
   config?: RTCConfiguration;
@@ -62,7 +64,7 @@ function kept(raw: string | null): Job[] {
   } catch { return []; }
 }
 
-export function transfers({ api, disk, places, memory, hub, warn, config }: Parts) {
+export function transfers({ api, disk, places, memory, hub, watching = () => true, warn, config }: Parts) {
   let shown: Shown = { docs: null, error: '', jobs: kept(memory.get()), live: {}, hubError: '', lost: false };
   let stopped = false, running = false, fails = 0, retry: ReturnType<typeof setTimeout> | undefined, preparing = 0;
   const listeners = new Set<() => void>(), waiting = new Set<() => void>(), pipes = new Set<Pipe>();
@@ -78,13 +80,19 @@ export function transfers({ api, disk, places, memory, hub, warn, config }: Part
   // ---------- Danh sách ----------
 
   async function refresh() {
+    const at = told;
     try {
       const docs = await api.docs(), was = shown.docs?.hub?.on;
+      if (at < got) return; // lượt hỏi sau đã trả lời trước, bản này cũ hơn
       set({ docs, error: '' });
       if (docs.hub?.on && !was) { fails = 0; void run(); }
-    } catch (e) { set({ error: said(e) }); }
+      got = at;
+    } catch (e) { got = -1; set({ error: said(e) }); }
   }
-  let asking = false, missed = false, due: ReturnType<typeof setTimeout> | undefined;
+  /** Đã nghe bao nhiêu tin đổi danh sách, và bản đang có đã tính tới tin thứ mấy. Lệch nhau là bản đang có đã cũ. */
+  let told = 0, got = -1;
+  let asking = false, missed = false, opened = false, due: ReturnType<typeof setTimeout> | undefined;
+  const eager = () => !!hub() || shown.jobs.some(j => !j.saved) || watching();
   /** Hỏi lại khi tới giờ hoặc được báo. Mỗi lúc một lượt: được báo dồn dập, như khi ai đó nộp nhiều file, thì gộp vào lượt kế. */
   async function keepUp() {
     if (asking) { missed = true; return; }
@@ -94,7 +102,9 @@ export function transfers({ api, disk, places, memory, hub, warn, config }: Part
     await Promise.race([refresh(), pause(30_000)]); // yêu cầu bị treo thì không chờ mãi
     asking = false;
     if (stopped) return;
-    if (missed) { missed = false; return void keepUp(); }
+    const again = missed || (opened && got !== told); // vừa mở trang mà lượt đang chờ lại hỏng thì tải lại, một lần thôi
+    missed = opened = false;
+    if (again) return void keepUp();
     due = setTimeout(() => void keepUp(), restAfter(Date.now() - from));
   }
 
@@ -379,7 +389,12 @@ export function transfers({ api, disk, places, memory, hub, warn, config }: Part
     busy: () => running || serving.size > 0 || shown.jobs.some(isTemp),
     subscribe: (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; },
     /** Database vừa báo có thay đổi. */
-    heard(kind: 'goi' | 'ho-so') { if (kind === 'goi') { waiting.forEach(f => f()); void look(); } else void keepUp(); },
+    heard(kind: 'goi' | 'ho-so') {
+      if (kind === 'goi') { waiting.forEach(f => f()); void look(); }
+      else { told++; if (eager()) void keepUp(); }
+    },
+    /** Vừa mở chỗ hiện danh sách: nếu trong lúc đóng có thay đổi chưa tải thì tải ngay. */
+    watch() { if (asking) opened = true; else if (got !== told) void keepUp(); },
     refresh, look, submit, fetchDoc, cancel, attach,
     clearHubError: () => set({ hubError: '' }),
     async drop(id: string) { await api.dropFile(id); await refresh(); },
