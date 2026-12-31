@@ -51,10 +51,23 @@ export function moveRole(v: Settings, x: Role, unit: string, spare: string): { s
   return { settings: { ...withRoles(v, list), steps: relink(v, x.key, key) }, key };
 }
 export const dropRole = (v: Settings, x: Role): Settings => ({ ...withRoles(v, allRoles(v).filter(y => y.key !== x.key)), steps: relink(v, x.key) });
+const cut = (name: string, max: number) => { let out = ''; for (const c of name) { if (out.length + c.length > max) break; out += c; } return out.trim(); };
+/** Vai trò ngừng dùng mà đang lấy tên theo bộ phận thì tự giữ tên đó, vì bộ phận có thể không còn. Tên tối đa 40 ký tự, trùng tên trong `others` thì thêm số. */
+function retired(s: Settings, roles: Role[], others: string[]): Role[] {
+  const taken = others.map(nameKey);
+  return roles.map(x => {
+    const whole = roleName(s, x.key).normalize('NFC'), base = whole.length > 40 ? whole.replace(/ phụ trách$/, '') : whole;
+    let name = x.name || cut(base, 40);
+    for (let n = 2; !x.name && taken.includes(nameKey(name)); n++) name = `${cut(base, 39 - `${n}`.length)} ${n}`;
+    taken.push(nameKey(name));
+    return { ...x, name, off: true };
+  });
+}
 /** Xoá bộ phận thì vai trò của bộ phận đó cũng thôi, dự án đang dùng thì vẫn giữ tên. */
 export function dropUnit(v: Settings, key: string, inUse: Set<string>): Settings {
   const roles = allRoles(v), r = v.rules;
-  const list = roles.flatMap(x => (x.key === HELPERS || roleUnit(v, x.key) !== key ? [x] : inUse.has(`vai ${x.key}`) ? [{ ...x, name: roleName(v, x.key), off: true }] : []));
+  const stays = roles.filter(x => x.key === HELPERS || roleUnit(v, x.key) !== key), kept = retired(v, roles.filter(x => !stays.includes(x) && inUse.has(`vai ${x.key}`)), stays.map(x => roleName(v, x.key)));
+  const list = roles.flatMap(x => (stays.includes(x) ? [x] : kept.filter(y => y.key === x.key)));
   return { ...v, rules: { ...r, ...(key === 'KT' || key === 'KD' ? { gone: [...(r.gone ?? []), key] } : { teams: teamsOf(v).filter(t => t.key !== key) }), ...(same(list, roles) ? {} : { roles: list, hide: hideFor(v, list) }) } };
 }
 
@@ -94,26 +107,25 @@ export function keepUsed(v: Settings, now: Settings, u: Usage): Settings {
     return list.length + back.length > max ? [] : back;
   };
   const marked = new Set([...u.places].map(p => markAt(now, p).key)), off = <T,>(x: T) => ({ ...x, off: true });
-  const units = lost(unitsOf(now), unitsOf(v), 50, x => u.staffed(x.key) > 0).map(x => x.key);
+  const teams = lost(teamsOf(now), teamsOf(v), 50, x => u.staffed(x.key) > 0), gone = v.rules.gone?.filter(k => now.rules.gone?.includes(k) || !u.staffed(k));
   const waits = lost(waitsOf(now), waitsOf(v), 20, x => u.waiting(x.key) > 0), phases = lost(now.rules.phases ?? [], v.rules.phases ?? [], 20, x => u.inUse.has(`giai-doan ${x.key}`));
   const roles = lost(allRoles(now), allRoles(v), 50, x => u.inUse.has(`vai ${x.key}`));
   const marks = lost(marksOf(now), marksOf(v), 30, x => marked.has(x.key)), types = lost(now.types, v.types, 50, x => u.typed(x.name) > 0 && !v.types.some(y => nameKey(y.name) === nameKey(x.name)));
   const fields = lost(now.fields, v.fields, 50, x => u.field(x.key) > 0), steps = lost(now.steps, v.steps, 30, x => u.inUse.has(`moc ${x.key}`));
   // Việc có sẵn thì xoá là ẩn khỏi danh sách, xem dropTask.
   const works = lost(worksOf(now), worksOf(v), 20, x => u.worked.has(x.key) && !Object.hasOwn(KINDS, x.key));
-  if (![units, waits, phases, roles, marks, types, fields, steps, works].some(x => x.length)) return v;
+  if (gone?.length === v.rules.gone?.length && ![teams, waits, phases, roles, marks, types, fields, steps, works].some(x => x.length)) return v;
   const next: Settings = {
     ...v,
     rules: {
       ...v.rules,
-      ...(units.length ? { gone: v.rules.gone?.filter(k => !units.includes(k)), teams: [...teamsOf(v), ...teamsOf(now).filter(t => units.includes(t.key))] } : {}),
+      ...(gone ? { gone } : {}), ...(teams.length ? { teams: [...teamsOf(v), ...teams] } : {}),
       ...(waits.length ? { waits: [...waitsOf(v), ...waits.map(off)] } : {}), ...(phases.length ? { phases: [...v.rules.phases ?? [], ...phases.map(off)] } : {}),
     },
     marks: marks.length ? [...marksOf(v), ...marks.map(off)] : v.marks, works: works.length ? [...worksOf(v), ...works.map(x => ({ ...x, use: '' as const }))] : v.works,
     types: [...v.types, ...types.map(off)], fields: [...v.fields, ...fields.map(off)], steps: [...v.steps, ...steps.map(off)],
   };
-  // Tên tự đặt theo bộ phận có thể dài hơn mức cho phép.
-  return roles.length ? withRoles(next, [...allRoles(next), ...roles.map(x => off({ ...x, name: roleName(now, x.key).slice(0, 40) }))]) : next;
+  return roles.length ? withRoles(next, [...allRoles(next), ...retired(now, roles, allRoles(next).map(x => roleName(next, x.key)))]) : next;
 }
 
 /** Chỉ ghi những gì khác mặc định. */

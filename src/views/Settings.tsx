@@ -100,11 +100,11 @@ function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset 
   const save = (e: FormEvent) => {
     e.preventDefault();
     const kept = keepUsed(v, now, usage), last = ready(kept), wrong = wrongWith(last, now);
-    setV(kept);
-    if (wrong) return setError(wrong);
-    if (same(last, now)) return;
+    const form = { ...kept, types: v.types }; // loại hình giữ lại thì ẩn và trùng tên là không lưu được, nên lần lưu sau tính lại
+    setV(form);
+    if (wrong || same(last, now)) return setError(wrong);
     const row = sealed(last, now, places, today());
-    sendDraft({ user: who, base: now, value: kept }, row);
+    sendDraft({ user: who, base: now, value: form }, row);
     updateSaying('Đã lưu cài đặt', d => ({ ...d, settings: [row], projects: retype(d.projects, now, last) }));
   };
   /** Enter ở tên của một dòng thì thêm dòng tiếp theo, không lưu cả trang. */

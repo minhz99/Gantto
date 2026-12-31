@@ -117,6 +117,50 @@ test('dòng vừa có nơi dùng không làm cả trang hết lưu được: tê
   assert.deepEqual([saved.rules.waits?.length, saved.rules.waits?.at(-1)?.name, allRoles(saved).find(x => x.key === 'x')?.off], [20, 'Lý do mới', true]);
 });
 
+const own = (f: (s: Values) => Partial<Values>) => act(() => update(d => ({ ...d, settings: d.settings.map(s => ({ ...s, ...f(s) })) })));
+const press = (label: string) => click(document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!), wrong = () => document.querySelector('.save-row [role=alert]')?.textContent ?? '';
+test('hai bên cùng sửa cài đặt, lưu xong mà không còn gì khác thì câu báo cũng hết', () => {
+  own(s => ({ max: 6, rules: { ...s.rules, teams: [{ key: 'x', name: 'Mới', base: 'KT' }] } }));
+  press('Xoá bộ phận Mới');
+  type(field('Số dự án tối đa'), '7');
+  act(() => update(d => ({ ...d, ...staffed(d), settings: d.settings.map(s => ({ ...s, max: 8 })) })));
+  assert.match(wrong(), /Nơi khác vừa lưu/);
+  click(button('Lưu cài đặt'));
+  assert.deepEqual([wrong(), saved.max, teamNames().at(-1), buttons().includes('Lưu cài đặt')], ['', 8, 'Mới', false]);
+});
+test('đã có đủ 50 bộ phận tự thêm thì bộ phận vừa có người vẫn được giữ', () => {
+  own(s => ({ rules: { ...s.rules, teams: Array.from({ length: 50 }, (_, i) => ({ key: i ? `t${i}` : 'x', name: `Tổ ${i}`, base: 'KT' as const })) } }));
+  press('Xoá bộ phận Tổ 0');
+  act(() => update(d => ({ ...d, ...staffed(d) })));
+  click(button('Lưu cài đặt'));
+  assert.deepEqual([saved.rules.teams?.length, teamNames().at(-1)], [50, 'Tổ 0']);
+});
+test('lần lưu bị chặn không để lại loại hình ẩn: thêm lại loại hình cùng tên vẫn lưu được', () => {
+  own(s => ({ types: [{ key: 'a', name: 'Mới' }, { key: 'b', name: 'Cũ' }], rules: { ...s.rules, teams: [{ key: 'x', name: 'Tổ đo', base: 'KT' }] } }));
+  const team = (name: string) => { click(button('Chung')); type([...document.querySelectorAll<HTMLInputElement>('.teams input')].at(-1)!, name); click(button('Dự án')); };
+  team('Kỹ thuật');
+  press('Xoá loại hình Mới');
+  act(() => update(d => ({ ...d, projects: first(d.projects, { type: 'Mới' }) })));
+  click(button('Lưu cài đặt'));
+  assert.match(wrong(), /trùng tên/);
+  team('Kỹ thuật hai');
+  click(button('Thêm loại hình'));
+  type([...document.querySelectorAll<HTMLInputElement>('[aria-label="Tên loại hình"]')].at(-1)!, 'Mới');
+  click(button('Lưu cài đặt'));
+  assert.deepEqual([wrong(), saved.types.map(x => [x.name, !!x.off])], ['', [['Cũ', false], ['Mới', false]]]);
+});
+test('xoá bộ phận tên dài mà vai trò đang có trong dự án: vẫn lưu được, tên vai trò không trùng, không mất dấu, không cắt đôi ký tự', () => {
+  const long = 'Tư vấn giám sát chất lượng công trình', names = [`${long} số 1`, `${long} số 2`, 'Tư vấn giám sát chất lượng nhà'.normalize('NFD'), `${long} ở🏗️`], keys = names.map((_, i) => `x${i}`);
+  own(s => ({ rules: { ...s.rules, teams: names.map((name, i) => ({ key: keys[i], name, base: 'KT' })), roles: [...allRoles(s), ...keys.map(key => ({ key, n: 1 }))] } }));
+  act(() => update(d => ({ ...d, projects: first(d.projects, { units: keys.map(key => ({ key, n: 1, people: [d.people[3].id] })) }) })));
+  for (const name of names) press(`Xoá bộ phận ${name}`);
+  click(button('Lưu cài đặt'));
+  assert.equal(wrong(), '');
+  const got = keys.map(key => allRoles(saved).find(x => x.key === key)!.name!);
+  assert.deepEqual(got, [`${long} số`, `${long} 2`, 'Tư vấn giám sát chất lượng nhà phụ trách', `${long} ở`]);
+  assert.ok(got.every(x => x.length <= 40 && encodeURIComponent(x)), 'nửa ký tự thì encodeURIComponent báo lỗi');
+});
+
 test('xoá số cũ rồi gõ số mới thì ra đúng số đã gõ', () => {
   for (const name of ['Số dự án tối đa', 'Báo sắp đến hạn trước', 'Hiện chuyến đã thực hiện trong']) {
     type(field(name), '');
