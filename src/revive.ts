@@ -10,7 +10,6 @@ const BATCH = 400;
 
 type Boss = { email: string; password: string };
 type Ask = (path: string, body?: unknown) => Promise<any>;
-const LOST = 'Không kết nối được Supabase. Kiểm tra mạng rồi thử lại.';
 const rest = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 /** Đăng nhập bằng quản trị vừa tạo, trả về hàm gọi Supabase dưới quyền người đó. */
@@ -23,7 +22,7 @@ async function signIn(link: Link, admin: Boss, send: typeof fetch, wait: typeof 
       const data = await r?.json().catch(() => null) as any;
       if (r?.ok) return data;
       if (i < 6 && (!r || r.status === 404 || r.status === 429 || r.status >= 500)) { await wait(3000); continue; }
-      throw new Error(data?.error ?? data?.message ?? data?.msg ?? LOST);
+      throw new Error(data?.error ?? data?.message ?? data?.msg ?? 'Không kết nối được Supabase. Kiểm tra mạng rồi thử lại.');
     }
   };
   token = (await call('/auth/v1/token?grant_type=password', { email: admin.email.trim().toLowerCase(), password: admin.password })).access_token;
@@ -47,16 +46,18 @@ export const inviteAgain = async (link: Link, admin: Boss, staff: Staff[], send:
 async function inviteAll(call: Ask, staff: Staff[]): Promise<Invited[]> {
   const accounts = async () => await call('/rest/v1/accounts?select=id,username,role') as { id: string; username: string; role: string }[];
   const have = await accounts();
+  /** Hỏng tới mức hỏi danh sách cũng không được, như mất mạng: thôi, khỏi chờ lần lượt từng người, đã có nút Thử lại. Chỉ hỏng một người thì vẫn làm tiếp người sau. */
+  let stuck = '';
   const out: Invited[] = [];
   for (const s of staff) {
     const old = have.find(a => a.username === s.username);
     if (s.role === 'admin' || old?.role === 'admin') continue; // quản trị mới đã tạo lúc cài
-    if (out.at(-1)?.error === LOST) { out.push({ staff: s, password: '', error: LOST }); continue; } // mất mạng thì thôi, khỏi chờ lần lượt từng người, đã có nút Thử lại
+    if (stuck) { out.push({ staff: s, password: '', error: stuck }); continue; }
     try {
       const { password } = await call('/functions/v1/accounts', old ? { reset: old.id } : s).catch(async e => {
         // Lần gọi trước có thể đã tạo xong mà câu trả lời không về tới nơi: cấp mật khẩu tạm mới cho đúng người đó.
-        const made = old ? undefined : (await accounts()).find(a => a.username === s.username.toLowerCase());
-        if (!made) throw e;
+        const made = (await accounts().catch(e => { stuck = (e as Error).message; throw e; })).find(a => a.username === s.username.toLowerCase());
+        if (old || !made) throw e;
         return call('/functions/v1/accounts', { reset: made.id });
       });
       out.push({ staff: s, password, error: '' });

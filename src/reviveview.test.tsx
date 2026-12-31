@@ -62,7 +62,7 @@ test('mất mạng: máy chủ đã tạo mà chưa trả lời thì lần thử
   const s = server(() => null), wait = async () => {};
   const send = (async (url: string, init: { body?: string }) => {
     const r = await s.send(url, init);
-    if (!online && url.endsWith('/functions/v1/accounts')) throw new TypeError('mất mạng');
+    if (!online && s.made.size) throw new TypeError('mất mạng');
     return r;
   }) as typeof fetch;
   const admin = { email: 'sep@vi-du.vn', password: 'p' }, left = [person('binh@vi-du.vn')];
@@ -75,4 +75,10 @@ test('mất mạng: máy chủ đã tạo mà chưa trả lời thì lần thử
   const [done] = await inviteAgain(LINK, admin, left, send, wait);
   assert.match(done.password, /^tam-/);
   assert.deepEqual([done.error, s.asked], ['', ['accounts id-binh@vi-du.vn']]);
+});
+
+test('hỏng riêng một người mà không rõ vì sao: vẫn tạo cho những người sau', async () => {
+  const s = server(u => (u === 'an@vi-du.vn' ? new Response('<html>502</html>', { status: 502 }) : null)), staff = ['an', 'binh', 'chi'].map(n => person(`${n}@vi-du.vn`));
+  const done = await inviteAgain(LINK, { email: 'sep@vi-du.vn', password: 'p' }, staff, s.send, async () => {});
+  assert.deepEqual(done.map(x => !!x.password), [false, true, true]);
 });
