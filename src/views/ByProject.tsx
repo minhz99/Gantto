@@ -55,7 +55,7 @@ export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'fin
       return (
         <button type="button" key={date} className={`block ${lookOf(s, items[0])}${clash ? ' clash' : ''}${items.every(L.isSurvey) ? ' auto' : ''}`} title={said} aria-label={said}
           style={{ left: px(num(date)), width: Math.max(4, day) }} onClick={() => click(date, items)}
-          onContextMenu={e => openMenu(e, `${p.company}, ${wd(date)} ${dm(date)}`, workMenu(db, access, p, date, items.filter(a => !L.isSurvey(a) && !L.isTrip(a))))}>
+          onContextMenu={e => openMenu(e, `${p.company}, ${wd(date)} ${dm(date)}`, workMenu(db, access, db.projects.find(x => x.id === p.id)!, date, items.filter(a => !L.isSurvey(a) && !L.isTrip(a))))}>
           {day >= 18 && people.size}
         </button>
       );

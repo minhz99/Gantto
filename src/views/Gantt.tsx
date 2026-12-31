@@ -111,8 +111,9 @@ export function Gantt({ rows, open, fresh = 0, span = null, tools }: { rows: Row
     const day = box ? dayOf(view.at + ((e.clientX - box.left) / box.width) * view.days) : undefined;
     const r = rows.find(x => x.id === el.closest<HTMLElement>('[data-row]')?.dataset.row);
     const s = r?.steps.find(x => x.key === el.closest<HTMLElement>('[data-step]')?.dataset.step);
-    if (r && s) return openMenu(e, `${s.name}${s.plan || s.done ? `, ${dmy(s.done || s.plan)}` : ''}`, stepMenu(access, r, s));
-    if (r) return openMenu(e, r.company, projectMenu(db, access, r, { day, go: () => goTo(r) }));
+    const p = db.projects.find(x => x.id === r?.id); // dòng biểu đồ có thêm các phần chỉ để vẽ, không được lưu theo dự án
+    if (p && s) return openMenu(e, `${s.name}${s.plan || s.done ? `, ${dmy(s.done || s.plan)}` : ''}`, stepMenu(access, p, s));
+    if (r && p) return openMenu(e, p.company, projectMenu(db, access, p, { day, go: () => goTo(r) }));
     const wide = (days: number) => () => setChosen(zoom({ ...view, at: day ? num(day) - view.days / 2 : view.at }, days / view.days, 0.5));
     openMenu(e, day ? dmy(day) : 'Timeline', [
       access.edit && { label: day ? `Thêm dự án ký ngày ${dmy(day)}` : 'Thêm dự án', run: () => editProject(L.newProject(settingsOf(db), day ?? now)) },

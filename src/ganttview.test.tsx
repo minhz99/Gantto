@@ -4,7 +4,8 @@ import { act, useEffect } from 'react';
 import { assert, beforeEach, test, vi } from 'vitest';
 import { makeSeed } from './seed';
 import { replaceAll, useStore } from './store';
-import { show } from './testui';
+import { MenuHost } from './menu';
+import { button, click, show } from './testui';
 import type { Db, Project } from './types';
 import { Projects } from './views/Projects';
 
@@ -63,4 +64,15 @@ test('dự án nhiều sản phẩm: kéo hạn này qua hạn kia thì vẫn d�
   const [one, other] = find(now, 'Kính Pha Lê').products.map(x => x.deadline);
   assert.equal(other, '2027-01-20');
   assert.isAbove(one.localeCompare('2027-01-20'), 0);
+});
+
+test('tạo dự án giống thế này từ biểu đồ: dự án mới chỉ có những mục được lưu, như dự án gốc', () => {
+  const was = open(), p = find(was, 'Kính Pha Lê');
+  show(<MenuHost />);
+  act(() => { document.querySelector(`[data-row="${p.id}"] .link`)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
+  click([...document.querySelectorAll<HTMLElement>('[role=menuitem]')].find(x => x.textContent === 'Tạo dự án giống thế này')!);
+  click(button('Lưu'));
+  const made = now.projects.find(x => !was.projects.some(y => y.id === x.id))!;
+  assert.equal(made.company, p.company);
+  assert.deepEqual(Object.keys(made).filter(k => !(k in p)), []);
 });
