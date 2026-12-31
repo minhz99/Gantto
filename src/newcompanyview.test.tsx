@@ -47,10 +47,14 @@ test('các lần bấm Cài đặt nhớ chung lần tạo dự án chưa rõ k�
   fill([['Tên công ty', 'A'], ...ADMIN]);
   await next();
   const [{ tried }] = has.targets;
-  tried.current = { name: 'A', known: [] };
+  tried.current = { name: 'A', organization: 'mot', known: [] };
   await next();
-  assert.deepEqual(has.targets[1].tried.current, { name: 'A', known: [] });
+  assert.equal(has.targets[1].tried, tried);
   click(button('Quay lại'));
+  await next();
+  assert.isNotNull(tried.current, 'quay lại rồi tiếp tục với đúng mã cũ');
+  click(button('Quay lại'));
+  type(field('Dán mã vào đây'), 'sbp_hai');
   await next();
   assert.isNull(tried.current);
 });

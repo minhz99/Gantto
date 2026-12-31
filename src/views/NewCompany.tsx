@@ -74,7 +74,7 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
   const [again, setAgain] = useState('');
   const [step, setStep] = useState<I.StepName | null>(null);
   const [link, setLink] = useState<Link | null>(null);
-  const tried = useRef<I.Tried | null>(null);
+  const tried = useRef<I.Tried | null>(null), looked = useRef('');
   const installing = step !== null;
   useEffect(() => { window.scrollTo(0, 0); }, [page, installing, link]);
   const connectTo = async () => (__PREVIEW__ ? fakeCall(token) : caller(token));
@@ -87,7 +87,8 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
     setOrg(was => (orgs.some(o => o.slug === was) ? was : orgs[0]?.slug ?? ''));
     setTarget(was => (projects.some(p => p.ref === was) ? was : ''));
     setFound({ projects, orgs });
-    tried.current = null;
+    if (looked.current !== token.trim()) tried.current = null;
+    looked.current = token.trim();
     run.setError('');
     setPage(2);
   });
@@ -96,7 +97,7 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
     try {
       const done = await I.setUp({ target: target ? { ref: target } : { name: company.trim(), organization: org, tried }, admin },
         { call: await connectTo(), sources: __PREVIEW__ ? { migrations: [], accounts: '' } : await I.sources(), send: (...a) => fetch(...a), on: setStep, ...(__PREVIEW__ ? { send: fakeSend, wait: quickWait } : {}) },
-        ref => { setTarget(ref); setFound(f => ({ ...f, projects: [...f.projects, { ref, name: company.trim(), status: '' }] })); });
+        (ref, name) => { setTarget(ref); setFound(f => ({ ...f, projects: [...f.projects.filter(p => p.ref !== ref), { ref, name, status: '' }] })); });
       if (from) setInvited(await revive(done, admin, from, (...a) => fetch(...a), setStep));
       if (!__PREVIEW__) saveLink(done);
       setToken('');
