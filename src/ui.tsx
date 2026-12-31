@@ -23,7 +23,7 @@ export function useReturn() {
 
 /** Cú thứ hai của bấm đúp. Nút hỏi lại hiện ra đúng chỗ nút vừa bấm, nên không bỏ qua cú này thì bấm đúp là đồng ý luôn mà chưa kịp đọc. */
 export const secondClick = (e: { detail: number }) => e.detail > 1;
-/** Hộp thoại, menu, thẻ nổi đóng ngay ở cú bấm đầu, nên cú thứ hai của bấm đúp trúng thứ nằm bên dưới, như ô ngày của lịch, và mở thêm một hộp khác. Bỏ cú đó. */
+/** Hộp thoại, menu, thẻ nổi đóng ngay ở cú bấm đầu, nên cú thứ hai của bấm đúp trúng thứ nằm bên dưới, như ô ngày của lịch, và mở thêm một hộp khác. Hộp thoại vừa mở thì cú đó trúng một ô trong hộp. Bỏ cú đó. */
 export function swallowSecond() {
   const stop = (e: globalThis.MouseEvent) => { off(); if (secondClick(e)) { e.preventDefault(); e.stopPropagation(); } };
   const off = () => removeEventListener('click', stop, true);
@@ -54,7 +54,7 @@ export function Modal({ title, onClose, children, guard, dirty, busy }: { title:
     // Trình duyệt tự chọn nút "Đóng" vì nó đứng đầu. Ô cần nhập trước thì tiện hơn.
     el.querySelector<HTMLElement>('[data-first]')?.focus();
   }, []);
-  useEffect(() => swallowSecond, []);
+  useEffect(() => { swallowSecond(); return swallowSecond; }, []);
   // Nút vừa bấm bị khoá nên con trỏ ra khỏi hộp thoại, lúc đó bấm Esc hai lần là trình duyệt tự đóng hộp mà không hỏi.
   useEffect(() => {
     if (!busy) return;

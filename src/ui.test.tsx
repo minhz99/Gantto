@@ -43,6 +43,17 @@ test('bấm đúp nút làm đóng hộp thoại: cú thứ hai không trúng th
   assert.lengthOf(under.mock.calls, 1);
 });
 
+test('bấm đúp thứ mở hộp thoại: cú thứ hai không trúng ô trong hộp vừa mở, cú bấm sau đó thì vẫn ăn', () => {
+  function Trip() { const [open, setOpen] = useState(false); return <><button type="button" onClick={() => setOpen(true)}>Chuyến</button>{open && <Modal title="Thử" onClose={() => {}}><label><input type="checkbox" aria-label="Người đi" />Người đi</label></Modal>}</>; }
+  show(<Trip />);
+  click(button('Chuyến'));
+  const tick = field('Người đi');
+  clickAgain(tick);
+  assert.isFalse(tick.checked);
+  click(tick);
+  assert.isTrue(tick.checked);
+});
+
 test('hộp thoại đóng mà con trỏ đã đi chỗ khác thì không kéo về', () => {
   const other = document.body.appendChild(document.createElement('input'));
   other.setAttribute('aria-label', 'Ô khác');
@@ -299,4 +310,18 @@ test('menu: bấm đúp mục có danh sách con thì chỉ mở danh sách, b�
   assert.deepEqual([run.mock.calls.length, under.mock.calls.length], [1, 0]);
   click(button('Ô ngày'));
   assert.lengthOf(under.mock.calls, 1);
+});
+
+test('menu: bấm đúp nút quay lại thì chỉ quay lại, cú sau không chạy mục nào của danh sách trước', () => {
+  const run = vi.fn();
+  show(<><button type="button" onClick={e => dropMenu(e, 'Việc', [{ label: 'Chép sang ngày sau', run }, { label: 'Buổi', parts: [{ label: 'S', name: 'Buổi sáng', checked: false, run }] }, { label: 'Xoá', items: [{ label: 'Giữ lại', run }] }])}>Mở menu</button><MenuHost /></>);
+  for (const [name, times] of [['Chép sang ngày sau', 1], ['Buổi sáng', 2]] as const) {
+    click(button('Mở menu'));
+    click(button('Xoá›'));
+    click(button('‹Xoá'));
+    clickAgain(button(name));
+    assert.deepEqual([run.mock.calls.length, buttons().includes('Chép sang ngày sau')], [times - 1, true]);
+    click(button(name));
+    assert.lengthOf(run.mock.calls, times);
+  }
 });
