@@ -10,7 +10,7 @@ import { settingsOf, skipped } from './settings';
 import { blankTrip, visitsOf } from './trips';
 import { button, click, field, focused, press, show, type } from './testui';
 import type { Db } from './types';
-import { findClient } from './customers';
+import { findClient, saveClient } from './customers';
 import { AssignForm } from './views/AssignForm';
 import { Attendance } from './views/Attendance';
 import { CustomerForm } from './views/Customers';
@@ -317,6 +317,65 @@ test('chuyến: sửa năm của Từ ngày trước thì Đến ngày cũng kh�
   type(field('Từ ngày'), '25/12/2027');
   type(field('Từ ngày'), '03/01/2027');
   assert.equal(field('Đến ngày').value, '07/01/2027');
+});
+
+test('sửa tên khách: nơi khác bỏ dự án cùng khách chỉ khác cách viết thì vẫn lưu được', () => {
+  const close = vi.fn(), [p, q] = db.projects, OLD = 'Kính Pha Lê';
+  act(() => update(d => ({ ...d, customers: [], projects: d.projects.map(x => x.id === p.id ? { ...x, company: OLD } : x.id === q.id ? { ...x, company: 'KÍNH PHA LÊ' } : x) })));
+  const initial = findClient(db, OLD)!;
+  show(<CustomerForm initial={initial} onClose={close} />);
+  type(field('Tên công ty'), 'Mới');
+  act(() => update(d => ({ ...d, projects: d.projects.filter(x => x.id !== p.id) })));
+  click(button('Lưu'));
+  assert.deepEqual([db.projects.find(x => x.id === q.id)?.company, db.customers.map(x => x.name), close.mock.calls.length], ['Mới', ['Mới'], 1]);
+  assert.notMatch(document.querySelector('[role=alert]')?.textContent ?? '', /Người khác vừa sửa/);
+});
+
+test('sửa tên khách: nơi khác đổi sang đúng tên vừa gõ thì đóng hộp thay vì gộp', () => {
+  const [p, q] = db.projects, OLD = 'Kính Pha Lê', mine = () => db.projects.filter(x => x.id === p.id || x.id === q.id).map(x => x.company);
+  for (const typed of ['Mới', OLD]) { // không gõ gì mà nơi khác bấm Lưu thì khách cũng có dòng riêng
+    const close = vi.fn();
+    act(() => update(d => ({ ...d, customers: [], projects: d.projects.map(x => (x.id === p.id || x.id === q.id ? { ...x, company: OLD } : x)) })));
+    const initial = findClient(db, OLD)!, draw = show(<CustomerForm initial={initial} onClose={close} />);
+    type(field('Tên công ty'), typed);
+    act(() => update(d => saveClient(d, initial, typed, '', () => 'noi-khac')));
+    click(button('Gộp vào khách hàng này'));
+    assert.deepEqual([mine(), db.customers.map(x => x.name), close.mock.calls.length], [[typed, typed], [typed], 1]);
+    draw(null);
+  }
+});
+
+test('khách chỉ có tên trong dự án: sửa riêng chữ hoa vẫn được lưu', () => {
+  const [p] = db.projects;
+  act(() => update(d => ({ ...d, customers: [], projects: d.projects.map(x => (x.id === p.id ? { ...x, company: 'Kính pha lê' } : x)) })));
+  show(<CustomerForm initial={findClient(db, 'Kính pha lê')!} onClose={() => {}} />);
+  type(field('Tên công ty'), 'Kính Pha Lê');
+  click(button('Lưu'));
+  assert.equal(db.projects.find(x => x.id === p.id)!.company, 'Kính Pha Lê');
+});
+
+test('sửa khách hàng chỉ mới có tên trong dự án: máy khác vừa đổi tên thì báo, không đè và không sinh thêm khách', () => {
+  const close = vi.fn(), [p, q, r] = db.projects, OLD = 'Kính Pha Lê', seen = () => [db.projects.slice(0, 3).map(x => x.company), db.customers.map(c => c.name), db.trips.map(t => t.title)];
+  const trip = { id: 't1', project: p.id, survey: false, step: '', title: OLD, place: '', from: NOW, to: NOW, month: '', firm: true, people: [], works: [], gear: [] };
+  const set = (...names: string[]) => act(() => update(d => ({ ...d, trips: [{ ...trip, title: names[0] }], customers: [{ id: 'kh9', name: 'Bê tông Sông Lam', short: '' }, ...(names[0] === OLD ? [] : [{ id: 'kh8', name: names[0], short: '' }])], projects: [p, q, r].map((x, i) => ({ ...x, company: names[i] })) })));
+  /** Mở hộp Sửa, gõ tên mới, nơi khác đổi dữ liệu rồi mới bấm nút. */
+  const run = (name: string, meanwhile: () => void, press: string) => {
+    document.body.replaceChildren();
+    set(OLD, OLD, 'Khách khác');
+    show(<CustomerForm initial={findClient(db, OLD)!} onClose={close} />);
+    type(field('Tên công ty'), name);
+    meanwhile();
+    const was = seen();
+    click(button(press));
+    return was;
+  };
+  for (const [name, press] of [['Pha Lê Miền Bắc', 'Lưu'], ['Bê tông Sông Lam', 'Gộp vào khách hàng này']]) {
+    const was = run(name, () => set('Pha Lê HN', 'Pha Lê HN', 'Khách khác'), press);
+    assert.deepEqual([seen(), close.mock.calls.length, field('Tên công ty').value], [was, 0, name], press);
+    assert.match([...document.querySelectorAll('dialog [role=alert]')].map(x => x.textContent).join(), /Người khác vừa sửa/);
+  }
+  run('Pha Lê Miền Bắc', () => set(OLD, 'Khách khác', 'Khách khác'), 'Lưu');
+  assert.deepEqual([seen(), close.mock.calls.length], [[['Pha Lê Miền Bắc', 'Khách khác', 'Khách khác'], ['Bê tông Sông Lam', 'Pha Lê Miền Bắc'], ['Pha Lê Miền Bắc']], 1], 'một dự án chuyển sang khách khác thì phần còn lại vẫn đổi tên');
 });
 
 test('sửa khách hàng: máy khác vừa đổi ô kia thì giữ cả hai, cùng đổi một ô thì báo, khách bị xoá thì không mất phần đang gõ', () => {

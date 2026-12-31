@@ -34,6 +34,8 @@ export const clientsOf = cached(db => {
   return all.sort((a, b) => calledOf(a).localeCompare(calledOf(b), 'vi'));
 });
 const isSame = (a: Client, b: Client) => (a.id || b.id ? a.id === b.id : nameKey(a.name) === nameKey(b.name));
+/** Bản hiện tại của khách hàng đã mở từ trước. Không có là nơi khác vừa đổi tên, gộp hoặc xoá. */
+export const nowOf = (db: Db, client: Client) => clientsOf(db).find(c => isSame(c, client));
 const byProject = cached(db => new Map(clientsOf(db).flatMap(c => c.projects.map((p): [string, Client] => [p.id, c]))));
 export const clientOf = (db: Db, project: string) => byProject(db).get(project);
 /** Khách hàng có tên này, tính cả tên gọi và tên công ty. */
@@ -55,7 +57,7 @@ export const retitle = (trips: Trip[], projects: Set<string>, from: (project: st
 /** Đưa mọi dự án của khách hàng sang tên gọi mới. */
 function carry(db: Db, client: Client, to: string): Db {
   // Trong lúc mở biểu mẫu có thể vừa có thêm dự án của khách hàng này.
-  const old = new Map((clientsOf(db).find(c => isSame(c, client)) ?? client).projects.map(p => [p.id, p.company]));
+  const old = new Map((nowOf(db, client) ?? client).projects.map(p => [p.id, p.company]));
   return {
     ...db,
     projects: db.projects.map(p => (old.has(p.id) && p.company !== to ? { ...p, company: to } : p)),

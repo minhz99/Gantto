@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import '../customers.css';
 import { editProject } from '../actions';
-import { calledOf, clientsOf, mergeClient, plain, saveClient, twinOf, yearOf, type Client } from '../customers';
+import { calledOf, clientsOf, mergeClient, nowOf, plain, saveClient, twinOf, yearOf, type Client } from '../customers';
 import { HAS_DOCS, useDocs } from '../docs';
 import * as L from '../logic';
 import { openDialog } from '../menu';
@@ -89,12 +89,14 @@ export function CustomerForm({ initial, onClose, onSaved }: { initial: Client; o
   const { db } = useStore();
   const [name, setName] = useState(initial.name), [short, setShort] = useState(initial.short), [clash, setClash] = useState(false);
   const isNew = !initial.id && !initial.projects.length;
-  const twin = twinOf(db, initial, name, short);
+  const twin = twinOf(db, initial, name, short), now = isNew ? initial : nowOf(db, initial);
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || twin) return;
     const clean = (s: string) => s.replace(/\s+/g, ' ').trim(), id = newId('kh'), form = { name: clean(name), short: clean(short) };
-    const next = initial.id ? unlessClash(() => blend(db.customers.find(c => c.id === initial.id), { name: initial.name, short: initial.short }, form)) : form;
+    // Chưa có dòng riêng thì tên lấy từ dự án đầu tiên. Dự án đó đi thì cách viết hoa có thể đổi, không phải có người đổi tên.
+    const was = now && !initial.id ? now.name : initial.name;
+    const next = unlessClash(() => blend(now, { name: was, short: initial.short }, form));
     if (!next) return setClash(true);
     update(d => saveClient(d, initial, next.name, next.short, () => id));
     onSaved?.(calledOf(next));
@@ -102,7 +104,8 @@ export function CustomerForm({ initial, onClose, onSaved }: { initial: Client; o
   };
   const join = () => {
     if (!twin) return;
-    if (!isNew) update(d => mergeClient(d, initial, twin));
+    if (!now && !initial.projects.every(p => twin.projects.some(x => x.id === p.id))) return setClash(true);
+    if (now && !isNew) update(d => mergeClient(d, initial, twin));
     onSaved?.(calledOf(twin));
     onClose();
   };
