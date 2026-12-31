@@ -304,6 +304,41 @@ test('đăng xuất lúc máy chủ không trả lời: vẫn thoát sau một g
   assert.ok(!(token in sessionStorage));
 });
 
+test.each([
+  ['hạ xuống nhân viên', { role: 'dieuphoi', person: 'kt1' }, { role: 'nhanvien', person: 'kt1' }, 2, -1],
+  ['gắn sang người khác', { role: 'nhanvien', person: 'kt1' }, { role: 'nhanvien', person: 'kt2' }, 3, -1],
+  ['chỉ đổi tên hiển thị', { role: 'nhanvien', person: 'kt1' }, { name: 'B' }, 2, 6],
+])('%s, máy lưu một việc trước khi biết: chỉ còn thấy đúng phần của mình', async (_, from, to, projects, tail) => {
+  vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
+  vi.stubGlobal('addEventListener', () => {});
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+  vi.doMock('react', async load => ({ ...(await load<object>()), useSyncExternalStore: (_: unknown, get: () => unknown) => get() }));
+  const seed = makeSeed('2026-12-28'), who = { id: 'u1', name: 'A', username: 'a', mustChange: false, ...from }, since: number[] = [];
+  const sees = (): Db => ({ ...seed, projects: who.role === 'dieuphoi' ? seed.projects : seed.projects.slice(0, who.person === 'kt1' ? 2 : 3) });
+  let on: Listener | undefined, seq = 5, moved = -1;
+  vi.doMock('./cloud', () => ({ cloud: {
+    me: async () => ({ user: { ...who }, upgrade: false }),
+    // Như pull() trong database: tải toàn bộ khi tài khoản đổi quyền sau số máy đang có.
+    load: async (n: number, base: Db) => { since.push(n); return { seq, db: n < 0 || n <= moved ? sees() : base }; },
+    save: async (saved: unknown) => ({ from: seq, seq: ++seq, saved }),
+    surveys: async () => [],
+    listen: (l: Listener) => { on = l; return () => {}; },
+    asleep: async () => false,
+  } }));
+  const store = await import('./store'), rest = () => new Promise(r => setTimeout(r, 10));
+  await vi.waitFor(() => assert.ok(on));
+  await rest();
+  Object.assign(who, to);
+  if (!('name' in to)) moved = seq;
+  store.update(d => ({ ...d, projects: d.projects.map((p, i) => (i ? p : { ...p, note: 'vừa lưu' })) }));
+  await rest();
+  on!.account('u1');
+  await rest();
+  assert.equal(store.useStore().db.projects.length, projects);
+  assert.deepEqual(since.slice(1), [tail], 'chỉ tải lại từ đầu khi phần được thấy đã khác');
+});
+
 test('đổi quyền từ nhân viên lên quản lý lúc đang mở: tải lại từ đầu, bỏ lượt tải cũ và giữ hàng chờ', async () => {
   const seed = makeSeed('2026-12-28'), partialDb: Db = { ...seed, projects: seed.projects.slice(0, 2) };
   const [first] = partialDb.projects, sent: string[] = [], since: number[] = [];
