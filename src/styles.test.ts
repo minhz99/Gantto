@@ -62,3 +62,21 @@ test('nhãn của khoảng thời gian đủ rộng cho mọi ngày, để bấm
   assert.match(read('./web.css'), /^ {2}\.phone\.phone :is\(\.filters, \.tl-side\) \.period-now \{ min-width: 0 \}/m, 'máy 320px, chữ 130%: nhãn không đẩy nút Tiến ra ngoài khung');
   assert.isAtLeast(width(read('./gantt.css'), /^\.tl strong \{ min-width: (\d+)px/m), 219);
 });
+
+test('ô dự án trên điện thoại thắng luật giữ một dòng của bảng chung', () => {
+  const web = fs.readFileSync(new URL('./web.css', import.meta.url), 'utf8');
+  const base = css.match(/(\.projects td:not\(\.name\))\s*\{([^}]*)\}/), phone = web.match(/(\.phone\.phone \.projects td)\s*\{([^}]*)\}/);
+  assert.exists(base);
+  assert.exists(phone);
+  assert.match(base[2], /white-space:\s*nowrap/);
+  assert.match(phone[2], /white-space:\s*normal/);
+  assert.match(phone[2], /overflow-wrap:\s*anywhere/);
+  const specificity = (selector: string) => [
+    (selector.match(/#[\w-]+/g) ?? []).length,
+    (selector.match(/\.[\w-]+|\[[^\]]+\]|:(?!not\b|is\b|has\b|where\b)[\w-]+/g) ?? []).length,
+    (selector.match(/\btd\b/g) ?? []).length,
+  ];
+  assert.deepEqual(specificity(base[1]), [0, 2, 1]);
+  assert.deepEqual(specificity(phone[1]), [0, 3, 1]);
+  assert.match(web, /^\.phone\.phone \.projects \.meter \{ white-space: nowrap \} \.phone\.phone \.projects td\.name \+ td \.tag \{ display: inline-block; white-space: normal \}/m, 'chữ 130%: số tiến độ không gãy đôi, tên giai đoạn dài thì xuống dòng');
+});
