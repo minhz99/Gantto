@@ -87,10 +87,15 @@ export function freeSteps(db: Db, project: string, trip: string, now?: Trip, at?
 }
 export const bind = (key: string): Pick<Trip, 'survey' | 'step'> => ({ survey: key === 'khaosat', step: key === 'khaosat' ? '' : key });
 
-const setDays = (db: Db, project: string, step: Milestone | undefined, from: string, to: string): Db => ({
+/** Các mốc cùng khoá, cùng ngày hiện thành một chuyến, xem openSteps, nên chuyến đó đổi ngày thì cả nhóm đổi. Chuyến khác cũng đang gắn vào những ngày này thì mỗi chuyến một mốc. */
+function asOne(db: Db, p: Project, m: Milestone, v: Trip): Milestone[] {
+  if (db.trips.some(t => t.id !== v.id && t.project === p.id && L.stepOf(p, t) === m)) return [m];
+  return p.milestones.filter(x => x === m || ((x.plan || x.done) && L.boundKey(x) === L.boundKey(m) && same(L.extent(x), L.extent(m))));
+}
+const setDays = (db: Db, project: string, steps: Milestone[], from: string, to: string): Db => ({
   ...db, projects: db.projects.map(p => (p.id !== project ? p : {
     ...p, milestones: p.milestones.map(m => {
-      if (m !== step) return m;
+      if (!steps.includes(m)) return m;
       const { from: _, ...rest } = m;
       return { ...rest, ...(from && from !== to ? { from } : {}), plan: to, done: m.done && to <= L.today() ? to : '' }; // dời mốc đã xong sang ngày sau thì là chưa xong
     }),
@@ -136,21 +141,21 @@ export function saveTrip(db: Db, old: Visit | null, next: Trip, id: () => string
   const m = now && key ? (same ? L.stepAt(now, key, same) : pickStep(unclaimed(db, now, trip.id), key, trip) ?? L.stepAt(now, key, trip)) : undefined;
   if (m) {
     const at = m.done || m.plan ? L.extent(m) : { from: '', to: '' };
-    if (at.from !== trip.from || at.to !== trip.to) out = setDays(out, trip.project, m, trip.from, trip.to);
+    if (at.from !== trip.from || at.to !== trip.to) out = setDays(out, trip.project, same ? asOne(db, now!, m, same) : [m], trip.from, trip.to);
   }
   return out;
 }
 /** Xoá chuyến gắn với mốc thì mốc của dự án cũng bỏ ngày, nếu không chuyến sẽ hiện lại. Mốc đã xong thì giữ. */
 export function removeTrip(db: Db, v: Visit): Db {
   const out = without(db, v), p = db.projects.find(x => x.id === v.project), m = p && L.stepAt(p, L.boundTo(v), v);
-  return m && !m.done && m.plan ? setDays(out, v.project, m, '', '') : out;
+  return p && m && !m.done && m.plan ? setDays(out, v.project, asOne(db, p, m, v).filter(x => !x.done), '', '') : out;
 }
 /** Dời chuyến sang ngày khác, và đổi người `swap[0]` thành `swap[1]` nếu có. Mốc của dự án mà chỉ dời ngày thì không cần thêm chuyến. */
 export function moveTrip(db: Db, v: Visit, from: string, swap: [string, string] | null, id: () => string): Db {
   const to = L.addDays(from, v.from ? L.diffDays(v.from, v.to) : 0);
   const change = swap && swap[0] !== swap[1] && !v.people.some(c => c.person === swap[1]);
   if (!change && from === v.from) return db;
-  if (!change && v.source === 'step') { const p = db.projects.find(x => x.id === v.project); return p ? setDays(db, p.id, L.stepAt(p, L.boundTo(v), v), from, to) : db; }
+  if (!change && v.source === 'step') { const p = db.projects.find(x => x.id === v.project), m = p && L.stepAt(p, L.boundTo(v), v); return p && m ? setDays(db, p.id, asOne(db, p, m, v), from, to) : db; }
   const people = !change ? v.people : swap[0] ? v.people.map(c => (c.person === swap[0] ? { ...c, person: swap[1] } : c)) : [...v.people, { person: swap[1], role: '' }];
   return saveTrip(db, v, { ...v, from, to, month: '', people }, id);
 }
