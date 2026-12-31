@@ -249,10 +249,10 @@ export async function upgrade(call: Call, ref: string, sources: Sources): Promis
 }
 
 export interface Step { name: string; sql: string; sig: string }
-/** Những file database còn thiếu, nếu database tự chạy được hết. null là phải dán mã truy cập. `have` là bản mới nhất đã có. */
+/** Những file database còn thiếu, nếu database tự chạy được hết. Rỗng là đã đủ. null là phải dán mã truy cập. `have` là bản mới nhất đã có. */
 export function selfSteps(have: string, { migrations, signatures = {} }: Sources): Step[] | null {
   const missing = migrations.filter(m => m.name > have);
-  return missing.length && missing.every(m => signatures[m.name]) ? missing.map(m => ({ ...m, sig: signatures[m.name] })) : null;
+  return missing.every(m => signatures[m.name]) ? missing.map(m => ({ ...m, sig: signatures[m.name] })) : null;
 }
 
 /** Nội dung cài đặt đi kèm ứng dụng, chỉ tải khi cần. */

@@ -124,6 +124,7 @@ test('biết lúc nào phải dán mã truy cập', () => {
   assert.isNull(selfSteps(LAST, src), 'có file phải làm bằng tay ở giữa');
   assert.deepEqual(selfSteps(by.name, src)?.map(s => s.name), ['20990104000000_d']);
   assert.isNull(selfSteps('', src));
+  assert.deepEqual(selfSteps('20990104000000_d', src), [], 'đã đủ thì không cần mã');
   assert.equal(migrations[0].name, BASE, 'file nền đứng đầu');
   assert.isNull(selfSteps('20261227080000_thong_bao_day', src), 'database chưa tới file nền');
   assert.isNull(selfSteps(LAST, { migrations: list, accounts: '' }), 'bản không ký');
