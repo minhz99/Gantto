@@ -1,10 +1,9 @@
 {
-  "version": "1.8.29",
+  "version": "1.8.30",
   "notes": [
-    "Chấm công trên điện thoại: chạm đúp một loại công không còn làm mất công vừa chấm.",
-    "Lịch: hai mốc khảo sát cùng ngày thì dời hay xoá chuyến là đổi cả hai.",
-    "Khách hàng: hai người cùng sửa thì giữ phần của cả hai, sửa cùng một ô thì có báo.",
-    "Đổi mật khẩu xong mà rớt mạng thì báo đúng là đã đổi.",
-    "Bấm Cập nhật ngay lúc đang mở thì phần mềm không còn tự khởi động lại giữa lúc đang làm."
+    "Bấm đúp nút quay lại trong menu chuột phải không còn tự thêm việc sang ngày khác.",
+    "Bấm đúp một chuyến không còn tự đổi người đi hoặc loại việc. Trên điện thoại, hộp không còn đóng lại ngay.",
+    "Mốc nhiều ngày: xoá trống Từ ngày thì gõ lại được.",
+    "Cài đặt công ty: người khác lưu trước thì phần vừa sửa hiện lại để lưu tiếp, không còn mất."
   ]
 }
