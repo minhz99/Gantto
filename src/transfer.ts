@@ -83,6 +83,7 @@ export function transfers({ api, disk, places, memory, hub, watching = () => tru
     const at = told;
     try {
       const docs = await api.docs(), was = shown.docs?.hub?.on;
+      if (at < got) return; // lượt hỏi sau đã trả lời trước, bản này cũ hơn
       set({ docs, error: '' });
       if (docs.hub?.on && !was) { fails = 0; void run(); }
       got = at;

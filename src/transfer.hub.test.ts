@@ -225,6 +225,27 @@ test('danh sách hồ sơ: một lượt hỏi bị treo thì lượt sau vẫn 
   } finally { vi.useRealTimers(); }
 });
 
+test('danh sách hồ sơ: câu trả lời cũ về muộn không đè danh sách mới hơn', async () => {
+  vi.useFakeTimers();
+  try {
+    const answer: ((ids: string[]) => void)[] = [];
+    const api = { docs: () => new Promise(r => { answer.push(ids => r({ hub: null, list: ids.map(id => ({ id }) as Doc) })); }) } as unknown as DocsApi;
+    const t = transfers({ api, disk: memory().disk, places: { outbox: 'cho', downloads: 'tai' }, memory: { get: () => null, set() {}, all: () => [] }, hub: () => null }), shown = () => t.get().docs?.list.map(x => x.id);
+    await vi.advanceTimersByTimeAsync(100);
+    void t.refresh();
+    t.heard('ho-so');
+    answer[0]([]);
+    await vi.advanceTimersByTimeAsync(100);
+    answer[2](['moi']);
+    await vi.advanceTimersByTimeAsync(100);
+    assert.deepEqual(shown(), ['moi']);
+    answer[1]([]);
+    await vi.advanceTimersByTimeAsync(100);
+    assert.deepEqual(shown(), ['moi']);
+    t.stop();
+  } finally { vi.useRealTimers(); }
+});
+
 test('dọn file nhận dở: chỉ xoá file quá 30 ngày mà danh sách không còn nhắc tới, không đụng file khác', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kho-')), day = 86_400_000, id = (n: number) => `${n}0000000-0000-4000-8000-000000000000`;
   const put = (name: string, days: number) => { const f = path.join(dir, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'x'); fs.utimesSync(f, new Date(), new Date(Date.now() - days * day)); };
