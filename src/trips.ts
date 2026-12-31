@@ -152,6 +152,11 @@ export function removeTrip(db: Db, v: Visit): Db {
   const out = without(db, v), p = db.projects.find(x => x.id === v.project), m = p && L.stepAt(p, L.boundTo(v), v);
   return p && m && !m.done && m.plan ? setDays(out, v.project, asOne(db, p, m, v).filter(x => !x.done), '', '') : out;
 }
+/** Mốc đã xong giữ ngày, nên xoá chuyến của nó, hoặc chuyến khảo sát đang đứng thay nó, thì lịch dựng lại một chuyến với người của dự án, mất người đi đã nhập. Chuyến như vậy chỉ sửa, không xoá. */
+export function staysOn(db: Db, others: Site[], v: Visit): boolean {
+  const finished = (d: Db) => visitsOf(d, others).filter(x => x.project === v.project && x.source === 'step' && x.firm).map(x => [x.step, x.from, x.to].join()), before = finished(db);
+  return !!v.project && ((v.source === 'step' && v.firm) || finished(removeTrip(db, v)).some(x => !before.includes(x)));
+}
 /** Dời chuyến sang ngày khác, và đổi người `swap[0]` thành `swap[1]` nếu có. Mốc của dự án mà chỉ dời ngày thì không cần thêm chuyến. */
 export function moveTrip(db: Db, v: Visit, from: string, swap: [string, string] | null, id: () => string): Db {
   const to = L.addDays(from, v.from ? L.diffDays(v.from, v.to) : 0);

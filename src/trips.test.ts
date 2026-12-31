@@ -4,7 +4,7 @@ import { makeSeed } from './seed';
 import { BLANK, DEFAULTS, EARLIER, settingsOf } from './settings';
 import { fillFromSchedule } from './attendance';
 import { migrate } from './migrate';
-import { blankTrip, bind, busyWith, cleanGear, daysOf, freeSteps, gearNames, gearText, keepTrips, landing, moveTrip, removeTrip, saveTrip, stateOf, swapProject, toneOf, visitsOf, workNames } from './trips';
+import { blankTrip, bind, busyWith, cleanGear, daysOf, freeSteps, gearNames, gearText, keepTrips, landing, moveTrip, removeTrip, saveTrip, stateOf, staysOn, swapProject, toneOf, visitsOf, workNames } from './trips';
 import type { Assignment, Db, Project } from './types';
 
 const now = '2026-12-25';
@@ -17,6 +17,33 @@ let n = 0;
 const id = () => `t${++n}`;
 const work = (person: string, date: string, kind: Assignment['kind'] = 'hientruong', p = 'p'): Assignment => ({ id: `${person}${date}${kind}`, person, date, kind, project: p });
 const step = (db: Db, p = 'p') => { const m = db.projects.find(x => x.id === p)!.milestones.find(x => x.key === 'khaosat')!; return [m.from ?? '', m.plan, m.done]; };
+
+test('chỉ giữ chuyến khi xoá sẽ dựng lại mốc đã xong', () => {
+  const day = '2027-01-12';
+  const projectOn = (done = '') => base([project('p', survey(day, day, done))]);
+  const loose = (db: Db, from = day, to = day) => {
+    const next = saveTrip(db, null, { ...blankTrip(from, ['a']), to, project: 'p', title: 'Khảo sát', works: ['khaosat'] }, id);
+    return [next, visitsOf(next).find(v => v.source === 'trip')!] as const;
+  };
+  const [planned, plannedTrip] = loose(projectOn());
+  assert.isFalse(staysOn(planned, [], plannedTrip), 'mốc dự kiến cùng ngày');
+  const [overlap, overlapTrip] = loose(projectOn(), '2027-01-05', day);
+  assert.isFalse(staysOn(overlap, [], overlapTrip), 'mốc dự kiến ở cuối chuyến');
+  const scheduled = { ...projectOn(), assignments: [work('a', day, 'khaosat')] };
+  const scheduledTrip = visitsOf(scheduled).find(v => v.source === 'days')!;
+  assert.isFalse(staysOn(scheduled, [], scheduledTrip), 'lịch khảo sát xếp theo ngày trùng mốc dự kiến');
+  const [done, doneTrip] = loose(projectOn(day));
+  assert.isTrue(staysOn(done, [], doneTrip), 'chuyến rời thay mốc đã xong');
+  const bound = saveTrip(projectOn(day), null, { ...blankTrip(day, ['a']), project: 'p', survey: true, title: 'Khảo sát', works: ['khaosat'] }, id);
+  assert.isTrue(staysOn(bound, [], visitsOf(bound)[0]), 'chuyến gắn với mốc đã xong');
+  const two = (done: string) => base([project('p', { milestones: [survey(day, day), survey(done, done, done)].flatMap(x => x.milestones.filter(m => m.key === 'khaosat')) })]);
+  const firstOf = (db: Db) => visitsOf(db).find(v => v.from === day)!;
+  assert.isTrue(staysOn(two(day), [], firstOf(two(day))), 'hai mốc cùng ngày, một đã xong: bỏ ngày mốc kia thì chuyến vẫn còn');
+  assert.isFalse(staysOn(two('2027-01-05'), [], firstOf(two('2027-01-05'))), 'mốc đã xong ở ngày khác không liên quan');
+  const mark = { mem: 'CT', cung: 'CT' } as Record<string, string>, both = { ...base([project('p', { milestones: L.defaultMilestones().map(m => (m.key in mark ? { ...m, plan: day, done: day } : m)) })]), settings: [{ ...DEFAULTS, steps: DEFAULTS.steps.map(x => ({ ...x, mark: mark[x.key] ?? x.mark })) }] } as Db;
+  const mem = saveTrip(both, null, { ...blankTrip(day, ['a']), project: 'p', ...bind('mem'), title: 'Gửi' }, id);
+  assert.isTrue(staysOn(mem, [], visitsOf(mem).find(v => v.source === 'trip')!), 'mốc khác loại cũng xong cùng ngày không che được mốc này');
+});
 
 test('mốc khảo sát của dự án tự thành chuyến, không phải nhập hai lần', () => {
   const db = base([project('p', survey('2027-01-04', '2027-01-06'))]);

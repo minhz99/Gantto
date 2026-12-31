@@ -5,7 +5,7 @@ import * as L from '../logic';
 import { openDialog } from '../menu';
 import { hueOf, settingsOf, stepLook, tripWorks, worksOf } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
-import { bind, busyWith, freeSteps, gearNames, gearText, placeOf, removeTrip, saveTrip, visitsOf, workNames, type Visit } from '../trips';
+import { bind, busyWith, freeSteps, gearNames, gearText, placeOf, removeTrip, saveTrip, staysOn, visitsOf, workNames, type Visit } from '../trips';
 import type { Gear } from '../types';
 import { blend } from '../changes';
 import { Clash, DateInput, DeleteButton, dmy, dropRow, Field, Modal, unlessClash, useEnd } from '../ui';
@@ -18,7 +18,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
   const access = useAccess();
   const s = settingsOf(db), now = L.today(), works = worksOf(s).filter(w => tripWorks(s).some(x => x.key === w.key) || initial.works.includes(w.key));
   const all = useMemo(() => visitsOf(db, others), [db, others]);
-  const isNew = !initial.id;
+  const isNew = !initial.id, stays = useMemo(() => staysOn(db, others, initial), [db, others, initial]);
   const [v, setV] = useState<Visit>(() => (isNew && !initial.works.length ? { ...initial, works: [tripWorks(s)[0].key] } : initial));
   const [dirty, setDirty] = useState(false), [clash, setClash] = useState(false);
   /** Đã bấm Lưu mà còn thiếu. */
@@ -112,7 +112,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
           <Clash on={clash} />
         </div>
         <footer>
-          {!isNew && <DeleteButton label="Xoá" sure="Xoá chuyến" onDelete={() => { update(d => removeTrip(d, initial)); onClose(); }} />}
+          {!isNew && !stays && <DeleteButton label="Xoá" sure="Xoá chuyến" onDelete={() => { update(d => removeTrip(d, initial)); onClose(); }} />}
           <button className="primary">Lưu</button>
         </footer>
       </form>
