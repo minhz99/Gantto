@@ -70,3 +70,62 @@ test('đổi mật khẩu không thành: trùng mật khẩu cũ thì điện th
   at.update = undefined;
   assert.deepEqual([await said(cloud.password('cu-12345', 'moi-6789')), at.real], ['xong', 'moi-6789']);
 });
+
+test('nghe báo đổi quyền: so với tài khoản màn hình đang theo, kể cả khi quyền đổi tiếp trong lúc đang tải dữ liệu', async () => {
+  vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+  for (const k of ['addEventListener', 'removeEventListener']) vi.stubGlobal(k, () => {});
+  vi.stubGlobal('document', { hidden: false, addEventListener: () => {}, removeEventListener: () => {}, documentElement: { dataset: {}, style: {} } });
+  let role = 'dieuphoi', told = 0, reads = 0, broken = false, joined = (_: string) => {};
+  const heard = new Map<string, () => void>(), channel = { on: (_: string, { event }: { event: string }, f: () => void) => { heard.set(event, f); return channel; }, subscribe: (f: typeof joined) => { joined = f; return channel; } };
+  const row = async () => (reads++, broken ? { data: null, error: { message: 'mất mạng' }, status: 0 } : { data: { id: 'u', username: 'a', name: 'A', role, person: '', active: true, must_change: false }, error: null, status: 200 });
+  vi.doMock('@supabase/supabase-js', () => ({ FunctionsHttpError: class extends Error {}, isAuthRetryableFetchError: () => false, createClient: () => ({
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'u' } } }, error: null }) }, realtime: { setAuth: async () => {} }, channel: () => channel, removeChannel: async () => {},
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: row }) }) }), rpc: async (name: string) => ({ data: name === 'schema_version' ? __SCHEMA__ : 'dieuphoi', error: null, status: 200 }),
+  }) }));
+  const { cloud } = await import('./cloud'), { user } = await cloud.me(), rest = () => new Promise(r => setTimeout(r, 5));
+  const listen = () => cloud.listen({ version: () => {}, account: () => { told++; }, files: () => {}, down: () => {} }, user!);
+  let stop = listen();
+  await rest();
+  joined('SUBSCRIBED');
+  await rest();
+  heard.get('accounts')!();
+  await rest();
+  assert.equal(told, 0, 'không đổi gì, hoặc tài khoản khác đổi');
+  role = 'nhanvien';
+  heard.get('accounts')!();
+  await rest();
+  assert.equal(told, 1, 'đổi trong lúc đang nghe');
+  stop();
+  stop = listen();
+  await rest();
+  joined('CHANNEL_ERROR');
+  await rest();
+  assert.equal(told, 1, 'chưa vào được kênh');
+  joined('SUBSCRIBED');
+  await rest();
+  assert.equal(told, 2, 'đã đổi từ trước khi vào được kênh, màn hình còn theo quyền cũ');
+  joined('SUBSCRIBED');
+  await rest();
+  assert.equal(told, 3, 'rớt mạng rồi vào lại kênh thì hỏi lại');
+  broken = true;
+  joined('SUBSCRIBED');
+  await rest();
+  broken = false;
+  assert.equal(told, 3, 'hỏi không được');
+  heard.get('db')!();
+  await rest();
+  assert.equal(told, 4, 'nhịp hỏi kế tiếp hỏi lại tài khoản');
+  const was = reads;
+  heard.get('db')!();
+  await rest();
+  assert.equal(reads, was, 'hỏi được rồi thì thôi');
+  stop();
+  stop = listen();
+  await rest();
+  joined('SUBSCRIBED');
+  stop();
+  await rest();
+  assert.equal(told, 4, 'ngừng nghe thì thôi');
+});

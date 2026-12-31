@@ -208,7 +208,7 @@ async function flush() {
         again = TRIES;
         if (size < CHUNK) { size = Math.min(CHUNK, size * 2); line(chunks(queue.flat(), size)); }
       }
-      if (mine !== turn) { if (ours) rebase(); continue; }
+      if (mine !== turn) { if (ours) { landed.push({ seq: r.seq, batch }); rebase(); } continue; }
       if (r.from === seq) {
         base = apply(base, r.saved);
         seq = r.seq;
@@ -281,7 +281,7 @@ async function flush() {
 /** Phần hồ sơ (src/docs.ts) nghe ở đây. */
 export const filesHeard = new Set<(kind: 'goi' | 'ho-so') => void>();
 
-async function listen() {
+async function listen(me: User) {
   stop?.();
   stop = null;
   const mine = turn, refresh = () => void pull().catch(e => { if (mine !== turn) return; if (e instanceof ApiError && e.status === 401) signedOut(); else offline(); });
@@ -294,7 +294,7 @@ async function listen() {
     account: id => { if (!id || id === state.user?.id) void connect(); },
     files: kind => filesHeard.forEach(f => f(kind)),
     down: () => offline(),
-  });
+  }, me);
 }
 
 /** Hỏi máy chủ xem đang là ai, rồi tải dữ liệu. Gọi lúc mở trang và sau khi đăng nhập. */
@@ -310,6 +310,7 @@ export async function connect() {
     if (owner && owner !== user.id) { mine = ++turn; queue = []; landed = []; goal = null; base = EMPTY; seq = -1; set({ db: EMPTY, others: [], history: [], unsaved: 0 }); }
     const first = owner !== user.id;
     owner = user.id;
+    if (partial && user.role !== 'nhanvien') { mine = ++turn; seq = -1; }
     partial = user.role === 'nhanvien';
     sitesAt = 0; // quyền có thể vừa đổi
     if (first && !__DEMO__) queue = kept(owner); // lần trước đóng phần mềm khi chưa gửi hết. Phải nạp trước khi dừng chờ đổi mật khẩu, kẻo lần nối sau ghi đè mất
@@ -318,7 +319,7 @@ export async function connect() {
     if (mine !== turn) return;
     set({ user, phase: 'ready', online: true, other: '' });
     recent(); // lần tải ngay lúc mở chưa biết là của ai
-    await listen();
+    await listen(user);
     void flush();
   } catch {
     if (mine !== turn) return;
