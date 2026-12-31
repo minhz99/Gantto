@@ -1,11 +1,10 @@
 {
-  "version": "1.8.28",
+  "version": "1.8.29",
   "notes": [
-    "Sửa dự án mở từ Thông báo: bấm Lưu không còn làm mất phần người khác vừa sửa.",
-    "Bấm đúp một mục trong menu chuột phải không còn tự đổi giai đoạn, người phụ trách của dự án.",
-    "Mốc và chuyến: sửa năm của Từ ngày trước thì Đến ngày không còn nhảy sang năm sau.",
-    "Thêm chuyến: dự án có hai mốc khảo sát thì ghi đúng tên mốc sẽ đổi ngày.",
-    "Chấm công trên điện thoại: có nhiều loại chấm công thì các nút tự xuống dòng, không dính chữ.",
-    "Vừa bật tự khoá thì màn hình không còn bị khoá ngay."
+    "Chấm công trên điện thoại: chạm đúp một loại công không còn làm mất công vừa chấm.",
+    "Lịch: hai mốc khảo sát cùng ngày thì dời hay xoá chuyến là đổi cả hai.",
+    "Khách hàng: hai người cùng sửa thì giữ phần của cả hai, sửa cùng một ô thì có báo.",
+    "Đổi mật khẩu xong mà rớt mạng thì báo đúng là đã đổi.",
+    "Bấm Cập nhật ngay lúc đang mở thì phần mềm không còn tự khởi động lại giữa lúc đang làm."
   ]
 }
