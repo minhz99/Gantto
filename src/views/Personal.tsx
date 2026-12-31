@@ -22,19 +22,21 @@ const FULL = DESKTOP || __DEMO__;
 export function PersonalSettings({ user, at, tabs, onUpdate, onClose }: { user: User | null; at: Group; tabs: { id: string; label: string }[]; onUpdate: () => void; onClose: () => void }) {
   const access = useAccess();
   const [group, setGroup] = useState(at);
+  /** Đang đổi mật khẩu hoặc đăng xuất máy khác: đóng hay sang thẻ khác lúc này là không biết kết quả. */
+  const [busy, setBusy] = useState(false);
   const has: Record<Group, boolean> = { 'man-hinh': true, 'chup-anh': FULL && __EDITION__ !== 'admin', 'khoi-dong': FULL, 'thong-bao': !!user?.person && access.projects, 'dang-nhap': !!user, 'cap-nhat': FULL, 'ho-tro': true };
   return (
-    <Modal title="Cài đặt" onClose={onClose}>
+    <Modal title="Cài đặt" busy={busy} onClose={onClose}>
       <div className="personal">
         <div className="groups" role="tablist" aria-label="Nhóm cài đặt" onKeyDown={e => tabKeys(e, true)}>
-          {(Object.keys(LABELS) as Group[]).filter(g => has[g]).map(g => <button key={g} type="button" role="tab" aria-controls="phan-cai-dat" aria-selected={g === group} tabIndex={g === group ? 0 : -1} onClick={() => setGroup(g)}>{LABELS[g]}</button>)}
+          {(Object.keys(LABELS) as Group[]).filter(g => has[g]).map(g => <button key={g} type="button" role="tab" aria-controls="phan-cai-dat" aria-selected={g === group} tabIndex={g === group ? 0 : -1} disabled={busy} onClick={() => setGroup(g)}>{LABELS[g]}</button>)}
         </div>
         <div className="body" id="phan-cai-dat" role="tabpanel" aria-label={LABELS[group]}>
           {group === 'man-hinh' && <Screen tabs={tabs} projects={access.projects} />}
           {group === 'chup-anh' && <Pictures />}
           {group === 'khoi-dong' && <Startup />}
           {group === 'thong-bao' && user && <ReminderForm user={user} />}
-          {group === 'dang-nhap' && <SignIn />}
+          {group === 'dang-nhap' && <SignIn onBusy={setBusy} />}
           {group === 'cap-nhat' && <Version onUpdate={onUpdate} />}
           {group === 'ho-tro' && <Support user={user} />}
         </div>
@@ -108,11 +110,11 @@ function Startup() {
   );
 }
 
-function SignIn() {
+function SignIn({ onBusy }: { onBusy: (busy: boolean) => void }) {
   const { unsaved } = useStore();
   const p = usePersonal();
   const [changing, setChanging] = useState(false), [done, setDone] = useState('');
-  const others = useSubmit(async () => { setDone(''); await (await backend).leaveOthers(); setDone('Đã đăng xuất khỏi các máy khác'); });
+  const others = useSubmit(async () => { setDone(''); onBusy(true); try { await (await backend).leaveOthers(); } finally { onBusy(false); } setDone('Đã đăng xuất khỏi các máy khác'); });
   return (
     <>
       <Check label="Giữ đăng nhập khi mở lại phần mềm" on={p.keep} onChange={keep => setPersonal({ keep })} />
@@ -120,7 +122,7 @@ function SignIn() {
         <select value={p.lock} onChange={e => setPersonal({ lock: Number(e.target.value) as typeof p.lock })}>{LOCKS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select>
       </Field>
       <section>
-        {changing ? <PasswordForm onDone={() => { setChanging(false); setDone('Đã đổi mật khẩu. Các máy khác, điện thoại và kết nối MCP phải đăng nhập lại.'); }} />
+        {changing ? <PasswordForm onBusy={onBusy} onDone={() => { setChanging(false); setDone('Đã đổi mật khẩu. Các máy khác, điện thoại và kết nối MCP phải đăng nhập lại.'); }} />
           : <div className="row">
             <button type="button" onClick={() => { setDone(''); setChanging(true); }}>Đổi mật khẩu</button>
             {__EDITION__ !== 'admin' && <button type="button" disabled={others.busy} onClick={() => void others.submit()}>Đăng xuất khỏi các máy khác</button>}

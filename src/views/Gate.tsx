@@ -183,13 +183,14 @@ function Login({ unsaved }: { unsaved: number }) {
   );
 }
 
-export function PasswordForm({ known = '', onDone }: { known?: string; onDone: () => void }) {
+export function PasswordForm({ known = '', onDone, onBusy }: { known?: string; onDone: () => void; onBusy?: (busy: boolean) => void }) {
   const [current, setCurrent] = useState(known);
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
   const { submit, busy, error } = useSubmit(async () => {
     if (next !== again) throw new Error('Hai lần nhập mật khẩu mới không giống nhau.');
-    await (await backend).password(current, next);
+    onBusy?.(true);
+    try { await (await backend).password(current, next); } finally { onBusy?.(false); }
     onDone();
   });
   return (
