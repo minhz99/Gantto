@@ -146,8 +146,10 @@ function rebase(extra: Partial<State> = {}) {
 /** Mốc của những dự án không được xem nặng hơn hẳn phần vừa đổi, nên chỉ tải lại khi dự án hoặc cài đặt đổi, còn lại thì cách nhau chừng này. */
 const SITES_MS = 5 * 60_000;
 let sites: Site[] = [], sitesAt = 0, sitesDue: ReturnType<typeof setTimeout> | undefined;
-/** Bản web giữ bản vừa tải để mở được lúc mất mạng. */
-const recent = () => { if (__WEB__ && state.user) void remember({ user: state.user, seq, db: base, others: state.others }); };
+/** Bản web giữ bản vừa tải để mở được lúc mất mạng, và để lần mở sau chỉ tải phần mới. */
+const recent = () => { if (__WEB__ && state.user) void remember({ user: state.user, seq, db: base, others: state.others, version: __VERSION__, full }); };
+let full = 0; // lần gần nhất tải đủ từ đầu
+const FULL_MS = 24 * 60 * 60_000; // mỗi ngày tải lại đủ một lần, để chỗ lệch nếu có không ở lại mãi
 async function pull() {
   const mine = turn, b = await backend, from = seq, first = from < 0, ask = () => (partial ? b.surveys() : []);
   const [r, early] = await Promise.all([b.load(from, base), first ? ask() : null]);
@@ -160,6 +162,7 @@ async function pull() {
   const next = early ?? (late ? await ask() : sites);
   if (old()) return;
   if (back) landed = [];
+  if (first || back) full = Date.now();
   clearTimeout(sitesDue);
   if (late) { sites = next; sitesAt = Date.now(); } else if (partial) sitesDue = setTimeout(() => void pull().catch(() => {}), wait);
   base = r.db;
@@ -315,9 +318,14 @@ async function listen(me: User) {
   }, me);
 }
 
+/** Bản đã giữ còn dùng làm gốc để chỉ tải phần mới được không. Đồng hồ máy chạy nhanh rồi chỉnh lại thì coi như quá hạn. */
+const fresh = (l: { version: string; full: number }) => l.version === __VERSION__ && Math.abs(Date.now() - l.full) < FULL_MS;
+/** Trình duyệt đọc bản đã giữ lâu hơn chừng này thì tải từ đầu, không bắt người dùng chờ. */
+const SPARE_MS = 1000;
 /** Hỏi máy chủ xem đang là ai, rồi tải dữ liệu. Gọi lúc mở trang và sau khi đăng nhập. */
 export async function connect() {
   let mine = turn;
+  const spare = __WEB__ && !owner ? recall() : null; // đọc cùng lúc hỏi máy chủ, khỏi chờ nối nhau
   try {
     const { user, upgrade, other = '' } = await (await backend).me();
     if (mine !== turn) return;
@@ -335,6 +343,9 @@ export async function connect() {
     sitesAt = 0; // quyền có thể vừa đổi
     if (first && !__DEMO__) queue = kept(owner); // lần trước đóng phần mềm khi chưa gửi hết. Phải nạp trước khi dừng chờ đổi mật khẩu, kẻo lần nối sau ghi đè mất
     if (user.mustChange) return set({ user, phase: 'ready' });
+    const last = await Promise.race([spare, new Promise<null>(r => { setTimeout(() => r(null), SPARE_MS); })]);
+    if (mine !== turn) return;
+    if (last && seq < 0 && fresh(last) && JSON.stringify(last.user) === JSON.stringify(user)) ({ seq, full, db: base } = last);
     await pull();
     if (mine !== turn) return;
     set({ user, phase: 'ready', online: true, other: '' });
@@ -348,7 +359,7 @@ export async function connect() {
       const last = __WEB__ ? await recall() : null;
       if (mine !== turn) return;
       if (last) {
-        owner = last.user.id; sight = sightOf(last.user); partial = last.user.role === 'nhanvien'; base = last.db; seq = last.seq; landed = []; queue = kept(owner);
+        owner = last.user.id; sight = sightOf(last.user); partial = last.user.role === 'nhanvien'; ({ full, db: base } = last); seq = fresh(last) ? last.seq : -1; landed = []; queue = kept(owner);
         rebase({ user: last.user, others: last.others, phase: 'ready' });
         offline();
       } else offline({ phase: 'unreachable' });

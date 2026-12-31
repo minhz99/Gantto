@@ -1,4 +1,4 @@
-// Bản web giữ lại dữ liệu lần tải gần nhất, để mở lúc mất mạng vẫn thấy lịch và chấm công được.
+// Bản web giữ lại dữ liệu lần tải gần nhất, để mở lúc mất mạng vẫn thấy lịch và chấm công được, và mở lúc có mạng thì chỉ tải phần mới.
 // Chỉ một bản cho người đang dùng điện thoại này. Đăng xuất hoặc bị gỡ điện thoại là xoá.
 // Nằm trong IndexedDB vì dữ liệu nhiều năm vượt quá chỗ của localStorage, nơi còn phải chứa hàng chờ chưa gửi (outbox.ts) và phiên đăng nhập.
 import type { User } from './access';
@@ -10,7 +10,8 @@ const OLD = 'quan-ly-du-an/ban-gan-nhat';
 /** Có dấu này là đã đăng xuất mà bản đã lưu có thể chưa kịp xoá: không được dùng bản đó. */
 const GONE = 'quan-ly-du-an/ban-gan-nhat-bo';
 const WAIT_MS = 4000;
-interface Last { user: User; seq: number; db: Db; others: Site[] }
+/** `version`: phiên bản web đã ghi. `full`: lần gần nhất tải đủ từ đầu. */
+interface Last { user: User; seq: number; db: Db; others: Site[]; version: string; full: number }
 export interface Disk { get(): Promise<unknown>; put(v: unknown): Promise<void>; drop(): Promise<void> }
 
 let opened: Promise<IDBDatabase> | null = null;
@@ -39,7 +40,7 @@ const quiet = <T>(f: () => T): T | null => { try { return f(); } catch { return 
 const good = (x: unknown): Last | null => {
   const v = x as Partial<Last> | null | undefined, db = v?.db as Db | undefined;
   if (!v?.user || typeof v.user.id !== 'string' || typeof v.seq !== 'number' || !Array.isArray(v.others)) return null;
-  return db?.version === 2 && TABLES.every(t => Array.isArray(db[t])) ? { user: v.user, seq: v.seq, db, others: v.others } : null;
+  return db?.version === 2 && TABLES.every(t => Array.isArray(db[t])) ? { user: v.user, seq: v.seq, db, others: v.others, version: v.version ?? '', full: v.full ?? 0 } : null;
 };
 
 /** Có trình duyệt mở IndexedDB mà không bao giờ trả lời. Quá giờ thì coi như hỏng, để việc sau, nhất là đăng xuất, không phải chờ mãi. */

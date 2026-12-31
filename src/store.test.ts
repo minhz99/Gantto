@@ -506,6 +506,63 @@ test('database vừa phục hồi từ bản sao lưu cũ hơn: máy đang mở 
   assert.equal(asked.length, was, 'đã theo kịp thì thôi hỏi');
 });
 
+/** Mở bản web lúc có mạng, trên máy đã giữ `kept`. Trả về số thứ tự đã hỏi từ đó, số dự án đang hiện và bản được giữ lại sau khi mở. */
+async function reopen(kept: unknown, { web = true, server = 9, down = false } = {}) {
+  vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
+  vi.stubGlobal('__WEB__', web);
+  vi.stubGlobal('addEventListener', () => {});
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+  vi.doMock('react', async load => ({ ...(await load<object>()), useSyncExternalStore: (_: unknown, get: () => unknown) => get() }));
+  const saved: { full: number; seq: number }[] = [], asked: number[] = [], seed = makeSeed('2026-12-28');
+  vi.doMock('./offline', () => ({ recall: async () => kept, remember: async (v: { full: number; seq: number }) => { saved.push(v); }, forget: async () => {} }));
+  let on: Listener | undefined;
+  vi.doMock('./cloud', () => ({ cloud: {
+    me: async () => { if (down) throw new Error('mất mạng'); return { user: WHO, upgrade: false }; },
+    load: async (from: number, base: Db) => { asked.push(from); return { seq: server, db: from < 0 || from > server ? seed : base }; },
+    surveys: async () => [],
+    listen: (l: Listener) => { on = l; return () => {}; },
+    asleep: async () => false,
+  } }));
+  const store = await import('./store');
+  if (down) { await vi.waitFor(() => assert.equal(store.useStore().phase, 'ready')); down = false; await store.connect(); }
+  await vi.waitFor(() => assert.ok(on), { timeout: 3000 });
+  vi.doUnmock('./offline');
+  return { asked, shown: store.useStore().db.projects.length, all: seed.projects.length, last: saved.at(-1) };
+}
+const WHO = { id: 'u1', name: 'A', username: 'a', role: 'dieuphoi', person: '', mustChange: false };
+
+test('bản web mở lúc có mạng: máy đã giữ bản của đúng người này thì chỉ tải phần mới', async () => {
+  const seed = makeSeed('2026-12-28'), full = Date.now() - 3_600_000, kept = { user: WHO, seq: 7, db: { ...seed, projects: seed.projects.slice(0, 3) }, others: [], version: __VERSION__, full };
+  const same = await reopen(kept);
+  assert.deepEqual([same.asked, same.shown, same.last?.seq, same.last?.full], [[7], 3, 9, full], 'giờ tải đủ gần nhất giữ nguyên');
+  for (const [why, other] of [
+    ['tải đủ đã quá một ngày', { ...kept, full: Date.now() - 25 * 3_600_000 }],
+    ['tải đủ lúc đồng hồ máy chạy nhanh', { ...kept, full: Date.now() + 25 * 3_600_000 }],
+    ['phiên bản web khác', { ...kept, version: '0' }],
+    ['quyền đã đổi', { ...kept, user: { ...WHO, role: 'nhanvien', person: 'kt1' } }],
+    ['của người khác', { ...kept, user: { ...WHO, id: 'u2' } }],
+    ['không có bản nào', null],
+  ] as const) {
+    vi.resetModules();
+    const r = await reopen(other);
+    assert.deepEqual([r.asked, r.shown], [[-1], r.all], why);
+    assert.ok(Date.now() - r.last!.full < 60_000, why);
+  }
+  vi.resetModules();
+  assert.deepEqual((await reopen(kept, { down: true })).asked, [7], 'mở lúc mất mạng rồi có mạng lại');
+  vi.resetModules();
+  const old = await reopen({ ...kept, version: '0' }, { down: true });
+  assert.deepEqual([old.asked, old.shown], [[-1], old.all], 'mở lúc mất mạng bằng bản của phiên bản cũ, có mạng lại thì tải đủ');
+  vi.resetModules();
+  const back = await reopen(kept, { server: 5 });
+  assert.deepEqual([back.asked, back.shown, back.last?.seq], [[7], back.all, 5], 'database vừa phục hồi từ bản cũ hơn');
+  vi.resetModules();
+  assert.deepEqual((await reopen(kept, { web: false })).asked, [-1], 'bản Windows không giữ dữ liệu trên máy');
+  vi.resetModules();
+  assert.deepEqual((await reopen(new Promise(() => {}))).asked, [-1], 'trình duyệt không trả lời thì không chờ mãi');
+});
+
 test('bản web mở từ bản giữ trên máy khi mất mạng rồi có mạng lại với quyền đã đổi: tải lại từ đầu và giữ hàng chờ', async () => {
   const seed = makeSeed('2026-12-28'), partialDb: Db = { ...seed, projects: seed.projects.slice(0, 2) };
   const duty = { id: 'd-off', person: 'kt1', date: '2026-12-28', shift: 'S' as const, kind: 'lam' as const, note: 'offline' };
@@ -518,7 +575,7 @@ test('bản web mở từ bản giữ trên máy khi mất mạng rồi có mạ
   vi.stubGlobal('localStorage', { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => disk.set(k, v), removeItem: (k: string) => disk.delete(k) });
   vi.doMock('react', async load => ({ ...(await load<object>()), useSyncExternalStore: (_: unknown, get: () => unknown) => get() }));
   vi.doMock('./offline', () => ({
-    recall: async () => ({ user: { id: 'u1', name: 'A', username: 'a', role: 'nhanvien', person: 'kt1', mustChange: false }, seq: 5, db: partialDb, others: [] }),
+    recall: async () => ({ user: { id: 'u1', name: 'A', username: 'a', role: 'nhanvien', person: 'kt1', mustChange: false }, seq: 5, db: partialDb, others: [], version: __VERSION__, full: Date.now() }),
     remember: async () => {},
     forget: async () => {},
   }));
