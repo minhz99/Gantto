@@ -78,5 +78,5 @@ test('ô dự án trên điện thoại thắng luật giữ một dòng của b
   ];
   assert.deepEqual(specificity(base[1]), [0, 2, 1]);
   assert.deepEqual(specificity(phone[1]), [0, 3, 1]);
-  assert.match(web, /^\.phone\.phone \.projects \.meter \{ white-space: nowrap \} \.phone\.phone \.projects td\.name \+ td \.tag \{ white-space: normal \}/m, 'chữ 130%: số tiến độ không gãy đôi, tên giai đoạn dài thì xuống dòng');
+  assert.match(web, /^\.phone\.phone \.projects \.meter \{ white-space: nowrap \} \.phone\.phone \.projects td\.name \+ td \.tag \{ display: inline-block; white-space: normal \}/m, 'chữ 130%: số tiến độ không gãy đôi, tên giai đoạn dài thì xuống dòng');
 });

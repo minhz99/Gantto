@@ -107,7 +107,7 @@ section > .tp-day { border-top: 1px solid var(--line); background: var(--zone-so
 .phone .projects tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 14px; padding: 10px 12px; border-top: 1px solid var(--line) }
 .phone .projects tr:first-child { border-top: 0 }
 .phone.phone .projects td { position: static; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; white-space: normal; overflow-wrap: anywhere }
-.phone.phone .projects .meter { white-space: nowrap } .phone.phone .projects td.name + td .tag { white-space: normal }
+.phone.phone .projects .meter { white-space: nowrap } .phone.phone .projects td.name + td .tag { display: inline-block; white-space: normal }
 .phone .projects td.name { grid-column: 1 / -1; font-size: var(--fs-base) } .phone .projects td.name + td { grid-column: 1 / -1 }
 .phone .projects td::before { content: attr(data-label); display: block; font-size: var(--fs-sm); color: var(--mute) }
 .phone .projects td:not([data-label])::before { display: none }
