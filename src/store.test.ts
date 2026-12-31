@@ -63,6 +63,7 @@ test('thay đổi chưa gửi còn nguyên sau khi đăng nhập bằng mật kh
   vi.stubGlobal('addEventListener', () => {});
   vi.stubGlobal('window', {});
   vi.stubGlobal('localStorage', { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => disk.set(k, v), removeItem: (k: string) => disk.delete(k) });
+  vi.stubGlobal('sessionStorage', {});
   let user: unknown = null;
   const sent: unknown[] = [];
   vi.doMock('./cloud', () => ({ cloud: {
@@ -90,9 +91,10 @@ async function shared(disk = new Map<string, string>()) {
   vi.stubGlobal('addEventListener', () => {});
   vi.stubGlobal('window', {});
   vi.stubGlobal('localStorage', { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => disk.set(k, v), removeItem: (k: string) => disk.delete(k) });
+  vi.stubGlobal('sessionStorage', {});
   const seed = makeSeed('2026-12-28'), sent: string[] = [], since: number[] = [];
   const account = (id: string) => ({ id, name: id, username: id, role: 'dieuphoi', person: 'kt1', mustChange: false });
-  let id: string | null = 'A', on: Listener | undefined, gate: Promise<void> | null = null, fail = false, slow = false;
+  let id: string | null = 'A', stuck = false, on: Listener | undefined, gate: Promise<void> | null = null, fail = false, slow = false;
   const pass = async () => { const g = gate; gate = null; await g; if (g && fail) throw new Error('hỏng'); };
   vi.doMock('./cloud', () => ({ cloud: {
     me: async () => ({ user: id && account(id), upgrade: false }),
@@ -100,7 +102,7 @@ async function shared(disk = new Map<string, string>()) {
     load: async (from: number, base: Db) => { since.push(from); if (slow) throw new (await import('./backend')).ApiError(500, 'Database trả lời quá lâu.', '57014'); const db = from >= 0 ? base : id === 'B' ? { ...seed, projects: seed.projects.slice(0, 2) } : seed; await pass(); return { seq: 5, db }; },
     save: async (saved: unknown) => { sent.push(JSON.stringify(saved)); await pass(); return { from: slow ? 6 : 5, seq: slow ? 7 : 6, saved }; },
     surveys: async () => [],
-    logout: async () => {},
+    logout: () => (stuck ? new Promise<void>(() => {}) : Promise.resolve()),
     listen: (l: Listener) => { on = l; return () => {}; },
     asleep: async () => false,
   } }));
@@ -114,6 +116,8 @@ async function shared(disk = new Map<string, string>()) {
     version: (n: number) => on!.version(n),
     as: (next: string | null) => { id = next; },
     hold: (broken = false) => { let go!: () => void; fail = broken; gate = new Promise<void>(r => { go = r; }); return go; },
+    /** Máy chủ nhận lời đăng xuất mà không trả lời. */
+    hang: () => { stuck = true; },
     /** Người khác vừa lưu trước nên phải tải lại, và lần tải đó bị quá giờ. */
     late: () => { slow = true; },
     state: () => store.useStore(),
@@ -275,4 +279,13 @@ test('bị máy khác thay chỗ: lời gọi nào báo hết phiên trước c�
   await vi.waitFor(() => assert.equal(useStore().phase, 'login'));
   await new Promise(r => setTimeout(r, 20));
   assert.equal(useStore().other, '');
+});
+
+test('đăng xuất lúc máy chủ không trả lời: vẫn thoát sau một giây, máy không còn phiên và dữ liệu', async () => {
+  const s = await shared(), token = 'sb-thu-auth-token';
+  vi.stubGlobal('sessionStorage', { [token]: 'phiên', removeItem(k: string) { delete (this as unknown as Record<string, unknown>)[k]; } });
+  s.hang();
+  await s.store.logout();
+  assert.deepEqual([s.state().phase, s.seen().projects.length], ['login', 0]);
+  assert.ok(!(token in sessionStorage));
 });
