@@ -3,7 +3,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEv
 import { createPortal } from 'react-dom';
 import { pageZoom } from './personal';
 import { usePhone } from './phone';
-import { secondClick } from './ui';
+import { secondClick, swallowSecond } from './ui';
 
 export interface Action {
   label: string; run?: () => void;
@@ -106,9 +106,11 @@ function Menu({ x, y, top, title, items, onClose }: Shown & { onClose: () => voi
     };
   }, []);
 
+  useEffect(() => swallowSecond, []);
+
   const back = () => setPath(path.slice(0, -1));
   const pick = (a: Action, e: { detail: number }) => {
-    if (a.danger && path.length > 1 && secondClick(e)) return; // danh sách hỏi lại vừa mở ra
+    if (path.length > 1 && secondClick(e)) return; // danh sách vừa mở ra đúng chỗ vừa bấm, chưa kịp đọc
     if (a.items) return setPath([...path, { title: a.title ?? a.label, items: a.items }]);
     onClose();
     a.run?.();
@@ -142,7 +144,7 @@ function Menu({ x, y, top, title, items, onClose }: Shown & { onClose: () => voi
             className={a.danger ? 'danger' : ''} disabled={a.off} onClick={e => pick(a, e)}>
             <span>{a.icon}{a.label}</span>{a.items ? <b aria-hidden="true">›</b> : a.checked ? <b aria-hidden="true">✓</b> : null}
           </button>
-          {a.parts?.map(p => <button type="button" key={p.label} role="menuitemradio" aria-checked={p.checked} aria-label={p.name} onClick={() => { onClose(); p.run(); }}>{p.label}</button>)}
+          {a.parts?.map(p => <button type="button" key={p.label} role="menuitemradio" aria-checked={p.checked} aria-label={p.name} onClick={e => { if (path.length > 1 && secondClick(e)) return; onClose(); p.run(); }}>{p.label}</button>)}
         </div>
       )))}
     </div>
