@@ -152,7 +152,7 @@ Lần sau: sửa G-125, G-126 trước, rồi kiểm 34 màn hình còn lại c�
 | G-148 | Thấp | Điện thoại: gỡ máy hỏng rồi gỡ lại được thì câu lỗi cũ vẫn còn | `views/Phones.tsx`: `drop` | `phones.test.tsx` | [#175](https://github.com/minhz99/Gantto/pull/175) |
 | G-124 | Cao | Mất kết nối, bấm "Đổi công ty", có mạng lại rồi dán lời mời của người khác cùng công ty: vào thẳng bằng tài khoản người cũ, không hỏi mật khẩu | `views/Gate.tsx`: `leaveCompany`. `views/Start.tsx`: `enter`. `personal.ts`: `forgetSession` | `gateview.test.tsx` | [#176](https://github.com/minhz99/Gantto/pull/176) |
 | G-129 | Trung bình | Đăng nhập: bấm "Đổi công ty" là thôi nối ngay, không hỏi. Ở màn hình mất kết nối thì có hỏi | `views/Gate.tsx`: `Login` | `gateview.test.tsx` | [#176](https://github.com/minhz99/Gantto/pull/176) |
-| G-146 | Thấp | Đăng xuất lúc máy chủ chậm thì vẫn ở trong phần mềm tới 30 giây, không báo gì | `cloud.ts`: `logout` | `cloud.test.ts` | [#176](https://github.com/minhz99/Gantto/pull/176) |
+| G-146 | Thấp | Đăng xuất lúc máy chủ chậm thì vẫn ở trong phần mềm tới 30 giây, không báo gì | `store.ts`: `logout` | `store.test.ts` | [#176](https://github.com/minhz99/Gantto/pull/176) |
 
 G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-124, G-129, G-146, G-148 ra cùng bản 1.8.26. Ảnh trước và sau nằm trong [`anh/`](anh).
 
