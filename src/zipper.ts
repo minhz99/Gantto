@@ -1,6 +1,6 @@
 // Nén một thư mục thành .zip, đọc và ghi từng khúc nên thư mục nhiều GB cũng không đầy bộ nhớ.
 import { joined } from './bytes';
-import type { Disk } from './disk';
+import { fileError, type Disk } from './disk';
 
 const TABLE = new Uint32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
 /** Tính tiếp từ `crc` của phần trước. */
@@ -56,7 +56,7 @@ export async function zipFolder(disk: Disk, from: string, root: string, to: stri
     let crc = 0, size = 0;
     const start = wrote;
     if (!f.dir) {
-      const src = await disk.open(f.path);
+      const src = await disk.open(f.path).catch(e => { throw new Error(`${f.name}: ${fileError(e)}`); });
       try {
         const input = new ReadableStream<Uint8Array<ArrayBuffer>>({
           async pull(c) {
