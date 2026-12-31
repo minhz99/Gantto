@@ -16,7 +16,7 @@ export function Load({ span, by, find = '', onPick }: { span: Span; by: 'week' |
   const cols = month ? monthsIn(span).map(m => ({ start: `${m}-01`, end: L.monthDays(m).at(-1)!, head: `T${Number(m.slice(5))}`, sub: m.slice(0, 4), said: `tháng ${Number(m.slice(5))}/${m.slice(0, 4)}` }))
     : weeksIn(span).map(d => ({ start: d, end: L.addDays(d, 6), head: phone ? d.slice(8) : 'Tuần', sub: phone ? `T${Number(d.slice(5, 7))}` : dm(d), said: `tuần ${dm(d)}` }));
   const full = L.withTrips(db);
-  const work: Db = { ...full, assignments: [...full.assignments, ...L.surveyWork([...db.projects, ...others], full.assignments, span.start, L.addDays(span.end, 6), s)] };
+  const work: Db = { ...full, assignments: [...full.assignments, ...L.surveyWork([...db.projects, ...others], full.assignments, db.trips, span.start, L.addDays(span.end, 6), s)] };
   // Ngày đã qua không còn nhận việc được nên không tính là trống. Xem một kỳ cũ thì đếm cả kỳ.
   const last = cols.at(-1)!.end, from = now > cols[0].start && now <= last ? now : cols[0].start;
   const words = plain(find.trim());

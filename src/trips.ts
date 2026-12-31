@@ -1,4 +1,5 @@
 // Lịch công tác: mỗi chuyến đi là một dòng, có thể kéo dài nhiều ngày và gồm nhiều người.
+import { same } from './changes';
 import * as L from './logic';
 import { goersOf, hueOf, markOfStep, workName, settingsOf, stepLook, worksOf } from './settings';
 import type { Assignment, Db, Gear, Milestone, Project, Settings, Site, Trip } from './types';
@@ -19,17 +20,14 @@ export const isVisit = (a: Assignment) => !!a.project && (a.kind === 'khaosat' |
 export function visitsOf(db: Db, others: Site[] = []): Visit[] {
   const sites: (Site | Project)[] = [...db.projects, ...others];
   const out: Visit[] = db.trips.map(t => ({ ...L.tripAt(t, sites), gear: t.gear ?? [], source: 'trip', rows: [] })); // máy chưa nâng cấp database thì chuyến chưa có gear
-  const s = settingsOf(db), taken = new Set(out.filter(L.boundTo).map(t => `${t.project} ${L.boundTo(t)}`));
-  const manual = db.assignments.filter(isVisit);
-  const surveyed = L.groupBy(manual.filter(a => a.kind === 'khaosat'), a => a.project);
-  for (const p of sites) for (const { m } of L.placedSteps(p, s)) {
-    const step = L.boundKey(m), survey = step === 'khaosat';
-    if (taken.has(`${p.id} ${step}`)) continue;
-    const { from, to } = L.extent(m);
-    if (survey && surveyed.get(p.id)?.some(a => a.date >= from && a.date <= to)) continue;
-    taken.add(`${p.id} ${step}`);
+  const s = settingsOf(db), manual = db.assignments.filter(isVisit), ids = new Set<string>();
+  for (const { p, m } of L.openSteps(sites, db.trips, db.assignments, s)) {
+    const step = L.boundKey(m), survey = step === 'khaosat', { from, to } = L.extent(m);
     const people = goersOf(s, p, m).map(person => ({ person, role: '' }));
-    out.push({ id: `moc-${p.id}${survey ? '' : `-${step}`}`, project: p.id, survey, step: survey ? '' : step, title: p.company, place: 'address' in p ? placeOf(p.address) : '', from, to, month: '', firm: !!m.done, people, works: survey ? ['khaosat'] : [], gear: [], source: 'step', rows: [] });
+    let id = `moc-${p.id}${m.key === 'khaosat' ? '' : `-${m.key}`}`;
+    if (ids.has(id)) id += `-${from}`; // dự án không được xem thì các mốc khảo sát của nó cùng một khoá
+    ids.add(id);
+    out.push({ id, project: p.id, survey, step: survey ? '' : step, title: p.company, place: 'address' in p ? placeOf(p.address) : '', from, to, month: '', firm: !!m.done, people, works: survey ? ['khaosat'] : [], gear: [], source: 'step', rows: [] });
   }
   const title = new Map(sites.map(p => [p.id, p]));
   for (const list of L.groupBy(manual, a => `${a.project}|${a.kind}|${a.work ?? ''}`).values()) {
@@ -74,10 +72,15 @@ export function busyWith(db: Db, all: Visit[], person: string, v: Trip): string 
   return off ? workName(s, off) : '';
 }
 
-/** Các mốc của dự án mà chuyến này gắn được: mốc phải lên lịch và chưa chuyến nào khác nhận. `open` là mốc chưa có ngày và chưa xong. */
-export function freeSteps(db: Db, project: string, trip: string): { key: string; name: string; open: boolean }[] {
-  const s = settingsOf(db), p = db.projects.find(x => x.id === project), used = new Set(db.trips.filter(t => t.project === project && t.id !== trip).map(t => L.boundTo(L.tripAt(t, db.projects))));
-  const list = (p?.milestones ?? []).filter(m => markOfStep(s, m) && !used.has(L.boundKey(m)))
+/** Các mốc chưa chuyến nào khác nhận. */
+function unclaimed(db: Db, p: Project, trip: string): Milestone[] {
+  const used = new Set(db.trips.filter(t => t.project === p.id && t.id !== trip).map(t => L.stepOf(p, t)));
+  return p.milestones.filter(m => !used.has(m));
+}
+/** Các mốc của dự án mà chuyến này gắn được: mốc phải lên lịch và chưa chuyến nào khác nhận. `open` là mốc chưa có ngày và chưa xong. `now` là chuyến đang mở, để mốc nó đang gắn đứng trước. */
+export function freeSteps(db: Db, project: string, trip: string, now?: Trip): { key: string; name: string; open: boolean }[] {
+  const s = settingsOf(db), p = db.projects.find(x => x.id === project), own = p && now?.project === project ? L.stepOf(p, now) : undefined;
+  const list = (p ? unclaimed(db, p, trip) : []).filter(m => markOfStep(s, m)).sort((a, b) => Number(b === own) - Number(a === own))
     .map(m => ({ key: L.boundKey(m), name: [m.name, p?.products.find(x => x.id === m.product)?.name].filter(Boolean).join(', '), open: !m.plan && !m.done }));
   return list.filter((x, i) => list.findIndex(y => y.key === x.key) === i);
 }
@@ -116,17 +119,20 @@ const without = (db: Db, v: Visit): Db => (v.source === 'days' ? { ...db, assign
 /** Khảo sát xếp theo ngày đang che đúng những ngày của mốc khảo sát. Thành chuyến thì phải gắn với mốc, nếu không mốc hiện lại thành chuyến thứ hai. */
 function standsIn(db: Db, old: Visit, next: Trip): boolean {
   if (old.source !== 'days' || !old.works.includes('khaosat') || L.boundTo(next) || next.project !== old.project) return false;
-  const p = db.projects.find(x => x.id === old.project), at = p && L.extentOf(p, 'khaosat');
-  return !!at && at.from === old.from && at.to === old.to && !db.trips.some(x => x.project === old.project && L.boundTo(L.tripAt(x, db.projects)) === 'khaosat');
+  const p = db.projects.find(x => x.id === old.project), m = p && L.stepAt(p, 'khaosat', old), at = m && L.extent(m);
+  return !!at && at.from === old.from && at.to === old.to && unclaimed(db, p, old.id).includes(m);
 }
+/** Mốc cho chuyến vừa gắn: mốc chưa có ngày trước, không thì mốc gần ngày đi nhất. */
+const pickStep = (milestones: Milestone[], key: string, t: Trip) => milestones.find(m => L.boundKey(m) === key && !m.plan && !m.done) ?? L.stepAt({ milestones }, key, t);
 /** Lưu một chuyến. Chuyến suy ra từ mốc hoặc từ lịch theo ngày thì thành chuyến thật, không để lại bản cũ. */
 export function saveTrip(db: Db, old: Visit | null, next: Trip, id: () => string): Db {
-  const { source: _, rows: __, ...rest } = next as Visit, t = { ...rest, ...(old && standsIn(db, old, next) ? bind('khaosat') : {}) };
+  const { source: _, rows: __, ...rest } = next as Visit, stands = !!old && standsIn(db, old, next), t = { ...rest, ...(stands ? bind('khaosat') : {}) };
   const kept = old?.source === 'trip' && db.trips.some(x => x.id === old.id);
   const trip: Trip = { ...t, id: kept ? old.id : id(), title: t.title.trim(), place: t.place.trim(), people: t.people.map(c => ({ ...c, role: c.role.trim() })), gear: cleanGear(t.gear ?? []), ...(t.from ? { month: '' } : { from: '', to: '' }) };
   let out = kept ? { ...db, trips: db.trips.map(x => (x.id === trip.id ? trip : x)) } : old ? { ...without(db, old), trips: [...db.trips, trip] } : { ...db, trips: [...db.trips, trip] };
   // Gỡ khỏi mốc hoặc đổi sang dự án khác thì mốc của dự án cũ giữ nguyên ngày.
-  const now = db.projects.find(p => p.id === trip.project), m = now && L.stepAt(now, L.boundTo(trip), old?.project === trip.project && L.boundTo(old) === L.boundTo(trip) ? old : undefined);
+  const now = db.projects.find(p => p.id === trip.project), key = L.boundTo(trip), same = old?.project === trip.project && (stands || L.boundTo(old) === key) ? old : undefined;
+  const m = now && key ? (same ? L.stepAt(now, key, same) : pickStep(unclaimed(db, now, trip.id), key, trip) ?? L.stepAt(now, key, trip)) : undefined;
   if (m) {
     const at = m.done || m.plan ? L.extent(m) : { from: '', to: '' };
     if (at.from !== trip.from || at.to !== trip.to) out = setDays(out, trip.project, m, trip.from, trip.to);
@@ -147,15 +153,23 @@ export function moveTrip(db: Db, v: Visit, from: string, swap: [string, string] 
   const people = !change ? v.people : swap[0] ? v.people.map(c => (c.person === swap[0] ? { ...c, person: swap[1] } : c)) : [...v.people, { person: swap[1], role: '' }];
   return saveTrip(db, v, { ...v, from, to, month: '', people }, id);
 }
-/** Mốc bị xoá, bỏ ngày hay đổi khoá thì chuyến gắn với nó giữ những ngày đang hiện, không quay về ngày cũ đã ghi lúc thêm chuyến. */
+/** Mốc bị xoá, bỏ ngày hay đổi khoá thì chuyến gắn với nó giữ những ngày đang hiện, không quay về ngày cũ đã ghi lúc thêm chuyến.
+    Dự án có nhiều mốc khảo sát thì chuyến đi theo đúng mốc của nó, không nhảy sang mốc khác. */
 export function keepTrips(trips: Trip[], before: Project, after: Project): Trip[] {
+  const alike = (a: Milestone, b: Milestone) => same(L.extent(a), L.extent(b));
   return trips.map(t => {
     if (t.project !== before.id || !L.boundTo(t)) return t;
-    const was = L.tripAt(t, [before]), key = L.boundTo(was);
-    if (L.extentOf(after, key)) return t;
-    const at = L.extentOf(before, key), kind = L.kindOf({ key }), same = at && after.milestones.find(m => !m.product && L.kindOf(m) === kind && L.extent(m).from === at.from && L.extent(m).to === at.to);
-    if (!at) return t;
-    return { ...t, ...at, month: '', ...(same && kind !== 'khaosat' ? { step: same.key } : {}) };
+    const was = L.tripAt(t, [before]), key = L.boundTo(was), own = L.stepOf(before, t), at = L.extentOf(before, key, t);
+    if (!own || !at) return t;
+    if (L.extentOf(after, key, t)) {
+      // Tách hay gộp sản phẩm thì mốc đổi khoá, nên so cả ngày để biết chuyến có bị sang mốc khác không.
+      const next = L.stepOf(after, t)!, other = next.key !== own.key && before.milestones.some(m => m !== own && L.boundKey(m) === key && (m.key === next.key || alike(m, next)));
+      if (!other) return t;
+      const kept = after.milestones.find(m => m.key === own.key && (m.plan || m.done));
+      return { ...t, ...(kept ? L.extent(kept) : { ...at, ...bind('') }), month: '' };
+    }
+    const kind = L.kindOf(own), moved = kind === 'khaosat' ? undefined : after.milestones.find(m => !m.product && L.kindOf(m) === kind && alike(m, own));
+    return { ...t, ...at, month: '', ...(moved ? { step: moved.key } : {}) };
   });
 }
 /** Sửa một dự án. `trips` là người dùng được sửa chuyến, xem keepTrips. */

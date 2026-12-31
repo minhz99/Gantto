@@ -4,7 +4,7 @@ import { makeSeed } from './seed';
 import { DEFAULTS, EARLIER, settingsOf } from './settings';
 import { fillFromSchedule } from './attendance';
 import { migrate } from './migrate';
-import { blankTrip, bind, busyWith, cleanGear, freeSteps, gearNames, gearText, keepTrips, landing, moveTrip, removeTrip, saveTrip, stateOf, swapProject, toneOf, visitsOf, workNames } from './trips';
+import { blankTrip, bind, busyWith, cleanGear, daysOf, freeSteps, gearNames, gearText, keepTrips, landing, moveTrip, removeTrip, saveTrip, stateOf, swapProject, toneOf, visitsOf, workNames } from './trips';
 import type { Assignment, Db, Project } from './types';
 
 const now = '2026-12-25';
@@ -29,7 +29,7 @@ test('mốc khảo sát của dự án tự thành chuyến, không phải nhậ
   const swapped = moveTrip(db, v, v.from, ['b', 'c'], id);
   assert.deepEqual(swapped.trips[0].people.map(c => c.person), ['a', 'c']);
   assert.lengthOf(visitsOf(swapped), 1);
-  assert.deepEqual(L.surveyWork(swapped.projects, L.withTrips(swapped).assignments, '2027-01-01', '2027-01-31', DEFAULTS), [], 'không hiện thêm ô khảo sát của người cũ');
+  assert.deepEqual(L.surveyWork(swapped.projects, L.withTrips(swapped).assignments, swapped.trips, '2027-01-01', '2027-01-31', DEFAULTS), [], 'không hiện thêm ô khảo sát của người cũ');
   // Sửa ngày ở dự án thì chuyến đi theo, sửa ngày ở chuyến thì mốc đi theo.
   const later = { ...swapped, projects: [project('p', survey('2027-02-01', '2027-02-02'))] };
   assert.deepEqual(visitsOf(later).map(x => [x.from, x.to]), [['2027-02-01', '2027-02-02']]);
@@ -117,7 +117,7 @@ test('mốc tự đặt được gán loại chấm công thì lên lịch, gắ
   assert.deepEqual([swapped.trips[0].step, swapped.trips[0].survey, moved[1].from, moved[1].plan, moved[0].plan], ['lap', false, '2026-12-24', '2026-12-25', '2026-12-21']);
   assert.lengthOf(visitsOf(swapped), 2);
   assert.deepEqual(freeSteps(swapped, 'p', '').map(x => x.key), ['khaosat']);
-  assert.deepEqual(L.surveyWork(swapped.projects, L.withTrips(swapped).assignments, '2026-12-01', '2026-12-31', s).map(a => a.step), ['khaosat', 'khaosat']);
+  assert.deepEqual(L.surveyWork(swapped.projects, L.withTrips(swapped).assignments, swapped.trips, '2026-12-01', '2026-12-31', s).map(a => a.step), ['khaosat', 'khaosat']);
   const gone = removeTrip(swapped, visitsOf(swapped).find(v => v.step)!);
   assert.deepEqual([gone.trips.length, gone.projects[0].milestones[1].plan, gone.projects[0].milestones[0].plan], [0, '', '2026-12-21']);
   assert.equal(L.validate(swapped), '');
@@ -218,6 +218,49 @@ test('tách dự án thành nhiều sản phẩm rồi gộp lại: chuyến v�
   assert.deepEqual(days(back), [['trip', 'mem', '2027-05-10', '2027-05-10']]);
 });
 
+const two = (a: string, b: string) => ({ products: ['s1', 's2'].map(id => ({ id, name: id, deadline: '', copies: 0 })), milestones: [a, b].map((plan, i) => ({ key: `khaosat@s${i + 1}`, name: 'Khảo sát', product: `s${i + 1}`, plan, done: '' })) });
+/** Ngày bận của từng người theo Lịch và theo phần đếm của Tải công việc, Nhân sự, Chấm công. */
+const same = (db: Db) => {
+  const all = L.withTrips(db).assignments, set = settingsOf(db), said = (list: Assignment[]) => [...new Set(list.map(a => a.person + a.date.slice(5)))].sort();
+  const counted = said([...all, ...L.surveyWork(db.projects, all, db.trips, '2027-01-01', '2027-12-31', set)]);
+  assert.deepEqual(counted, said(daysOf(visitsOf(db), '2027-01-01', '2027-12-31', set)));
+  return counted;
+};
+
+test('hai mốc khảo sát trong một dự án: hiện đủ hai chuyến, mỗi chuyến đi theo đúng mốc của nó', () => {
+  const db = base([project('p', { ...two('2027-01-05', '2027-03-09'), helpers: [] })]), plans = (d: Db) => d.projects[0].milestones.map(m => m.plan);
+  assert.deepEqual([days(db), same(db)], [[['step', 'khaosat', '2027-01-05', '2027-01-05'], ['step', 'khaosat', '2027-03-09', '2027-03-09']], ['a01-05', 'a03-09']]);
+  assert.equal(new Set(visitsOf(db).map(v => v.id)).size, 2);
+  // Đổi người của chuyến sau thì chuyến trước vẫn theo mốc, dời mốc sau thì chuyến sau đi theo.
+  const second = saveTrip(db, visitsOf(db)[1], { ...visitsOf(db)[1], people: [{ person: 'c', role: '' }] }, id);
+  assert.deepEqual([days(second).map(x => x[0]), same(second)], [['trip', 'step'], ['a01-05', 'c03-09']]);
+  assert.deepEqual(freeSteps(second, 'p', '').map(x => x.name), ['Khảo sát, s1']);
+  const later = swapProject(second, 'p', p => ({ ...p, milestones: two('2027-01-05', '2027-01-07').milestones }), true);
+  assert.deepEqual([same(later), later.trips.length], [['a01-05', 'c01-07'], 1]);
+  assert.equal(swapProject(later, 'p', p => ({ ...p, note: 'x' }), true).trips[0], later.trips[0]);
+  // Xoá mốc sau thì chuyến giữ ngày đang hiện, không nhảy sang ngày của mốc trước.
+  const cut = swapProject(second, 'p', p => L.removeProduct(p, 's2'), true);
+  assert.deepEqual(same(cut), ['a01-05', 'c03-09']);
+  // Thêm chuyến gắn với mốc: mốc chưa có ngày nhận ngày, mốc đã có ngày thì giữ.
+  const open = base([project('p', { ...two('2027-01-05', ''), helpers: [] })]);
+  const added = saveTrip(open, null, { ...blankTrip('2027-04-01', ['c']), project: 'p', survey: true, title: 'x' }, id);
+  assert.deepEqual([plans(added), same(added)], [['2027-01-05', '2027-04-01'], ['a01-05', 'c04-01']]);
+});
+
+test('chuyến gắn với mốc mà chưa chọn ai đi: người phụ trách không bị tính là bận', () => {
+  const db: Db = { ...base([project('p', survey('2027-01-04', '2027-01-05'))]), trips: [trip({ survey: true, people: [] })] };
+  assert.deepEqual([days(db), same(db)], [[['trip', 'khaosat', '2027-01-04', '2027-01-05']], []]);
+  assert.deepEqual(fillFromSchedule(db, '2027-01', '2027-01-31', id).duties.filter(x => x.person === 'a' && x.date <= '2027-01-05').map(x => x.place), ['VP', 'VP', 'VP', 'VP']);
+});
+
+test('sửa một ngày khảo sát xếp tay trong khoảng của mốc: cả mốc không hiện lại thành chuyến thứ hai', () => {
+  const db = base([project('p', survey('2027-01-04', '2027-01-06'))], [{ id: 'x', person: 'c', date: '2027-01-05', kind: 'khaosat', project: 'p' }]), [v] = visitsOf(db);
+  const moved = saveTrip(db, v, { ...v, place: 'Long An', from: '2027-01-06', to: '2027-01-06' }, id);
+  assert.deepEqual([same(db), same(moved), step(moved)], [['c01-05'], ['c01-06'], ['2027-01-04', '2027-01-06', '']]);
+  // Chuyến khảo sát nằm ngoài những ngày của mốc thì mốc vẫn là một chuyến riêng.
+  assert.deepEqual(same(saveTrip(db, v, { ...v, from: '2027-02-01', to: '2027-02-01' }, id)), ['a01-04', 'a01-05', 'a01-06', 'b01-04', 'b01-05', 'b01-06', 'c02-01']);
+});
+
 test('kéo chuyến giữa các nhóm trong danh sách', () => {
   const at = (from: string, firm: boolean) => ({ ...blankTrip(from), firm }), next = '2027-01-05', past = '2026-12-20';
   assert.deepEqual([landing(at(next, false), 'firm', now), landing(at(next, false), 'done', now), landing(at(next, true), 'plan', now)], ['firm', null, 'plan'], 'chưa đi thì không thể là đã thực hiện');
@@ -244,7 +287,7 @@ test('khảo sát ba ngày mà đã xếp tay một ngày: Lịch và phần đ�
   const seed = makeSeed('2026-12-28'), p = { ...seed.projects[0], status: 'auto' as const, tech: 'kt1', helpers: [], units: [], milestones: [{ key: 'khaosat', name: 'Khảo sát', from: '2026-12-28', plan: '2026-12-30', done: '' }] };
   const days = (assignments: Assignment[]) => {
     const db = { ...seed, projects: [p], trips: [], assignments }, shown = visitsOf(db).flatMap(v => L.range(v.from, v.to));
-    const counted = [...assignments, ...L.surveyWork(db.projects, assignments, '2026-12-28', '2026-12-31', settingsOf(db))].filter(a => a.person === 'kt1').map(a => a.date);
+    const counted = [...assignments, ...L.surveyWork(db.projects, assignments, [], '2026-12-28', '2026-12-31', settingsOf(db))].filter(a => a.person === 'kt1').map(a => a.date);
     assert.deepEqual(counted.sort(), shown.sort());
     return shown.length;
   };

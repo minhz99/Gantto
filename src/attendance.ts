@@ -86,7 +86,7 @@ export function byPlace(db: Db, people: Person[], days: string[], now = today())
 const usualMark = (s: Settings) => openMarks(s).find(m => m.base === 'lam') ?? markOfJob(s, 'baocao');
 /** Loại công theo lịch của các ngày `from` tới `to`: việc xếp theo ngày, chuyến đi, mốc. Lịch không có gì khác ngày thường thì không có loại nào. */
 function special(db: Db, from: string, to: string) {
-  const s = settingsOf(db), all = withTrips(db).assignments, list = [...all, ...surveyWork(db.projects, all, from, to, s)];
+  const s = settingsOf(db), all = withTrips(db).assignments, list = [...all, ...surveyWork(db.projects, all, db.trips, from, to, s)];
   const work = groupBy(list.filter(a => !isPlanned(a) || a.step), a => a.person + a.date);
   const usual = usualMark(s);
   /** Việc phải đi công tác được tính trước, rồi tới nghỉ, rồi tới việc được gán loại khác thường ngày. */
