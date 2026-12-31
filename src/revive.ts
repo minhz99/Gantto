@@ -10,6 +10,7 @@ const BATCH = 400;
 
 type Boss = { email: string; password: string };
 type Ask = (path: string, body?: unknown) => Promise<any>;
+const LOST = 'Không kết nối được Supabase. Kiểm tra mạng rồi thử lại.';
 const rest = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 /** Đăng nhập bằng quản trị vừa tạo, trả về hàm gọi Supabase dưới quyền người đó. */
@@ -22,7 +23,7 @@ async function signIn(link: Link, admin: Boss, send: typeof fetch, wait: typeof 
       const data = await r?.json().catch(() => null) as any;
       if (r?.ok) return data;
       if (i < 6 && (!r || r.status === 404 || r.status === 429 || r.status >= 500)) { await wait(3000); continue; }
-      throw new Error(data?.error ?? data?.message ?? data?.msg ?? 'Không kết nối được Supabase. Kiểm tra mạng rồi thử lại.');
+      throw new Error(data?.error ?? data?.message ?? data?.msg ?? LOST);
     }
   };
   token = (await call('/auth/v1/token?grant_type=password', { email: admin.email.trim().toLowerCase(), password: admin.password })).access_token;
@@ -50,6 +51,7 @@ async function inviteAll(call: Ask, staff: Staff[]): Promise<Invited[]> {
   for (const s of staff) {
     const old = have.find(a => a.username === s.username);
     if (s.role === 'admin' || old?.role === 'admin') continue; // quản trị mới đã tạo lúc cài
+    if (out.at(-1)?.error === LOST) { out.push({ staff: s, password: '', error: LOST }); continue; } // mất mạng thì thôi, khỏi chờ lần lượt từng người, đã có nút Thử lại
     try {
       const { password } = await call('/functions/v1/accounts', old ? { reset: old.id } : s).catch(async e => {
         // Lần gọi trước có thể đã tạo xong mà câu trả lời không về tới nơi: cấp mật khẩu tạm mới cho đúng người đó.

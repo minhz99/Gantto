@@ -66,8 +66,9 @@ test('mất mạng: máy chủ đã tạo mà chưa trả lời thì lần thử
     return r;
   }) as typeof fetch;
   const admin = { email: 'sep@vi-du.vn', password: 'p' }, left = [person('binh@vi-du.vn')];
-  const [lost] = await inviteAgain(LINK, admin, left, send, wait);
-  assert.deepEqual([lost.password, [...s.made.keys()]], ['', ['binh@vi-du.vn']]);
+  const [lost, after] = await inviteAgain(LINK, admin, [...left, person('chi@vi-du.vn')], send, wait);
+  assert.deepEqual([lost.password, [...s.made.keys()]], ['', ['binh@vi-du.vn']], 'đang mất mạng thì không chờ lần lượt hết từng người');
+  assert.equal(after.error, lost.error);
   assert.match(lost.error, /Không kết nối được Supabase/);
   online = true;
   s.asked.length = 0;
