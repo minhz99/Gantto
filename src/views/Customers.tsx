@@ -8,7 +8,8 @@ import { openDialog } from '../menu';
 import { nameKey, roleOr, settingsOf, stageName, stageTone, tabOn } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
 import type { Project } from '../types';
-import { DeleteButton, dmy, Field, Modal, NOT_BLANK } from '../ui';
+import { blend } from '../changes';
+import { Clash, DeleteButton, dmy, Field, Modal, NOT_BLANK, unlessClash } from '../ui';
 import { Add, DocList } from './Docs';
 
 /** `words` đã bỏ dấu, xem plain(). */
@@ -86,13 +87,15 @@ export function ClientDialog({ client, onClose, onOpen }: { client: Client; onCl
 /** Tên công ty và tên gọi. `onSaved` nhận tên gọi vừa lưu, hoặc tên gọi của khách hàng được gộp vào. */
 export function CustomerForm({ initial, onClose, onSaved }: { initial: Client; onClose: () => void; onSaved?: (called: string) => void }) {
   const { db } = useStore();
-  const [name, setName] = useState(initial.name), [short, setShort] = useState(initial.short);
+  const [name, setName] = useState(initial.name), [short, setShort] = useState(initial.short), [clash, setClash] = useState(false);
   const isNew = !initial.id && !initial.projects.length;
   const twin = twinOf(db, initial, name, short);
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || twin) return;
-    const clean = (s: string) => s.replace(/\s+/g, ' ').trim(), id = newId('kh'), next = { name: clean(name), short: clean(short) };
+    const clean = (s: string) => s.replace(/\s+/g, ' ').trim(), id = newId('kh'), form = { name: clean(name), short: clean(short) };
+    const next = initial.id ? unlessClash(() => blend(db.customers.find(c => c.id === initial.id), { name: initial.name, short: initial.short }, form)) : form;
+    if (!next) return setClash(true);
     update(d => saveClient(d, initial, next.name, next.short, () => id));
     onSaved?.(calledOf(next));
     onClose();
@@ -114,6 +117,7 @@ export function CustomerForm({ initial, onClose, onSaved }: { initial: Client; o
             <button type="button" onClick={join}>{isNew ? 'Chọn khách hàng này' : 'Gộp vào khách hàng này'}</button>
           </div>}
           {!isNew && !!initial.id && !initial.projects.length && <DeleteButton label="Xoá khách hàng" sure="Xoá" onDelete={() => { update(d => ({ ...d, customers: d.customers.filter(c => c.id !== initial.id) })); onClose(); }} />}
+          <Clash on={clash} />
         </div>
         <footer><button className="primary" disabled={!!twin}>Lưu</button></footer>
       </form>
