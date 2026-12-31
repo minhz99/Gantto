@@ -53,7 +53,7 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M28 | Tài khoản | `Accounts` | B | 31/12/2026, `77929eb`. Chưa thử nhiều quản trị, lời mời hết hạn |
 | M29 | Lưu trữ | `Storage` | B | 31/12/2026, `77929eb`. Đã thử 10 mức đầy. Chưa thử dải báo ở các trang khác |
 | M30 | Bản web | `WebSite` | B | 31/12/2026, `77929eb`. Cloudflare là giả. Chưa thử gửi file theo nhóm |
-| M31 | Cài đặt công ty, 4 thẻ | `Settings`, `Rows`, `Rights` | B | 31/12/2026, `1800b13`. Đã bấm bảng Quyền, 16 kiểu sửa bị máy chủ từ chối. Còn G-257, G-241 đến G-244, G-246. Chưa thử công ty có hơn mười vai trò |
+| M31 | Cài đặt công ty, 4 thẻ | `Settings`, `Rows`, `Rights` | B | 31/12/2026, `1800b13`. Đã bấm bảng Quyền, 16 kiểu sửa bị máy chủ từ chối. Còn G-241 đến G-244, G-246. Chưa thử công ty có hơn mười vai trò |
 | M32 | Chiếu TV | `Tv` | C | 31/12/2026, `77929eb`. Đã xem 1366 và 1920. Còn G-248. Chưa thử TV thật |
 
 ### Hộp thoại
@@ -66,7 +66,7 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M36 | Thêm, sửa, xem chuyến | `TripForm` | A | 31/12/2026, `1800b13`. Đã thử nút Back, bấm đúp Lưu, máy khác sửa và xoá chuyến. Còn G-247. Chưa thử máy chủ từ chối lưu |
 | M37 | Phân công | `AssignForm` | A | 31/12/2026, `5fbaaf8`. Chưa chụp riêng ba bề rộng, bản tối |
 | M38 | Tìm nhanh | `Finder` | A | 31/12/2026, `5fbaaf8`. Đã thử phóng 200%. Còn G-235 |
-| M39 | Thêm, sửa, xem khách hàng | `Customers` | B | 31/12/2026, `1800b13`. Đã thử hai máy cùng sửa, gộp, xoá khách vừa được gắn dự án. Còn G-259. Chưa thử mất mạng lúc lưu |
+| M39 | Thêm, sửa, xem khách hàng | `Customers` | B | 31/12/2026, `1800b13`. Đã thử hai máy cùng sửa, gộp, xoá khách vừa được gắn dự án. Còn G-265. Chưa thử mất mạng lúc lưu |
 | M40 | Sửa người | `People` | B | 31/12/2026, `77929eb`. Chưa Tab hết biểu mẫu |
 | M41 | Nhóm người xem | `GroupsForm` | C | 31/12/2026, `77929eb`. Chưa thử xoá nhóm, bàn phím, phóng 200% |
 | M42 | Mở quyền xem hàng loạt | `OpenUp` | C | 31/12/2026, `77929eb`. Còn G-249. Chưa thử dự án bị xoá lúc đang tick |
@@ -92,11 +92,11 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M57 | Danh sách chọn người, khách hàng | `views/PeoplePicker`, `views/CustomerPicker` | A | 31/12/2026, `5fbaaf8`. Chưa thử lại tên rất dài |
 | M58 | Bảng màu | `ui`: `ColorPick` | C | 31/12/2026, `77929eb`. Còn G-10, G-85 |
 | M59 | Menu | `menu` | A | 31/12/2026, `1800b13`. Đã dùng hết bằng bàn phím, trong hộp thoại, trên điện thoại. Còn G-145. Chưa giữ lâu bằng ngón tay thật |
-| M60 | Thanh thời gian, chọn khoảng thời gian | `views/TimeBar`, `views/PeriodPicker` | B | 31/12/2026, `1800b13`. Đã bấm liên tiếp và bấm đúp ở mọi trang, 11 bề rộng. Còn G-70. Chưa kéo thanh, chưa chụm hai ngón |
+| M60 | Thanh thời gian, chọn khoảng thời gian | `views/TimeBar`, `views/PeriodPicker` | B | 31/12/2026, `1800b13`. Đã bấm liên tiếp và bấm đúp ở mọi trang, 11 bề rộng. Còn G-70, G-264. Chưa kéo thanh, chưa chụm hai ngón |
 | M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | 31/12/2026, `77929eb`. Cảm ứng giả. Chưa thử danh sách dài phải cuộn khi kéo |
 | M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 31/12/2026, `77929eb`. Đã xem bản tối. Chưa xem ở 420, phóng 200% |
 
-Lần sau: làm tiếp vòng 5, trước hết là các màn hình bị ảnh hưởng bởi các bản sửa của lần 15: M06, M13, M14, M16, M19, M22, M26, M37, rồi các màn hình mức A còn lại. Trong các lỗi còn mở, làm trước G-257 (do #209 gây ra, sửa một dòng), G-259, G-188.
+Lần sau: làm tiếp vòng 5, trước hết là các màn hình bị ảnh hưởng bởi các bản sửa của lần 15: M06, M13, M14, M16, M19, M22, M26, M31, M37, M39, rồi các màn hình mức A còn lại. Trong các lỗi còn mở, làm trước G-188.
 
 ## Đã sửa
 
@@ -199,9 +199,11 @@ Lần sau: làm tiếp vòng 5, trước hết là các màn hình bị ảnh h�
 | G-186 | Trung bình | Dựng lại công ty từ file: mất mạng lúc tạo tài khoản nhân viên vẫn báo "Đã cài xong", không có nút thử lại | `revive.ts`: `inviteAgain`. `views/NewCompany.tsx`: `Invites` | `reviveview.test.tsx` | [#217](https://github.com/minhz99/Gantto/pull/217) |
 | G-223 | Trung bình | Chuyến của mốc đã xong vẫn có nút Xoá. Xoá rồi lịch dựng lại chuyến đó, chuyến đã nhập còn mất người đi, nơi đến, thiết bị và bị thay bằng người phụ trách dự án | `trips.ts`: `staysOn`. `views/TripForm.tsx` | `forms.test.tsx`, "chuyến của mốc đã xong thì không có nút Xoá" | [#216](https://github.com/minhz99/Gantto/pull/216) |
 | G-252 | Thấp | Tổng quan, Biểu đồ: bấm đúp "Năm" hoặc "Tháng" thì nhảy sang kỳ khác | `views/PeriodPicker.tsx` | `periodview.test.tsx`, "bấm đúp một đơn vị" | [#214](https://github.com/minhz99/Gantto/pull/214) |
+| G-257 | Trung bình | Cài đặt công ty, thẻ Dự án: sửa tên vai trò, Nhắc việc, bảng Quyền hoặc thêm vai trò mà máy chủ từ chối lần lưu đó thì mọi phần sửa đều mất, thanh lưu không hiện lại. Do #209 gây ra | `views/Settings.tsx`: `Form` | `settingsview.test.tsx`, bốn test "máy chủ từ chối" | [#224](https://github.com/minhz99/Gantto/pull/224) |
 | G-258 | Trung bình | Bấm Tiến hoặc Lùi liên tiếp tại chỗ thì bị đưa về kỳ hiện tại, ở mọi trang có cụm này: nút "Hiện tại" hiện thêm và nhãn đổi bề rộng làm nút trôi khỏi con trỏ. Điện thoại bị ở cả Bảng, Từng người và Tổng quan khi xoay ngang. Ở cửa sổ 420, nút Tiến còn bị che ở Tiến độ | `views/PeriodPicker.tsx`, `styles.css`, `gantt.css`, `web.css` | `periodview.test.tsx`, "rời kỳ hiện tại". `styles.test.ts`, "nhãn của khoảng thời gian" | [#214](https://github.com/minhz99/Gantto/pull/214) |
+| G-259 | Trung bình | Hai người cùng đổi tên một khách hàng chưa có dòng riêng: người lưu sau đè tên người trước, không báo, sinh thêm một khách trống, chuyến mang tên khác dự án. Sót của G-192 | `views/Customers.tsx`: `CustomerForm`. `customers.ts`: `nowOf` | `forms.test.tsx`, "sửa khách hàng chỉ mới có tên trong dự án" | [#223](https://github.com/minhz99/Gantto/pull/223) |
 
-G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. G-174, G-217 đến G-221 ra cùng bản 1.8.28. G-141, G-192, G-222, G-224, G-225, G-236 ra cùng bản 1.8.29. G-237 đến G-240 ra cùng bản 1.8.30. G-137, G-185, G-186, G-223, G-252, G-258 chờ gộp. Ảnh trước và sau nằm trong [`anh/`](anh).
+G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. G-174, G-217 đến G-221 ra cùng bản 1.8.28. G-141, G-192, G-222, G-224, G-225, G-236 ra cùng bản 1.8.29. G-237 đến G-240 ra cùng bản 1.8.30. G-137, G-185, G-186, G-223, G-252, G-257 đến G-259 đã gộp, chưa phát hành. Ảnh trước và sau nằm trong [`anh/`](anh).
 
 ## Còn mở, đã tái hiện, chưa sửa
 
@@ -365,12 +367,12 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 | G-254 | Thấp | Hàm trên Supabase: "Cập nhật ngay" hỏng vì mã hết hạn, dán mã mới chạy được rồi mà câu lỗi cũ vẫn còn. Cùng loại G-114 | `views/Functions.tsx`: `now.error` | Trả 401 cho mã đang giữ, Bật tự cập nhật bằng mã đúng |
 | G-255 | Thấp | Chuyển sang Gantto Admin: cài hỏng rồi máy có Gantto Admin thì nút đổi thành "Mở Gantto Admin" mà câu "Không cài được" vẫn còn | `views/ToAdmin.tsx` | Tauri giả, làm hỏng bước cài, sau đó báo đã có |
 | G-256 | Thấp | "Bắt đầu trống" không được nhớ: mở lại phần mềm khi chưa có người hay dự án thì hỏi lại từ đầu | `views/Gate.tsx`: `started` chỉ nằm trong bộ nhớ | Chọn Bắt đầu trống, tải lại trang |
-| G-257 | Trung bình | Cài đặt công ty, thẻ Dự án: sửa tên vai trò, Nhắc việc, bảng Quyền hoặc thêm vai trò mà máy chủ từ chối lần lưu đó thì mọi phần sửa trong lần lưu đều mất, thanh lưu không hiện lại. Do #209 gây ra, trước đó 14 trên 14 kiểu sửa còn nguyên, giờ mất 4 | `views/Settings.tsx`: `Form`, chỗ so `next.value` với `v` khi `returned` đổi. So `ready(...)` của hai bên thì hết | Vai quản trị, thẻ Dự án, tick một ô Quyền, cho lần lưu trả 409 |
-| G-259 | Trung bình | Hai người cùng đổi tên một khách hàng chưa có dòng riêng: người lưu sau đè tên người trước, không báo, sinh thêm một khách trống, chuyến mang tên khác dự án. Sót của G-192 | `views/Customers.tsx`: `save` chỉ gọi `blend` khi có `initial.id`. `customers.ts`: `carry` | Khách chỉ có tên trong dự án, hai máy cùng Sửa tên |
 | G-260 | Thấp | Cửa sổ từ 560px trở xuống: bấm đúp một thẻ trong Cài đặt cá nhân thì cú thứ hai đổi luôn một cài đặt hoặc đóng hộp. Cùng loại G-11 | `views/Personal.tsx`: gọi `swallowSecond` khi đổi thẻ | Cửa sổ 420 x 700, bấm đúp thẻ Đăng nhập |
 | G-261 | Thấp | Khách hàng: dự án đã có file hồ sơ thì ở cửa sổ hẹp cột Hồ sơ còn 119px, mỗi dòng cao khoảng 260px | `customers.css`: `.history` | Cửa sổ 768, mở khách có file |
 | G-262 | Thấp, trước là N-42 | Dự án bị xoá lúc hộp Sửa mốc đang mở thì các ô bị khoá, nút Lưu biến mất, không nói vì sao | `views/StepForm.tsx`: không còn dự án thì chưa hiện `Clash` | Mở Sửa mốc, máy khác xoá dự án |
 | G-263 | Thấp, trước là N-41 | Theo dự án: "Chép sang", "Chép cả nhóm sang" ngày đã có đúng việc đó thì không thêm gì và không báo | `actions.tsx`: `addWork` | Chép cả nhóm sang 01/01 hai lượt |
+| G-264 | Thấp | Điện thoại: trang đang cuộn mà bấm Tiến liên tiếp tới kỳ ít dự án thì trang ngắn lại, cả cụm Lùi, Tiến dịch khỏi ngón tay. Ở Bảng cú kế tiếp trúng Hiện tại, ở Tiến độ trúng thẻ Khách hàng. Sót của G-258 | `web.css`, `gantt.css`: cụm nằm trên danh sách, danh sách ngắn lại thì trình duyệt kéo trang về đầu | 390x844, Bảng, mở Lọc, chọn Tháng, cuộn 50px, chạm Tiến 5 lần |
+| G-265 | Thấp | Hộp xem khách hàng đang mở mà máy khác đổi tên khách đó thì ghi "Chưa có dự án" tới khi mở lại | `views/Customers.tsx`: hộp xem vẫn tìm theo tên cũ | Mở hộp xem khách chỉ có tên trong dự án, máy khác đổi tên |
 
 Bổ sung: G-172 bị cả ở cửa sổ 1360 với tên khách 108 ký tự. G-82: bỏ tích "Được phép đăng nhập" rồi cấp mật khẩu tạm mới thì việc khoá tài khoản cũng mất. G-68: email 56 ký tự thì cột "Mật khẩu tạm" cũng nằm ngoài khung, kể cả ở 1440. G-163 bị cả ở chuyến. G-20 bị cả ở thẻ chuyến của Lịch trên điện thoại.
 
@@ -544,7 +546,7 @@ Lần 14, ở `77929eb`: lint, các bản dựng đạt, 554/554 test. Gộp th�
 
 Sửa G-237 đến G-240, ở `5c9f1a0` (bản 1.8.29): gộp thử ba nhánh sửa, không xung đột, lint, 563/563 test, `build:app`, `build:admin`, `build:vai`, `build:web` đạt. Chạy lại kịch bản của cả bốn lỗi trước và sau: không còn lỗi nào. Đã thử thêm Thêm mốc, Sửa dự án, hộp hỏi lại trong hộp thoại, mở bằng phím. `npm run test:sim` do CI chạy ở từng PR. Chưa thử trên ứng dụng Windows thật.
 
-Lần 15, ở `1800b13`: lint, bốn bản dựng đạt, 563/563 test. Gộp thử bảy nhánh sửa (năm của sổ này, hai của `docs/db-audit/STATE.md`): không xung đột, lint, 581/581 test, `build:app`, `build:admin`, `build:vai`, `build:web` đạt, chạy lại kịch bản tái hiện không còn lỗi nào. So 19.669 lượt bận, rảnh ngẫu nhiên và 19.661 lượt xoá chuyến ngẫu nhiên để tìm G-137, G-223. `npm run test:sim` do CI chạy ở từng PR. Chưa thử ở ứng dụng Windows thật và điện thoại thật.
+Lần 15, ở `1800b13`: lint, bốn bản dựng đạt, 563/563 test. Gộp thử chín nhánh sửa (bảy của sổ này, hai của `docs/db-audit/STATE.md`): không xung đột, lint, 591/591 test, `build:app`, `build:admin`, `build:vai`, `build:web` đạt, chạy lại kịch bản tái hiện không còn lỗi nào. So 19.669 lượt bận, rảnh ngẫu nhiên và 19.661 lượt xoá chuyến ngẫu nhiên để tìm G-137, G-223. Sau khi sửa, 64.111 chuyến ngẫu nhiên đều ẩn hiện nút Xoá đúng. `npm run test:sim` do CI chạy ở từng PR. Chưa thử ở ứng dụng Windows thật và điện thoại thật.
 
 ## Nhật ký
 
@@ -575,4 +577,4 @@ Lần 15, ở `1800b13`: lint, bốn bản dựng đạt, 563/563 test. Gộp th
 - 31/12/2026: chủ dự án duyệt gộp PR #200 đến #205 và cho ra bản 1.8.29.
 - 31/12/2026: chủ dự án cho sửa tiếp bốn lỗi Trung bình của lần 14. Sửa G-237 và G-239 ở PR #207, G-238 ở #208, G-240 ở #209. Không kiểm thêm màn hình nào.
 - 31/12/2026: chủ dự án duyệt gộp PR #207 đến #210 và cho ra bản 1.8.30.
-- 31/12/2026, lần 15: mở vòng 5 cùng lúc với kiểm toán database, kiểm 15 màn hình. Sửa G-137, G-185, G-186, G-223, G-258 ở PR #215, #218, #217, #216, #214, G-252 đi kèm G-258. Ghi G-257, G-259 đến G-263, N-43 đến N-50. G-257 do #209 gây ra, chưa sửa vì đã đủ năm lỗi.
+- 31/12/2026, lần 15: mở vòng 5 cùng lúc với kiểm toán database, kiểm 15 màn hình. Sửa G-137, G-185, G-186, G-223, G-258 ở PR #215, #218, #217, #216, #214, G-252 đi kèm G-258. Tìm thêm G-257, G-259, sửa luôn ở PR #224, #223 vì chủ dự án cho chia việc cho nhiều người làm. Ghi G-260 đến G-265, N-43 đến N-50. Các bản sửa qua hai lượt soi độc lập, vá thêm mười hai chỗ trước khi gộp. Chủ dự án cho gộp cả đợt vào `main`, chưa phát hành.
