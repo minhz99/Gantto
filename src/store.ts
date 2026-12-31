@@ -309,6 +309,8 @@ async function listen(me: User) {
   }, me);
 }
 
+/** Bản đã giữ còn dùng làm gốc để chỉ tải phần mới được không. Đồng hồ máy chạy nhanh rồi chỉnh lại thì coi như quá hạn. */
+const fresh = (l: { version: string; full: number }) => l.version === __VERSION__ && Math.abs(Date.now() - l.full) < FULL_MS;
 /** Trình duyệt đọc bản đã giữ lâu hơn chừng này thì tải từ đầu, không bắt người dùng chờ. */
 const SPARE_MS = 1000;
 /** Hỏi máy chủ xem đang là ai, rồi tải dữ liệu. Gọi lúc mở trang và sau khi đăng nhập. */
@@ -334,7 +336,7 @@ export async function connect() {
     if (user.mustChange) return set({ user, phase: 'ready' });
     const last = await Promise.race([spare, new Promise<null>(r => { setTimeout(() => r(null), SPARE_MS); })]);
     if (mine !== turn) return;
-    if (last && seq < 0 && last.version === __VERSION__ && Date.now() - last.full < FULL_MS && JSON.stringify(last.user) === JSON.stringify(user)) ({ seq, full, db: base } = last);
+    if (last && seq < 0 && fresh(last) && JSON.stringify(last.user) === JSON.stringify(user)) ({ seq, full, db: base } = last);
     await pull();
     if (mine !== turn) return;
     set({ user, phase: 'ready', online: true, other: '' });
@@ -348,7 +350,7 @@ export async function connect() {
       const last = __WEB__ ? await recall() : null;
       if (mine !== turn) return;
       if (last) {
-        owner = last.user.id; sight = sightOf(last.user); partial = last.user.role === 'nhanvien'; ({ seq, full, db: base } = last); landed = []; queue = kept(owner);
+        owner = last.user.id; sight = sightOf(last.user); partial = last.user.role === 'nhanvien'; ({ full, db: base } = last); seq = fresh(last) ? last.seq : -1; landed = []; queue = kept(owner);
         rebase({ user: last.user, others: last.others, phase: 'ready' });
         offline();
       } else offline({ phase: 'unreachable' });
