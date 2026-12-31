@@ -98,10 +98,12 @@ export function Join({ onBack, onForgot, children }: { onBack?: () => void; onFo
 
 const SignOut = () => <button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button>;
 
-/** API của Supabase cần vài giây mới thấy bảng và hàm mới. */
-async function enterUpgraded() {
-  for (let i = 0; i < 15 && (await (await backend).me()).upgrade; i++) await new Promise(r => setTimeout(r, 1000));
+/** API của Supabase cần vài giây mới thấy bảng và hàm mới. false là chờ mãi vẫn chưa thấy. */
+async function enterUpgraded(): Promise<boolean> {
+  let old = true;
+  for (let i = 0; i < 15 && (old = (await (await backend).me()).upgrade); i++) await new Promise(r => setTimeout(r, 1000));
   await open();
+  return !old;
 }
 /** Database tự nâng cấp bằng các file đã ký. false là bản này phải dán mã truy cập. */
 async function byItself(): Promise<boolean> {
@@ -110,9 +112,9 @@ async function byItself(): Promise<boolean> {
   const have = await schemaVersion().catch(e => { if (e instanceof ApiError && e.status === 422) return ''; throw e; });
   const steps = I.selfSteps(have, await I.sources());
   if (!steps) return false;
-  await upgradeDatabase(steps);
-  await enterUpgraded();
-  return true;
+  // Lần trước nâng cấp xong rồi mới mất mạng thì không còn gì để chạy, chỉ cần vào.
+  if (steps.length) await upgradeDatabase(steps);
+  return enterUpgraded();
 }
 const RETRY_MS = 60_000;
 
