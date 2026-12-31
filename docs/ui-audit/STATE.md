@@ -47,7 +47,7 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M22 | Điều phối: Tải công việc | `Load` | B | 31/12/2026, `77929eb`. Đã thử góc Năm. Chưa thử góc Quý, tìm, bàn phím |
 | M23 | Chấm công: Theo người | `Attendance` | A | 31/12/2026, `5fbaaf8`. Đã quét chuột chọn nhiều ô. Còn G-230, G-231 |
 | M24 | Chấm công: Theo nơi | `Attendance` | B | 31/12/2026, `77929eb`. Đã thử loại công đã ngừng dùng, rút quyền xem lúc đang mở. Chưa thử bàn phím, phóng 200% |
-| M25 | Chấm công trên điện thoại | `Punch` | A | 31/12/2026, `77929eb`. Đã thử chạm đúp, mất mạng, qua nửa đêm. Còn G-232, G-236. Chưa thử điện thoại thật |
+| M25 | Chấm công trên điện thoại | `Punch` | A | 31/12/2026, `77929eb`. Đã thử chạm đúp, mất mạng, qua nửa đêm. Còn G-232. Chưa thử điện thoại thật |
 | M26 | Hồ sơ | `Docs` | A | 31/12/2026, `5fbaaf8`. File và máy lưu hồ sơ đều là giả. Còn G-226, G-234 |
 | M27 | Nhân sự | `People` | B | 31/12/2026, `77929eb`. Đủ ba vai. Chưa thử xếp thứ tự, bàn phím |
 | M28 | Tài khoản | `Accounts` | B | 31/12/2026, `77929eb`. Chưa thử nhiều quản trị, lời mời hết hạn |
@@ -96,7 +96,7 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | 31/12/2026, `77929eb`. Cảm ứng giả. Chưa thử danh sách dài phải cuộn khi kéo |
 | M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 31/12/2026, `77929eb`. Đã xem bản tối. Chưa xem ở 420, phóng 200% |
 
-Lần sau: mở đầu vòng 5 từ luồng chính, trước hết là các màn hình bị ảnh hưởng bởi #200 đến #203: M02, M17, M18, M20, M21, M35, M36, M39, M48 và nút Cập nhật. Trong các lỗi còn mở, làm trước G-236 (mức Cao), rồi G-237 đến G-240, G-223, G-137, G-185, G-186, G-188.
+Lần sau: mở đầu vòng 5 từ luồng chính, trước hết là các màn hình bị ảnh hưởng bởi #200 đến #203 và #205: M02, M17, M18, M20, M21, M25, M35, M36, M39, M48 và nút Cập nhật. Trong các lỗi còn mở, làm trước G-237 đến G-240, rồi G-223, G-137, G-185, G-186, G-188.
 
 ## Đã sửa
 
@@ -189,14 +189,14 @@ Lần sau: mở đầu vòng 5 từ luồng chính, trước hết là các màn
 | G-224 | Trung bình | Đặt mật khẩu lần đầu: bấm Đăng xuất lúc đang đổi thì mật khẩu vẫn đổi mà không báo, mật khẩu tạm hết dùng. Cùng loại G-177 | `views/Gate.tsx`: `FirstPassword` | `gateview.test.tsx`, "đặt mật khẩu lần đầu" | [#202](https://github.com/minhz99/Gantto/pull/202) |
 | G-225 | Trung bình | Mật khẩu đã đổi mà rớt mạng ngay sau đó thì chỉ báo "Không kết nối được Supabase". Sót của G-176 | `cloud.ts`: `password` | `cloud.test.ts` | [#202](https://github.com/minhz99/Gantto/pull/202) |
 | G-141 | Trung bình | Bấm "Cập nhật ngay" ở màn hình "Đang mở…" thì phần mềm tự cài và mở lại giữa lúc đang làm. Cùng loại G-60 | `views/Update.tsx`: `UpdateButton` | `updateview.test.tsx`, "bấm Cập nhật ngay lúc đang mở" | [#203](https://github.com/minhz99/Gantto/pull/203) |
+| G-236 | Cao | Chấm công trên điện thoại: chạm đúp một loại công lúc buổi đó chưa chấm thì công vừa ghi bị xoá, hoặc thành loại khác nếu công ty có nhiều loại, không báo. Rộng 360 bị 9 trên 9 lần chạm. Cùng loại G-02, do #197 cho nút "Xoá" xuống dòng | `views/Punch.tsx`: `put` | `punch.test.tsx`, "chạm đúp một loại công lúc buổi đó còn trống" | [#205](https://github.com/minhz99/Gantto/pull/205) |
 
-G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. G-174, G-217 đến G-221 ra cùng bản 1.8.28. G-141, G-192, G-222, G-224, G-225 đang chờ gộp. Ảnh trước và sau nằm trong [`anh/`](anh).
+G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. G-174, G-217 đến G-221 ra cùng bản 1.8.28. G-141, G-192, G-222, G-224, G-225, G-236 đang chờ gộp. Ảnh trước và sau nằm trong [`anh/`](anh).
 
 ## Còn mở, đã tái hiện, chưa sửa
 
 | Mã | Mức | Lỗi | Chỗ | Tái hiện |
 |---|---|---|---|---|
-| G-236 | Cao | Chấm công trên điện thoại: chạm đúp một loại công lúc buổi đó chưa chấm thì công vừa ghi bị xoá, hoặc thành loại khác nếu công ty có nhiều loại, không báo. Rộng 360 bị 9 trên 9 lần chạm. Cùng loại G-02, do #197 cho nút "Xoá" xuống dòng | `views/Punch.tsx`: `put`. Đã thử sửa ở máy, hết lỗi: đổi điều kiện ghi `shifted` thành `!mark \|\| shifts.some(x => !list.some(d => d.shift === x))`. Chờ chủ dự án quyết vì lần 14 đã đủ 5 lỗi | Bản web, vai nhân viên, rộng 360, hôm nay chưa chấm, chạm đúp "Công tác" ở Sáng |
 | G-64 | Trung bình | Cài vào dự án đã có quản trị thì báo "Đã cài xong, đăng nhập bằng email và mật khẩu bạn vừa đặt", nhưng tài khoản đó không được tạo | `install.ts`, `views/NewCompany.tsx` | Bước 3 chọn dự án của công ty đang chạy, gõ email khác |
 | G-65 | Trung bình | Dựng công ty mới: cài hỏng thì trang cuộn về đầu, câu báo ở cuối biểu mẫu nên không thấy | `views/NewCompany.tsx` | Cửa sổ 1360 x 700, làm hỏng bước tạo dự án |
 | G-67 | Trung bình | Nhân viên vào công ty chưa có dữ liệu thì chỉ thấy "Chưa có dữ liệu", không có nút nào, không đăng xuất được | `views/Gate.tsx` | Vai nhân viên, dữ liệu trống |
@@ -519,7 +519,7 @@ Lần 12, ở `17e9795` gộp thêm #190: lint, các bản dựng đạt, 548/54
 
 Lần 13, ở `5fbaaf8`: lint, các bản dựng đạt, 548/548 test. Gộp thử năm nhánh sửa: không xung đột, 553/553 test, các bản dựng đạt, chạy lại kịch bản của cả năm lỗi không còn lỗi nào. So Lịch và Theo người với cách tính của Tải công việc trên 20.000 bộ dữ liệu ngẫu nhiên: khớp hết. `npm run test:sim` do CI chạy ở từng PR.
 
-Lần 14, ở `77929eb`: lint, các bản dựng đạt, 554/554 test. Gộp thử bốn nhánh sửa: không xung đột, 558/558 test, `build:app`, `build:admin`, `build:vai`, `build:web` đạt. So 16.745 lượt dời và xoá chuyến ngẫu nhiên cho G-222: bản cũ sai 3.286 lượt mỗi loại, bản sửa không sai lượt nào. `npm run test:sim` do CI chạy ở từng PR, đều đạt. Chưa thử ở lần này: nút Back lúc hộp đang mở, mất mạng lúc lưu ở nhóm dự án, khách hàng, nhân sự, phóng 200% ở M09, M11, M12, M24, M30, M41, M53, M62.
+Lần 14, ở `77929eb`: lint, các bản dựng đạt, 554/554 test. Gộp thử năm nhánh sửa: không xung đột, 559/559 test, `build:app`, `build:admin`, `build:vai`, `build:web` đạt. So 16.745 lượt dời và xoá chuyến ngẫu nhiên cho G-222: bản cũ sai 3.286 lượt mỗi loại, bản sửa không sai lượt nào. `npm run test:sim` do CI chạy ở từng PR, đều đạt. Chưa thử ở lần này: nút Back lúc hộp đang mở, mất mạng lúc lưu ở nhóm dự án, khách hàng, nhân sự, phóng 200% ở M09, M11, M12, M24, M30, M41, M53, M62.
 
 ## Nhật ký
 
@@ -546,4 +546,4 @@ Lần 14, ở `77929eb`: lint, các bản dựng đạt, 554/554 test. Gộp th�
 - 31/12/2026, lần 12: chỉ sửa lỗi. Sửa G-133, G-136, G-144, G-154, G-155, G-173, G-175 đến G-183, hết cả hai lỗi mức Cao. Gộp PR #186 đến #190, ra bản 1.8.27.
 - 31/12/2026, lần 13: chủ dự án cho gộp PR #191, bản 1.8.27 đã ra. Bắt đầu vòng 4, chia bốn nhóm, kiểm 28 màn hình thuộc luồng chính. Ghi 19 mã lỗi, sửa G-217 đến G-221 ở PR #193 đến #197.
 - 31/12/2026: chủ dự án duyệt gộp PR #192 đến #198 và cho ra bản 1.8.28. Đợt kiểm tiếp theo chủ dự án tự chạy.
-- 31/12/2026, lần 14: chia bốn nhóm, kiểm nốt 34 màn hình và năm màn hình vừa sửa, xong vòng 4. Ghi 21 lỗi, G-236 đến G-256, và N-35 đến N-42. Sửa G-222, G-192, G-224, G-225, G-141 ở PR #200 đến #203. G-236 mức Cao do #197 gây ra, chờ chủ dự án quyết.
+- 31/12/2026, lần 14: chia bốn nhóm, kiểm nốt 34 màn hình và năm màn hình vừa sửa, xong vòng 4. Ghi 21 lỗi, G-236 đến G-256, và N-35 đến N-42. Sửa G-222, G-192, G-224, G-225, G-141 ở PR #200 đến #203. G-236 mức Cao do #197 gây ra, chủ dự án cho sửa thêm ở PR #205.
