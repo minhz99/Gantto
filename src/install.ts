@@ -147,9 +147,11 @@ update public.accounts set must_change = true where id = ${quote(row.id)};`);
   return row.username;
 }
 
+/** Lần tạo dự án chưa rõ kết quả: tên đã gửi, và mã những dự án có ngay trước đó. */
+export interface Tried { name: string; known: string[] }
 interface Plan {
-  /** Dự án có sẵn, hoặc tên và tổ chức để tạo mới. Tài khoản Supabase vừa đăng ký chưa có tổ chức nào thì để rỗng. */
-  target: { ref: string } | { name: string; organization: string };
+  /** Dự án có sẵn, hoặc tên và tổ chức để tạo mới. Tài khoản Supabase vừa đăng ký chưa có tổ chức nào thì để rỗng. `tried` giữ giữa các lần bấm Cài đặt. */
+  target: { ref: string } | { name: string; organization: string; tried?: { current: Tried | null } };
   admin: Admin;
 }
 interface Tools { call: Call; sources: Sources; send: typeof fetch; on: (step: StepName) => void; wait?: (ms: number) => Promise<void> }
@@ -173,17 +175,39 @@ export async function findCompanies(call: Call): Promise<{ name: string; link: L
     : 'Tài khoản Supabase này chưa có công ty nào. Hãy tạo mã bằng đúng tài khoản Supabase đã dùng lúc cài đặt.');
 }
 
+/** Máy chủ có thể đã làm xong mà câu trả lời không về tới nơi. */
+const unheard = (e: unknown) => !(e instanceof InstallError) || e.status === 0 || e.status >= 500;
+
+/** Tạo dự án, trả về mã. Mất câu trả lời thì hỏi lại danh sách và nhận dự án vừa sinh ra, không tạo thêm. Dự án trùng tên có từ trước thì không bao giờ nhận. */
+async function newProject(call: Call, { name, organization }: { name: string; organization: string }, tried: { current: Tried | null }, wait: (ms: number) => Promise<void>): Promise<string> {
+  const born = async () => { const t = tried.current; return t && (await projects(call)).find(p => p.name === t.name && !t.known.includes(p.ref))?.ref; };
+  let ref = await born(); // chưa hỏi được thì dừng ở đây, chưa tạo thêm
+  if (!ref) {
+    // Ứng dụng không cần mật khẩu database, ai cần thì đặt lại trên trang Supabase.
+    const secret = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('');
+    const slug = organization || (await organizations(call))[0]?.slug || await newOrganization(call, name);
+    const known = await projects(call).then(list => list.map(p => p.ref), e => { if (unheard(e)) throw e; return null; });
+    tried.current = known && { name, known };
+    try {
+      const made = await call('POST', '/v1/projects', { name, organization_slug: slug, db_pass: secret, region_selection: { type: 'smartGroup', code: 'apac' } });
+      ref = made.ref ?? made.id;
+    } catch (e) {
+      if (!unheard(e)) tried.current = null;
+      for (let i = 0; tried.current && !ref && i < 4; i++) { await wait(3000); ref = await born().catch(() => null); }
+      if (!ref) throw e;
+    }
+  }
+  tried.current = null;
+  return ref!;
+}
+
 /** Cài trọn một công ty. Hỏng giữa chừng thì chạy lại được, phần đã xong được bỏ qua. `created` giữ dự án vừa tạo để lần sau không tạo thêm. */
 export async function setUp(plan: Plan, { call, sources, send, on, wait = ms => new Promise(r => setTimeout(r, ms)) }: Tools, created: (ref: string) => void): Promise<Link> {
   let ref: string;
   if ('ref' in plan.target) ref = plan.target.ref;
   else {
     on('project');
-    // Ứng dụng không cần mật khẩu database, ai cần thì đặt lại trên trang Supabase.
-    const secret = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('');
-    const organization = plan.target.organization || (await organizations(call))[0]?.slug || await newOrganization(call, plan.target.name);
-    const made = await call('POST', '/v1/projects', { name: plan.target.name, organization_slug: organization, db_pass: secret, region_selection: { type: 'smartGroup', code: 'apac' } });
-    ref = made.ref ?? made.id;
+    ref = await newProject(call, plan.target, plan.target.tried ?? { current: null }, wait);
     created(ref);
   }
   if (!/^[a-z0-9]{20}$/.test(ref)) throw new InstallError(422, 'Supabase trả về mã dự án lạ.');

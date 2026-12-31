@@ -101,6 +101,34 @@ test('tài khoản Supabase vừa đăng ký chưa có tổ chức thì tự t�
   assert.deepEqual(asked.map(([p, b]) => [p, b.name, b.organization_slug]), [['/v1/organizations', 'Công ty A', undefined], ['/v1/projects', 'Công ty A', 'moi']]);
 });
 
+test('mất câu trả lời lúc tạo dự án: cài lại không ra dự án thứ hai, không nhận dự án trùng tên có từ trước', async () => {
+  const A = 'Công ty A', C = 'c'.repeat(20), D = 'd'.repeat(20), E = 'e'.repeat(20);
+  /** `down`: mấy lượt hỏi danh sách sau khi tạo cũng mất mạng. `made`: máy chủ có kịp tạo hay không. `names`: tên công ty ở từng lần bấm. */
+  const run = async ({ down = 0, made = true, status = 0, names = [A] }) => {
+    const all = [{ ref: C, name: A, status: 'ACTIVE_HEALTHY' }], got: string[] = [], said: string[] = [], tried = { current: null };
+    let posts = 0, gone = 0;
+    const call = (async (method, path, body: { name: string }) => {
+      if (path === '/v1/projects' && method === 'POST') {
+        if (made) all.push({ ref: [D, E][posts], name: body.name, status: 'COMING_UP' });
+        posts++; gone = down;
+        throw new InstallError(status, 'hỏng');
+      }
+      if (path === '/v1/projects') { if (gone-- > 0) throw new InstallError(0, 'mất mạng'); return all; }
+      throw new InstallError(401, 'dừng ở đây');
+    }) as Call;
+    for (const name of names) await setUp({ target: { name, organization: 'org', tried }, admin }, { call, sources, send: fetch, on: () => {}, wait: fast }, r => { got.push(r); }).catch((e: Error) => { said.push(e.message); });
+    return { posts, got, said };
+  };
+  assert.deepEqual(await run({}), { posts: 1, got: [D], said: ['dừng ở đây'] }, 'hỏi lại là thấy');
+  assert.deepEqual(await run({ status: 502 }), { posts: 1, got: [D], said: ['dừng ở đây'] });
+  assert.deepEqual(await run({ down: 4, names: [A, A] }), { posts: 1, got: [D], said: ['hỏng', 'dừng ở đây'] }, 'mất mạng lâu thì lần bấm sau nhận lại');
+  assert.deepEqual(await run({ down: 4, names: [A, 'Tên khác'] }), { posts: 1, got: [D], said: ['hỏng', 'dừng ở đây'] }, 'đổi tên công ty rồi bấm lại cũng vậy');
+  assert.deepEqual(await run({ down: 5, names: [A, A, A] }), { posts: 1, got: [D], said: ['hỏng', 'mất mạng', 'dừng ở đây'] }, 'chưa hỏi được thì chưa tạo');
+  assert.deepEqual(await run({ made: false }), { posts: 1, got: [], said: ['hỏng'] }, 'không nhận dự án trùng tên có từ trước');
+  assert.deepEqual(await run({ made: false, names: [A, A] }), { posts: 2, got: [], said: ['hỏng', 'hỏng'] }, 'chắc chắn chưa có thì lần sau tạo lại');
+  assert.deepEqual(await run({ made: false, status: 400 }), { posts: 1, got: [], said: ['hỏng'] });
+});
+
 test('quản trị mất mật khẩu: lấy lại bằng tài khoản Supabase', async () => {
   const s = await supabase();
   await setUp({ target: { ref: REF }, admin }, { call: s.call, sources, send: s.send, on: () => {}, wait: fast }, () => {});

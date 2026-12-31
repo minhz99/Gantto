@@ -1,5 +1,5 @@
 // Cài đặt cho công ty mới, viết cho người chưa từng biết Supabase: mỗi màn hình một việc.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import '../setup.css';
 import type { Restored } from '../backup';
 import { codeOf, saveLink, type Link } from '../connection';
@@ -74,6 +74,7 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
   const [again, setAgain] = useState('');
   const [step, setStep] = useState<I.StepName | null>(null);
   const [link, setLink] = useState<Link | null>(null);
+  const tried = useRef<I.Tried | null>(null);
   const installing = step !== null;
   useEffect(() => { window.scrollTo(0, 0); }, [page, installing, link]);
   const connectTo = async () => (__PREVIEW__ ? fakeCall(token) : caller(token));
@@ -86,13 +87,14 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
     setOrg(was => (orgs.some(o => o.slug === was) ? was : orgs[0]?.slug ?? ''));
     setTarget(was => (projects.some(p => p.ref === was) ? was : ''));
     setFound({ projects, orgs });
+    tried.current = null;
     run.setError('');
     setPage(2);
   });
   const run = useSubmit(async () => {
     if (admin.password !== again) throw new Error('Hai lần nhập mật khẩu không giống nhau.');
     try {
-      const done = await I.setUp({ target: target ? { ref: target } : { name: company.trim(), organization: org }, admin },
+      const done = await I.setUp({ target: target ? { ref: target } : { name: company.trim(), organization: org, tried }, admin },
         { call: await connectTo(), sources: __PREVIEW__ ? { migrations: [], accounts: '' } : await I.sources(), send: (...a) => fetch(...a), on: setStep, ...(__PREVIEW__ ? { send: fakeSend, wait: quickWait } : {}) },
         ref => { setTarget(ref); setFound(f => ({ ...f, projects: [...f.projects, { ref, name: company.trim(), status: '' }] })); });
       if (from) setInvited(await revive(done, admin, from, (...a) => fetch(...a), setStep));
