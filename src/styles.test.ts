@@ -59,5 +59,6 @@ test('nhãn của khoảng thời gian đủ rộng cho mọi ngày, để bấm
   assert.isAtLeast(width(css, /^\.period-at \.period-now \{ min-width: (\d+)px/m), 143);
   assert.isAtLeast(width(read('./web.css'), /^\.phone\.phone \.period-at \.period-now \{ min-width: (\d+)px/m), 143, 'trên điện thoại, vùng chạm 44px đè số ở styles.css');
   assert.notMatch(read('./web.css'), /\.period[^{}]*:disabled[^{}]*\{[^}]*display: none/, 'nút Hiện tại đang khoá vẫn phải giữ chỗ');
+  assert.match(read('./web.css'), /^ {2}\.phone\.phone :is\(\.filters, \.tl-side\) \.period-now \{ min-width: 0 \}/m, 'máy 320px, chữ 130%: nhãn không đẩy nút Tiến ra ngoài khung');
   assert.isAtLeast(width(read('./gantt.css'), /^\.tl strong \{ min-width: (\d+)px/m), 219);
 });

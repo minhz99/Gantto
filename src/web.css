@@ -148,6 +148,7 @@ section > .tp-day { border-top: 1px solid var(--line); background: var(--zone-so
   .phone.phone .filters select { padding-inline: 8px 2px }
   .phone.phone .filters .period:has(.period-at) { grid-column: 1 / -1 } .phone.phone .filters .period:has(.period-at) select { flex: 1 1 0 }
   .phone.phone .filters .period-at { order: 1; flex: 1 0 100% } .phone.phone .filters .period-now { flex: 1 } /* riêng một hàng, đủ chỗ cho cả ba nút và ô chọn */
+  .phone.phone :is(.filters, .tl-side) .period-now { min-width: 0 } /* đã chiếm hết phần còn lại của hàng nên không cần bề rộng tối thiểu, kẻo chữ to trên máy nhỏ thì nút Tiến bị cắt */
   .phone.phone .team thead th:first-child { width: 30% } .phone.phone .team .n { width: 58px }
   /* Tải công việc: khoảng thời gian và ô tìm chung một hàng. */
   .phone.phone .plan-tools > .period:has(.seg) { display: contents }
