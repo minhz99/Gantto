@@ -164,8 +164,8 @@ export const demo: Backend = {
   setSiteAddress: async () => {},
   pairStart: async () => { paired = Date.now(); return 'mau'; },
   // Vài giây sau coi như có điện thoại quét, để xem được bước xác nhận.
-  pairState: async () => ({ device: Date.now() - paired > 5000 ? 'iPhone' : '', number: Date.now() - paired > 5000 ? '482' : '', allowed: false }),
-  async pairAnswer(_, __, allow) { if (allow) phones = [{ id: `dt${Date.now()}`, device: 'iPhone', at: new Date().toISOString() }, ...phones]; },
+  pairState: async () => paired ? ({ device: Date.now() - paired > 5000 ? 'iPhone' : '', number: Date.now() - paired > 5000 ? '482' : '', allowed: false }) : null,
+  async pairAnswer(_, __, allow) { paired = 0; if (allow) phones = [{ id: `dt${Date.now()}`, device: 'iPhone', at: new Date().toISOString() }, ...phones]; },
   phones: async () => phones,
   dropPhone: async id => { phones = phones.filter(p => p.id !== id); },
   pushKey: async () => '',
