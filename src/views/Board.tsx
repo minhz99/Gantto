@@ -1,15 +1,15 @@
 import * as L from '../logic';
 import { extraOf } from '../customers';
 import { useStore } from '../store';
-import { allStages, inText, isOver, roleOr, settingsOf, stageName, stagesOf } from '../settings';
+import { allStages, inText, inUnit, isOver, roleOr, settingsOf, stageName, stagesOf } from '../settings';
 import { boardPeople, leadsOf } from '../units';
 import type { CSSProperties, ReactNode } from 'react';
 import { urgency } from '../track';
 import { leftText } from '../ui';
 import type { Row } from './Projects';
 
-export function Board({ rows, person, filtered, open }: {
-  rows: Row[]; person: string; filtered: boolean; open: (id: string) => void;
+export function Board({ rows, person, unit, filtered, open }: {
+  rows: Row[]; person: string; unit: string; filtered: boolean; open: (id: string) => void;
 }) {
   const { db } = useStore();
   const s = settingsOf(db);
@@ -19,12 +19,12 @@ export function Board({ rows, person, filtered, open }: {
   const cols = ended ? ['xong' as const] : allStages(s).filter(c => c !== 'tamdung' && c !== 'xong' && (stagesOf(s).some(([k]) => k === c) || rows.some(r => r.stage === c)));
   const joined = new Set(L.withTrips(db).assignments.map(a => a.person + '|' + a.project));
   const active = ended ? rows : rows.filter(r => r.stage !== 'xong');
-  const people = (person ? db.people.filter(p => p.id === person) : boardPeople(s, db.people, active)).map(p => {
+  const people = (person ? db.people.filter(p => p.id === person) : unit ? db.people.filter(p => inUnit(s, p, unit)) : boardPeople(s, db.people, active)).map(p => {
     const leads = (r: Row) => leadsOf(r).includes(p.id);
     const mine = active.filter(r => leads(r) || r.helpers.includes(p.id) || joined.has(p.id + '|' + r.id)).map(r => ({ ...r, lead: leads(r), helps: r.helpers.includes(p.id) }));
     return { ...p, mine, n: L.openCount(db, p.id) };
   }).filter(p => p.mine.length || !filtered);
-  const orphans = person ? [] : active.filter(r => !r.tech);
+  const orphans = person || unit ? [] : active.filter(r => !r.tech);
   const card = (r: Row & { lead: boolean; helps?: boolean }) => (
     <button type="button" key={r.id} data-project={r.id} className={'card' + (r.next?.state === 'late' ? ' late' : '') + (r.lead ? '' : ' join')} onClick={() => open(r.id)}>
       <b>{r.company}</b>{extraOf(db, r) && <small>{extraOf(db, r)}</small>}

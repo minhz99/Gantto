@@ -4,7 +4,7 @@ import { plain } from '../customers';
 import { useDrag } from '../drag';
 import * as L from '../logic';
 import type { Span } from '../period';
-import { holidayOn, hueOf, isOff, jobsOf, markOfStep, recentOf, settingsOf, stepLook, worksOf } from '../settings';
+import { holidayOn, hueOf, inUnit, isOff, jobsOf, markOfStep, recentOf, settingsOf, stepLook, worksOf } from '../settings';
 import { newId, update, updateSaying, useAccess, useStore } from '../store';
 import { lanes } from '../timeline';
 import { blankTrip, busyWith, gearText, landing, moveTrip, saveTrip, stateOf, toneOf, visitsOf, workNames, type State, type Visit } from '../trips';
@@ -15,15 +15,16 @@ import { openTrip, whenOf } from './TripForm';
 const GROUPS: [State, string][] = [['done', 'Đã thực hiện'], ['firm', 'Kế hoạch chính thức'], ['plan', 'Kế hoạch dự kiến']];
 
 /** Mọi chuyến kèm người bị trùng lịch, lọc theo chữ tìm. */
-export function useVisits(find: string) {
+export function useVisits(find: string, unit = '') {
   const { db, others } = useStore();
   const all = useMemo(() => visitsOf(db, others), [db, others]);
   const bad = useMemo(() => new Map(all.map(v => [v.id, new Set(v.people.filter(c => busyWith(db, all, c.person, v, v.source === 'step')).map(c => c.person))])), [db, all]);
   const names = useMemo(() => new Map(db.people.map(p => [p.id, p])), [db.people]);
   const words = plain(find.trim());
-  const shown = words ? all.filter(v => plain([v.title, v.place, ...v.people.map(c => names.get(c.person)?.name ?? '')].join(' ')).includes(words)) : all;
-  /** Đang tìm mà trong khoảng ngày này không có gì để vẽ. */
-  const none = (from: string, to: string) => !!words && !shown.some(v => !v.from || (v.from <= to && v.to >= from));
+  const s = settingsOf(db), mine = unit ? all.filter(v => v.people.some(c => { const p = names.get(c.person); return p && inUnit(s, p, unit); })) : all;
+  const shown = words ? mine.filter(v => plain([v.title, v.place, ...v.people.map(c => names.get(c.person)?.name ?? '')].join(' ')).includes(words)) : mine;
+  /** Đang tìm hoặc lọc mà trong khoảng ngày này không có gì để vẽ. */
+  const none = (from: string, to: string) => (!!words || !!unit) && !shown.some(v => !v.from || (v.from <= to && v.to >= from));
   return { db, shown, bad, names, none };
 }
 type Names = ReturnType<typeof useVisits>['names'];
@@ -61,9 +62,9 @@ export function Legend({ others }: { others?: boolean }) {
 }
 
 export const NoTrip = () => <p className="empty-note">Không có chuyến nào khớp trong khoảng này</p>;
-export function TripCalendar({ span: { start, end }, find }: { span: Span; find: string }) {
+export function TripCalendar({ span: { start, end }, find, unit }: { span: Span; find: string; unit?: string }) {
   const access = useAccess();
-  const { db, shown, bad, names, none } = useVisits(find);
+  const { db, shown, bad, names, none } = useVisits(find, unit);
   const s = settingsOf(db), now = L.today();
   const { live, grab, dragged } = useDrag<Visit>((v, from, to) => update(d => moveTrip(d, v, v.from && from ? L.addDays(v.from, L.diffDays(from.day, to.day)) : to.day, null, () => newId('c'))));
   const target = live?.to && { from: live.item.from && live.from ? L.addDays(live.item.from, L.diffDays(live.from.day, live.to.day)) : live.to.day, days: live.item.from ? L.diffDays(live.item.from, live.item.to) : 0 };
@@ -105,9 +106,9 @@ export function TripCalendar({ span: { start, end }, find }: { span: Span; find:
   );
 }
 
-export function TripList({ find }: { find: string }) {
+export function TripList({ find, unit }: { find: string; unit?: string }) {
   const access = useAccess();
-  const { db, shown, bad, names } = useVisits(find), { others } = useStore();
+  const { db, shown, bad, names } = useVisits(find, unit), { others } = useStore();
   const leads = useMemo(() => new Map([...db.projects, ...others].map(p => [p.id, leadsOf(p)])), [db.projects, others]);
   const s = settingsOf(db), now = L.today();
   /** Chuyến đã đi chỉ hiện gần đây, bấm để xem xa hơn. */
@@ -128,7 +129,7 @@ export function TripList({ find }: { find: string }) {
     const last = list.filter(v => !recent.includes(v)).map(v => v.to).sort().at(-1);
     return { k, name, list: recent, more: list.length - recent.length, next: last ? L.addDays(last, -180) : '' };
   }).filter(g => access.edit || g.list.length || g.more);
-  if (!groups.some(g => g.list.length || g.more)) return <p className="empty-note">{find.trim() ? 'Không có chuyến nào khớp' : 'Chưa có chuyến nào'}</p>;
+  if (!groups.some(g => g.list.length || g.more)) return <p className="empty-note">{find.trim() || unit ? 'Không có chuyến nào khớp' : 'Chưa có chuyến nào'}</p>;
   return <div className={`trip-lists${live ? ' dragging' : ''}`}>{groups.map(g => (
     <section key={g.k} data-day={g.k} className={`panel trip-list${target === g.k ? ' over' : ''}`}>
       <div className="panel-head"><h2 className={`t-${g.k}`}>{g.name}</h2><span className="count-pill">{g.list.length}</span>{g.more > 0 && <button type="button" onClick={() => setOlder(g.next)}>Xem cũ hơn</button>}</div>

@@ -1,5 +1,5 @@
 // Theo dõi công việc: gom các mốc của mọi dự án thành danh sách việc theo độ gấp. Không đụng tới giao diện.
-import { isTask, leadsOf } from './units';
+import { isTaskOf, leadsOf } from './units';
 import { diffDays, dueSteps, isEdge, type Step } from './logic';
 import { nearOf, settingsOf } from './settings';
 import type { Db, Project, Settings } from './types';
@@ -19,9 +19,9 @@ export const urgency = (plan: string, now: string): '' | 'bad' | 'near' => {
 
 export interface Job { project: Project; step: Step }
 /** Việc trễ hoặc sắp đến hạn. Trong mỗi nhóm, việc cùng dự án đứng liền nhau, dự án gấp nhất ở trên. */
-export function jobsByTime(db: Db, projects: Project[], now: string, who = ''): Record<When, Job[]> {
+export function jobsByTime(db: Db, projects: Project[], now: string, staff: readonly string[] = []): Record<When, Job[]> {
   const out: Record<When, Job[]> = { late: [], today: [], week: [], next: [] };
-  const s = settingsOf(db), all = projects.map(project => ({ project, steps: dueSteps(db, project, now, nearOf(s)).filter(x => !who || isTask(s, project, x, who)) }));
+  const s = settingsOf(db), all = projects.map(project => ({ project, steps: dueSteps(db, project, now, nearOf(s)).filter(x => isTaskOf(s, project, x, staff)) }));
   for (const w of Object.keys(out) as When[]) {
     out[w] = all.map(x => ({ ...x, steps: x.steps.filter(s => whenOf(s.plan, now) === w) })).filter(x => x.steps.length)
       .sort((a, b) => a.steps[0].plan.localeCompare(b.steps[0].plan))

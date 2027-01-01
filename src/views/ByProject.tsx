@@ -5,18 +5,19 @@ import { extraOf, plain } from '../customers';
 import * as L from '../logic';
 import { during, type Span } from '../period';
 import { openMenu } from '../menu';
-import { lookOf, roleOr, settingsOf, workName } from '../settings';
+import { inUnit, lookOf, roleOr, settingsOf, workName } from '../settings';
 import { stepHue } from '../stepcolor';
 import { useAccess, useStore } from '../store';
 import { dayOf, fit, num } from '../timeline';
 import type { Assignment, Project } from '../types';
+import { takesPart } from '../track';
 import { dm, dmy, wd } from '../ui';
 import { ProjectForm } from './ProjectForm';
 import type { ViewProps } from './Schedule';
 import { TimeBar, TimeGrid, TimeHead, usePan, useSpanView, useWheel, useWidth } from './TimeBar';
 
 /** Kéo và co giãn thời gian như biểu đồ Tiến độ dự án. `span` là tháng, quý, năm đang chọn, null là mọi thời gian. */
-export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'find' | 'open'> & { span: Span | null; tools: ReactNode }) {
+export function ByProject({ span, find = '', unit = '', open, tools }: Pick<ViewProps, 'find' | 'unit' | 'open'> & { span: Span | null; tools: ReactNode }) {
   const { db } = useStore();
   const access = useAccess();
   const [shown, setShown] = useState<string[]>([]);
@@ -35,11 +36,12 @@ export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'fin
   }, [db]);
   // Kéo thời gian không làm đổi danh sách dự án, chỉ chọn tháng, quý, năm mới lọc.
   const rows = useMemo(() => db.projects
-    .filter(p => (span ? during(db, p, span, now) : L.isOpen(p)) && plain(p.company).includes(words))
+    .filter(p => (span ? during(db, p, span, now) : L.isOpen(p)) && plain(p.company).includes(words)
+      && (!unit || db.people.some(x => inUnit(s, x, unit) && (takesPart(p, x.id) || work.get(p.id)?.some(a => a.person === x.id)))))
     .map(p => ({ ...p, due: L.dueOf(p, s), steps: L.steps(db, p, now) }))
     .sort((a, b) => (a.due || '9').localeCompare(b.due || '9')),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [db, spanKey, words, now]);
+  [db, spanKey, words, unit, now]);
   const person = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
   const datesOf = (p: (typeof rows)[number]) => [p.signed, p.due, ...p.steps.flatMap(x => [x.from, x.plan, x.done]), ...(work.get(p.id) ?? []).map(a => a.date)].filter(Boolean).map(num);
   const dates = rows.flatMap(datesOf), lo = dates.reduce((a, b) => Math.min(a, b), today - 60) - 14, hi = dates.reduce((a, b) => Math.max(a, b), today + 120) + 30;
@@ -116,7 +118,7 @@ export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'fin
             </Fragment>
           );
         })}
-        {!rows.length && <p className="empty-note">{words ? 'Không có dự án nào khớp' : db.projects.length ? 'Không có dự án nào trong khoảng này' : 'Chưa có dự án nào'}</p>}
+        {!rows.length && <p className="empty-note">{words || unit ? 'Không có dự án nào khớp' : db.projects.length ? 'Không có dự án nào trong khoảng này' : 'Chưa có dự án nào'}</p>}
       </div>
     </div>
     {edit && <ProjectForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}

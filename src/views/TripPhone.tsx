@@ -9,9 +9,9 @@ import { briefName, dm, wd } from '../ui';
 import { openTrip, whenOf } from './TripForm';
 import { crew, isMine, NoTrip, useVisits, weekOf } from './TripViews';
 
-export function TripPhone({ span: { start, end }, find }: { span: Span; find: string }) {
+export function TripPhone({ span: { start, end }, find, unit }: { span: Span; find: string; unit?: string }) {
   const { me } = useAccess();
-  const { db, shown, bad, names, none } = useVisits(find);
+  const { db, shown, bad, names, none } = useVisits(find, unit);
   const s = settingsOf(db), now = L.today();
   const [day, setDay] = useKept('dieu-phoi/ngay', now);
   const look = (v: Visit) => `${toneOf(v, s)} s-${stateOf(v, now)}${bad.get(v.id)?.size ? ' bad' : ''}${isMine(v, me) ? ' mine' : ''}`;

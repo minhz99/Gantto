@@ -4,13 +4,14 @@ import { useKept } from '../kept';
 import * as L from '../logic';
 import { during, labelOf, spanOf, type Period } from '../period';
 import { useAccess, useStore } from '../store';
-import { allStages, hueOf, inText, isMine, isOver, jobName, nearOf, roleOr, settingsOf, stageName, stageTone, waitName, workName, worksOf } from '../settings';
+import { allStages, hueOf, inText, inUnit, isMine, isOver, jobName, nearOf, roleOr, settingsOf, stageName, stageTone, waitName, workName, worksOf } from '../settings';
 import { isTask, leadsIn } from '../units';
 import type { Assignment, Kind, Stage } from '../types';
 import { briefName, dm, wd } from '../ui';
 import { Ahead } from './Ahead';
 import { PeriodPicker } from './PeriodPicker';
 import { Team } from './Team';
+import { useUnit } from './UnitPick';
 import { Work } from './Work';
 
 const REASON = {
@@ -35,6 +36,7 @@ export function Overview() {
   const [day, setDay] = useState('');
   // Nhân viên mở lên là thấy việc của mình trước, người quản lý thì thấy của mọi người.
   const [picked, setWho] = useKept('tong-quan/ai', me), who = picked === me || db.people.some(p => p.id === picked) ? picked : '';
+  const [unit, setUnit] = useUnit('tong-quan/bo-phan'), staff = who ? [who] : unit ? db.people.filter(p => inUnit(settingsOf(db), p, unit)).map(p => p.id) : [];
   /** null là số liệu của hiện tại. */
   const [period, setPeriod] = useKept<Period | null>('tong-quan/thoi-gian', null);
   const now = L.today(), span = period && spanOf(period);
@@ -94,7 +96,7 @@ export function Overview() {
 
   // Nhân viên thấy việc phải làm trước, dải 5 tuần nằm dưới. Bấm một ngày ở dải thì kéo lại danh sách việc cho thấy kết quả.
   const pick = (d: string) => { setDay(d); if (me) requestAnimationFrame(() => document.querySelector('.work')?.scrollIntoView({ block: 'nearest' })); };
-  const ahead = <Ahead who={who} day={day} onDay={pick} />;
+  const ahead = <Ahead staff={staff} day={day} onDay={pick} />;
   const side = !me || waiting.length > 0 || clashes.length > 0;
 
   return (
@@ -110,7 +112,7 @@ export function Overview() {
       {!me && ahead}
 
       <div className={side ? 'cols follow' : 'cols solo'}>
-        <Work who={who} onWho={setWho} day={day} onDay={setDay} />
+        <Work who={who} onWho={setWho} unit={unit} onUnit={u => { setUnit(u); if (who !== me && !db.people.some(p => p.id === who && inUnit(set, p, u))) setWho(''); }} staff={staff} day={day} onDay={setDay} />
         {side && <div className="stack-col">
           {!me && <Team />}
 
