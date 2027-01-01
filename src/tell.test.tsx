@@ -79,3 +79,14 @@ test('xem dự án của năm khác thì ngày có ghi năm, trong năm nay thì
   show(<ProjectFacts initial={project({ milestones: [step('x', 'Gửi BC', '2023-01-15'), step('y', 'Nộp', '2026-12-31')] })} onClose={() => {}} />);
   assert.includeMembers([...document.querySelectorAll('.facts-steps time')].map(t => t.textContent), ['15/01/2023', '31/12']);
 });
+
+test('đang xem dự án mà nơi khác xoá: nói đã xoá và giữ bản thấy lần cuối', () => {
+  const p = project({ company: 'Tên lúc mở' });
+  act(() => replaceAll({ ...makeSeed('2026-12-30'), projects: [p] }));
+  show(<ProjectFacts initial={p} onClose={() => {}} />);
+  assert.isNull(document.querySelector('[role=alert]'));
+  act(() => replaceAll({ ...makeSeed('2026-12-30'), projects: [{ ...p, company: 'Tên vừa đổi' }] }));
+  act(() => replaceAll({ ...makeSeed('2026-12-30'), projects: [] }));
+  assert.equal(document.querySelector('dialog h2')?.textContent, 'Tên vừa đổi');
+  assert.include(document.querySelector('[role=alert]')?.textContent, 'vừa xoá mục này');
+});

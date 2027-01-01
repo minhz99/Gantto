@@ -1,5 +1,5 @@
 // Thông tin dự án cho người chỉ xem: bản web trên điện thoại, và nhân viên mở dự án của người khác.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import '../gantt.css';
 import '../project.css';
 import { dialOf, findClient } from '../customers';
@@ -10,7 +10,7 @@ import { stepHue } from '../stepcolor';
 import { useStore } from '../store';
 import { urgency } from '../track';
 import type { OwnField, Project } from '../types';
-import { dm, dmy, leftText, Modal } from '../ui';
+import { Clash, dm, dmy, leftText, Modal } from '../ui';
 import { ClientDialog } from './Customers';
 
 const ownText = (f: OwnField, v: string) => (f.kind === 'co' && v === '1' ? 'Có' : f.kind === 'ngay' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? dmy(v) : v);
@@ -18,7 +18,9 @@ const ownText = (f: OwnField, v: string) => (f.kind === 'co' && v === '1' ? 'Có
 export function ProjectFacts({ initial, onClose }: { initial: Project; onClose: () => void }) {
   const { db } = useStore(), s = settingsOf(db), now = L.today(), hue = stepHue(s);
   const [past, setPast] = useState(false);
-  const p = db.projects.find(x => x.id === initial.id) ?? initial, stage = L.stageOf(db, p, now), open = stage !== 'xong' && stage !== 'tamdung';
+  const found = db.projects.find(x => x.id === initial.id), last = useRef(initial), p = found ?? last.current, stage = L.stageOf(db, p, now), open = stage !== 'xong' && stage !== 'tamdung';
+  // Dự án vừa bị xoá thì vẫn hiện bản thấy lần cuối, không phải bản lúc mở hộp.
+  useEffect(() => { if (found) last.current = found; }, [found]);
   const client = findClient(db, p.company), before = client?.projects.filter(x => x.id !== p.id).length ?? 0;
   const name = (id: string) => db.people.find(x => x.id === id)?.name ?? '';
   const steps = L.steps(db, p, now).filter(x => !L.isEdge(x) || L.kindOf(x) === 'han');
@@ -33,6 +35,7 @@ export function ProjectFacts({ initial, onClose }: { initial: Project; onClose: 
     <>
       <Modal title={p.company} onClose={onClose}>
         <div className="body facts">
+          <Clash on={false} gone={!found} />
           <div className="facts-top">
             <span className={'tag s-' + stageTone(stage)}>{stageName(s, stage)}</span>
             {p.type && <span>{p.type}</span>}
