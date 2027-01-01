@@ -6,6 +6,7 @@ import { backend, useStore } from '../store';
 import { codeOf } from '../connection';
 import { invite, inviteAdmin } from '../invite';
 import { Copy, DeleteButton, Field, Modal, NOT_BLANK } from '../ui';
+import { same } from '../changes';
 import { LoadError, useSubmit } from './Gate';
 
 const CHOICES = (Object.keys(ROLES) as Role[]).filter(r => r !== 'admin'); // quản trị chỉ có một, đổi người bằng nút Chuyển quyền
@@ -115,18 +116,20 @@ function AccountForm({ initial, only, onClose }: { initial: Account; /** Quản 
   });
   const reset = useSubmit(async () => { setIssued(await (await backend).resetPassword(u.id)); });
   const busy = save.busy || reset.busy;
+  /** Cấp mật khẩu lúc đang sửa dở: xem xong mật khẩu thì về lại phần đang sửa, chưa lưu. */
+  const back = () => (u.id && !same(u, initial) ? setIssued('') : onClose()), to = u.id ? initial : u;
   if (issued) return (
-    <Modal title="Mật khẩu tạm" onClose={onClose}>
+    <Modal title="Mật khẩu tạm" onClose={back}>
       <div className="body">
-        <p>Gửi cho {u.name}: email <b>{u.username.trim().toLowerCase()}</b>, mật khẩu tạm</p>
+        <p>Gửi cho {to.name}: email <b>{u.username.trim().toLowerCase()}</b>, mật khẩu tạm</p>
         <p className="issued">{issued}</p>
         {CLOUD && <><p>Mã công ty</p><p className="issued code">{codeOf(CLOUD)}</p></>}
-        <div><Copy label="Chép lời mời" text={CLOUD ? invite(u, issued, codeOf(CLOUD)) : `Email: ${u.username.trim().toLowerCase()}\nMật khẩu tạm: ${issued}`} /></div>
+        <div><Copy label="Chép lời mời" text={CLOUD ? invite(to, issued, codeOf(CLOUD)) : `Email: ${u.username.trim().toLowerCase()}\nMật khẩu tạm: ${issued}`} /></div>
       </div>
     </Modal>
   );
   return (
-    <Modal guard title={u.id ? 'Sửa tài khoản' : 'Thêm tài khoản'} busy={busy} onClose={onClose}>
+    <Modal guard dirty={!same(u, initial)} title={u.id ? 'Sửa tài khoản' : 'Thêm tài khoản'} busy={busy} onClose={onClose}>
       <form onSubmit={save.submit}>
         <div className="body grid">
           <Field label="Là ai trong Nhân sự" wide><select value={u.person} onChange={e => {

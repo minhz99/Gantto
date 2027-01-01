@@ -285,6 +285,18 @@ test('nhóm người xem: xoá một nhóm rồi đóng thì hỏi lại, và ch
   assert.deepEqual([asked(), close.mock.calls.length, db.groups.length], [true, 0, 2]);
 });
 
+test('nhóm người xem: sửa nhóm có sẵn thì lưu được, nhóm trống tự thêm chỉ bắt đặt tên khi dùng tới', () => {
+  const close = vi.fn(), names = () => [...document.querySelectorAll<HTMLInputElement>('dialog .ms > li > label input')], form = () => document.querySelector('form')!;
+  update(d => ({ ...d, groups: [{ id: 'g1', name: 'Tổ 1', members: [] }] }));
+  show(<Peek />);
+  show(<GroupsForm picked={[db.people[0].id]} onClose={close} />);
+  assert.isFalse(form().checkValidity(), 'chưa sửa gì thì bấm Lưu là muốn đặt tên nhóm mới');
+  type(names()[0], 'Tổ một');
+  assert.isTrue(form().checkValidity());
+  act(() => form().requestSubmit());
+  assert.deepEqual([db.groups.map(g => g.name), close.mock.calls.length], [['Tổ một'], 1]);
+});
+
 test('ô tên chỉ gõ dấu cách thì bị chặn như ô trống, không im lặng khi bấm Lưu', () => {
   const p = someStep(), project = db.projects.find(x => x.id === p.id)!;
   for (const [ui, name] of [

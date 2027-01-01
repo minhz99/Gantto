@@ -5,7 +5,7 @@ import { makeSeed } from './seed';
 import { allRoles, holidayOn, settingsOf, tasksOf, unitsOf, useOf, worksOf } from './settings';
 import { hasDraft } from './draft';
 import { refusedHeard, replaceAll, undo, update, useStore } from './store';
-import { button, buttons, click, field, focused, show, type } from './testui';
+import { button, buttons, click, clickAgain, field, focused, show, type } from './testui';
 import type { Db, Settings as Values } from './types';
 import { Settings } from './views/Settings';
 
@@ -297,4 +297,15 @@ test('bản của nơi khác về trước, máy chủ mới từ chối: phần
   assert.equal(document.activeElement, field('Báo sắp đến hạn trước'), 'con trỏ vẫn ở ô đang gõ');
   click(button('Lưu cài đặt'));
   assert.deepEqual([saved.types[0].name, saved.max, saved.rules.near], ['Tư vấn năng lượng', 7, 9]);
+});
+
+test('bấm đúp Lưu cài đặt: cú thứ hai trúng nút xoá của dòng nằm dưới thì bỏ qua', () => {
+  const rows = () => [...document.querySelectorAll<HTMLButtonElement>('[aria-label^="Xoá ngày lễ"]')], n = rows().length;
+  type(field('Số dự án tối đa'), '9');
+  click(button('Lưu cài đặt'));
+  assert.equal(saved.max, 9);
+  clickAgain(rows()[0]);
+  assert.equal(rows().length, n);
+  click(rows()[0]);
+  assert.equal(rows().length, n - 1);
 });

@@ -56,6 +56,19 @@ test('cấp mật khẩu tạm mới: phải bấm đồng ý mới cấp, bấm
   assert.deepEqual([resets, document.querySelector('dialog h2')!.textContent], [['tk'], 'Mật khẩu tạm']);
 });
 
+test('cấp mật khẩu tạm lúc đang sửa dở: lời mời theo tên đang lưu, xem xong thì về lại phần đang sửa', async () => {
+  await act(async () => { show(<Accounts />); });
+  click(button('Lê Hữu Phúc'));
+  type(field('Họ tên'), 'Phúc mới');
+  click(button('Cấp mật khẩu tạm mới'));
+  await act(async () => { button('Cấp mới, mọi máy bị đăng xuất').click(); });
+  assert.include(document.querySelector('dialog')!.textContent, 'Gửi cho Lê Hữu Phúc');
+  click(button('Đóng'));
+  assert.deepEqual([document.querySelector('dialog h2')!.textContent, field('Họ tên').value], ['Sửa tài khoản', 'Phúc mới']);
+  click(button('Đóng'));
+  assert.equal(document.querySelector('dialog h2')!.textContent, 'Chưa lưu thay đổi');
+});
+
 test('đang tạo tài khoản thì chưa đóng được hộp thoại, nếu không mật khẩu tạm mất luôn', async () => {
   await act(async () => { show(<Accounts />); });
   click(button('Thêm tài khoản'));
