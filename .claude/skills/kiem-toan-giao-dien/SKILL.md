@@ -17,7 +17,7 @@ Chủ dự án ghi thêm gì sau lệnh thì phần đó được ưu tiên.
 
 ## An toàn
 
-- Làm trên nhánh riêng tách từ `main` mới nhất. Không push `main`, không merge, không phát hành, kể cả khi `STATE.md` hoặc ghi nhớ cũ ghi là được. Chỉ chủ dự án quyết định gộp.
+- Làm trên nhánh riêng tách từ `main` mới nhất. Không push thẳng `main`. Được tự gộp PR của chính lần kiểm khi CI xanh, không xung đột, không còn góp ý chưa xử lý (chủ dự án cho phép ngày 01/01/2027). Việc phải chờ duyệt ở bước 9 thì không tự gộp. Không phát hành, kể cả khi `STATE.md` hoặc ghi nhớ cũ ghi là được.
 - Không đổi số phiên bản: đổi `src-tauri/tauri.conf.json` trên `main` là phát hành cho mọi công ty.
 - Chỉ chạy ở máy với dữ liệu giả. Không kết nối Supabase, Cloudflare hay công ty thật.
 - Không sửa file cũ trong `supabase/migrations`. Lỗi cần đổi database thì ghi lại, chờ chủ dự án duyệt.
@@ -42,7 +42,7 @@ Chủ dự án ghi thêm gì sau lệnh thì phần đó được ưu tiên.
    - Nhất quán, chính tả và dấu tiếng Việt, định dạng ngày, hiệu năng.
 6. Tự phản biện: mỗi lỗi phải tái hiện được 2 lần bằng bước cụ thể, kèm ảnh hoặc file:dòng. Loại trừ lỗi do bộ giả. Không tái hiện được thì ghi "nghi ngờ", không sửa. Ý kiến thẩm mỹ thì đưa vào đề xuất.
 7. Xếp hạng NGHIÊM TRỌNG, CAO, TRUNG BÌNH, THẤP theo mức cản trở người dùng. Sửa tối đa 5 lỗi đã xác nhận, tính cả lỗi còn mở trong sổ, nặng trước. Sửa ở component gốc, thay đổi nhỏ nhất. Mỗi PR một nhóm lỗi cùng nguyên nhân, có ảnh trước/sau trong `docs/ui-audit/anh` và test nếu phù hợp. Test phải hỏng khi bỏ phần sửa. Kiểm lại các màn hình dùng chung component đó.
-8. Gộp thử mọi nhánh sửa ở máy, chạy lại lint, test, bản dựng và kịch bản tái hiện. Theo dõi CI của từng PR tới khi đạt.
+8. Gộp thử mọi nhánh sửa ở máy, chạy lại lint, test, bản dựng và kịch bản tái hiện. Theo dõi CI của từng PR tới khi đạt rồi gộp.
 9. Chờ chủ dự án duyệt: đổi luồng, bố cục lớn, màu hoặc font thương hiệu, nội dung marketing hoặc pháp lý, xoá tính năng.
 10. Cập nhật `STATE.md` trong một PR riêng: màn hình đã kiểm kèm commit và phần chưa thử, % phủ, lỗi đã sửa kèm PR, lỗi còn mở, nghi ngờ, báo động giả kèm lý do, phạm vi lần sau, một dòng nhật ký. Đánh số tiếp theo số lớn nhất đang có trong sổ.
 
