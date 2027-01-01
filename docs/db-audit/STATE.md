@@ -56,7 +56,7 @@ Mốc để so các lần sau (PGlite, trung vị, 1 năm rồi 5 năm):
 | DB-19 | Thấp | Tạo tài khoản mà mất câu trả lời của bước tạo phần đăng nhập, hoặc bước ghi và bước gỡ cùng hỏng, thì email đó kẹt: danh sách không có, thêm lại báo "Email này đã có tài khoản." Gantto Admin không gỡ được | 2 trên 2 lần ở mỗi ca | Mở, nên làm cùng DB-18: gặp email đã có mà bảng `accounts` không có thì dùng lại phần đăng nhập đó |
 | DB-20 | Thấp | Quản lý bị hạ quyền rồi được trả lại mà `pull()` không biết, vì nhánh của quản lý không xét lần đổi quyền gần nhất. Phần sót của DB-07 và DB-16 | PGlite, 2 trên 2 lần: hạ quyền lúc kênh báo thay đổi đang đứt, tự chấm một buổi, trả lại quyền thì thiếu lần sửa của người khác. Hạ rồi trả quyền cách nhau dưới 0,25 giây thì có lúc chỉ còn phần của nhân viên | Chờ duyệt, xem dưới |
 | DB-21 | Thấp | Bản web mở hai thẻ cùng lúc: đăng xuất ở một thẻ thì bản giữ trên máy có lúc chưa được xoá ngay | Test với ổ đĩa giả, 2 trên 2 lần. Chưa thấy trên trình duyệt thật | Mở. `src/offline.ts`: hai thẻ chưa biết lượt đăng xuất của nhau |
-| DB-22 | Thấp | Xoá dự án đúng lúc máy khác vừa thêm chuyến cho dự án đó thì chuyến ở lại mà không còn dự án: `check_refs` lúc xoá dự án chỉ xét `assignments`. Nhân viên không ở trong dự án không được nhắc là chuyến đã hết hiện, nên vẫn thấy nó tới khi mở lại | PGlite: xoá dự án còn chuyến thì được, `pull(since)` của nhân viên trả `touched` rỗng. Khớp với lượt bão ngẫu nhiên `179877336202` của CI, lệch ở `trips` | Mở, cần file SQL mới. Có từ trước 1.9.0 |
+| DB-22 | Thấp | Xoá dự án thì chuyến của nó được giữ, có chủ ý. Nhưng `view_moved()` bỏ qua lúc dự án bị xoá hoặc được thêm lại, nên `pull(since)` không nhắc tới chuyến đó: nhân viên vẫn thấy chuyến đã hết hiện, hoặc thiếu chuyến vừa hiện lại, tới lần tải đủ kế tiếp. Dữ liệu trên máy chủ không mất | PGlite, cả hai chiều: xoá thì máy còn 1 chuyến, tải đủ có 0; thêm lại thì ngược lại. Giống lỗi lệch `trips` ở lượt bão `179877336202` của CI, chưa chạy lại được đúng lượt đó | Chờ duyệt, xem dưới. Có từ trước 1.9.0 |
 
 ### DB-02: đề xuất
 
@@ -76,7 +76,7 @@ Cả ba chỉ thay thân hàm: không đụng dòng dữ liệu nào, không kho
 
 ### DB-22: đề xuất
 
-Lúc xoá dự án, `check_refs` xét thêm `public.trips`, như đang làm với `assignments`. Người xoá được báo và tải lại, thấy chuyến vừa thêm rồi xoá lại. Chưa viết thử, và cần đếm trước số chuyến đã mồ côi ở từng công ty.
+[`de-xuat/DB-22.sql`](de-xuat/DB-22.sql): `view_moved()` xét cả dự án bị xoá hoặc thêm lại mà còn chuyến, khi đó nhân viên tải lại đủ. Chỉ thay thân một hàm, không đụng dòng dữ liệu nào, không khoá bảng. Đã thử trên PGlite với bài ngẫu nhiên có thêm việc xoá dự án mà giữ chuyến và thêm lại dự án: hàm cũ hỏng, hàm mới đạt cả ba hạt giống. Bài ngẫu nhiên trong `supabase/pull.test.ts` chưa bắt được vì luôn xoá chuyến trước dự án, nên sửa bài đó cùng lúc.
 
 ### DB-20: đề xuất
 
