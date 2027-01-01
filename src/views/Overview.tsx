@@ -4,7 +4,7 @@ import { useKept } from '../kept';
 import * as L from '../logic';
 import { during, labelOf, spanOf, type Period } from '../period';
 import { useAccess, useStore } from '../store';
-import { allStages, hueOf, inText, isMine, isOver, jobName, nearOf, ownWork, roleOr, settingsOf, stageName, stageTone, waitName, workName, worksOf } from '../settings';
+import { allStages, hueOf, inText, isMine, isOver, jobName, nearOf, roleOr, settingsOf, stageName, stageTone, waitName, workName, worksOf } from '../settings';
 import { isTask, leadsIn } from '../units';
 import type { Assignment, Kind, Stage } from '../types';
 import { briefName, dm, wd } from '../ui';
@@ -82,12 +82,12 @@ export function Overview() {
 
   // Phân bổ lượt phân công trong khoảng đang xem theo loại việc
   const mix = span ?? { start: weekStart, end: weekEnd };
-  const weekAssignments = L.withTrips(db).assignments.filter(a => a.date >= mix.start && a.date <= mix.end);
-  const kindCounts = [...(Object.keys(L.KINDS) as Kind[]).map(k => ({
-    kind: k as string, look: `mix-k-${k}`,
-    label: jobName(s, k),
-    count: weekAssignments.filter(a => a.kind === k && !ownWork(set, a)).length,
-  })), ...worksOf(set).map(w => ({ kind: w.key, look: `mix-own w-${hueOf(w)}`, label: w.name, count: weekAssignments.filter(a => a.work === w.key).length }))].filter(x => x.count > 0);
+  const placed = L.withTrips(db).assignments, weekAssignments = [...placed, ...L.surveyWork(db.projects, placed, db.trips, mix.start, mix.end, set)].filter(a => a.date >= mix.start && a.date <= mix.end);
+  const names = [...(Object.keys(L.KINDS) as Kind[]).map(k => jobName(set, k)), ...worksOf(set).map(w => w.name)], order = (x: string) => (names.indexOf(x) + 1 || 99);
+  const kindCounts = [...L.groupBy(weekAssignments, a => workName(set, a))].map(([label, list]) => {
+    const kind = (Object.keys(L.KINDS) as Kind[]).find(k => jobName(set, k) === label), own = kind ? undefined : worksOf(set).find(w => w.name === label);
+    return { kind: label, look: own ? `mix-own w-${hueOf(own)}` : `mix-k-${kind ?? list[0].kind}`, label, count: list.length };
+  }).sort((a, b) => order(a.label) - order(b.label));
   const totalWeekWork = weekAssignments.length;
 
   const overCount = load.filter(p => isOver(s, p.n)).length;

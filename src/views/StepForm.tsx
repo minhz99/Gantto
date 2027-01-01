@@ -33,8 +33,8 @@ export function AfterSigned({ signed, value, off, onChange }: { signed: string; 
 /** Đến ngày đi theo Từ ngày cho tới khi người dùng sửa nó khác đi. Mốc đã xong thì ngày xong theo ngày cuối, trừ khi đã ghi là xong trễ. */
 export function StepDates({ value: m, off, tick, onChange }: { value: Milestone; off?: boolean; /** Được đổi cả ngày xong. */ tick: boolean; onChange: (m: Milestone) => void }) {
   const [many, setMany] = useState(() => !!m.from && m.from !== m.plan);
-  /** Xoá trống Đến ngày để gõ lại thì vẫn nhớ là mốc đã xong trễ. */
-  const [was, setWas] = useState(false);
+  /** Xoá trống Đến ngày để gõ lại thì vẫn nhớ là mốc đã xong trễ. Mốc xong từ trước mà chưa có ngày dự kiến thì cũng giữ ngày xong. */
+  const [was, setWas] = useState(() => !m.plan && !!m.done);
   /** Vừa xoá trống Từ ngày của mốc nhiều ngày để gõ lại: để trống, không điền Đến ngày vào. */
   const [blank, setBlank] = useState(false);
   const start = m.from || (blank ? '' : m.plan), late = m.plan ? !!m.done && m.done > m.plan : was;
@@ -98,7 +98,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
           <Clash on={clash} />
         </div></fieldset>
         {can && <footer>
-          {tick && !m.done && <button type="button" onClick={() => save({ ...m, done: L.doneDay(m, L.today()) })}>Đã xong ngày {dm(L.doneDay(m, L.today()))}</button>}
+          {tick && !m.done && <button type="button" onClick={e => { if (e.currentTarget.form!.reportValidity()) save({ ...m, done: L.doneDay(m, L.today()) }); }}>Đã xong ngày {dm(L.doneDay(m, L.today()))}</button>}
           <button className="primary">Lưu</button>
         </footer>}
       </form>

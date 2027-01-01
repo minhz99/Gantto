@@ -1,6 +1,8 @@
 // Tìm chung cho mọi trang: dự án, khách hàng, người, trang và việc hay làm.
 import { calledOf, clientOf, clientsOf, kindYear, plain, type Client } from './customers';
+import { isOpen } from './logic';
 import type { Db, Person, Project } from './types';
+import { leadsOf } from './units';
 
 export type Hit = { kind: 'project'; project: Project } | { kind: 'client'; client: Client } | { kind: 'person'; person: Person };
 
@@ -24,7 +26,7 @@ export function find(db: Db, q: string): Hit[] {
   return [
     ...best(projects, p => `${p.company} ${clientOf(db, p.id)?.name ?? ''} ${kindYear(p)}`, words).map((project): Hit => ({ kind: 'project', project })),
     ...best(clientsOf(db), c => `${calledOf(c)} ${c.name}`, words, 4).map((client): Hit => ({ kind: 'client', client })),
-    ...best(db.people.filter(p => p.active), p => `${p.name} ${p.short}`, words, 4).map((person): Hit => ({ kind: 'person', person })),
+    ...best(db.people.filter(p => p.active || db.projects.some(x => isOpen(x) && leadsOf(x).includes(p.id))), p => `${p.name} ${p.short}`, words, 4).map((person): Hit => ({ kind: 'person', person })),
   ];
 }
 export { best };

@@ -324,3 +324,13 @@ test('xoá trắng tên rồi ngừng dùng dòng đó: vẫn lưu được, dò
   assert.deepEqual([next.steps[0].name, next.steps[0].off, next.marks[0].name, next.marks[0].day, next.rules.phases![0].name, next.rules.lock!.n, next.fields.length], [step.name, true, mark.name, mark.day, 'Chờ duyệt', 7, had.fields.length]);
   assert.notEqual(wrongWith(ready(filled({ ...had, steps: [{ ...step, key: 'moi', name: '  ' }, ...steps] }, had)), had), '', 'dòng mới chỉ có dấu cách thì vẫn phải báo');
 });
+
+test('số công, lựa chọn và ký hiệu sai thì bị chặn ngay ở ô, hoặc nói rõ trùng gì', () => {
+  const ok = (el: HTMLInputElement, text: string) => new RegExp(`^(?:${el.pattern})$`, 'v').test(text), day = field('Công một ngày Chấm công');
+  assert.deepEqual(['0', '0,8', '1.25', '10', '11', '10,5'].map(x => ok(day, x)), [true, true, true, true, false, false]);
+  const now = settingsOf(makeSeed('2026-12-30')), marks = marksOf(now), same = { ...now, marks: [...marks, { ...marks[0], key: 'moi', name: 'Loại mới' }] };
+  assert.include(wrongWith(ready(same), now), 'Ký hiệu chấm công');
+  act(() => update(d => ({ ...d, settings: d.settings.map(s => ({ ...s, fields: [{ key: 'x', name: 'Kiểu', kind: 'chu' as const, options: ['a'] }] })) })));
+  const list = field('Các lựa chọn của Kiểu');
+  assert.deepEqual([ok(list, ' , '), ok(list, 'a, b')], [false, true]);
+});

@@ -7,6 +7,7 @@ import { personal, store, stored } from '../personal';
 import { EVENTS, holding, quietClock } from '../quiet';
 import release from '../release.json';
 import { automatic, explain, lines, offered, retry, type Release } from '../update';
+import { today } from '../logic';
 import { dmy, Modal } from '../ui';
 
 const CHECK_MS = 3_600_000, IDLE_LOOK_MS = 30_000;
@@ -175,7 +176,7 @@ export function UpdateButton({ admin, unsaved, signedIn = true, ask = 0 }: { adm
         <div className="body update">
           <p>Đang dùng bản {__VERSION__}</p>
           {next ? <>
-            <p><b>Có bản {next.version}</b>{next.date && `, phát hành ${dmy(next.date.slice(0, 10))}`}</p>
+            <p><b>Có bản {next.version}</b>{next.date && `, phát hành ${dmy(today(new Date(next.date)))}`}</p>
             <Notes list={next.notes} />
             {unsaved && <p className="warn">Còn thay đổi chưa lưu.</p>}
             {part === null

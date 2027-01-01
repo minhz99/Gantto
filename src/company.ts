@@ -188,7 +188,7 @@ function twice(s: Settings, before: Settings): string {
   const lists = (x: Settings): [string, string[]][] => [
     ['Bộ phận', unitsOf(x).map(u => u.name)], ['Vai trò', allRoles(x).filter(y => !y.off).map(y => roleName(x, y.key))], ['Loại mốc', x.steps.filter(y => !y.off).map(y => y.name)],
     ['Giai đoạn', stagesOf(x).map(y => y[1])], ['Lý do chờ', waitsOf(x).filter(y => !y.off).map(y => y.name)], ['Thông tin thêm', x.fields.filter(y => !y.off).map(y => y.name)],
-    ['Loại chấm công', openMarks(x).map(y => y.name)], ['Loại việc', tasksOf(x).filter(useOf).map(y => y.name)],
+    ['Loại chấm công', openMarks(x).map(y => y.name)], ['Ký hiệu chấm công', openMarks(x).map(y => y.short)], ['Loại việc', tasksOf(x).filter(useOf).map(y => y.name)],
   ];
   const had = lists(before);
   for (const [i, [what, names]] of lists(s).entries()) {

@@ -88,8 +88,9 @@ function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: 
   const load = Math.max(0, ...leadsIn(s, p, 'KT').map(id => db.projects.filter(x => x.id !== p.id && L.isWorking(x, s) && leadsIn(s, x, 'KT').includes(id)).length + (L.isWorking(p, s) ? 1 : 0)));
   const lateDue = !!p.signed && !!p.deadline && p.deadline < p.signed, lateProduct = p.products.some(x => x.deadline && x.deadline < p.signed);
   const free = (chosen: string[]) => db.people.filter(x => (x.active || chosen.includes(x.id)) && !leadsOf(p).includes(x.id));
+  const placed = L.withTrips(db).assignments, mine = p.id ? [...placed, ...L.surveyWork(db.projects.filter(x => x.id === p.id), placed, db.trips, '1000-01-01', '9000-01-01', s)].filter(a => a.project === p.id) : [];
   const days = db.people
-    .map(x => ({ name: x.name, n: new Set(L.withTrips(db).assignments.filter(a => a.project === p.id && a.person === x.id).map(a => a.date)).size }))
+    .map(x => ({ name: x.name, n: new Set(mine.filter(a => a.person === x.id).map(a => a.date)).size }))
     .filter(x => p.id && x.n);
   /** Mở thẻ Mốc và đưa tới dòng báo sai đầu tiên, kể cả khi mốc nằm trong phần đang gập. */
   const showWrong = (form: HTMLFormElement) => {
