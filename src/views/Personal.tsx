@@ -161,7 +161,7 @@ function Support({ user }: { user: User | null }) {
     setPersonal(DEFAULTS);
     if (user) store(prefsKey(user.id), null);
     try {
-      if (FULL) { await setBackground(false); await setStartsSmall(true); await setOpensWithWindows(false); }
+      if (FULL) { await setBackground(false); await setStartsSmall(true); await setOpensWithWindows(DESKTOP && __EDITION__ === 'staff'); }
       setDone('Đã về mặc định');
     } catch { setDone('Windows không cho đổi phần khởi động, các mục khác đã về mặc định'); }
   };

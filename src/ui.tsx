@@ -249,7 +249,6 @@ export function ColorPick({ label, value, disabled, onChange }: { label: string;
   useEffect(() => {
     if (!open) return;
     box.current?.querySelector<HTMLElement>('.palette [tabindex="0"]')?.focus();
-    box.current?.querySelector('.palette')?.scrollIntoView({ block: 'nearest' });
   }, [open]);
   useOutside(box, open, () => setOpen(false));
   const rows = [COLORS.map((_, i) => i + 1), ...Array.from({ length: TONES }, (_, t) => Array.from({ length: HUES }, (_, h) => first + h * TONES + t))];
@@ -264,9 +263,9 @@ export function ColorPick({ label, value, disabled, onChange }: { label: string;
   return (
     <span className="color-pick" ref={box}>
       <button type="button" disabled={disabled} aria-label={`${label}: ${hueName(value)}`} aria-expanded={open} onClick={() => setOpen(!open)}><i className={`dot w-${value}`} /></button>
-      {open && <div className="palette" role="group" aria-label={label} onKeyDown={move}>{rows.map((row, r) => (
+      {open && <div onKeyDown={move}><Drop className="palette" label={label}>{rows.map((row, r) => (
         <div key={r}>{row.map(n => <button key={n} type="button" data-n={n} className={`w-${n}`} aria-label={hueName(n)} aria-pressed={n === value} tabIndex={n === (value || 1) ? 0 : -1} onClick={() => { onChange(n); close(); }} />)}</div>
-      ))}</div>}
+      ))}</Drop></div>}
     </span>
   );
 }

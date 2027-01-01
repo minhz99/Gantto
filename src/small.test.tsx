@@ -8,7 +8,7 @@ import { replaceAll } from './store';
 import { button, click, field, show, type } from './testui';
 import type { Db } from './types';
 import { Modal } from './ui';
-import { Finder } from './views/Finder';
+import { AGAIN, Finder } from './views/Finder';
 import { OpenUp } from './views/OpenUp';
 import { PeoplePicker } from './views/PeoplePicker';
 
@@ -73,4 +73,17 @@ test('mở quyền xem: đã chọn dự án mà đóng thì hỏi lại, chưa 
   click(box()[0]);
   click(button('Đóng'));
   assert.equal(close.mock.calls.length, 1);
+});
+
+test('tìm lại đúng người vừa mở thì trang được mở lại, không đứng yên', () => {
+  const again = vi.fn(), who = db.people.find(p => db.projects.some(x => x.tech === p.id))!;
+  addEventListener(AGAIN, again);
+  show(<Finder tabs={[]} />);
+  for (const times of [0, 1]) {
+    act(() => { dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, cancelable: true })); });
+    type(document.querySelector<HTMLInputElement>('dialog input')!, who.name);
+    click([...document.querySelectorAll<HTMLElement>('dialog [role=option]')].find(x => x.textContent!.startsWith(who.name))!);
+    assert.deepEqual([location.hash, again.mock.calls.length], [`#du-an/open/${who.id}`, times]);
+  }
+  removeEventListener(AGAIN, again);
 });

@@ -37,7 +37,7 @@ export function Gate() {
         : <p>Dữ liệu vẫn còn. Mở trang Supabase, bấm <b>Resume project</b> rồi đợi vài phút.</p>}
       {__EDITION__ !== 'staff' && <button type="button" className="primary" onClick={() => void browse(projectPage())}>Mở trang Supabase</button>}
       <button type="button" onClick={() => location.reload()}>Thử lại</button>
-      <OtherCompany />
+      <OtherCompany key="doi-cong-ty" />
     </Panel>
   );
   if (phase === 'unreachable') return (
@@ -45,8 +45,8 @@ export function Gate() {
       <p>Kiểm tra mạng rồi thử lại.</p>
       <p>Mạng vẫn tốt thì có thể Supabase đã tạm dừng vì lâu không ai dùng. Người quản trị mở trang Supabase, chọn dự án rồi bấm <b>Resume project</b>. Dữ liệu vẫn còn.</p>
       <button type="button" className="primary" onClick={() => location.reload()}>Thử lại</button>
-      <button type="button" onClick={() => void browse(projectPage())}>Mở trang Supabase</button>
-      <OtherCompany />
+      {__EDITION__ !== 'staff' && <button type="button" onClick={() => void browse(projectPage())}>Mở trang Supabase</button>}
+      <OtherCompany key="doi-cong-ty" />
     </Panel>
   );
   if (__EDITION__ === 'staff' && phase !== 'login' && user?.role === 'admin') return <ToAdmin />;

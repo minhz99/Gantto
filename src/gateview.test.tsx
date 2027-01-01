@@ -125,3 +125,12 @@ test('Bắt đầu trống: mở lại phần mềm thì không hỏi lại, cô
   draw(<Gate key="cong-ty-khac" />);
   assert.isTrue(asks());
 });
+
+test('đang hỏi Đổi công ty mà biết ra Supabase tạm dừng thì câu hỏi còn đó', () => {
+  const draw = show(<Gate />);
+  click(button('Đổi công ty'));
+  at.asleep = true;
+  draw(<Gate />);
+  assert.equal(document.querySelector('h1')!.textContent, 'Supabase đang tạm dừng');
+  assert.include(buttons(), 'Giữ lại');
+});

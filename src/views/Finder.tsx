@@ -17,6 +17,8 @@ import { swallowSecond, useReturn } from '../ui';
 interface Row { key: string; group: string; label: string; more?: string; run: () => void }
 
 /** Nút tìm trên thanh trên cùng, mở được bằng Ctrl+K ở mọi trang. */
+/** Mở lại đúng trang đang mở, để bộ lọc vừa đổi về như lần tìm đó. */
+export const AGAIN = 'gantto-mo-lai';
 export function Finder({ tabs }: { tabs: { id: string; label: string }[] }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -46,7 +48,7 @@ function Finding({ tabs, onClose }: { tabs: { id: string; label: string }[]; onC
   useEffect(() => { if (!box.current?.open) box.current?.showModal(); return swallowSecond; }, []);
   useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [at, q]);
 
-  const go = (tab: string, key?: string, view?: string) => () => { if (key && view) store(key, view); location.hash = tab; };
+  const go = (tab: string, key?: string, view?: string) => () => { if (key && view) store(key, view); if (location.hash === `#${tab}`) dispatchEvent(new Event(AGAIN)); else location.hash = tab; };
   const acts: Row[] = access.edit ? [
     { key: 'moi', group: 'Việc nhanh', label: 'Thêm dự án', run: () => editProject(L.newProject(s, now)) },
     { key: 'chuyen', group: 'Việc nhanh', label: 'Thêm chuyến', run: () => openTrip(blankTrip(now)) },

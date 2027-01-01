@@ -1,5 +1,5 @@
 // Lần đầu mở ứng dụng: vào công ty đã có, hoặc cài cho một công ty mới. Và nâng cấp database khi ứng dụng mới hơn.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ASLEEP, isAsleep } from '../awake';
 import { ApiError, APP, CLOUD, DESKTOP } from '../backend';
 import type { Restored } from '../backup';
@@ -103,36 +103,38 @@ export function Join({ onBack, onForgot, children }: { onBack?: () => void; onFo
 const SignOut = () => <button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button>;
 
 /** API của Supabase cần vài giây mới thấy bảng và hàm mới. false là chờ mãi vẫn chưa thấy. */
-async function enterUpgraded(): Promise<boolean> {
+async function enterUpgraded(here: () => boolean): Promise<boolean> {
   let old = true;
   for (let i = 0; i < 15 && (old = (await (await backend).me()).upgrade); i++) await new Promise(r => setTimeout(r, 1000));
-  await open();
+  if (here()) await open(); // đã đăng xuất trong lúc chờ thì thôi
   return !old;
 }
 /** Nâng cấp bằng mã truy cập đã lưu, xem functions.ts. */
-const byToken = () => withFullToken(async (call, ref) => I.upgrade(call, ref, await I.sources())).then(enterUpgraded);
+const byToken = (here: () => boolean) => withFullToken(async (call, ref) => I.upgrade(call, ref, await I.sources())).then(() => enterUpgraded(here));
 /** Database tự nâng cấp bằng các file đã ký, bản nào cần mã thì dùng mã đã lưu. false là phải dán mã truy cập. */
-async function byItself(): Promise<boolean> {
+async function byItself(here: () => boolean): Promise<boolean> {
   const { schemaVersion, upgradeDatabase } = await import('../cloud');
   // Database cũ tới mức chưa có sổ ghi thì phải nâng cấp bằng tay.
   const have = await schemaVersion().catch(e => { if (e instanceof ApiError && e.status === 422) return ''; throw e; });
   const steps = I.selfSteps(have, await I.sources());
-  if (!steps) return hasFullToken() && byToken();
+  if (!steps) return hasFullToken() && byToken(here);
   // Lần trước nâng cấp xong rồi mới mất mạng thì không còn gì để chạy, chỉ cần vào.
   if (steps.length) await upgradeDatabase(steps);
-  return enterUpgraded();
+  return enterUpgraded(here);
 }
 const RETRY_MS = 60_000;
 
 export function Upgrade() {
   useHubMeanwhile(useStore().user);
   const [token, setToken] = useState(''), kept = useKeeping() === 'full';
+  const gone = useRef(false), here = () => !gone.current;
+  useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
   const [turn, setTurn] = useState(0);
   const [trying, setTrying] = useState(true);
   const [failed, setFailed] = useState('');
   useEffect(() => {
     let timer = 0, over = false;
-    hold(byItself()).then(done => { if (!done && !over) setTrying(false); }, e => {
+    hold(byItself(here)).then(done => { if (!done && !over) setTrying(false); }, e => {
       if (over) return;
       setFailed(e instanceof Error ? e.message : String(e));
       setTrying(false);
@@ -143,9 +145,9 @@ export function Upgrade() {
   }, [turn]);
   const { submit, busy, error } = useSubmit(async () => {
     await hold(I.upgrade(await caller(token), refOf(CLOUD?.url ?? ''), await I.sources()));
-    await enterUpgraded();
+    await enterUpgraded(here);
   });
-  const saved = useSubmit(async () => { await hold(byToken()); });
+  const saved = useSubmit(async () => { await hold(byToken(here)); });
   const working = busy || saved.busy, [paste, setPaste] = useState(false);
   if (trying) return <Panel title="Đang nâng cấp cơ sở dữ liệu" />;
   return (
