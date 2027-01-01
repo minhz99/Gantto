@@ -334,3 +334,64 @@ test('số công, lựa chọn và ký hiệu sai thì bị chặn ngay ở ô, 
   const list = field('Các lựa chọn của Kiểu');
   assert.deepEqual([ok(list, ' , '), ok(list, 'a, b')], [false, true]);
 });
+
+test('lưu hai lần liền rồi máy chủ từ chối: phần của cả hai lần còn nguyên', () => {
+  const was = saved, log = (before: Values, after: Values) => [{ table: 'settings', id: 'x', before, after }] as unknown as Parameters<Parameters<typeof refusedHeard.add>[0]>[0];
+  for (const both of [false, true]) {
+    land(was);
+    type(type1(), 'Tư vấn năng lượng');
+    click(button('Lưu cài đặt'));
+    const one = saved;
+    type(field('Báo sắp đến hạn trước'), '9');
+    click(button('Lưu cài đặt'));
+    const two = saved;
+    act(() => refusedHeard.forEach(f => f(log(was, one))));
+    land({ ...was, max: 7, ...(both ? {} : { rules: { ...was.rules, near: 9 } }) }); // lần sau được nhận, hoặc cũng bị từ chối
+    if (both) act(() => refusedHeard.forEach(f => f(log(one, two))));
+    assert.deepEqual([type1().value, field('Báo sắp đến hạn trước').value, field('Số dự án tối đa').value, hasDraft()], ['Tư vấn năng lượng', '9', '7', true], both ? 'cả hai bị từ chối' : 'chỉ lần đầu bị từ chối');
+    click(button('Bỏ thay đổi'));
+  }
+});
+
+test('đang gõ mà bấm Ctrl+S hoặc nơi khác vừa lưu: con trỏ vẫn ở ô đó, gõ tiếp không mất', () => {
+  type(field('Số dự án tối đa'), '9');
+  const box = field('Số dự án tối đa');
+  act(() => { dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true })); });
+  assert.equal(saved.max, 9);
+  assert.strictEqual(document.activeElement, box);
+  type(box, '95');
+  land({ ...saved, rules: { ...saved.rules, near: 4 } });
+  assert.strictEqual(document.activeElement, box);
+  assert.deepEqual([field('Số dự án tối đa').value, field('Báo sắp đến hạn trước').value], ['95', '4']);
+  click(button('Bỏ thay đổi'));
+});
+
+test('câu nhắc nơi khác vừa lưu còn đó khi nơi khác lưu thêm lần nữa, tới khi xem lại', () => {
+  type(type1(), 'Tư vấn năng lượng');
+  type(field('Báo sắp đến hạn trước'), '9');
+  land({ ...saved, types: saved.types.map((t, i) => (i ? t : { ...t, name: 'Tư vấn thiết kế' })) });
+  assert.match(said(), /Nơi khác vừa lưu/);
+  land({ ...saved, max: 7 });
+  assert.match(said(), /Nơi khác vừa lưu/);
+  type(field('Báo sắp đến hạn trước'), '8');
+  assert.equal(said(), '');
+  click(button('Bỏ thay đổi'));
+});
+
+test('vai trò mới: đổi bộ phận xong con trỏ vẫn ở ô bộ phận', async () => {
+  click(button('Dự án'));
+  click(button('Thêm vai trò'));
+  const pick = [...document.querySelectorAll<HTMLSelectElement>('.roles select')].filter(x => !x.disabled).at(-1)!, next = [...pick.options].find(o => o.value && o.value !== pick.value)!.value;
+  await act(async () => { pick.focus(); pick.value = next; pick.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(r => { requestAnimationFrame(() => r(null)); }); });
+  const now = document.activeElement as HTMLSelectElement;
+  assert.deepEqual([now.tagName, now.value], ['SELECT', next]);
+  click(button('Bỏ thay đổi'));
+});
+
+test('loại hình trùng tên loại đã ngừng, ngày lễ nhập hai lần: báo rõ. Cùng tên khác ngày thì được', () => {
+  const day = { key: 'a', name: 'Nghỉ bù', from: '2027-05-04', to: '2027-05-04', yearly: false }, type = { key: 'cu', name: 'Tư vấn cũ', off: true };
+  const plus = (holidays: object[], types: object[] = []) => ready({ ...saved, types: [...saved.types, ...types], rules: { ...saved.rules, holidays } } as Values);
+  assert.match(wrongWith(plus([], [type, { key: 'moi', name: 'tư vấn cũ' }]), saved), /trong mục Dùng lại/);
+  assert.match(wrongWith(plus([day, { ...day, key: 'b' }]), saved), /nhập hai lần/);
+  assert.equal(wrongWith(plus([day, { ...day, key: 'b', from: '2027-09-03', to: '2027-09-03' }]), saved), '');
+});

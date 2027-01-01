@@ -19,7 +19,7 @@ import { Rights } from './Rights';
 /** Nội dung cài đặt, không kể thứ tự các mục trong một dòng: database trả về theo thứ tự khác lúc gửi. */
 const textOf = (x: Values) => JSON.stringify(x, (_, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 
-/** Dựng lại biểu mẫu mỗi khi cài đặt đổi, phần đang sửa dở thì ghép vào bản mới, để không ghi đè lên bản nơi khác vừa lưu. */
+/** Cài đặt đổi thì phần đang sửa dở được ghép vào bản mới, để không ghi đè lên bản nơi khác vừa lưu. */
 export function Settings() {
   const { db, user } = useStore();
   const access = useAccess();
@@ -38,7 +38,7 @@ export function Settings() {
     <div className="tools"><div className="seg" role="group" aria-label="Phần cài đặt">
       {(Object.entries(PARTS_OF) as [Part, string][]).map(([k, label]) => <button type="button" key={k} aria-pressed={k === part} onClick={() => setPart(k)}>{label}</button>)}
     </div></div>
-    <Form key={`${round} ${at}`} fresh={!db.projects.length} onReset={() => { keepDraft(null); setRound(round + 1); setYears({}); }} {...{ who, now, usage, part, setPart, years, setYears }} />
+    <Form key={round} fresh={!db.projects.length} onReset={() => { keepDraft(null); setRound(round + 1); setYears({}); }} {...{ who, now, usage, part, setPart, years, setYears }} />
   </>;
 }
 
@@ -54,16 +54,18 @@ function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset 
   years: Record<string, number>; setYears: (y: Record<string, number>) => void;
 }) {
   const { places, worked, typed, waiting, staffed, inUse, field: used } = usage;
-  const returned = useReturned(), [start, setStart] = useState(() => ({ ...draftFor(who, now), returned })), [v, setV] = useState(start.value);
+  const returned = useReturned(), [start, setStart] = useState(() => ({ ...draftFor(who, now), returned, now })), [v, setV] = useState(start.value);
   /** Các loại mốc đang mở phần chi tiết. */
   const [wide, setWide] = useState<string[]>([]);
   const form = useRef<HTMLFormElement>(null);
   const [error, setError] = useState(start.clash ? CLASH : '');
-  // Máy chủ trả lại phần vừa lưu khi bản của nơi khác đã hiện sẵn thì cài đặt không đổi nữa: ghép phần đó vào biểu mẫu đang mở, con trỏ và chữ đang gõ còn nguyên.
-  if (returned !== start.returned) {
-    const next = { ...draftFor(who, now), returned };
+  // Cài đặt vừa đổi, hoặc máy chủ trả lại phần vừa lưu: ghép vào biểu mẫu đang mở, con trỏ và chữ đang gõ còn nguyên.
+  if (returned !== start.returned || now !== start.now) {
+    const next = { ...draftFor(who, now), returned, now }, moved = !same(ready(next.value), ready(v));
     setStart(next);
-    if (!same(ready(next.value), ready(v))) { setV(next.value); setError(next.clash ? CLASH : ''); }
+    if (moved) setV(next.value);
+    // Chưa xem lại thì câu nhắc còn đó, kể cả khi nơi khác lưu thêm lần nữa.
+    if (moved || now !== start.now) setError(next.clash || (error === CLASH && !same(ready(next.value), now)) ? CLASH : '');
   }
   const jumping = useRef(false);
   const set = (part: Partial<Values>) => { setV({ ...v, ...part }); setError(''); };
@@ -184,7 +186,12 @@ function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset 
             <li key={x.key} data-key={x.key}>
               <Grip name={name} onMove={to => setRoles(shift(roles, x.key, to))} />
               <input data-name required={unit === '' && !help} maxLength={40} aria-label="Tên vai trò" placeholder={roleName({ ...v, rules: { ...r, roles: roles.map(y => (y === x ? { ...x, name: undefined } : y)) } }, x.key)} value={x.name ?? name} onChange={e => setRole(x, { name: e.target.value })} />
-              <select aria-label={`Bộ phận của ${name}`} value={unit} disabled={help || used} onChange={e => set(moveRole(v, x, e.target.value, newId('v')).settings)}><option value="">Mọi bộ phận</option>{units.map(u => <option key={u.key} value={u.key}>{u.name || '…'}</option>)}{unit && !units.some(u => u.key === unit) && <option value={unit}>Bộ phận đã bỏ</option>}</select>
+              <select aria-label={`Bộ phận của ${name}`} value={unit} disabled={help || used} onChange={e => {
+                // Đổi bộ phận là thành vai trò khác, dòng được dựng lại nên phải đưa con trỏ về ô này.
+                const next = moveRole(v, x, e.target.value, newId('v'));
+                set(next.settings);
+                requestAnimationFrame(() => form.current?.querySelector<HTMLElement>(`.roles > li[data-key="${CSS.escape(next.key)}"] > select`)?.focus());
+              }}><option value="">Mọi bộ phận</option>{units.map(u => <option key={u.key} value={u.key}>{u.name || '…'}</option>)}{unit && !units.some(u => u.key === unit) && <option value={unit}>Bộ phận đã bỏ</option>}</select>
               {help ? <span className="blank" /> : <input required type="number" min={1} max={20} step={1} aria-label={`Số người của ${name}`} value={x.n || ''} onChange={e => setRole(x, { n: Math.trunc(Number(e.target.value)) })} />}
               <label className="check"><input type="checkbox" aria-label={`${name} được nhắc việc`} checked={!x.quiet} onChange={e => setRole(x, { quiet: !e.target.checked })} /><span className="narrow">Nhắc việc</span></label>
               <Drop name={name} what="vai trò" keep={used || help} disabled={last} onOff={() => setRole(x, { off: true })} onDrop={() => set(dropRole(v, x))} />
