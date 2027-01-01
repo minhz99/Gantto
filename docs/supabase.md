@@ -7,6 +7,7 @@ Mỗi công ty dùng một dự án Supabase riêng. Mọi bước làm trong **
 1. Mở ứng dụng, chọn **Cài đặt cho công ty mới**.
 2. Làm theo từng màn hình: tạo tài khoản Supabase, lấy mã truy cập (loại legacy, hạn 24 giờ) rồi dán vào ô, điền tên công ty và tài khoản quản trị, bấm **Cài đặt**. Tổ chức trên Supabase chưa có thì ứng dụng tự tạo.
 3. Xong thì xoá mã truy cập theo hướng dẫn ở màn hình cuối.
+4. Trên trang Supabase, vào Authentication, Audit Logs, tắt **Write audit logs to the database** rồi bấm **Save changes**, để nhật ký đăng nhập không chiếm dung lượng database.
 
 Hình minh hoạ trong ứng dụng (`src/views/Shots.tsx`) vẽ theo mã nguồn mở của trang Supabase tháng 12/2026. Supabase đổi giao diện thì sửa ở đó.
 

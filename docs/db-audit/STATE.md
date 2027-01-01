@@ -37,7 +37,7 @@ Mốc để so các lần sau (PGlite, trung vị, 1 năm rồi 5 năm):
 
 | Mã | Mức | Vấn đề | Số đo | Trạng thái |
 |---|---|---|---|---|
-| DB-02 | Cao, cần đo production | `auth.audit_log_entries` thêm 2 dòng mỗi lần một phiên làm mới token (mỗi giờ một lần), không có hạn lưu. Trang Lưu trữ gộp nó vào "Hệ thống" nên không thấy | 833 byte mỗi lần làm mới, đo trên 600 lần. Ước tính 30 máy: 66 MB mỗi năm nếu mở 10 giờ mỗi ngày làm việc, 219 MB nếu chạy nền suốt | Chờ duyệt, xem dưới |
+| DB-02 | Cao, cần đo production | `auth.audit_log_entries` thêm 2 dòng mỗi lần một phiên làm mới token (mỗi giờ một lần), không có hạn lưu. Trang Lưu trữ gộp nó vào "Hệ thống" nên không thấy | 833 byte mỗi lần làm mới, đo trên 600 lần. Ước tính 30 máy: 66 MB mỗi năm nếu mở 10 giờ mỗi ngày làm việc, 219 MB nếu chạy nền suốt | Chủ dự án duyệt tắt ghi vào database ngày 01/01/2027, phải bật tay trên trang Supabase của từng công ty, xem dưới |
 | DB-04 | Thấp | `vacuum full private.log` chạy hằng tuần kể cả khi chưa bật chuyển lịch sử, tức không có gì để dọn | 31 MB WAL cho bảng 33 MB, bảng không nhỏ đi | Để theo dõi |
 | DB-05 | Thấp | `duties_person_idx` trùng phần đầu của `duties_slot` | 160 kB | Cần `idx_scan` của production trước khi đề xuất bỏ |
 | DB-06 | Thấp | `private.files`: file nộp dở và file của dự án đã xoá không có hạn lưu | 2.000 dòng chiếm 360 kB | Để theo dõi |
@@ -55,28 +55,34 @@ Mốc để so các lần sau (PGlite, trung vị, 1 năm rồi 5 năm):
 | DB-18 | Thấp | Hàm `accounts` bỏ qua lỗi database ở bốn chỗ đọc rồi báo sang chuyện khác, không ghi log. Lúc dựng lại công ty thì người đó bị tính là hỏng ngay, không được tự thử lại | 2 trên 2 lần với lỗi quá giờ: quản trị thật bị báo "Chỉ quản trị mới quản lý được tài khoản." | Đã sửa, chờ gộp, PR [#280](https://github.com/minhz99/Gantto/pull/280): có lỗi thì ghi log và trả 503. Hàm lên `VERSION` 3, chỉ có tác dụng ở công ty đã được đưa hàm mới lên |
 | DB-19 | Thấp | Tạo tài khoản mà mất câu trả lời của bước tạo phần đăng nhập, hoặc bước ghi và bước gỡ cùng hỏng, thì email đó kẹt: danh sách không có, thêm lại báo "Email này đã có tài khoản." Gantto Admin không gỡ được | 2 trên 2 lần ở mỗi ca | Đã sửa, chờ gộp, cùng PR [#280](https://github.com/minhz99/Gantto/pull/280): dùng lại phần đăng nhập đó với mật khẩu tạm mới và đóng phiên cũ. Mới thử với Supabase giả lập |
 | DB-20 | Thấp | Quản lý bị hạ quyền rồi được trả lại mà `pull()` không biết, vì nhánh của quản lý không xét lần đổi quyền gần nhất. Phần sót của DB-07 và DB-16 | PGlite, 2 trên 2 lần: hạ quyền lúc kênh báo thay đổi đang đứt, tự chấm một buổi, trả lại quyền thì thiếu lần sửa của người khác. Hạ rồi trả quyền cách nhau dưới 0,25 giây thì có lúc chỉ còn phần của nhân viên | Chờ duyệt, xem dưới |
-| DB-21 | Thấp | Bản web mở hai thẻ cùng lúc: đăng xuất ở một thẻ thì bản giữ trên máy có lúc chưa được xoá ngay | Test với ổ đĩa giả, 2 trên 2 lần. Chưa thấy trên trình duyệt thật | Mở. `src/offline.ts`: hai thẻ chưa biết lượt đăng xuất của nhau |
+| DB-21 | Thấp | Bản web mở hai thẻ cùng lúc: đăng xuất ở một thẻ thì bản giữ trên máy có lúc chưa được xoá ngay | Test với ổ đĩa giả, 2 trên 2 lần. Chưa thấy trên trình duyệt thật | Đã sửa, chờ gộp, PR [#282](https://github.com/minhz99/Gantto/pull/282): trước và sau khi ghi, thẻ xem phiên dùng chung còn đúng người không |
 | DB-22 | Thấp | Xoá dự án thì chuyến của nó được giữ, có chủ ý. Nhưng `view_moved()` bỏ qua lúc dự án bị xoá hoặc được thêm lại, nên `pull(since)` không nhắc tới chuyến đó: nhân viên vẫn thấy chuyến đã hết hiện, hoặc thiếu chuyến vừa hiện lại, tới lần tải đủ kế tiếp. Dữ liệu trên máy chủ không mất | PGlite, cả hai chiều: xoá thì máy còn 1 chuyến, tải đủ có 0; thêm lại thì ngược lại. Giống lỗi lệch `trips` ở lượt bão `179877336202` của CI, chưa chạy lại được đúng lượt đó | Đã sửa trong `20270101010000_chuyen_theo_du_an.sql`, ra cùng bản 1.9.1. Có từ trước 1.9.0 |
 
 ### DB-02: đề xuất
 
-1. Chạy câu 2 trong `do-luong.sql` để biết bảng này đang lớn chừng nào ở từng công ty.
-2. Trên trang Supabase: Authentication, Audit Logs, bật **Disable writing auth audit logs to project database**. Không xoá dòng nào, tắt đi là trở lại như cũ. Theo tài liệu Supabase thì nhật ký vẫn xem được trên trang của họ, chỉ không còn tra bằng SQL ([tài liệu](https://supabase.com/docs/guides/auth/audit-logs), mới đọc qua kết quả tìm kiếm, chưa mở được trang gốc).
-3. Dòng đã có thì để nguyên, vì nhật ký đăng nhập có thể thuộc loại cấm xoá. Muốn dọn thì cần chốt hạn lưu trước.
+Đã duyệt. Làm ở từng công ty, cả công ty mới tạo:
+
+1. Trên trang Supabase của công ty: Authentication, Audit Logs, tắt **Write audit logs to the database**, bấm **Save changes**. Muốn trở lại thì bật lên. Nhật ký vẫn xem được trên trang của Supabase, chỉ không còn tra bằng SQL.
+2. Dòng đã có thì để nguyên, chưa duyệt xoá. Chạy câu 2 trong `do-luong.sql` để biết chúng chiếm bao nhiêu.
+
+Gantto Admin không tự tắt được: trường `AUDIT_LOG_DISABLE_POSTGRES` chỉ có trong API nội bộ của trang Supabase, API công khai `config/auth` không có, xem ngày 01/01/2027.
 
 Đo thêm ngày 31/12/2026 bằng thư viện Supabase thật và đồng hồ giả: một máy để mở làm mới token 24 lần mỗi ngày, đúng mức thấp nhất, không có lời gọi thừa. Cửa sổ ẩn vẫn 24 lần, vì lượt hỏi mỗi phút kéo theo làm mới. Cách giảm không đụng cấu hình Supabase: máy nằm ở khay, không lưu hồ sơ và không có việc đang gửi thì thôi hỏi, hiện lại thì nối ngay. Đổi lại máy đó báo việc mới chậm hơn, nên cần chủ dự án chọn.
 
-### DB-13, DB-14, DB-15: đề xuất
+### DB-13, DB-14, DB-15, DB-20: đề xuất
 
-Cả ba chỉ thay thân hàm: không đụng dòng dữ liệu nào, không khoá bảng, quay lại bằng cách chạy lại định nghĩa cũ trong `supabase/schema.sql`. Lợi ích nhỏ nên chỉ đáng làm kèm lần đổi database kế tiếp, không cần ra bản riêng.
+Gộp trong [`de-xuat/DB-13-14-15-20.sql`](de-xuat/DB-13-14-15-20.sql). Không đụng dòng dữ liệu nào của công ty, chỉ khoá `private.beats` (hai hay ba dòng) trong tích tắc. Cách quay lại ghi ở đầu file. Nên làm kèm lần đổi database kế tiếp.
 
-- **DB-13**: thêm `private.hidden_trips(ids text[])` với điều kiện `t.id = any (ids)`, dùng ở nhánh tải phần đổi của `pull()`. Đã thử trên PGlite: 48 còn 16,8 ms, câu trả lời giống hệt.
-- **DB-14**: bỏ hẳn `board()`. Trước khi bỏ cần chắc không còn máy nào chạy bản dưới 1.0.0. Muốn giữ thì đổi thành `a.person = (select private.person())`: 257 còn 65 ms.
-- **DB-15**: mỗi lệnh xoá một khối `exception` riêng, bước nào hỏng thì ghi vào `private.beats` để `health()` báo. Chưa viết thử.
+Đã chạy đúng file này trên PGlite, 1.200 dự án, 5.000 chuyến, 15.000 phân công, tài khoản nhân viên:
 
-### DB-20: đề xuất
+| Mã | Cũ | Mới |
+|---|---|---|
+| DB-13, `pull()` sau khi đổi hai chuyến | 124 ms | 9 ms, câu trả lời giống hệt |
+| DB-14, `board()` | 887 ms | 146 ms, câu trả lời giống hệt |
+| DB-15, ép bước dọn sổ chạy nền hỏng | Mã nối quá hạn không được dọn, không báo | Vẫn dọn, `health()` nói bước nào hỏng |
+| DB-20, hạ quyền quản lý rồi trả lại | Chỉ trả phần đổi | Tải đủ |
 
-[`de-xuat/DB-20.sql`](de-xuat/DB-20.sql): thêm `private.me_moved()`, thay một dòng trong `public.pull()` để quản lý cũng được tải đủ khi tài khoản vừa đổi quyền. Không đụng dòng dữ liệu nào, không khoá bảng. Đã chạy đúng file này trên PGlite: cả hai ca về đủ 29 trên 29 dự án, không bảng nào lệch. Nên làm kèm lần đổi database kế tiếp, cùng DB-13 đến DB-15.
+Các bài thử về đồng bộ, phân quyền, dung lượng và MCP đạt 99 trên 100. Bài còn lại hỏi đúng số thứ tự lúc quản trị vừa bị đổi quyền nên nay được tải đủ, đúng ý DB-20, sửa bài thử lúc áp dụng.
 
 ## Đã xong
 
@@ -127,3 +133,4 @@ Cả ba chỉ thay thân hàm: không đụng dòng dữ liệu nào, không kho
 - 01/01/2027: CI của #262 hỏng ở bài bão ngẫu nhiên, truy ra DB-22. Chạy lại thì đạt, mã đồng bộ không đổi so với 1.8.32.
 - 01/01/2027: chủ dự án duyệt DB-22. Chỉ thay thân `view_moved()`. Bài ngẫu nhiên trong `supabase/pull.test.ts` nay có cả xoá dự án mà giữ chuyến và thêm lại dự án; bỏ bản sửa thì bài này hỏng. 763/763 test, lint đạt, chạy trên PGlite.
 - 01/01/2027, lần 4: rà phần đổi tới bản 1.9.2, không có vấn đề mới. Sửa DB-11 ở PR #279, DB-18 và DB-19 ở PR #280, phần sót của DB-08 ở PR #281. Máy chạy không có Docker nên chưa chạy `npm run test:sim` tại chỗ.
+- 01/01/2027: chủ dự án duyệt DB-02. Sửa DB-21 ở PR #282. Gộp và thử đề xuất cho DB-13, DB-14, DB-15, DB-20.
