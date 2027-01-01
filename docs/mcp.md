@@ -48,7 +48,7 @@ Ví dụ hỏi: "Dự án nào quá hạn tuần này?", "Đánh dấu xong mố
 Gantto Admin tự cài hàm `mcp` lên Supabase, không phải chạy lệnh nào:
 
 - **Công ty mới, hoặc nâng cấp có dán mã truy cập:** hàm được cài cùng lúc với hàm `accounts`.
-- **Database tự nâng cấp, không dán mã:** database không tự cài được hàm. Mở **Gantto Admin**, mục **Bản web**, phần **Hàm trên Supabase**, bấm **Bật tự cập nhật**. Làm một lần, các bản sau tự lên. Xem [supabase.md](supabase.md).
+- **Database tự nâng cấp, không dán mã:** database không tự cài được hàm. Mở **Gantto Admin**, mục **Bản web**, phần **Hàm trên Supabase**, bấm **Dùng mã quyền hẹp**. Làm một lần, các bản sau tự lên. Xem [supabase.md](supabase.md).
 
 Cũng ở phần đó có địa chỉ connector, dạng `https://<mã dự án>.supabase.co/functions/v1/mcp`. Nhân viên không cần chờ quản trị gửi: trong Gantto, bấm tên mình ở góc trên, chọn **MCP** để xem địa chỉ này và cách thêm vào Claude, ChatGPT.
 

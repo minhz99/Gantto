@@ -1,4 +1,4 @@
-// Ba hàm chạy trên Supabase: đang chạy bản nào, và tự đưa bản mới lên bằng mã quyền hẹp mà quản trị dán một lần. Xem docs/supabase.md, mục "Hàm trên Supabase".
+// Ba hàm chạy trên Supabase: đang chạy bản nào, và tự đưa bản mới lên bằng mã mà quản trị dán một lần: mã quyền hẹp, hoặc mã toàn quyền nếu quản trị chọn lưu. Xem docs/supabase.md, mục "Hàm trên Supabase".
 // Database tự nâng cấp bằng chữ ký nên không cần mã. Hàm bản cũ vẫn chạy được với database mới, nên chưa cập nhật thì không ai bị chặn.
 import { CLOUD, DESKTOP } from './backend';
 import { refOf } from './connection';
@@ -49,11 +49,18 @@ export async function send(call: Call, ref: string, src: Sources, fns: Fn[]) {
 }
 /** Những việc nguy hiểm mà mã sửa hàm không được làm. Đều chỉ đọc, không đổi gì. */
 const PROBES: [method: string, path: string, body?: object][] = [['GET', '/config/auth'], ['GET', '/api-keys'], ['GET', '/secrets'], ['POST', '/database/query', { query: 'select 1' }]];
-/** Chỉ giữ mã quyền hẹp: mọi việc ở trên đều phải bị từ chối. Rỗng là chưa biết, vì mất mạng hoặc Supabase đang bận. */
+/** Mã quyền hẹp: mọi việc ở trên đều phải bị từ chối. Rỗng là chưa biết, vì mất mạng hoặc Supabase đang bận. */
 export async function mayKeep(call: Call, ref: string, token: string): Promise<boolean | null> {
   if (!token.trim().startsWith(SCOPED)) return false;
   const refused = await Promise.all(PROBES.map(([method, path, body]) => call(method, `/v1/projects/${ref}${path}`, body).then(() => false, e => (e instanceof InstallError && [403, 404].includes(e.status) ? true : null))));
   return refused.includes(false) ? false : refused.includes(null) ? null : true;
+}
+
+/** Mã toàn quyền phải làm được mọi việc ở trên với đúng dự án của công ty. Không được thì ném lỗi. */
+export async function mustBeFull(call: Call, ref: string) {
+  try { await Promise.all(PROBES.map(([method, path, body]) => call(method, `/v1/projects/${ref}${path}`, body))); } catch (e) {
+    throw e instanceof InstallError && [403, 404].includes(e.status) ? new InstallError(e.status, 'Mã này không có toàn quyền với dự án của công ty. Đăng nhập đúng tài khoản Supabase của công ty, tạo mã mới và nhớ bấm Create legacy token.') : e;
+  }
 }
 
 // ---------- Trên máy quản trị ----------
@@ -61,10 +68,15 @@ export async function mayKeep(call: Call, ref: string, token: string): Promise<b
 const KEY = 'quan-ly-du-an/ma-supabase', FAILED = 'quan-ly-du-an/ma-supabase-loi';
 const url = () => CLOUD?.url ?? '', ref = () => refOf(url());
 /** Máy đã đổi sang công ty khác thì mã của công ty cũ không tính. */
-const mine = (text: string | null): string => {
-  try { const v = JSON.parse(text ?? 'null') as { ref?: string; sealed?: string } | null; return v?.ref === ref() && typeof v.sealed === 'string' ? v.sealed : ''; } catch { return ''; }
+const mine = (text: string | null): { sealed: string; full: boolean } | null => {
+  try { const v = JSON.parse(text ?? 'null') as { ref?: string; sealed?: string; full?: boolean } | null; return v?.ref === ref() && typeof v.sealed === 'string' ? { sealed: v.sealed, full: v.full === true } : null; } catch { return null; }
 };
-export const useKeeping = () => !!mine(useStored(KEY));
+const keepToken = async (token: string, full: boolean) => store(KEY, JSON.stringify({ ref: ref(), sealed: __DEMO__ ? 'mau' : await seal(token), full }));
+/** Máy này đang giữ mã nào. Rỗng là chưa giữ. */
+export const useKeeping = (): '' | 'narrow' | 'full' => { const kept = mine(useStored(KEY)); return !kept ? '' : kept.full ? 'full' : 'narrow'; };
+export const hasFullToken = () => !!mine(stored(KEY))?.full;
+export const CAN_KEEP = DESKTOP || __DEMO__;
+const GONE = 'Mã Supabase đã lưu hết hạn hoặc không còn dùng được. Dán mã mới.';
 export const useFunctionsError = () => useStored(FAILED) ?? '';
 export const forgetToken = () => { store(KEY, null); store(FAILED, null); };
 
@@ -83,23 +95,45 @@ const once = <T>(job: () => Promise<T>): Promise<T> => { const p = hold(last.cat
 
 /** Dùng mã vừa dán. Trả về có giữ lại mã không. Đưa hàm lên được thì mã mới được giữ, nên mã đã giữ là mã chắc chắn dùng được. */
 export const applyToken = (token: string) => once(async (): Promise<boolean> => {
-  if (__DEMO__) { sample = true; store(KEY, JSON.stringify({ ref: ref(), sealed: 'mau' })); return true; }
+  if (__DEMO__) { sample = true; await keepToken(token, false); return true; }
   const call = await caller(token), src = await carried(), old = (await rows()).filter(isOld).map(r => r.fn);
   await send(call, ref(), src, old.length ? old : ['accounts']);
   const keep = DESKTOP && await mayKeep(call, ref(), token);
   if (keep === null) throw new Error('Đã cập nhật, nhưng chưa kiểm tra được quyền của mã nên chưa giữ lại. Kiểm tra mạng rồi bấm Bật lần nữa.');
-  if (keep) store(KEY, JSON.stringify({ ref: ref(), sealed: await seal(token) }));
+  if (keep) await keepToken(token, false);
   store(FAILED, null);
   return keep;
 });
+/** Lưu mã toàn quyền quản trị chủ động đưa, sau khi thử thấy dùng được. Chỉ kiểm, chưa đổi gì trên Supabase. */
+export const saveFullToken = (token: string) => once(async () => {
+  if (!__DEMO__) {
+    if (!token.trim().startsWith('sbp_')) throw new Error('Đây chưa phải mã truy cập. Mã đúng bắt đầu bằng sbp_. Quay lại trang Supabase, bấm Copy rồi dán lại.');
+    await mustBeFull(await caller(token), ref());
+  }
+  await keepToken(token, true);
+  store(FAILED, null);
+});
+/** Làm một việc bằng mã toàn quyền đã lưu. Supabase nói mã sai thì bỏ mã, màn hình gọi tới hiện lại ô dán mã. */
+export const withFullToken = <T>(job: (call: Call, ref: string) => Promise<T>) => once(async (): Promise<T> => {
+  if (__DEMO__) throw new Error('Bản xem thử không gọi tới Supabase.');
+  const kept = mine(stored(KEY)), token = kept?.full ? await unseal(kept.sealed) : '';
+  try {
+    if (!token) throw new InstallError(401, '');
+    return await job(await caller(token), ref());
+  } catch (e) {
+    if (!(e instanceof InstallError && e.status === 401)) throw e;
+    store(KEY, null);
+    throw new InstallError(401, GONE);
+  }
+});
 /** Dùng mã đang giữ, nếu còn hàm bản cũ. Supabase nói mã sai thì bỏ mã. Lỗi khác, kể cả bị từ chối quyền, có thể chỉ là nhất thời nên giữ lại để thử tiếp. */
 export const refresh = () => once(async () => {
-  const sealed = mine(stored(KEY));
-  if (!sealed) return;
+  const kept = mine(stored(KEY));
+  if (!kept) return;
   if (__DEMO__) { sample = true; return; }
   const old = (await rows()).filter(isOld).map(r => r.fn);
   if (!old.length) return store(FAILED, null);
-  const token = await unseal(sealed);
+  const token = await unseal(kept.sealed);
   try {
     if (!token) throw new InstallError(401, '');
     await send(await caller(token), ref(), await carried(), old);
@@ -107,7 +141,7 @@ export const refresh = () => once(async () => {
   } catch (e) {
     const gone = e instanceof InstallError && e.status === 401;
     if (gone) store(KEY, null);
-    store(FAILED, gone ? 'Mã Supabase đã hết hạn hoặc không còn dùng được. Dán mã mới để tiếp tục tự cập nhật.' : (e as Error).message);
+    store(FAILED, gone ? GONE : (e as Error).message);
     throw e;
   }
 });

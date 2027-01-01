@@ -1,5 +1,11 @@
 .site { max-width: 860px }
 .site form { display: grid; gap: 16px; max-width: 520px }
+.keys td { vertical-align: middle }
+.keys td > .row { flex-wrap: nowrap; justify-content: flex-end }
+.keys td:not(:last-child) { white-space: nowrap }
+/* Đang hỏi lại việc xoá thì nhường chỗ cho hai nút trả lời. */
+.keys td > .row:has(.solid) > button { display: none }
+.keys .row .row { justify-content: flex-end }
 .address { display: flex; align-items: center; gap: 6px; white-space: nowrap }
 .address input { flex: 1 }
 .site-facts { display: grid; gap: 16px; justify-items: start }

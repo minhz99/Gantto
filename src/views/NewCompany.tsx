@@ -27,13 +27,14 @@ function Page({ at, title, children }: { at: number; title: string; children: Re
 }
 const Open = ({ url, children }: { url: string; children: ReactNode }) => <button type="button" className="open" onClick={() => void browse(url)}>{children} ↗</button>;
 
-/** Các bước lấy mã truy cập, dùng chung cho lúc cài mới và lúc nâng cấp. */
-export function TokenGuide() {
+/** Các bước lấy mã truy cập, dùng chung cho lúc cài mới và lúc nâng cấp. `forever`: mã để lưu lại nên không đặt hạn. */
+export function TokenGuide({ forever }: { forever?: boolean }) {
+  const name = forever ? 'gantto' : 'cai dat', expires = forever ? 'Never' : '24 hours';
   return (
     <ol className="how">
       <li><div>Mở trang mã truy cập, đăng nhập nếu được hỏi.<Open url={TOKENS}>Mở trang mã truy cập</Open></div></li>
       <li><div>Bấm <b>Generate new token</b>.</div><NewTokenShot /></li>
-      <li><div>Ô <b>Name</b> gõ <b>cai dat</b>. Ô <b>Expires in</b> chọn <b>24 hours</b>. Rồi bấm dòng chữ <b>Create legacy token</b>.</div><LegacyShot /></li>
+      <li><div>Ô <b>Name</b> gõ <b>{name}</b>. Ô <b>Expires in</b> chọn <b>{expires}</b>. Rồi bấm dòng chữ <b>Create legacy token</b>.</div><LegacyShot name={name} expires={expires} /></li>
       <li><div>Khung đổi sang dạng ngắn, có cảnh báo màu vàng. Đó là bình thường. Bấm <b>Generate token</b> ở góc dưới.</div><GenerateShot /></li>
       <li><div>Bấm <b>Copy</b>. Mã chỉ hiện một lần, lỡ đóng thì tạo mã khác.</div><CopyShot /></li>
     </ol>

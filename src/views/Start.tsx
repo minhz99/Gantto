@@ -7,6 +7,7 @@ import { useHubMeanwhile } from '../docs';
 import { inviteIn, keepInvite, linkOf, refOf, saveLink, type Link } from '../connection';
 import { forgetSession } from '../personal';
 import { caller } from '../external';
+import { hasFullToken, useKeeping, withFullToken } from '../functions';
 import * as I from '../install';
 import { hold } from '../quiet';
 import { backend, enter as open, logout, useStore } from '../store';
@@ -108,13 +109,15 @@ async function enterUpgraded(): Promise<boolean> {
   await open();
   return !old;
 }
-/** Database tự nâng cấp bằng các file đã ký. false là bản này phải dán mã truy cập. */
+/** Nâng cấp bằng mã truy cập đã lưu, xem functions.ts. */
+const byToken = () => withFullToken(async (call, ref) => I.upgrade(call, ref, await I.sources())).then(enterUpgraded);
+/** Database tự nâng cấp bằng các file đã ký, bản nào cần mã thì dùng mã đã lưu. false là phải dán mã truy cập. */
 async function byItself(): Promise<boolean> {
   const { schemaVersion, upgradeDatabase } = await import('../cloud');
   // Database cũ tới mức chưa có sổ ghi thì phải nâng cấp bằng tay.
   const have = await schemaVersion().catch(e => { if (e instanceof ApiError && e.status === 422) return ''; throw e; });
   const steps = I.selfSteps(have, await I.sources());
-  if (!steps) return false;
+  if (!steps) return hasFullToken() && byToken();
   // Lần trước nâng cấp xong rồi mới mất mạng thì không còn gì để chạy, chỉ cần vào.
   if (steps.length) await upgradeDatabase(steps);
   return enterUpgraded();
@@ -123,7 +126,7 @@ const RETRY_MS = 60_000;
 
 export function Upgrade() {
   useHubMeanwhile(useStore().user);
-  const [token, setToken] = useState('');
+  const [token, setToken] = useState(''), kept = useKeeping() === 'full';
   const [turn, setTurn] = useState(0);
   const [trying, setTrying] = useState(true);
   const [failed, setFailed] = useState('');
@@ -134,7 +137,7 @@ export function Upgrade() {
       setFailed(e instanceof Error ? e.message : String(e));
       setTrying(false);
       // Máy lưu hồ sơ thường không có ai ngồi trước, nên mất mạng thì tự thử lại.
-      if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) timer = window.setTimeout(() => setTurn(n => n + 1), RETRY_MS);
+      if ((e instanceof ApiError || e instanceof I.InstallError) && (e.status === 0 || e.status >= 500)) timer = window.setTimeout(() => setTurn(n => n + 1), RETRY_MS);
     });
     return () => { over = true; clearTimeout(timer); };
   }, [turn]);
@@ -142,17 +145,21 @@ export function Upgrade() {
     await hold(I.upgrade(await caller(token), refOf(CLOUD?.url ?? ''), await I.sources()));
     await enterUpgraded();
   });
+  const saved = useSubmit(async () => { await hold(byToken()); });
+  const working = busy || saved.busy, [paste, setPaste] = useState(false);
   if (trying) return <Panel title="Đang nâng cấp cơ sở dữ liệu" />;
   return (
     <Panel wide title="Nâng cấp cơ sở dữ liệu">
-      {failed && !busy && !error && <p className="warn" role="alert">{failed}</p>}
-      {failed && <button type="button" disabled={busy} onClick={() => { setFailed(''); setTrying(true); setTurn(n => n + 1); }}>Thử lại</button>}
-      <form onSubmit={submit}>
+      {failed && !working && !error && !saved.error && <p className="warn" role="alert">{failed}</p>}
+      {failed && <button type="button" disabled={working} onClick={() => { setFailed(''); setTrying(true); setTurn(n => n + 1); }}>Thử lại</button>}
+      {kept && <button type="button" className="primary" disabled={working} onClick={() => void saved.submit()}>{saved.busy ? 'Đang nâng cấp' : 'Nâng cấp bằng mã đã lưu'}</button>}
+      {saved.error}
+      {kept && !paste ? <button type="button" className="link" disabled={working} onClick={() => setPaste(true)}>Dán mã khác</button> : <form onSubmit={submit}>
         <TokenGuide />
         <TokenField value={token} onChange={setToken} />
         {error}
-        <button className="primary" disabled={busy}>{busy ? 'Đang nâng cấp' : 'Nâng cấp'}</button>
-      </form>
+        <button className={kept ? undefined : 'primary'} disabled={working}>{busy ? 'Đang nâng cấp' : 'Nâng cấp'}</button>
+      </form>}
       <SignOut />
     </Panel>
   );
