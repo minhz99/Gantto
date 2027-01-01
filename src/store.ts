@@ -449,6 +449,8 @@ export function updateSaying(text: string, change: (db: Db) => Db) {
   const batch = state.history.at(-1);
   if (batch && batch !== before) set({ said: { text, batch } });
 }
+/** Báo việc vừa làm xong, kèm nút Hoàn tác. */
+export function say(text: string) { const batch = state.history.at(-1); if (batch) set({ said: { text, batch } }); }
 export const hush = () => set({ said: null });
 /** Chỉ đảo lại đúng thay đổi của mình, không đụng tới những gì người khác sửa sau đó. */
 export function undo() {

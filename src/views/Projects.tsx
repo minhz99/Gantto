@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import '../track.css';
 import { CLOUD } from '../backend';
 import { calledOf, clientOf, clientsOf, plain } from '../customers';
@@ -8,7 +8,7 @@ import { dropMenu, openDialog } from '../menu';
 import { during, spanOf, type Period } from '../period';
 import { store, useStored } from '../personal';
 import { usePhone } from '../phone';
-import { useAccess, useStore } from '../store';
+import { say, useAccess, useStore } from '../store';
 import { allStages, hasPart, inText, isMine, settingsOf, stageName, stageTone, stagesOf } from '../settings';
 import { isTask, leadsIn, leadsOf } from '../units';
 import type { Db, Project, Dept } from '../types';
@@ -110,6 +110,14 @@ export function Projects() {
   const periods = <PeriodPicker compact none="Mọi thời gian" units={['thang', 'quy', 'nam']} value={period} onChange={setPeriod} />;
   const used = [stage !== 'open', person !== (asked ? '' : me), period].filter(Boolean).length;
   const clear = () => { setQ(''); setStage('open'); setPerson(asked ? '' : me); setPeriod(null); };
+  // Dự án vừa lưu mà không khớp bộ lọc: mới thêm thì bỏ lọc cho thấy, đang sửa thì báo đã lưu.
+  const [just, setJust] = useState<{ id: string; isNew: boolean } | null>(null), hidden = just && !rows.some(r => r.id === just.id) && db.projects.find(p => p.id === just.id);
+  useEffect(() => {
+    if (!just) return;
+    setJust(null);
+    if (!hidden) return;
+    if (just.isNew) { setQ(''); setStage('open'); setPerson(''); setPeriod(null); } else say(`Đã lưu ${hidden.company}`);
+  }, [just, hidden, setQ, setStage, setPerson, setPeriod]);
   const open = (id: string) => setEdit(db.projects.find(p => p.id === id) ?? null);
   return (
     <>
@@ -174,7 +182,7 @@ export function Projects() {
       )}
       {!db.projects.length && view !== 'customers' && <p>Chưa có dự án nào.</p>}
       {db.projects.length > 0 && !rows.length && view !== 'customers' && <p>Không có dự án nào khớp bộ lọc.{me && person === me && <> <button type="button" className="link" onClick={() => setPerson('')}>Tìm trong dự án của mọi người</button></>}</p>}
-      {edit && <ProjectForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}
+      {edit && <ProjectForm key={edit.id} initial={edit} onSaved={id => setJust({ id, isNew: !edit.id })} onClose={() => setEdit(null)} />}
     </>
   );
 }

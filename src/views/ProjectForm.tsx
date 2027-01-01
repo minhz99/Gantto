@@ -44,12 +44,12 @@ type Tab = 'chung' | 'moc' | 'khach' | 'xem';
 const CONTACT = ['industry', 'address', 'contact', 'phone'] as const;
 
 /** Người không sửa được thì xem trang tóm tắt, không phải biểu mẫu bị khoá. */
-export function ProjectForm(props: { initial: Project; onClose: () => void }) {
+export function ProjectForm(props: { initial: Project; onSaved?: (id: string) => void; onClose: () => void }) {
   const access = useAccess();
   return access.edit || (!!props.initial.id && access.own(props.initial)) ? <Edit {...props} /> : <ProjectFacts {...props} />;
 }
 
-function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
+function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: string) => void; onClose: () => void }) {
   const { db } = useStore();
   const access = useAccess();
   const s = settingsOf(db), canDate = access.can(initial, 'moc'), canContact = access.can(initial, 'khach'), canInfo = access.can(initial, 'thongtin'), canDone = access.can(initial, 'xong'), canDue = access.can(initial, 'han'), canHelp = access.can(initial, 'hotro');
@@ -108,13 +108,14 @@ function Edit({ initial, onClose }: { initial: Project; onClose: () => void }) {
     if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(m => L.badRange(m) || L.tooLong(m, initial.milestones.find(x => x.key === m.key)))) return showWrong(e.currentTarget);
     const saved = next.id ? unlessClash(() => blend(db.projects.find(x => x.id === next.id), { ...initial, milestones: initial.milestones.map(L.cleanStep) }, next)) : next;
     if (!saved || L.lostProduct(saved, next)) return setClash(true);
-    const was = db.projects.find(x => x.id === next.id);
+    const was = db.projects.find(x => x.id === next.id), id = next.id || newId('p');
     update(d => ({
       ...d,
-      projects: next.id ? d.projects.map(x => (x.id === next.id ? saved : x)) : [...d.projects, { ...next, id: newId('p') }],
+      projects: next.id ? d.projects.map(x => (x.id === next.id ? saved : x)) : [...d.projects, { ...next, id }],
       // Chuyến đi mang tên khách hàng thì đổi tên theo.
       trips: was ? retitle(access.edit ? keepTrips(d.trips, was, saved) : d.trips, new Set([was.id]), () => was.company, saved.company) : d.trips,
     }));
+    onSaved?.(id);
     onClose();
   };
   const remove = () => {

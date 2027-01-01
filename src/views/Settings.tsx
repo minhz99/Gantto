@@ -1,7 +1,7 @@
 import '../trips.css';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { same } from '../changes';
-import { dropPhase, dropRole, dropType, dropUnit, keepUsed, moveRole, ready, retireMark, sealed, setAuto, usageOf, withRoles, wrongWith, type Usage } from '../company';
+import { dropPhase, dropRole, dropType, dropUnit, filled, keepUsed, moveRole, ready, retireMark, sealed, setAuto, usageOf, withRoles, wrongWith, type Usage } from '../company';
 import { draftFor, keepDraft, sendDraft, useReturned } from '../draft';
 import { useKept } from '../kept';
 import { moveTo } from '../order';
@@ -99,8 +99,8 @@ function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset 
   }, [dirty]);
   const save = (e: FormEvent) => {
     e.preventDefault();
-    const kept = keepUsed(v, now, usage), last = ready(kept), wrong = wrongWith(last, now);
-    const form = { ...kept, types: v.types }; // loại hình giữ lại thì ẩn và trùng tên là không lưu được, nên lần lưu sau tính lại
+    const full = filled(v, now), kept = keepUsed(full, now, usage), last = ready(kept), wrong = wrongWith(last, now);
+    const form = { ...kept, types: full.types }; // loại hình giữ lại thì ẩn và trùng tên là không lưu được, nên lần lưu sau tính lại
     setV(form);
     if (wrong || same(last, now)) return setError(wrong);
     const row = sealed(last, now, places, today());

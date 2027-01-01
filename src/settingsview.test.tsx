@@ -2,7 +2,8 @@
 import { act, useEffect } from 'react';
 import { assert, beforeEach, test, vi } from 'vitest';
 import { makeSeed } from './seed';
-import { allRoles, holidayOn, settingsOf, tasksOf, unitsOf, useOf, worksOf } from './settings';
+import { filled, ready, wrongWith } from './company';
+import { allRoles, holidayOn, marksOf, settingsOf, tasksOf, unitsOf, useOf, worksOf } from './settings';
 import { hasDraft } from './draft';
 import { refusedHeard, replaceAll, undo, update, useStore } from './store';
 import { button, buttons, click, clickAgain, field, focused, show, type } from './testui';
@@ -308,4 +309,18 @@ test('bấm đúp Lưu cài đặt: cú thứ hai trúng nút xoá của dòng n
   assert.equal(rows().length, n);
   click(rows()[0]);
   assert.equal(rows().length, n - 1);
+});
+
+test('xoá trắng tên rồi ngừng dùng dòng đó: vẫn lưu được, dòng giữ tên cũ', () => {
+  const draft = filled({ ...settingsOf(makeSeed('2026-12-30')) }, settingsOf(makeSeed('2026-12-30')));
+  const now = ready(draft), [step, ...steps] = now.steps, mark = marksOf(now)[0], phase: { key: string; name: string; off?: boolean } = { key: 'g1', name: 'Chờ duyệt' };
+  const had = { ...now, rules: { ...now.rules, phases: [phase], lock: { by: 'ngay' as const, n: 7 } } } satisfies Values;
+  const typed: Values = { ...had, steps: [{ ...step, name: '', off: true }, ...steps], marks: marksOf(had).map(x => (x === mark || x.key === mark.key ? { ...x, name: '', day: NaN } : x)),
+    fields: [...had.fields, { key: 'moi', name: '', kind: 'chu' as const }],
+    rules: { ...had.rules, phases: [{ ...phase, name: '', off: true }], stages: { duyet: { name: '', off: true } }, lock: { by: 'thang' as const, n: 0 } } };
+  assert.notEqual(wrongWith(ready(typed), had), '');
+  const next = ready(filled(typed, had));
+  assert.equal(wrongWith(next, had), '');
+  assert.deepEqual([next.steps[0].name, next.steps[0].off, next.marks[0].name, next.marks[0].day, next.rules.phases![0].name, next.rules.lock!.n, next.fields.length], [step.name, true, mark.name, mark.day, 'Chờ duyệt', 7, had.fields.length]);
+  assert.notEqual(wrongWith(ready(filled({ ...had, steps: [{ ...step, key: 'moi', name: '  ' }, ...steps] }, had)), had), '', 'dòng mới chỉ có dấu cách thì vẫn phải báo');
 });
