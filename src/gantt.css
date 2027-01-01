@@ -48,7 +48,7 @@
   .tl strong { display: none }
   .tl-side { order: -1; flex: 1 0 100% }
   .tl-side > button { flex: 1 0 auto; padding-inline: 8px }
-  .tl-side .period { flex: 1 1 128px } .tl-side .period select { flex: 1; min-width: 96px; padding-inline: 8px }
+  .tl-side .period { flex: 1 1 139px } .tl-side .period select { flex: 1; min-width: 96px; padding-inline: 8px }
   /* Cụm Lùi, Tiến riêng một hàng ở trên, để nút nào hiện thêm cũng không đẩy nó đi. */
   .tl-side .period:has(.period-at) { display: contents } .tl-side .period-at { order: -1; flex: 1 0 100% } .tl-side .period-now { flex: 1 }
   .tl-side .drop { justify-content: center } .tl-side .drop ~ button:last-child { display: none } /* nằm trong Hiển thị */

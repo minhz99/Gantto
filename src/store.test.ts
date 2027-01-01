@@ -660,6 +660,18 @@ test('hoàn tác "Thêm người" mà nơi khác đã xếp người đó vào c
   assert.equal(s.seen().people.find(p => p.id === first.id)!.short, first.short);
 });
 
+test('hoàn tác "Thêm người" mà nơi khác đã giao người đó phụ trách dự án: không xoá, nói rõ vì sao', async () => {
+  const s = await shared();
+  for (const [id, given] of [['moi1', { tech: 'moi1' }], ['moi2', { sales: 'moi2' }], ['moi3', { units: [{ key: 'KT', n: 1, people: ['moi3'] }] }]] as const) {
+    s.store.update(db => ({ ...db, people: [...db.people, { ...db.people[0], id, name: 'Lê Hữu Phúc' }] }));
+    s.store.update(db => ({ ...db, projects: db.projects.map((p, i) => (i ? p : { ...p, ...structuredClone(given) as Partial<typeof p> })) }));
+    s.state().history.pop(); // dự án do nơi khác sửa
+    s.store.undo();
+    assert.equal(s.seen().people.some(p => p.id === id), true, id);
+    assert.equal(s.state().notice, 'Không hoàn tác được: Lê Hữu Phúc đã có trong dự án.', id);
+  }
+});
+
 test('hoàn tác "Thêm người" chưa ai dùng thì xoá như trước', async () => {
   const s = await shared();
   s.store.update(db => ({ ...db, people: [...db.people, { ...db.people[0], id: 'moi' }] }));

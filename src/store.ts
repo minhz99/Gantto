@@ -15,7 +15,7 @@ import { forgetSession } from './personal';
 import { makeSeed } from './seed';
 import { dutyOpen, openDuties, settingsOf, staffMay } from './settings';
 import type { Db, Project, Right, Site } from './types';
-import { canWrite, rightsOf } from './units';
+import { canWrite, leadsOf, rightsOf } from './units';
 
 const KEY = 'quan-ly-du-an/v1';
 export const REMOTE = !!CLOUD;
@@ -472,7 +472,7 @@ function stillUsed(back: Change[]): string {
   const db = apply(state.db, back);
   for (const { id, name } of gone) {
     const where = db.trips.some(t => t.people.some(x => x.person === id)) ? 'chuyến đi' : db.assignments.some(a => a.person === id) ? 'lịch' : db.duties.some(d => d.person === id) ? 'chấm công'
-      : db.groups.some(g => g.members.includes(id)) ? 'nhóm' : db.projects.some(p => p.helpers.includes(id) || p.viewers.includes(id)) ? 'dự án' : '';
+      : db.groups.some(g => g.members.includes(id)) ? 'nhóm' : db.projects.some(p => leadsOf(p).includes(id) || p.helpers.includes(id) || p.viewers.includes(id)) ? 'dự án' : '';
     if (where) return `Không hoàn tác được: ${name} đã có trong ${where}.`;
   }
   return '';

@@ -608,7 +608,7 @@ details.danger-zone { border: 1px solid var(--line); border-radius: var(--radius
 @media (min-width: 961px) and (max-width: 1500px) {
   .tools input, .plan-tools > input { flex-basis: 110px }
   .tools > select { max-width: 190px }
-  .tools > select ~ select, .filters select ~ select { max-width: 132px }
+  .tools > select ~ select, .filters select ~ select { max-width: 140px }
   .filters .period select { max-width: 150px }
   .tools > .seg button, .plan-tools > .seg button { padding-inline: 10px }
 }

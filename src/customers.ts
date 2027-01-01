@@ -7,8 +7,8 @@ export interface Client extends Customer { projects: Project[] }
 export const calledOf = (c: Pick<Customer, 'name' | 'short'>) => c.short || c.name;
 /** Năm của dự án, theo ngày ký rồi tới thời hạn. */
 export const yearOf = (p: Pick<Project, 'signed' | 'deadline'>) => (p.signed || p.deadline).slice(0, 4);
-/** Bỏ dấu và chữ hoa để tìm. */
-export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
+/** Bỏ dấu, chữ hoa và dấu cách thừa để tìm. */
+export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').replace(/\s+/g, ' ').toLowerCase();
 
 function cached<T>(make: (db: Pick<Db, 'projects' | 'customers'>) => T) {
   let was: Pick<Db, 'projects' | 'customers'> | null = null, out: T;
