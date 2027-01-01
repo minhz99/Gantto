@@ -6,6 +6,7 @@ import { ApiError, CLOUD, DESKTOP, WRONG_PASSWORD, type Account, type Backend, t
 import type { Staff } from './backup';
 import { received, type Change, type Received } from './changes';
 import { OFFLINE, problem, type Failure } from './failure';
+import { limited } from './limit';
 import { today } from './logic';
 import type { Notices } from './notices';
 import { sessionStore } from './personal';
@@ -19,7 +20,9 @@ import type { Site } from './types';
 import type { BackupKey } from './vault';
 
 const POLL_MS = 60_000; // phòng khi kênh báo thay đổi bị đứt mà không hay
-const db = createClient(CLOUD?.url || 'http://chua-cau-hinh.invalid', CLOUD?.key || 'chua-cau-hinh', { auth: { detectSessionInUrl: false, storage: sessionStore }, global: { fetch: patient((...a) => fetch(...a)) } });
+/** Supabase dừng mỗi câu lệnh sau 8 giây, phần còn lại dành cho mạng chậm. Nâng cấp database có giới hạn riêng dài hơn, file bộ cài thì nặng. */
+const ask = limited((...a) => fetch(...a), 120_000, /\/rpc\/upgrade$|\/storage\/v1\//);
+const db = createClient(CLOUD?.url || 'http://chua-cau-hinh.invalid', CLOUD?.key || 'chua-cau-hinh', { auth: { detectSessionInUrl: false, storage: sessionStore }, global: { fetch: patient(ask) } });
 
 async function run<T>(call: PromiseLike<{ data: unknown; error: Failure | null; status: number }>): Promise<T> {
   const { data, error, status } = await call;
