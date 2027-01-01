@@ -15,7 +15,7 @@ test('đang dùng máy mà bật tự khoá thì không bị khoá ngay, mở l�
   setPersonal({ lock: 0 });
   ago(120); // lúc đăng nhập
   const draw = show(<><PersonalSettings user={user} at="dang-nhap" tabs={[]} onUpdate={() => {}} onClose={() => {}} /><Lock name="Trang" unsaved={false} /></>);
-  const pick = [...document.querySelectorAll('select')].find(s => s.closest('label, .field')?.textContent?.startsWith('Tự khóa'))!;
+  const pick = [...document.querySelectorAll('select')].find(s => s.closest('label, .field')?.textContent?.startsWith('Tự khoá'))!;
   act(() => { pick.value = '5'; pick.dispatchEvent(new Event('change', { bubbles: true })); });
   assert.isFalse(locked());
   ago(6);

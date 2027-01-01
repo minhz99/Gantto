@@ -8,7 +8,7 @@ import { prefsKey } from '../reminders';
 import { backend, logout, useAccess, useStore } from '../store';
 import release from '../release.json';
 import { report } from '../support';
-import { DeleteButton, Field, Modal, NO_COPY, tabKeys, toClipboard } from '../ui';
+import { DeleteButton, Field, Modal, NO_COPY, swallowSecond, tabKeys, toClipboard } from '../ui';
 import { PasswordForm, useSubmit } from './Gate';
 import { ReminderForm } from './Reminder';
 import { Notes } from './Update';
@@ -29,7 +29,7 @@ export function PersonalSettings({ user, at, tabs, onUpdate, onClose }: { user: 
     <Modal title="Cài đặt" busy={busy} onClose={onClose}>
       <div className="personal">
         <div className="groups" role="tablist" aria-label="Nhóm cài đặt" onKeyDown={e => tabKeys(e, true)}>
-          {(Object.keys(LABELS) as Group[]).filter(g => has[g]).map(g => <button key={g} type="button" role="tab" aria-controls="phan-cai-dat" aria-selected={g === group} tabIndex={g === group ? 0 : -1} disabled={busy} onClick={() => setGroup(g)}>{LABELS[g]}</button>)}
+          {(Object.keys(LABELS) as Group[]).filter(g => has[g]).map(g => <button key={g} type="button" role="tab" aria-controls="phan-cai-dat" aria-selected={g === group} tabIndex={g === group ? 0 : -1} disabled={busy} onClick={() => { swallowSecond(); setGroup(g); }}>{LABELS[g]}</button>)}
         </div>
         <div className="body" id="phan-cai-dat" role="tabpanel" aria-label={LABELS[group]}>
           {group === 'man-hinh' && <Screen tabs={tabs} projects={access.projects} />}
@@ -120,11 +120,11 @@ function SignIn({ onBusy }: { onBusy: (busy: boolean) => void }) {
   return (
     <>
       <Check label="Giữ đăng nhập khi mở lại phần mềm" on={p.keep} onChange={keep => setPersonal({ keep })} />
-      <Field label="Tự khóa khi không dùng">
+      <Field label="Tự khoá khi không dùng">
         <select value={p.lock} onChange={e => lockAfter(Number(e.target.value) as typeof p.lock)}>{LOCKS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select>
       </Field>
       <section>
-        {changing ? <PasswordForm onBusy={onBusy} onDone={() => { setChanging(false); setDone('Đã đổi mật khẩu. Các máy khác, điện thoại và kết nối MCP phải đăng nhập lại.'); }} />
+        {changing ? <PasswordForm onBusy={onBusy} onDone={() => { setChanging(false); others.setError(''); setDone('Đã đổi mật khẩu. Các máy khác, điện thoại và kết nối MCP phải đăng nhập lại.'); }} />
           : <div className="row">
             <button type="button" onClick={() => { setDone(''); setChanging(true); }}>Đổi mật khẩu</button>
             {__EDITION__ !== 'admin' && <button type="button" disabled={others.busy} onClick={() => void others.submit()}>Đăng xuất khỏi các máy khác</button>}

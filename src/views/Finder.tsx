@@ -24,7 +24,7 @@ export function Finder({ tabs }: { tabs: { id: string; label: string }[] }) {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k') return;
       e.preventDefault();
       // Đang mở biểu mẫu hay màn hình khoá thì không chen lên trên.
-      if (!document.querySelector('dialog[open]')) setOpen(true);
+      if (!document.querySelector('dialog[open], .shot-cover')) setOpen(true);
     };
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
@@ -40,7 +40,7 @@ export function Finder({ tabs }: { tabs: { id: string; label: string }[] }) {
 
 function Finding({ tabs, onClose }: { tabs: { id: string; label: string }[]; onClose: () => void }) {
   const { db } = useStore(), access = useAccess(), s = settingsOf(db), now = L.today();
-  const box = useRef<HTMLDialogElement>(null), list = useRef<HTMLDivElement>(null);
+  const outside = useRef(false), box = useRef<HTMLDialogElement>(null), list = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState(''), [at, setAt] = useState(0);
   useReturn();
   useEffect(() => { if (!box.current?.open) box.current?.showModal(); return swallowSecond; }, []);
@@ -78,7 +78,7 @@ function Finding({ tabs, onClose }: { tabs: { id: string; label: string }[]; onC
   };
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- bấm ra ngoài thì đóng, bàn phím dùng Esc
-    <dialog ref={box} className="finder" aria-label="Tìm" onClose={onClose} onClick={e => { if (e.target === box.current) onClose(); }}>
+    <dialog ref={box} className="finder" aria-label="Tìm" onClose={onClose} onMouseDown={e => { outside.current = e.target === box.current; }} onClick={e => { if (e.target === box.current && outside.current) onClose(); }}>
       <input type="search" autoFocus role="combobox" aria-expanded={rows.length > 0} aria-controls="finder-list" aria-activedescendant={rows[at] && `find-${at}`} aria-label="Tìm" placeholder="Dự án, khách hàng, người, trang"
         value={q} onChange={e => { setQ(e.target.value); setAt(0); }} onKeyDown={key} />
       <div id="finder-list" role="listbox" aria-label="Kết quả" hidden={!rows.length} ref={list}>

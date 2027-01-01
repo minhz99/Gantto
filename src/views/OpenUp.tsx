@@ -17,7 +17,7 @@ export function OpenUp({ onClose }: { onClose: () => void }) {
     onClose();
   };
   return (
-    <Modal title="Dự án đang hạn chế người xem" onClose={onClose}>
+    <Modal guard dirty={chosen.length > 0} title="Dự án đang hạn chế người xem" onClose={onClose}>
       <form onSubmit={save}>
         <div className="body">
           <label className="check"><input type="checkbox" checked={list.length > 0 && picked.length === list.length} onChange={e => setChosen(e.target.checked ? list.map(p => p.id) : [])} /><b>Chọn tất cả ({list.length})</b></label>

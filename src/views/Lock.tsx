@@ -30,12 +30,12 @@ function Screen({ name, unsaved, onOpen }: { name: string; unsaved: boolean; onO
   useReturn();
   useEffect(show, []);
   return (
-    <dialog ref={ref} className="lock" aria-label="Đã khóa" onCancel={e => e.preventDefault()} onClose={show} onKeyDown={e => { if (e.key === 'Escape') e.preventDefault(); }}>
+    <dialog ref={ref} className="lock" aria-label="Đã khoá" onCancel={e => e.preventDefault()} onClose={show} onKeyDown={e => { if (e.key === 'Escape') e.preventDefault(); }}>
       <form className="body" onSubmit={submit}>
         <h2>{name}</h2>
         <Field label="Mật khẩu"><input required autoFocus type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>
         {error}
-        <div className="row"><button className="primary" disabled={busy}>Mở khóa</button><button type="button" disabled={unsaved} onClick={() => void logout()}>Đăng xuất</button></div>
+        <div className="row"><button className="primary" disabled={busy}>Mở khoá</button><button type="button" disabled={unsaved} onClick={() => void logout()}>Đăng xuất</button></div>
       </form>
     </dialog>
   );

@@ -35,3 +35,14 @@ test('đang chọn thư mục khác thì thẻ báo ảnh chụp không tự t�
   assert.isNull(document.querySelector('.shot-done'));
   vi.useRealTimers();
 });
+
+test('bấm đúp nút Chụp thì chỉ mở lớp chụp, không chụp luôn', async () => {
+  show(<main><ShotButton label="Dự án" /></main>);
+  click(button('Chụp'));
+  act(() => { button('Cả trang').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 })); });
+  const cover = document.querySelector<HTMLElement>('.shot-cover')!;
+  cover.setPointerCapture ??= () => {};
+  await act(async () => { for (const name of ['pointerdown', 'pointerup']) cover.dispatchEvent(new PointerEvent(name, { bubbles: true, button: 0, clientX: 9, clientY: 9 })); });
+  assert.ok(document.querySelector('.shot-cover'));
+  assert.isNull(document.querySelector('.shot-done'));
+});
