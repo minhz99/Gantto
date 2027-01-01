@@ -186,6 +186,8 @@ function retrier(job: () => Promise<void>) {
   let timer: ReturnType<typeof setTimeout> | undefined, fails = 0;
   return {
     later() { clearTimeout(timer); timer = setTimeout(() => void job(), Math.min(3000 * 2 ** fails++, 30_000) * (0.8 + Math.random() * 0.4)); },
+    /** Bỏ lần hẹn đang chờ, nhịp thưa dần thì giữ. */
+    hold() { clearTimeout(timer); },
     done() { clearTimeout(timer); fails = 0; },
   };
 }
@@ -329,7 +331,7 @@ export async function connect() {
   try {
     const { user, upgrade, other = '' } = await (await backend).me();
     if (mine !== turn) return;
-    connecting.done();
+    connecting.hold(); // tải dữ liệu còn có thể hỏng, xong hẳn mới đặt lại nhịp
     if (upgrade) return set({ phase: 'upgrade', user });
     if (!user) return signedOut(other);
     if (other) { stop?.(); stop = null; return set({ phase: 'busy', user, other }); }
@@ -348,6 +350,7 @@ export async function connect() {
     if (last && seq < 0 && fresh(last) && JSON.stringify(last.user) === JSON.stringify(user)) ({ seq, full, db: base } = last);
     await pull();
     if (mine !== turn) return;
+    connecting.done();
     set({ user, phase: 'ready', online: true, other: '' });
     recent(); // lần tải ngay lúc mở chưa biết là của ai
     await listen(user);
@@ -369,6 +372,7 @@ export async function connect() {
 }
 /** Vừa đăng nhập, đổi mật khẩu, nối điện thoại hay nâng cấp xong: hiện "Đang mở..." trong lúc tải, tải hỏng thì ra màn hình báo mất kết nối và tự thử lại. */
 export async function enter() {
+  connecting.done();
   set({ phase: 'loading' });
   if (__WEB__) await forget(); // bản giữ trên máy có thể là của người dùng điện thoại này trước đó
   await connect();
