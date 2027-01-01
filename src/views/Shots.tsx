@@ -19,9 +19,9 @@ export const NewTokenShot = () => (
     <div className="shot-btn go hit">Generate new token</div>
   </Shot>
 );
-export const LegacyShot = () => (
-  <Shot label="Khung Generate token: gõ tên ở ô Name, chọn 24 hours ở ô Expires in, rồi bấm dòng chữ Create legacy token" address="Generate token">
-    <Box name="Name" value="cai dat" hit /><Box name="Expires in" value="24 hours ▾" hit />
+export const LegacyShot = ({ name, expires }: { name: string; expires: string }) => (
+  <Shot label={`Khung Generate token: gõ tên ở ô Name, chọn ${expires} ở ô Expires in, rồi bấm dòng chữ Create legacy token`} address="Generate token">
+    <Box name="Name" value={name} hit /><Box name="Expires in" value={`${expires} ▾`} hit />
     <p>Need a token with full access to your account? <u className="hit">Create legacy token</u></p>
   </Shot>
 );

@@ -15,7 +15,7 @@ import { Storage } from './views/Storage';
 
 const at = vi.hoisted(() => ({
   cloud: false, down: false, count: 3, quota: null as number | null, save: () => {}, notices: { seen: 0, list: [] as object[] }, seen: [] as number[],
-  rows: [] as object[], apply: async (): Promise<boolean> => true, keeping: false, can: (_: string): boolean => true,
+  rows: [] as object[], apply: async (): Promise<boolean> => true, keeping: '', can: (_: string): boolean => true,
 }));
 // Kho dữ liệu nạp lúc chưa nối máy chủ nên sửa được ngay trên máy, còn màn hình thì thấy công ty đã nối.
 vi.mock('./backend', async load => ({ ...await load<typeof import('./backend')>(), get CLOUD() { return at.cloud ? { url: 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co', key: 'k', target: 'app' } : null; } }));
@@ -35,7 +35,7 @@ const text = () => document.body.textContent!;
 const draw = (ui: ReactNode) => act(async () => { show(ui); });
 const tap = (name: string) => act(async () => { button(name).click(); });
 const user = { id: 'u', name: 'A', role: 'dieuphoi', person: 'kt2', username: 'a', mustChange: false } as User;
-beforeEach(() => { localStorage.clear(); Object.assign(at, { cloud: true, down: false, count: 3, quota: null, keeping: false, seen: [], can: () => true }); act(() => replaceAll(makeSeed(L.today()))); });
+beforeEach(() => { localStorage.clear(); Object.assign(at, { cloud: true, down: false, count: 3, quota: null, keeping: '', seen: [], can: () => true }); act(() => replaceAll(makeSeed(L.today()))); });
 
 test('ngắt kết nối MCP xong mà đếm lại không được: ghi là không còn kết nối, không báo lỗi', async () => {
   vi.stubGlobal('fetch', async () => new Response('{}'));
@@ -63,7 +63,7 @@ test('cài hàm hỏng giữa chừng: hàm đã lên thì bảng ghi bản mớ
   at.rows = [row('accounts', '1'), row('mcp', '1')];
   at.apply = async () => { at.rows = [row('accounts', '9'), row('mcp', '1')]; throw new Error('Hỏng ở hàm thứ hai.'); };
   await draw(<Fns />);
-  await tap('Bật tự cập nhật');
+  await tap('Dùng mã quyền hẹp');
   type(document.querySelector('form input')!, 'sbp_x');
   await act(async () => { document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   assert.include(text(), 'Hỏng ở hàm thứ hai.');
@@ -72,7 +72,7 @@ test('cài hàm hỏng giữa chừng: hàm đã lên thì bảng ghi bản mớ
 
 test('đang đổi mã thì chưa xoá mã được, kẻo mã mới vẫn được giữ sau khi xoá', async () => {
   let done = () => {};
-  Object.assign(at, { keeping: true, rows: [row('accounts', '9')], apply: () => new Promise<boolean>(ok => { done = () => ok(true); }) });
+  Object.assign(at, { keeping: 'narrow', rows: [row('accounts', '9')], apply: () => new Promise<boolean>(ok => { done = () => ok(true); }) });
   await draw(<Fns />);
   await tap('Đổi mã');
   type(document.querySelector('form input')!, 'sbp_x');

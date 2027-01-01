@@ -4,12 +4,14 @@ import '../setup.css';
 import '../site.css';
 import { accountsOf, claimSubdomain, domainPage, KEY_PAGE, SIGN_UP, SUBDOMAIN, subdomainOf } from '../cloudflare';
 import { browse } from '../external';
-import { close, connect, keepFresh, lookDomain, open, plainUrl, refresh, siteUrl, useSite, useSiteError, type Site } from '../site';
+import { close, connect, keepFresh, keptKey, lookDomain, open, plainUrl, refresh, siteUrl, useKeyKept, useSite, useSiteError, type Site } from '../site';
 import { tell, useStore } from '../store';
 import { Copy, DeleteButton, Field } from '../ui';
 import { ClaudeSetup } from './ClaudeSetup';
+import { CAN_KEEP } from '../functions';
 import { Functions, useFunctions } from './Functions';
 import { useSubmit } from './Gate';
+import { Keys } from './Keys';
 import { PushSetup } from './PushSetup';
 
 export function WebSite() {
@@ -17,6 +19,7 @@ export function WebSite() {
   const [rekey, setRekey] = useState(false);
   return <>
     {site && !rekey ? <Live site={site} onKey={() => setRekey(true)} /> : <SetUp old={site} onDone={() => setRekey(false)} />}
+    {CAN_KEEP && <Keys settle={fns.settle} rest={fns.rest} />}
     <Functions {...fns} />
     <ClaudeSetup site={!!site} row={row('mcp')} lost={!!fns.first.error} />
     <PushSetup site={!!site} row={row('push')} lost={!!fns.first.error} reload={fns.reload} />
@@ -41,20 +44,27 @@ function SetUp({ old, onDone }: { old: Site | null; onDone: () => void }) {
   const asked = useRef('');
   const change = useSubmit(async () => {});
   /** Đổi nhanh tài khoản thì câu trả lời của tài khoản trước về muộn bị bỏ. */
-  const pick = async (id: string) => {
+  const pick = async (id: string, pass = key) => {
     asked.current = id;
     setAccount(id);
     setTaken(null);
     change.setError('');
     try {
-      const name = await subdomainOf(await connect(key), id);
+      const name = await subdomainOf(await connect(pass), id);
       if (asked.current === id) setTaken(name);
     } catch (e) { if (asked.current === id) change.setError((e as Error).message); }
   };
-  const look = useSubmit(async () => {
-    const list = await accountsOf(await connect(key));
+  const lookWith = async (pass: string) => {
+    const list = await accountsOf(await connect(pass));
     setAccounts(list);
-    await pick(list.find(a => a.id === old?.account)?.id ?? list[0].id);
+    await pick(list.find(a => a.id === old?.account)?.id ?? list[0].id, pass);
+  };
+  const look = useSubmit(() => lookWith(key)), kept = useKeyKept() && !old, [paste, setPaste] = useState(false);
+  const reuse = useSubmit(async () => {
+    const pass = await keptKey();
+    if (!pass) throw new Error('Không mở được khoá đã lưu. Hãy dán khoá.');
+    setKey(pass);
+    await lookWith(pass);
   });
   const send = useUpload(async () => {
     let subdomain = taken;
@@ -65,15 +75,17 @@ function SetUp({ old, onDone }: { old: Site | null; onDone: () => void }) {
   if (!accounts.length) return (
     <section className="panel site">
       <h2>{old ? 'Đổi khoá Cloudflare' : 'Đưa bản web lên Cloudflare'}</h2>
-      <ol className="how">
+      {kept && <div className="row"><button type="button" className={paste ? undefined : 'primary'} disabled={reuse.busy || look.busy} onClick={() => void reuse.submit()}>{reuse.busy ? 'Đang kiểm tra' : 'Dùng khoá đã lưu'}</button>{!paste && <button type="button" disabled={reuse.busy} onClick={() => setPaste(true)}>Dán khoá khác</button>}</div>}
+      {reuse.error}
+      {(!kept || paste) && <ol className="how">
         {!old && <li><div>Tạo tài khoản Cloudflare miễn phí. Đã có thì bỏ qua.<button type="button" onClick={() => void browse(SIGN_UP)}>Tạo tài khoản ↗</button></div></li>}
         <li><div>Mở trang lấy khoá, bấm <b>Continue to summary</b>, <b>Create Token</b> rồi <b>Copy</b>.<button type="button" onClick={() => void browse(KEY_PAGE)}>Lấy khoá ↗</button></div></li>
         <li><form data-unsaved={!!key || undefined} onSubmit={look.submit}>
           <Field label="Dán khoá vào đây (Ctrl+V)"><input required type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} /></Field>
           {look.error}
-          <div className="row"><button className="primary" disabled={look.busy}>{look.busy ? 'Đang kiểm tra' : 'Tiếp tục'}</button>{old && <button type="button" onClick={onDone}>Huỷ</button>}</div>
+          <div className="row"><button className="primary" disabled={look.busy || reuse.busy}>{look.busy ? 'Đang kiểm tra' : 'Tiếp tục'}</button>{old && <button type="button" onClick={onDone}>Huỷ</button>}</div>
         </form></li>
-      </ol>
+      </ol>}
     </section>
   );
   return (

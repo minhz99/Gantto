@@ -1,4 +1,4 @@
-// Cài và nâng cấp Supabase của một công ty bằng Management API. Mã truy cập chỉ nằm trong bộ nhớ lúc đang cài, không ghi ra đâu.
+// Cài và nâng cấp Supabase của một công ty bằng Management API. File này không ghi mã truy cập ra đâu, quản trị chọn lưu thì xem functions.ts.
 import type { Link } from './connection';
 import { newVapid } from './push/webpush';
 
