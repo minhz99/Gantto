@@ -7,13 +7,13 @@ import { replaceAll } from './store';
 import { Gate, PasswordForm } from './views/Gate';
 import { Join } from './views/Start';
 
-const at = vi.hoisted(() => ({ asleep: false, reload: 0, phase: 'unreachable', user: null as object | null, fail: (_: string) => {} }));
+const at = vi.hoisted(() => ({ ended: false, asleep: false, reload: 0, phase: 'unreachable', user: null as object | null, fail: (_: string) => {} }));
 vi.mock('./docs', async load => ({ ...await load<typeof import('./docs')>(), startDocs: () => () => {} }));
 vi.mock('@tauri-apps/plugin-updater', () => ({ check: async () => null }));
 vi.mock('./backend', async load => ({ ...await load<typeof import('./backend')>(), DESKTOP: true, CLOUD: { url: 'https://abcdefghijklmnopqrst.supabase.co', key: 'k', target: 'app' } }));
 vi.mock('./store', async load => {
   const real = await load<typeof import('./store')>();
-  return { ...real, REMOTE: true, useStore: () => ({ ...real.useStore(), phase: at.phase, asleep: at.asleep, user: at.user }),
+  return { ...real, REMOTE: true, useStore: () => ({ ...real.useStore(), phase: at.phase, ended: at.ended, asleep: at.asleep, user: at.user }),
     backend: Promise.resolve({ password: () => new Promise<void>((_, no) => { at.fail = why => no(new Error(why)); }) }) };
 });
 const SESSION = 'sb-abcdefghijklmnopqrst-auth-token';
@@ -21,7 +21,7 @@ const link = { url: 'https://abcdefghijklmnopqrst.supabase.co', key: 'sb_publish
 beforeEach(() => {
   localStorage.clear();
   saveLink(link);
-  Object.assign(at, { reload: 0, phase: 'unreachable', asleep: false, user: null });
+  Object.assign(at, { reload: 0, phase: 'unreachable', ended: false, asleep: false, user: null });
   vi.spyOn(location, 'reload').mockImplementation(() => { at.reload++; });
 });
 
@@ -133,4 +133,13 @@ test('đang hỏi Đổi công ty mà biết ra Supabase tạm dừng thì câu 
   draw(<Gate />);
   assert.equal(document.querySelector('h1')!.textContent, 'Supabase đang tạm dừng');
   assert.include(buttons(), 'Giữ lại');
+});
+
+test('bị đăng xuất từ nơi khác: màn hình Đăng nhập nói rõ', () => {
+  Object.assign(at, { phase: 'login', ended: true });
+  const draw = show(<Gate />);
+  assert.include(document.querySelector('[role=alert]')!.textContent, 'từ nơi khác');
+  at.ended = false;
+  draw(<Gate key="2" />);
+  assert.isNull(document.querySelector('[role=alert]'));
 });

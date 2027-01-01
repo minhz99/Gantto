@@ -45,6 +45,8 @@ interface State {
   safe: boolean;
   /** Máy khác đang giữ tài khoản quản trị: đang chặn máy này, hoặc vừa thay máy này. */
   other: string;
+  /** Đang dùng thì bị đăng xuất: bị gỡ, khoá, đổi mật khẩu từ nơi khác, hoặc phiên hết hạn. */
+  ended: boolean;
   /** Mất kết nối vì dự án Supabase đang tạm dừng. */
   asleep: boolean;
 }
@@ -61,7 +63,7 @@ function writeLocal(db: Db): boolean {
 }
 
 function start(): State {
-  const common = { history: [], others: [], user: null, online: true, unsaved: 0, notice: '', said: null, safe: true, other: '', asleep: false };
+  const common = { history: [], others: [], user: null, online: true, unsaved: 0, notice: '', said: null, safe: true, other: '', ended: false, asleep: false };
   if (REMOTE) return { ...common, db: EMPTY, persistent: true, phase: 'loading' };
   const saved = readLocal();
   const db = saved ?? makeSeed(today());
@@ -202,13 +204,13 @@ function offline(next: Partial<State> = { online: false }) {
   void backend.then(b => b.asleep()).then(asleep => { if (!state.online || state.phase === 'unreachable') set({ asleep }); }, () => {});
 }
 
-const signedOut = (other = '') => {
+const signedOut = (other = '', own = false) => {
   turn++;
   clearTimeout(sitesDue);
   stop?.();
   stop = null;
   void forget();
-  set({ phase: 'login', user: null, other });
+  set({ phase: 'login', user: null, other, ended: !own && !!state.user });
   if (!other) void backend.then(b => { const by = b.takenBy?.(); if (by && state.phase === 'login') set({ other: by }); });
 };
 
@@ -325,13 +327,20 @@ const fresh = (l: { version: string; full: number }) => l.version === __VERSION_
 /** Trình duyệt đọc bản đã giữ lâu hơn chừng này thì tải từ đầu, không bắt người dùng chờ. */
 const SPARE_MS = 1000;
 /** Hỏi máy chủ xem đang là ai, rồi tải dữ liệu. Gọi lúc mở trang và sau khi đăng nhập. */
+/** Mới mở phần mềm mà máy chủ chưa trả lời sau chừng này thì báo mất kết nối, các lần sau vẫn tự thử và chờ tới cùng. */
+const OPEN_MS = 10_000;
+const inTime = <T,>(ask: Promise<T>) => new Promise<T>((ok, no) => {
+  const t = setTimeout(() => no(new Error('Máy chủ không trả lời.')), OPEN_MS);
+  ask.then(ok, no).finally(() => clearTimeout(t));
+});
 export async function connect() {
   let mine = turn;
   const spare = __WEB__ && !owner ? recall() : null; // đọc cùng lúc hỏi máy chủ, khỏi chờ nối nhau
   try {
     // Máy báo không có mạng thì khỏi hỏi: thư viện Supabase tự thử lại tới 25 giây mới chịu thôi.
     if (state.phase === 'loading' && navigator.onLine === false) throw new Error('Không có mạng.');
-    const { user, upgrade, other = '' } = await (await backend).me();
+    const ask = (await backend).me();
+    const { user, upgrade, other = '' } = await (state.phase === 'loading' ? inTime(ask) : ask);
     if (mine !== turn) return;
     connecting.hold(); // tải dữ liệu còn có thể hỏng, xong hẳn mới đặt lại nhịp
     if (upgrade) return set({ phase: 'upgrade', user });
@@ -384,7 +393,7 @@ const GOODBYE_MS = 1000;
 export async function logout() {
   await Promise.race([(await backend).logout(), new Promise(done => setTimeout(done, GOODBYE_MS))]);
   forgetSession();
-  signedOut();
+  signedOut('', true);
   // Máy dùng chung: không để dữ liệu của người vừa thoát nằm lại trong bộ nhớ.
   if (!queue.length) { landed = []; goal = null; base = EMPTY; seq = -1; owner = ''; set({ db: EMPTY, others: [], history: [] }); }
   if (__WEB__) await forget(); // để sau cùng: chờ ở giữa thì người đăng nhập kế tiếp có thể bị xoá mất dữ liệu vừa tải
@@ -455,11 +464,24 @@ export function updateSaying(text: string, change: (db: Db) => Db) {
 export function say(text: string) { const batch = state.history.at(-1); if (batch) set({ said: { text, batch } }); }
 export const hush = () => set({ said: null });
 /** Chỉ đảo lại đúng thay đổi của mình, không đụng tới những gì người khác sửa sau đó. */
+/** Hoàn tác "Thêm người" mà nơi khác đã xếp người đó vào việc thì các chỗ đó sẽ trỏ tới người không còn. */
+function stillUsed(back: Change[]): string {
+  const gone = back.filter(c => c.table === 'people' && !c.after).map(c => c.before as unknown as { id: string; name: string });
+  if (!gone.length) return '';
+  const db = apply(state.db, back);
+  for (const { id, name } of gone) {
+    const where = db.trips.some(t => t.people.some(x => x.person === id)) ? 'chuyến đi' : db.assignments.some(a => a.person === id) ? 'lịch' : db.duties.some(d => d.person === id) ? 'chấm công'
+      : db.groups.some(g => g.members.includes(id)) ? 'nhóm' : db.projects.some(p => p.helpers.includes(id) || p.viewers.includes(id)) ? 'dự án' : '';
+    if (where) return `Không hoàn tác được: ${name} đã có trong ${where}.`;
+  }
+  return '';
+}
 export function undo() {
   const last = state.history.at(-1);
   if (!last) return;
-  const rest = state.history.slice(0, -1);
-  if (!commit(invert(last), rest)) set({ history: rest });
+  const rest = state.history.slice(0, -1), back = invert(last), stuck = stillUsed(back);
+  if (stuck) return set({ notice: stuck, history: rest });
+  if (!commit(back, rest)) set({ history: rest });
 }
 /** Buổi công đang chờ gửi lên, dạng "người|ngày|buổi", để đánh dấu trên màn hình. Gồm cả buổi vừa xoá. */
 export const waitingShifts = () => new Set(queue.flat().filter(c => c.table === 'duties').flatMap(c => [c.before, c.after]).flatMap(x => (x ? [`${x.person}|${x.date}|${x.shift}`] : [])));

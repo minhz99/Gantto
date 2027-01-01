@@ -644,3 +644,51 @@ test('máy báo không có mạng lúc mở phần mềm: báo mất kết nối
   await s.store.connect();
   assert.equal(s.state().phase, 'ready');
 });
+
+test('hoàn tác "Thêm người" mà nơi khác đã xếp người đó vào chuyến: không xoá, nói rõ vì sao, lần hoàn tác sau vẫn chạy', async () => {
+  const s = await shared(), name = (n: string) => s.seen().people.some(p => p.id === n);
+  const first = s.seed.people[0];
+  s.store.update(db => ({ ...db, people: db.people.map(p => (p.id === first.id ? { ...p, short: 'Cũ' } : p)) }));
+  s.store.update(db => ({ ...db, people: [...db.people, { ...first, id: 'moi', name: 'Lê Hữu Phúc' }] }));
+  s.store.update(db => ({ ...db, trips: db.trips.map((t, i) => (i ? t : { ...t, people: [...t.people, { person: 'moi', role: '' }] })) }));
+  // Chuyến do nơi khác sửa nên không nằm trong phần hoàn tác của máy này.
+  s.state().history.pop();
+  s.store.undo();
+  assert.equal(name('moi'), true);
+  assert.equal(s.state().notice, 'Không hoàn tác được: Lê Hữu Phúc đã có trong chuyến đi.');
+  s.store.undo();
+  assert.equal(s.seen().people.find(p => p.id === first.id)!.short, first.short);
+});
+
+test('hoàn tác "Thêm người" chưa ai dùng thì xoá như trước', async () => {
+  const s = await shared();
+  s.store.update(db => ({ ...db, people: [...db.people, { ...db.people[0], id: 'moi' }] }));
+  s.store.undo();
+  assert.equal(s.seen().people.some(p => p.id === 'moi'), false);
+});
+
+test('đang dùng mà bị đăng xuất từ nơi khác thì màn hình Đăng nhập biết, tự đăng xuất thì không', async () => {
+  const s = await shared();
+  s.as(null);
+  await s.store.connect();
+  assert.deepEqual([s.state().phase, s.state().ended], ['login', true]);
+  s.as('A');
+  await s.store.enter();
+  await s.store.logout();
+  assert.deepEqual([s.state().phase, s.state().ended], ['login', false]);
+});
+
+test('mở phần mềm mà máy chủ không trả lời: báo mất kết nối sau 10 giây, không đứng mãi ở Đang mở', async () => {
+  const s = await shared(), cloud = (await import('./cloud')).cloud, me = cloud.me;
+  cloud.me = () => new Promise(() => {});
+  vi.useFakeTimers();
+  void s.store.enter();
+  await vi.advanceTimersByTimeAsync(9000);
+  assert.equal(s.state().phase, 'loading');
+  await vi.advanceTimersByTimeAsync(1500);
+  assert.equal(s.state().phase, 'unreachable');
+  vi.useRealTimers();
+  cloud.me = me;
+  await s.store.connect();
+  assert.equal(s.state().phase, 'ready');
+});
