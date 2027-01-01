@@ -142,3 +142,16 @@ test('Báo trước: gõ số quá lớn thì giữ số cũ, không lưu phần
   type(field('Báo trước'), '91');
   assert.equal(kept(), 5);
 });
+
+test('5 tuần tới: người có việc Di chuyển được tính là đi công tác, bấm vào ngày thì thấy đúng những người đó', () => {
+  const [a, b] = db.people.filter(p => p.active), day = '2026-12-31', one = { ...db.assignments[0], date: day, project: db.projects[0].id };
+  put({ trips: [], projects: db.projects.map(p => ({ ...p, milestones: [] })), assignments: [{ ...one, id: 'd1', person: a.id, kind: 'dichuyen' }, { ...one, id: 'd2', person: b.id, kind: 'baocao' }] as Db['assignments'] });
+  show(<Overview />);
+  const at = [...document.querySelectorAll<HTMLButtonElement>('.ahead-days button')].find(x => x.title.includes('31/12'))!;
+  assert.include(at.title, '1 người đi công tác');
+  click(at);
+  const rows = [...document.querySelectorAll('.work-trip')];
+  assert.equal(rows.length, 1);
+  assert.include(rows[0].textContent, 'Di chuyển');
+  assert.include(rows[0].textContent, a.short);
+});

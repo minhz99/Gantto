@@ -194,6 +194,8 @@ export function swapProject(db: Db, id: string, change: (p: Project) => Project,
   const now = change(was);
   return { ...db, projects: db.projects.map(p => (p === was ? now : p)), ...(trips ? { trips: keepTrips(db.trips, was, now) } : {}) };
 }
+/** Việc theo ngày tính là đi công tác mà không thuộc chuyến nào, như Di chuyển. Ngày đi ở Nhân sự cũng kể những việc này. */
+export const movesOf = (db: Db, start: string, end: string, s: Settings): Assignment[] => db.assignments.filter(a => a.date >= start && a.date <= end && !isVisit(a) && L.onTrip(s, a));
 /** Ô của từng người trong lịch theo người. */
 export const daysOf = (all: Visit[], start: string, end: string, s: Settings): Assignment[] =>
   L.tripWork(all.filter(v => v.from && v.from <= end && v.to >= start), s).filter(a => a.date >= start && a.date <= end);

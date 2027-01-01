@@ -5,9 +5,9 @@ import * as L from '../logic';
 import { openMenu } from '../menu';
 import { useAccess, useStore } from '../store';
 import { jobsByTime, urgency, whenNames, type Job, type When } from '../track';
-import { inUnit, isMine, nearOf, settingsOf } from '../settings';
+import { inUnit, isMine, nearOf, settingsOf, workName } from '../settings';
 import { isTaskOf } from '../units';
-import { visitsOf } from '../trips';
+import { movesOf, visitsOf } from '../trips';
 import { dm, leftText, wd } from '../ui';
 import { openTrip } from './TripForm';
 import { UnitPick } from './UnitPick';
@@ -51,19 +51,30 @@ export function Work({ who, onWho, unit, onUnit, staff, day, onDay }: { who: str
   if (day) {
     const list = db.projects.flatMap(project => L.dueSteps(db, project, now, Math.max(0, L.diffDays(now, day))).filter(s => s.plan === day && isTaskOf(set, project, s, staff)).map(step => ({ project, step })));
     const trips = visitsOf(db, hidden).filter(v => v.from && v.from <= day && v.to >= day && (!staff.length || v.people.some(c => staff.includes(c.person))));
+    const moves = [...L.groupBy(movesOf(db, day, day, set).filter(a => !staff.length || staff.includes(a.person)), a => `${a.project}|${workName(set, a)}`)];
+    const short = (ids: string[]) => ids.map(id => db.people.find(p => p.id === id)?.short).filter(Boolean).join(', ');
     return (
       <section className="panel work" ref={box} aria-label={`Ngày ${dm(day)}`}>
         <div className="panel-head"><h2>{wd(day)} {dm(day)}</h2><button type="button" onClick={() => onDay('')}>Xem mọi việc</button></div>
         {list.length > 0 && <div className="work-group"><p className="work-head">Mốc đến hạn<b>{list.length}</b></p>{rows(list)}</div>}
-        {trips.length > 0 && <div className="work-group"><p className="work-head">Đi công tác<b>{trips.length}</b></p>
+        {trips.length + moves.length > 0 && <div className="work-group"><p className="work-head">Đi công tác<b>{trips.length + moves.length}</b></p>
           <ul>{trips.map(v => (
             <li key={v.id} className="work-trip" data-trip={v.id}>
               <button type="button" className="link" title={v.title} onClick={() => openTrip(v)}>{v.title}</button>
-              <span>{v.people.map(c => db.people.find(p => p.id === c.person)?.short).filter(Boolean).join(', ')}</span>
+              <span>{short(v.people.map(c => c.person))}</span>
               <time>{v.from === v.to ? dm(v.from) : `${dm(v.from)} – ${dm(v.to)}`}</time>
             </li>
-          ))}</ul></div>}
-        {!list.length && !trips.length && <p className="empty-note">Không có mốc hay chuyến đi</p>}
+          ))}{moves.map(([key, items]) => {
+            const project = db.projects.find(p => p.id === items[0].project), company = project?.company ?? hidden.find(x => x.id === items[0].project)?.company, said = [workName(set, items[0]), company].filter(Boolean).join(', ');
+            return (
+              <li key={key} className="work-trip">
+                {project ? <button type="button" className="link" title={said} onClick={() => editProject(project)}>{said}</button> : <b title={said}>{said}</b>}
+                <span>{short(items.map(a => a.person))}</span>
+                <time>{dm(day)}</time>
+              </li>
+            );
+          })}</ul></div>}
+        {!list.length && !trips.length && !moves.length && <p className="empty-note">Không có mốc hay chuyến đi</p>}
       </section>
     );
   }
