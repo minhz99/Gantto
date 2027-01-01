@@ -130,6 +130,7 @@ export interface Backend extends DocsApi, HistoryApi {
   openSignup(): Promise<boolean>;
 }
 
+export const WRONG_PASSWORD = 'Mật khẩu hiện tại không đúng.';
 /** status 0 nghĩa là không tới được nơi lưu. */
 export class ApiError extends Error {
   status: number;

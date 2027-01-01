@@ -1,6 +1,7 @@
 // Lần đầu mở ứng dụng: vào công ty đã có, hoặc cài cho một công ty mới. Và nâng cấp database khi ứng dụng mới hơn.
 import { useEffect, useState, type ReactNode } from 'react';
-import { ApiError, APP, CLOUD } from '../backend';
+import { ASLEEP, isAsleep } from '../awake';
+import { ApiError, APP, CLOUD, DESKTOP } from '../backend';
 import type { Restored } from '../backup';
 import { useHubMeanwhile } from '../docs';
 import { inviteIn, keepInvite, linkOf, refOf, saveLink, type Link } from '../connection';
@@ -76,7 +77,9 @@ export function Join({ onBack, onForgot, children }: { onBack?: () => void; onFo
     const link = linkOf(code);
     if (!link) throw new Error('Không thấy mã công ty. Chép lại cả lời mời rồi dán vào đây.');
     const r = await fetch(`${link.url}/auth/v1/settings`, { headers: { apikey: link.key } }).catch(() => null);
+    if (r ? r.status === 540 : await isAsleep(link.url, DESKTOP)) throw new Error(ASLEEP);
     if (!r) throw new Error('Không kết nối được. Kiểm tra mạng rồi thử lại.');
+    if (r.status === 429 || r.status >= 500) throw new Error('Máy chủ đang bận. Đợi vài phút rồi thử lại.');
     if (!r.ok) throw new Error('Mã công ty không còn dùng được.');
     const mine = inviteIn(code);
     if (mine) keepInvite(mine);

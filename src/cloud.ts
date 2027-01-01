@@ -2,7 +2,7 @@
 import { createClient, FunctionsHttpError, isAuthRetryableFetchError, type AuthError } from '@supabase/supabase-js';
 import type { Role } from './access';
 import { ASLEEP, beat, isAsleep, patient } from './awake';
-import { ApiError, CLOUD, DESKTOP, type Account, type Backend, type Pairing, type Phone, type Snapshot } from './backend';
+import { ApiError, CLOUD, DESKTOP, WRONG_PASSWORD, type Account, type Backend, type Pairing, type Phone, type Snapshot } from './backend';
 import type { Staff } from './backup';
 import { received, type Change, type Received } from './changes';
 import { OFFLINE, problem, type Failure } from './failure';
@@ -72,7 +72,7 @@ async function again(password: string) {
   const { data } = await db.auth.getSession();
   const aside = createClient(CLOUD?.url ?? '', CLOUD?.key ?? '', { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'thu-mat-khau' } });
   const { error } = await aside.auth.signInWithPassword({ email: data.session?.user.email ?? '', password });
-  if (error) throw refused(error, 'Mật khẩu hiện tại không đúng.');
+  if (error) throw refused(error, WRONG_PASSWORD);
   return aside;
 }
 
