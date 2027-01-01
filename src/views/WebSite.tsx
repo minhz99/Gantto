@@ -91,7 +91,7 @@ function SetUp({ old, onDone }: { old: Site | null; onDone: () => void }) {
   return (
     <section className="panel site">
       <h2>Bản web của công ty</h2>
-      <form onSubmit={send.submit}>
+      <form data-unsaved onSubmit={send.submit}>
         {accounts.length > 1 && <Field label="Tài khoản Cloudflare"><select value={account} disabled={send.busy} onChange={e => void pick(e.target.value)}>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>}
         <Field label="Tên hiện trên điện thoại"><input required maxLength={30} value={name} onChange={e => setName(e.target.value)} /></Field>
         {taken === '' && <Field label="Địa chỉ web"><span className="address">gantto.<input required aria-label="Tên công ty trong địa chỉ web" pattern={SUBDOMAIN} title="Chữ thường không dấu, số và dấu gạch ngang" autoCapitalize="none" spellCheck={false} placeholder="ten-cong-ty" value={wanted} onChange={e => setWanted(e.target.value.toLowerCase())} />.workers.dev</span></Field>}

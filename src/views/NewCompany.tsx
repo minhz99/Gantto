@@ -60,7 +60,7 @@ function Invites({ list, code, redo }: { list: Invited[]; code: string; redo: Re
 }
 
 export function TokenField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return <Field label="Dán mã vào đây (Ctrl+V)"><input required type="password" autoComplete="off" placeholder="sbp_..." value={value} onChange={e => onChange(e.target.value)} /></Field>;
+  return <Field label="Dán mã vào đây (Ctrl+V)"><input required data-unsaved={!!value || undefined} type="password" autoComplete="off" placeholder="sbp_..." value={value} onChange={e => onChange(e.target.value)} /></Field>;
 }
 
 /** Lần cài dở dang, giữ qua lần tải lại trang hay đóng phần mềm, để không tạo thêm dự án cùng tên. Chỉ có tên và mã dự án, không có mã truy cập. */

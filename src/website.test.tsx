@@ -4,6 +4,8 @@ import { act } from 'react';
 import { assert, beforeEach, test, vi } from 'vitest';
 import { button, buttons, click, field, show, type } from './testui';
 import { useStore } from './store';
+import { drafting } from './views/Update';
+import { PushSetup } from './views/PushSetup';
 import { WebSite } from './views/WebSite';
 
 const REF = 'abcdefghij0123456789';
@@ -68,4 +70,18 @@ test('đổi khoá sang tài khoản khác thì báo trước là địa chỉ �
   draw(null);
   await act(async () => at.open!.fail('Mất mạng.'));
   assert.equal(notice, 'Chưa đưa được bản web lên Cloudflare: Mất mạng.');
+});
+
+test('đã dán khoá hay mã mà bỏ đó thì máy không tự cập nhật, kẻo mất khoá', async () => {
+  const draw = await start();
+  await look();
+  (document.activeElement as HTMLElement | null)?.blur();
+  assert.isTrue(drafting());
+  draw(<PushSetup site row={{ fn: 'push', have: '', want: '1', ready: false }} lost={false} reload={async () => []} />);
+  click(button('Bật thông báo đẩy'));
+  (document.activeElement as HTMLElement | null)?.blur();
+  assert.isFalse(drafting());
+  type(field('Dán mã'), 'sbp_x');
+  (document.activeElement as HTMLElement | null)?.blur();
+  assert.isTrue(drafting());
 });
