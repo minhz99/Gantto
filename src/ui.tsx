@@ -1,5 +1,6 @@
 import './palette.css';
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { ConflictError } from './changes';
 import { COLORS, HUES, hueName, TONES } from './settings';
 import { addMonths, monthDays, parseDate, today, weekday } from './logic';
@@ -39,6 +40,15 @@ export function useEnd(end: string): (from: string) => string {
 
 /** `guard` là hộp thoại có gì để mất: đã sửa mà đóng thì hỏi lại. `dirty` báo thêm những thay đổi không qua ô nhập.
  * `busy` là máy chủ đang làm việc không rút lại được, đóng lúc này là mất kết quả chỉ hiện một lần, nên chưa cho đóng. */
+/** Các hộp thoại đang mở, hộp sau nằm trên. Hộp thoại che mọi thứ ngoài nó, nên thẻ báo phải nằm trong hộp trên cùng mới đọc và bấm được. */
+let opened: HTMLDialogElement[] = [];
+const watching = new Set<() => void>(), setOpened = (list: HTMLDialogElement[]) => { opened = list; watching.forEach(f => f()); };
+const watchOpened = (f: () => void) => { watching.add(f); return () => { watching.delete(f); }; };
+export function Toast({ role, children }: { role: 'alert' | 'status'; children: ReactNode }) {
+  const top = useSyncExternalStore(watchOpened, () => opened.at(-1)), box = <div className="toast" role={role}>{children}</div>;
+  return top ? createPortal(box, top) : box;
+}
+
 export function Modal({ title, onClose, children, guard, dirty, busy }: { title: string; onClose: () => void; children: ReactNode; guard?: boolean; dirty?: boolean; busy?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null), phone = usePhone();
   const id = useId();
@@ -54,6 +64,7 @@ export function Modal({ title, onClose, children, guard, dirty, busy }: { title:
     // Trình duyệt tự chọn nút "Đóng" vì nó đứng đầu. Ô cần nhập trước thì tiện hơn.
     el.querySelector<HTMLElement>('[data-first]')?.focus();
   }, []);
+  useEffect(() => { const el = ref.current!; setOpened([...opened, el]); return () => setOpened(opened.filter(x => x !== el)); }, []);
   useEffect(() => { swallowSecond(); return swallowSecond; }, []);
   // Nút vừa bấm bị khoá nên con trỏ ra khỏi hộp thoại, lúc đó bấm Esc hai lần là trình duyệt tự đóng hộp mà không hỏi.
   useEffect(() => {

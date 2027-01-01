@@ -49,11 +49,11 @@ export async function send(call: Call, ref: string, src: Sources, fns: Fn[]) {
 }
 /** Những việc nguy hiểm mà mã sửa hàm không được làm. Đều chỉ đọc, không đổi gì. */
 const PROBES: [method: string, path: string, body?: object][] = [['GET', '/config/auth'], ['GET', '/api-keys'], ['GET', '/secrets'], ['POST', '/database/query', { query: 'select 1' }]];
-/** Chỉ giữ mã quyền hẹp: mọi việc ở trên đều phải bị từ chối. Chưa chắc thì không giữ. */
-export async function mayKeep(call: Call, ref: string, token: string): Promise<boolean> {
+/** Chỉ giữ mã quyền hẹp: mọi việc ở trên đều phải bị từ chối. Rỗng là chưa biết, vì mất mạng hoặc Supabase đang bận. */
+export async function mayKeep(call: Call, ref: string, token: string): Promise<boolean | null> {
   if (!token.trim().startsWith(SCOPED)) return false;
-  const refused = await Promise.all(PROBES.map(([method, path, body]) => call(method, `/v1/projects/${ref}${path}`, body).then(() => false, e => e instanceof InstallError && [403, 404].includes(e.status))));
-  return refused.every(Boolean);
+  const refused = await Promise.all(PROBES.map(([method, path, body]) => call(method, `/v1/projects/${ref}${path}`, body).then(() => false, e => (e instanceof InstallError && [403, 404].includes(e.status) ? true : null))));
+  return refused.includes(false) ? false : refused.includes(null) ? null : true;
 }
 
 // ---------- Trên máy quản trị ----------
@@ -87,6 +87,7 @@ export const applyToken = (token: string) => once(async (): Promise<boolean> => 
   const call = await caller(token), src = await carried(), old = (await rows()).filter(isOld).map(r => r.fn);
   await send(call, ref(), src, old.length ? old : ['accounts']);
   const keep = DESKTOP && await mayKeep(call, ref(), token);
+  if (keep === null) throw new Error('Đã cập nhật, nhưng chưa kiểm tra được quyền của mã nên chưa giữ lại. Kiểm tra mạng rồi bấm Bật lần nữa.');
   if (keep) store(KEY, JSON.stringify({ ref: ref(), sealed: await seal(token) }));
   store(FAILED, null);
   return keep;

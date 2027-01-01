@@ -34,6 +34,7 @@ import { HealthAlert, HubWork, SpaceAlert, Storage } from './views/Storage';
 import { UpdateButton, WhatsNew } from './views/Update';
 import { FunctionsWork } from './views/Functions';
 import { SiteWork, WebSite } from './views/WebSite';
+import { Toast } from './ui';
 
 /** Gantto không có phần quản trị, Gantto Admin không có phần dự án. */
 const TABS: (readonly [id: string, label: string, view: ComponentType])[] = [
@@ -178,8 +179,8 @@ export function App() {
         {/* Bộ lọc của trang Dự án nằm trong địa chỉ, đổi địa chỉ thì phải đọc lại. */}
         <View key={shown[0] === 'du-an' ? hash : shown[0]} />
       </main>
-      {notice && <div className="toast" role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></div>}
-      {!notice && said && said.batch === history.at(-1) && <div className="toast" role="status"><span>{said.text}</span><button type="button" onClick={() => { hush(); undo(); }}>Hoàn tác</button></div>}
+      {notice && <Toast role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></Toast>}
+      {!notice && said && said.batch === history.at(-1) && <Toast role="status"><span>{said.text}</span><button type="button" onClick={() => { hush(); undo(); }}>Hoàn tác</button></Toast>}
       {settings && <PersonalSettings user={user} at={settings} tabs={tabs.map(([id, label]) => ({ id, label }))} onClose={() => setSettings(null)} onUpdate={() => { setSettings(null); setAsk(ask + 1); }} />}
       {/* Đứng trước màn hình khoá, để màn hình khoá mở sau và nằm trên. */}
       {user && DESKTOP && <WhatsNew />}

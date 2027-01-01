@@ -29,10 +29,10 @@ export function ShotButton({ label }: { label: string }) {
   const url = done && typeof done === 'object' ? done.url : '';
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   useEffect(() => {
-    if (!done || done === 'busy') return;
+    if (!done || done === 'busy' || saving) return;
     const t = setTimeout(() => setDone(null), 20_000);
     return () => clearTimeout(t);
-  }, [done]);
+  }, [done, saving]);
   const take: Take = (el, shot) => {
     setOn(false);
     setDone('busy');
