@@ -135,7 +135,7 @@ test('biết lúc nào phải dán mã truy cập', () => {
    Bản cũ của hàm phải chạy được với database mới. Không giữ được như vậy thì thêm file nâng cấp có dòng `-- @can-ma-truy-cap`. */
 test('hàm accounts không đổi mà quên tăng số bản', () => {
   const code = fs.readFileSync(new URL('./functions/accounts/index.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-  assert.deepEqual([versionIn(code), createHash('sha256').update(code).digest('hex')], ['2', '539d21cb55094dd8e814f509ce679c98d6d84cf7c52042bfda7bf894d1cfc462']);
+  assert.deepEqual([versionIn(code), createHash('sha256').update(code).digest('hex')], ['3', 'bbb527c7fd12df46182c76e83a983ad987aebad3b7ccda7caf4ea283b5f5b426']);
 });
 
 /* Lệnh gọi qua API của Supabase bị chặn nếu sửa hoặc xoá mà không có `where` (phần mở rộng safeupdate), kể cả trong file nâng cấp đã ký. Muốn sửa mọi dòng thì viết `where true`. */

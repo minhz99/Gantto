@@ -4,9 +4,13 @@ import { assert, beforeAll, beforeEach, test, vi } from 'vitest';
 
 const ADMIN = 'id-admin', STAFF = 'id-nv';
 let calls: string[], broken: string, caller: string, pairing: unknown, had: Record<string, unknown> | null;
+/** Email đã có phần đăng nhập, và mã của phần đăng nhập đó đã có tài khoản hay chưa. */
+let left: '' | 'trống' | 'có tài khoản';
+/** Database quá giờ. */
+const BUSY = { data: null, error: { code: '57014' }, status: 500 };
 const client = (secret: boolean) => ({
   rpc: async (name: string, args?: object) => {
-    if (name === 'my_role') return { data: caller === ADMIN ? 'admin' : 'nhanvien' };
+    if (name === 'my_role') return broken === 'quyền' ? BUSY : broken === 'token' ? { data: null, error: { code: 'PGRST301' }, status: 401 } : { data: caller === ADMIN ? 'admin' : 'nhanvien' };
     if (name === 'hand_over') {
       assert.isFalse(secret, 'phải hỏi bằng quyền của người gọi');
       calls.push(`mời ${(args as { heir: string }).heir}`);
@@ -18,19 +22,20 @@ const client = (secret: boolean) => ({
   },
   from: (table: string) => ({
     select: () => ({ eq: (by: string, id: string) => ({ maybeSingle: async () => {
+      if (broken === `đọc ${table}`) return BUSY;
       if (by === 'username') return { data: had };
       if (table === 'people') assert.isFalse(secret, 'khoá bí mật không được cấp quyền đọc bảng people');
-      return { data: (table === 'people' ? ['n1'] : [ADMIN, STAFF]).includes(id) ? { id } : null };
+      return { data: (table === 'people' ? ['n1'] : [ADMIN, STAFF, ...(left === 'có tài khoản' ? ['cu'] : [])]).includes(id) ? { id } : null };
     } }) }),
     update: (row: { must_change?: boolean; role?: string; active?: boolean }) => ({ eq: async (_: string, id: string) => { calls.push(row.role ? `sửa ${id} ${row.role} ${row.active}` : `khoá ${id} ${row.must_change}`); return { error: broken === `khoá ${calls.length}` ? {} : null }; } }),
     insert: async (row: { username: string; person: string }) => { calls.push(`ghi ${row.username} ${row.person}`); return { error: broken === 'ghi' ? {} : null }; },
   }),
   auth: {
-    getUser: async (token: string) => ({ data: { user: token === 'tk' ? { id: caller } : null } }),
+    getUser: async (token: string) => (broken === 'hỏi người gọi' ? { data: { user: null }, error: { status: 500 } } : { data: { user: token === 'tk' ? { id: caller } : null } }),
     admin: {
       updateUserById: async (id: string) => { calls.push(`mật khẩu ${id}`); return { error: broken === 'mật khẩu' ? {} : null }; },
-      createUser: async ({ email }: { email: string }) => { calls.push(`tạo ${email}`); return { data: { user: { id: 'moi' } }, error: null }; },
-      generateLink: async ({ type, email }: { type: string; email: string }) => { calls.push(`vé ${type} ${email}`); return broken === 'vé' ? { data: {}, error: {} } : { data: { properties: { hashed_token: 've' } }, error: null }; },
+      createUser: async ({ email }: { email: string }) => { calls.push(`tạo ${email}`); return left ? { data: { user: null }, error: { code: 'email_exists' } } : { data: { user: { id: 'moi' } }, error: null }; },
+      generateLink: async ({ type, email }: { type: string; email: string }) => { calls.push(`vé ${type} ${email}`); return broken === 'vé' ? { data: {}, error: {} } : { data: { properties: { hashed_token: 've' }, user: { id: 'cu' } }, error: null }; },
       deleteUser: async (id: string) => { calls.push(`xoá ${id}`); },
     },
   },
@@ -47,7 +52,7 @@ beforeAll(async () => {
   await import(/* @vite-ignore */ file);
 });
 let said: string[] = [];
-beforeEach(() => { said = []; vi.spyOn(console, 'error').mockImplementation((...a) => { said.push(a.join(' ')); }); calls = []; broken = ''; caller = ADMIN; had = null; });
+beforeEach(() => { said = []; vi.spyOn(console, 'error').mockImplementation((...a) => { said.push(a.join(' ')); }); calls = []; broken = ''; caller = ADMIN; had = null; left = ''; });
 async function ask(body: object) {
   const r = await serve(new Request('https://x', { method: 'POST', headers: { Authorization: 'Bearer tk' }, body: JSON.stringify(body) }));
   return { status: r.status, ...(await r.json()) as { password?: string; error?: string; number?: string; state?: string; ticket?: string } };
@@ -106,6 +111,37 @@ test('mời quản trị mới: luôn là tài khoản mới, database từ ch�
   assert.deepEqual(calls, []);
 });
 
+test('database quá giờ: báo thử lại sau và ghi log, không nói sang chuyện khác, không đổi gì', async () => {
+  const add = { username: 'a@vi-du.vn', name: 'A', role: 'nhanvien', person: 'n1' };
+  for (const [where, body] of [['quyền', add], ['đọc people', add], ['đọc accounts', { reset: STAFF }], ['hỏi người gọi', { reset: STAFF }], ['đọc accounts', { ...add, heir: true }]] as const) {
+    calls = []; said = []; broken = where;
+    const r = await ask(body);
+    assert.deepEqual([r.status, r.error, calls, said.length], [503, 'Supabase đang bận. Hãy thử lại sau ít phút.', [], 1], where);
+  }
+  broken = 'token';
+  assert.equal((await ask(add)).status, 403, 'phiên hết hạn thì thử lại cũng vậy');
+});
+
+test('email kẹt lại từ lần tạo hỏng giữa chừng: dùng lại phần đăng nhập đó, đóng phiên cũ', async () => {
+  const add = { username: 'a@vi-du.vn', name: 'A', role: 'nhanvien', person: 'n1' };
+  left = 'trống';
+  assert.match((await ask(add)).password!, /^[a-zA-Z2-9]{14}$/);
+  assert.deepEqual(calls, ['tạo a@vi-du.vn', 'vé magiclink a@vi-du.vn', 'mật khẩu cu', 'ghi a@vi-du.vn n1', 'khoá cu true']);
+  calls = [];
+  assert.equal((await ask({ ...add, heir: true })).status, 200);
+  assert.deepEqual(calls.slice(-3), ['ghi a@vi-du.vn ', 'khoá cu true', 'mời cu']);
+  // Lượt trước có thể vừa ghi xong đúng lúc này, nên hỏng ở đâu cũng không xoá phần đăng nhập có sẵn.
+  for (const where of ['vé', 'mật khẩu', 'ghi', 'khoá 5']) { calls = []; broken = where; const r = await ask(add); assert.isAtLeast(r.status, 422, where); assert.notInclude(calls.join(), 'xoá', where); }
+  broken = '';
+  // Email đang có người dùng thì vẫn từ chối, kể cả khi tên đăng nhập đã lệch với email.
+  const taken = async () => { calls = []; const r = await ask(add); assert.deepEqual([r.status, r.error], [422, 'Email này đã có tài khoản.']); assert.notInclude(calls.join(), 'mật khẩu'); };
+  left = 'có tài khoản';
+  await taken();
+  had = { id: 'cu' };
+  await taken();
+  assert.deepEqual(calls, ['tạo a@vi-du.vn'], 'không đụng tới vé của người đang dùng');
+});
+
 test('điện thoại: chỉ được cấp vé sau khi database nói đã cho vào', async () => {
   const pair = 'm'.repeat(43), phone = 'k'.repeat(43);
   caller = 'la';
@@ -150,6 +186,6 @@ test('hàm accounts dùng đúng phiên bản thư viện mà ứng dụng đang
 
 test('hỏi số bản thì trả lời ngay, không cần đăng nhập và không gọi gì', async () => {
   const r = await serve(new Request('https://x'));
-  assert.deepEqual([r.status, await r.json(), r.headers.get('access-control-allow-origin'), calls], [200, { version: '2' }, '*', []]);
+  assert.deepEqual([r.status, await r.json(), r.headers.get('access-control-allow-origin'), calls], [200, { version: '3' }, '*', []]);
   assert.equal((await serve(new Request('https://x', { method: 'PUT' }))).status, 405);
 });

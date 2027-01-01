@@ -3,7 +3,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0'; // đúng một phiên bản, để mọi công ty chạy cùng một mã
 
 /** Sửa file này thì tăng số, để Gantto Admin biết hàm đang chạy là bản cũ. */
-const VERSION = '2';
+const VERSION = '3';
 const url = Deno.env.get('SUPABASE_URL')!;
 const key = (name: string) => JSON.parse(Deno.env.get(name)!).default as string;
 const headers = {
@@ -17,6 +17,9 @@ const log = (step: string, error: unknown) => {
   const e = error as { code?: string; status?: number } | null | undefined;
   console.error(`accounts: ${step}`, e?.code ?? e?.status ?? 'không rõ');
 };
+
+/** Không đọc được database thì nói đúng như vậy, để người gọi thử lại, không đoán là thiếu quyền hay không tìm thấy. */
+const busy = (step: string, error: unknown) => { log(step, error); return reply(503, { error: 'Supabase đang bận. Hãy thử lại sau ít phút.' }); };
 
 /** Bỏ các ký tự dễ nhầm như 0/O, 1/l. */
 function temporary() {
@@ -59,28 +62,32 @@ Deno.serve(async req => {
     global: { headers: { Authorization: token } },
     auth: { persistSession: false },
   });
-  const { data: role } = await caller.rpc('my_role');
+  const { data: role, error: unknown, status } = await caller.rpc('my_role');
+  if (unknown && ![401, 403].includes(status)) return busy('đọc quyền', unknown); // hai mã kia là phiên không còn dùng được
   if (role !== 'admin') return reply(403, { error: 'Chỉ quản trị mới quản lý được tài khoản.' });
   const password = temporary();
+  // Khoá cũng đóng các phiên cũ và đặt hạn mới cho mật khẩu tạm.
+  const lock = async (id: string) => {
+    const { error } = await admin.from('accounts').update({ must_change: true }).eq('id', id);
+    if (error) log('khoá tài khoản', error);
+    return !error;
+  };
 
   if (text('reset')) {
     const id = text('reset');
-    const { data: known } = await admin.from('accounts').select('id, heir').eq('id', id).maybeSingle();
+    const { data: known, error: unread } = await admin.from('accounts').select('id, heir').eq('id', id).maybeSingle();
+    if (unread) return busy('đọc tài khoản', unread);
     if (!known) return reply(404, { error: 'Không tìm thấy tài khoản.' });
     if (known.heir) return reply(422, { error: 'Tài khoản này đang chờ nhận quyền quản trị. Huỷ lời mời rồi mời lại.' }); // mời lại phải nhập mật khẩu của quản trị
-    const { data: me } = await caller.auth.getUser(token.replace(/^Bearer\s+/i, ''));
+    const { data: me, error: unsure } = await caller.auth.getUser(token.replace(/^Bearer\s+/i, ''));
+    if (unsure && (!unsure.status || unsure.status >= 500)) return busy('hỏi người gọi', unsure);
     if (!me.user || me.user.id === id) return reply(422, { error: 'Không tự cấp mật khẩu tạm cho chính mình. Hãy dùng phần đổi mật khẩu.' });
     // Khoá trước rồi mới đổi mật khẩu, để hỏng giữa chừng thì tài khoản đang khoá chứ không để ngỏ.
-    // Khoá thêm lần nữa ở cuối vì database phải nhớ dấu của đúng mật khẩu tạm mới. Mỗi lần khoá cũng đóng các phiên cũ và đặt hạn mới.
-    const lock = async () => {
-      const { error } = await admin.from('accounts').update({ must_change: true }).eq('id', id);
-      if (error) log('khoá tài khoản', error);
-      return !error;
-    };
-    if (!(await lock())) return reply(500, { error: 'Không khoá được phiên đăng nhập cũ. Hãy cấp lại lần nữa.' });
+    // Khoá thêm lần nữa ở cuối vì database phải nhớ dấu của đúng mật khẩu tạm mới.
+    if (!(await lock(id))) return reply(500, { error: 'Không khoá được phiên đăng nhập cũ. Hãy cấp lại lần nữa.' });
     const { error } = await admin.auth.admin.updateUserById(id, { password });
     if (error) { log('đổi mật khẩu', error); return reply(422, { error: 'Không đổi được mật khẩu. Tài khoản đang tạm khoá, hãy cấp lại lần nữa.' }); }
-    if (!(await lock())) return reply(500, { error: 'Chưa cấp xong mật khẩu tạm. Hãy cấp lại lần nữa.' });
+    if (!(await lock(id))) return reply(500, { error: 'Chưa cấp xong mật khẩu tạm. Hãy cấp lại lần nữa.' });
     return reply(200, { password });
   }
 
@@ -90,41 +97,63 @@ Deno.serve(async req => {
   if (!name || (!heir && !ROLES.includes(text('role')))) return reply(422, { error: 'Thiếu họ tên hoặc quyền.' });
   if (name.length > 200) return reply(422, { error: 'Họ tên quá dài.' });
 
+  /** Tạo phần đăng nhập. Email đã có phần đăng nhập mà không có tài khoản nào, do lần tạo trước hỏng giữa chừng, thì dùng lại phần đó. */
+  const signUp = async (): Promise<{ id: string; fresh: boolean } | Response> => {
+    const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    if (!error && data.user) return { id: data.user.id, fresh: true };
+    log('tạo phần đăng nhập', error);
+    if (error?.code !== 'email_exists') return reply(422, { error: 'Không tạo được tài khoản.' });
+    const taken = () => reply(422, { error: 'Email này đã có tài khoản.' });
+    const { data: named, error: unread } = await admin.from('accounts').select('id').eq('username', email).maybeSingle();
+    if (unread) return busy('đọc tài khoản', unread);
+    if (named) return taken();
+    const { data: left, error: lost } = await admin.auth.admin.generateLink({ type: 'magiclink', email }); // chỉ để biết mã của phần đăng nhập, không gửi email
+    if (lost || !left.user) return busy('tìm phần đăng nhập', lost);
+    const { id } = left.user, { data: used, error: unseen } = await admin.from('accounts').select('id').eq('id', id).maybeSingle();
+    if (unseen) return busy('đọc tài khoản', unseen);
+    if (used) return taken();
+    const { error: refused } = await admin.auth.admin.updateUserById(id, { password, email_confirm: true });
+    if (refused) { log('dùng lại phần đăng nhập', refused); return reply(422, { error: 'Không tạo được tài khoản.' }); }
+    return { id, fresh: false };
+  };
+
   // Người sẽ nhận quyền quản trị. Tới lúc họ đặt xong mật khẩu thì database mới chuyển quyền, xem password_changed().
   if (heir) {
-    const { data: old } = await admin.from('accounts').select('id, role, active').eq('username', email).maybeSingle();
+    const { data: old, error: unread } = await admin.from('accounts').select('id, role, active').eq('username', email).maybeSingle();
+    if (unread) return busy('đọc tài khoản', unread);
     if (old && (old.role !== 'admin' || old.active)) return reply(422, { error: 'Email này đang dùng cho một tài khoản khác. Quản trị mới cần email chưa dùng trong Gantto.' });
-    let id = old?.id as string | undefined;
+    let id = old?.id as string | undefined, fresh = false;
     // Quản trị cũ đã bị khoá thì dùng lại đúng tài khoản đó. Hỏng ở bước nào cũng khoá lại như trước.
     const undo = async () => { if (old) await admin.from('accounts').update({ role: 'admin', active: false }).eq('id', id); else if (id) await admin.auth.admin.deleteUser(id); };
     if (old) {
       const { error } = await admin.auth.admin.updateUserById(old.id, { password });
       if (error) { log('đổi mật khẩu người nhận quyền', error); return reply(422, { error: 'Không tạo được lời mời. Hãy thử lại.' }); }
     } else {
-      const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-      if (error || !data.user) log('tạo người nhận quyền', error);
-      if (error || !data.user) return reply(422, { error: error?.code === 'email_exists' ? 'Email này đã có tài khoản.' : 'Không tạo được tài khoản.' });
-      id = data.user.id;
+      const made = await signUp();
+      if (made instanceof Response) return made;
+      ({ id, fresh } = made);
     }
     const row = { name, role: 'nhanvien', person: '', active: true, must_change: true };
     const { error: failed } = old ? await admin.from('accounts').update(row).eq('id', id) : await admin.from('accounts').insert({ ...row, id, username: email });
-    if (failed) { log('ghi người nhận quyền', failed); await undo(); return reply(422, { error: 'Không tạo được tài khoản.' }); }
+    if (failed) { log('ghi người nhận quyền', failed); if (old || fresh) await undo(); return reply(422, { error: 'Không tạo được tài khoản.' }); }
+    if (!old && !fresh && !(await lock(id!))) { await undo(); return reply(422, { error: 'Không tạo được lời mời. Hãy thử lại.' }); }
     const { error: refused } = await caller.rpc('hand_over', { heir: id }); // database hỏi lại quyền và mật khẩu vừa nhập
     if (refused) { log('hand_over', refused); await undo(); return reply(422, { error: /[à-ỹ]/i.test(refused.message) ? refused.message : 'Không tạo được lời mời. Hãy thử lại.' }); }
     return reply(200, { password });
   }
   if (person) {
-    const { data: known } = await caller.from('people').select('id').eq('id', person).maybeSingle();
+    const { data: known, error: unread } = await caller.from('people').select('id').eq('id', person).maybeSingle();
+    if (unread) return busy('đọc nhân sự', unread);
     if (!known) return reply(422, { error: 'Người được chọn không còn trong Nhân sự.' });
   }
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-  if (error || !data.user) log('tạo tài khoản', error);
-  if (error || !data.user) return reply(422, { error: error?.code === 'email_exists' ? 'Email này đã có tài khoản.' : 'Không tạo được tài khoản.' });
-  const { error: failed } = await admin.from('accounts').insert({ id: data.user.id, username: email, name, role: text('role'), person });
+  const made = await signUp();
+  if (made instanceof Response) return made;
+  const { error: failed } = await admin.from('accounts').insert({ id: made.id, username: email, name, role: text('role'), person });
   if (failed) {
     log('ghi tài khoản', failed);
-    await admin.auth.admin.deleteUser(data.user.id); // không để lại tài khoản dở dang
+    if (made.fresh) await admin.auth.admin.deleteUser(made.id); // không để lại tài khoản dở dang. Phần đăng nhập có từ trước thì để yên, lượt trước có thể vừa ghi xong
     return reply(422, { error: 'Không tạo được tài khoản.' });
   }
+  if (!made.fresh && !(await lock(made.id))) return reply(500, { error: 'Đã tạo tài khoản nhưng chưa xong mật khẩu tạm. Hãy cấp lại mật khẩu cho tài khoản này.' });
   return reply(200, { password });
 });
