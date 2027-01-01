@@ -125,7 +125,7 @@ function Live({ site, onKey }: { site: Site; onKey: () => void }) {
             <button type="button" disabled={busy} onClick={() => void again.submit()}>Đưa lên lại</button>
             <button type="button" disabled={busy} onClick={onKey}>Đổi khoá Cloudflare</button>
           </div>
-          <DeleteButton label="Gỡ bản web" sure="Gỡ hẳn, địa chỉ này sẽ không mở được nữa" busy={busy} onDelete={() => void drop.submit()} />
+          <DeleteButton label="Gỡ bản web" sure="Gỡ hẳn, địa chỉ này không mở được nữa, khoá Cloudflare cũng bị xoá khỏi máy" busy={busy} onDelete={() => void drop.submit()} />
         </div>
       {again.error || drop.error || (failed && !fresh && <p className="warn" role="alert">{failed}</p>)}
     </section>
