@@ -122,6 +122,24 @@ test('xoá dự án mà còn chuyến, rồi thêm lại: máy nhân viên khớ
   assert.deepEqual(await step(() => pg.exec("delete from public.trips where id = 'ở lại'; delete from public.projects where id = 'con'")), [false, false, false]);
 });
 
+test('quản lý bị hạ quyền rồi được trả lại: lần tải kế tiếp lấy đủ, sau đó lại chỉ tải phần đổi', async () => {
+  const role = (r: string) => pg.query('update public.accounts set role = $2 where id = $1', [uuid(4), r]);
+  await role('dieuphoi');
+  await row('projects', project('q1'));
+  const at = await pull(4, null);
+  await role('nhanvien');
+  await put('projects', 'q1', { note: 'sửa lúc đang bị hạ quyền' });
+  await role('dieuphoi');
+  const back = await pull(4, at.seq);
+  assert.isTrue(back.whole);
+  await put('projects', 'q1', { note: 'sửa sau đó' });
+  const next = await pull(4, back.seq);
+  await put('projects', 'q1', { note: 'sửa nữa' });
+  assert.isFalse((await pull(4, next.seq)).whole);
+  await role('nhanvien');
+  await pg.query("delete from public.projects where id = 'q1'");
+});
+
 test('hết quyền xem thì mất ngay, thay đổi ở dự án không được xem không lộ ra', async () => {
   await pg.exec("delete from public.assignments; delete from public.trips; delete from public.duties; delete from public.projects");
   await pg.query('update public.accounts set person = $2 where id = $1', [uuid(2), WHO[0]]);

@@ -129,7 +129,7 @@ function Running() {
     <section className="panel space">
       <div className="panel-head"><h2>Việc chạy nền</h2>{h ? <span className={bad.length ? 'tag bad' : 'tag on'}>{bad.length ? 'Có lỗi' : 'Bình thường'}</span> : !first.error && CHECKING}</div>
       {h && <table><tbody>
-        {(['backup', 'push'] as const).map(j => {
+        {([...['backup', 'push'] as const, ...(h.tidy ? ['tidy'] as const : [])]).map(j => {
           const b = h[j], mood = moodOf(j, b);
           return <tr key={j}><td>{JOBS[j]}</td><td className="num">{mood === 'off' ? 'Chưa bật' : b?.ok ? `Lần gần nhất ${clock(b.ok)}` : 'Chưa chạy lần nào'}</td></tr>;
         })}
@@ -143,6 +143,7 @@ function Running() {
 const HELP = {
   backup: 'Database không tự sao lưu được. Bấm Sao lưu ngay trong phần Sao lưu để có bản mới. Supabase vừa được bật lại sau khi tạm dừng thì đợi tới sáng mai xem lại.',
   push: 'Thông báo đẩy đã ngừng chạy. Supabase vừa được bật lại thì đợi 15 phút, vẫn còn lỗi thì vào Bản web, phần Thông báo đẩy, cài lại.',
+  tidy: 'Database chưa dọn được hết dữ liệu tạm nên dung lượng có thể tăng dần. Dữ liệu của công ty không bị ảnh hưởng. Mỗi đêm database tự dọn lại.',
 };
 
 const EVERY = 6 * 3_600_000;

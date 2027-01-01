@@ -35,7 +35,7 @@
 --   ok_at timestamp with time zone
 --   fail_at timestamp with time zone
 --   note text not null default ''::text
---   beats_name_check: CHECK ((name = ANY (ARRAY['sao-luu'::text, 'thong-bao'::text])))
+--   beats_name_check: CHECK ((name = ANY (ARRAY['sao-luu'::text, 'thong-bao'::text, 'don-dep'::text])))
 --   beats_pkey: PRIMARY KEY (name)
 
 -- private.calls
@@ -976,6 +976,19 @@ AS $function$
   where private.role() = 'nhanvien' and t.project not in (select private.my_projects())
 $function$;
 
+-- gọi được: authenticated
+CREATE OR REPLACE FUNCTION private.hidden_trips(ids text[])
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select coalesce(jsonb_agg(to_jsonb(t) || jsonb_build_object('title', p.company, 'place', '', 'works', '[]'::jsonb, 'gear', '[]'::jsonb,
+      'people', (select coalesce(jsonb_agg(jsonb_build_object('person', x.v ->> 'person', 'role', '') order by x.n), '[]') from jsonb_array_elements(t.people) with ordinality x(v, n))) order by t.id), '[]')
+  from public.trips t join public.projects p on p.id = t.project
+  where private.role() = 'nhanvien' and t.id = any (ids) and t.project not in (select private.my_projects())
+$function$;
+
 -- gọi được: chỉ database
 CREATE OR REPLACE FUNCTION private.history_cut()
  RETURNS bigint
@@ -1195,6 +1208,16 @@ AS $function$
 begin
   if coalesce(private.role(), 'admin') = 'admin' or private.on_phone() then raise exception 'Tài khoản này không nối được điện thoại.' using errcode = '42501'; end if;
 end $function$;
+
+-- gọi được: authenticated
+CREATE OR REPLACE FUNCTION private.me_moved(since bigint)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select exists (select from private.viewer_changed v where v.id = (select auth.uid()) and since <= v.seq)
+$function$;
 
 -- gọi được: authenticated
 CREATE OR REPLACE FUNCTION private.milestones_ok(v jsonb)
@@ -1768,13 +1791,21 @@ CREATE OR REPLACE FUNCTION private.tidy()
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
+declare wrong text := '';
 begin
-  delete from private.calls c where c.at < now() - interval '1 day';
-  delete from private.pairings p where p.at < now() - interval '1 day';
-  if to_regclass('cron.job_run_details') is not null then
-    execute 'delete from cron.job_run_details d where coalesce(d.end_time, d.start_time) < now() - interval ''7 days''';
-  end if;
-exception when others then raise warning 'Không dọn được sổ chạy nền: %', sqlerrm;
+  begin
+    delete from private.calls c where c.at < now() - interval '1 day';
+  exception when others then wrong := wrong || 'cuộc gọi: ' || sqlerrm || '. '; end;
+  begin
+    delete from private.pairings p where p.at < now() - interval '1 day';
+  exception when others then wrong := wrong || 'mã nối điện thoại: ' || sqlerrm || '. '; end;
+  begin
+    if to_regclass('cron.job_run_details') is not null then
+      execute 'delete from cron.job_run_details d where coalesce(d.end_time, d.start_time) < now() - interval ''7 days''';
+    end if;
+  exception when others then wrong := wrong || 'sổ chạy nền: ' || sqlerrm || '. '; end;
+  perform private.beat('don-dep', wrong);
+  if wrong <> '' then raise warning 'Dọn hằng đêm hỏng: %', wrong; end if;
 end $function$;
 
 -- gọi được: chỉ database
@@ -2017,7 +2048,7 @@ begin
         'sales', p.sales, 'signed', p.signed, 'deadline', p.deadline, 'milestones', p.milestones, 'products', p.products) order by p.id), '[]')
       from public.projects p where everything or p.id in (select private.my_projects())),
     'assignments', (select coalesce(jsonb_agg(to_jsonb(a) order by a.id), '[]') from public.assignments a
-      where everything or a.person = private.person() or a.project in (select private.my_projects())),
+      where everything or a.person = (select private.person()) or a.project in (select private.my_projects())),
     'trips', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]') from public.trips t
       where everything or t.project = '' or t.project in (select private.my_projects())) || private.hidden_trips());
 end $function$;
@@ -2307,7 +2338,7 @@ CREATE OR REPLACE FUNCTION public.health()
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare backup jsonb; push jsonb; bytes bigint := 0; n bigint; t text;
+declare backup jsonb; push jsonb; tidy jsonb; bytes bigint := 0; n bigint; t text;
 begin
   if private.role() is distinct from 'admin' then raise exception 'Chỉ quản trị mới xem được tình trạng hệ thống.' using errcode = '42501'; end if;
   select jsonb_build_object('ok', b.ok_at, 'fail', b.fail_at, 'note', b.note, 'late', coalesce(b.ok_at, b.since) < now() - interval '48 hours') into backup
@@ -2315,11 +2346,13 @@ begin
   -- Vừa bật thông báo đẩy thì tính giờ từ lúc bật.
   select jsonb_build_object('ok', b.ok_at, 'fail', b.fail_at, 'note', b.note, 'late', greatest(b.ok_at, b.since, k.at) < now() - interval '1 hour') into push
     from private.push_key k join private.beats b on b.name = 'thong-bao';
+  select jsonb_build_object('ok', b.ok_at, 'fail', b.fail_at, 'note', b.note, 'late', coalesce(b.ok_at, b.since) < now() - interval '48 hours') into tidy
+    from private.beats b where b.name = 'don-dep';
   foreach t in array array['people', 'projects', 'assignments', 'duties', 'trips', 'groups', 'settings', 'customers'] loop
     execute format('select coalesce(sum(octet_length(to_jsonb(x)::text) + 1), 0) from public.%I x', t) into n;
     bytes := bytes + n;
   end loop;
-  return jsonb_build_object('backup', backup, 'push', push, 'pull', bytes, 'size', pg_catalog.pg_database_size(pg_catalog.current_database()),
+  return jsonb_build_object('backup', backup, 'push', push, 'tidy', tidy, 'pull', bytes, 'size', pg_catalog.pg_database_size(pg_catalog.current_database()),
     'waiting', (select count(*) from private.log l where l.seq < private.history_cut()));
 end $function$;
 
@@ -2635,7 +2668,7 @@ begin
   if private.role() is null then
     raise exception 'Tài khoản này không đọc được dữ liệu.' using errcode = '42501';
   end if;
-  if not whole and not boss then whole := private.view_moved(since); end if;
+  if not whole then whole := case when boss then private.me_moved(since) else private.view_moved(since) end; end if;
   if not whole then
     if boss then select coalesce(jsonb_agg(jsonb_build_array(c.tbl, c.id)), '[]') into touched from private.changed(since) c;
     else select coalesce(jsonb_agg(jsonb_build_array(c.tbl, c.id)), '[]') into touched from private.changed_for_me(since) c; end if;
@@ -2649,7 +2682,7 @@ begin
       list := '[]';
       if cardinality(ids) > 0 then
         execute format('select coalesce(jsonb_agg(to_jsonb(x) order by x.id), ''[]'') from public.%I x where x.id = any ($1)', t) into list using ids;
-        if t = 'trips' then list := list || (select coalesce(jsonb_agg(h order by h ->> 'id'), '[]') from jsonb_array_elements(private.hidden_trips()) h where h ->> 'id' = any (ids)); end if;
+        if t = 'trips' then list := list || private.hidden_trips(ids); end if;
       end if;
     end if;
     out := out || jsonb_build_object(t, list);
