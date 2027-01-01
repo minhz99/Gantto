@@ -14,8 +14,9 @@
 .facts dt { color: var(--mute) }
 .facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line }
 .facts section { display: grid; gap: 8px }
-.facts-steps li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; min-height: 38px; padding: 5px 0; border-top: 1px solid var(--line) }
-.facts-steps time { color: var(--mute); font-size: var(--fs-md); font-variant-numeric: tabular-nums }
+/* Tên mốc lấy chỗ trước, khoảng ngày xuống dòng khi hẹp. */
+.facts-steps li { display: grid; grid-template-columns: 14px minmax(min-content, max-content) minmax(min-content, 1fr) max-content; gap: 8px; align-items: center; min-height: 38px; padding: 5px 0; border-top: 1px solid var(--line) }
+.facts-steps time { text-align: right; color: var(--mute); font-size: var(--fs-md); font-variant-numeric: tabular-nums }
 .facts .call { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 5px 18px; border-radius: var(--r-md); background: var(--brand); color: #fff; font-weight: 600; text-decoration: none }
 
 /* Thẻ thông tin khi rê chuột trên lịch Theo người. */
