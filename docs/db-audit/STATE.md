@@ -47,14 +47,14 @@ Mốc để so các lần sau (PGlite, trung vị, 1 năm rồi 5 năm):
 | DB-10 | Thấp | Sau mỗi lần lưu, 30 máy cùng hỏi một lúc | 73 lời gọi, khoảng 440 KB cho một thay đổi dự án | Để theo dõi |
 | DB-11 | Thấp | Nộp hồ sơ mà mất câu trả lời của `offer_file` rồi bấm Thử lại thì có hai dòng, một dòng mãi chưa xong | 1 dòng mỗi lần, cộng vào DB-06 | Đã sửa, chờ gộp, PR [#279](https://github.com/minhz99/Gantto/pull/279), gồm cả gắn file có sẵn. Còn sót: mất câu trả lời rồi bấm Huỷ thay vì Thử lại thì dòng đó vẫn nằm lại |
 | DB-12 | Thấp | Phục hồi database từ bản sao lưu của Supabase thì số thứ tự lùi lại, máy đang mở bỏ qua bản mới và giữ dữ liệu cũ tới khi mở lại | PGlite, 2 trên 2 lần: máy chủ còn 5 dự án, máy vẫn hiện 29, sửa gì cũng báo chưa lưu dù máy chủ đã ghi | Đã sửa và gộp, PR [#225](https://github.com/minhz99/Gantto/pull/225), bản 1.8.31. Còn sót: số trên máy chủ đã vượt lại số cũ trước khi máy hỏi thì không nhận ra được, muốn chắc phải có dấu phiên bản trong database. Từ DB-09, điện thoại đang đóng lúc phục hồi cũng gặp ca này, tối đa một ngày rồi tự tải đủ. Sau khi phục hồi nên đưa lên một phiên bản web mới để mọi điện thoại tải đủ ngay. Hai lượt tải gửi liền nhau mà nằm hai phía của lúc phục hồi thì màn hình cũ thêm tối đa 60 giây rồi tự đúng |
-| DB-13 | Thấp | Đổi một chuyến thì `pull(since)` của từng nhân viên dựng lại mọi chuyến bị ẩn của mọi năm để lấy một dòng | 5 năm: 73 đến 86 ms mỗi lượt, bỏ được khoảng hai phần ba | Chờ duyệt, xem dưới |
-| DB-14 | Thấp | `public.board()` không còn nơi nào gọi nhưng tài khoản nào cũng gọi được, và hỏi lại quyền cho từng dòng phân công | 5 năm: 414 đến 475 ms một lượt của nhân viên | Chờ duyệt, xem dưới |
-| DB-15 | Thấp | `private.tidy()`: một bước dọn hỏng thì cả ba bước bị huỷ, và trang Lưu trữ vẫn báo bình thường | Ép hỏng trên PGlite: 0 dòng được dọn, `health()` không báo. Chưa thấy hỏng thật | Chờ duyệt, xem dưới |
+| DB-13 | Thấp | Đổi một chuyến thì `pull(since)` của từng nhân viên dựng lại mọi chuyến bị ẩn của mọi năm để lấy một dòng | 5 năm: 73 đến 86 ms mỗi lượt, bỏ được khoảng hai phần ba | Đã duyệt, đã sửa, chờ gộp, PR [#283](https://github.com/minhz99/Gantto/pull/283) |
+| DB-14 | Thấp | `public.board()` không còn nơi nào gọi nhưng tài khoản nào cũng gọi được, và hỏi lại quyền cho từng dòng phân công | 5 năm: 414 đến 475 ms một lượt của nhân viên | Đã duyệt, đã sửa, chờ gộp, PR [#283](https://github.com/minhz99/Gantto/pull/283) |
+| DB-15 | Thấp | `private.tidy()`: một bước dọn hỏng thì cả ba bước bị huỷ, và trang Lưu trữ vẫn báo bình thường | Ép hỏng trên PGlite: 0 dòng được dọn, `health()` không báo. Chưa thấy hỏng thật | Đã duyệt, đã sửa, chờ gộp, PR [#283](https://github.com/minhz99/Gantto/pull/283) |
 | DB-16 | Vừa | Hạ quyền một tài khoản, hoặc gắn tài khoản sang người khác, mà máy đó lưu một việc trước khi biết thì dữ liệu theo quyền cũ nằm lại tới khi mở lại phần mềm. Sót của DB-07: máy vừa lưu thì số thứ tự vượt qua lúc đổi quyền nên `pull()` chỉ trả phần đổi | PGlite, 2 trên 2 lần: vẫn hiện 29 dự án và 117 buổi công, đúng ra 10 và 11 | Đã sửa và gộp, PR [#228](https://github.com/minhz99/Gantto/pull/228), bản 1.8.31. Còn sót: máy quản lý vắng quá 2.000 thay đổi mà lời hỏi tài khoản cứ hỏng trong khi tải vẫn chạy, thì mỗi thay đổi mới kéo theo một lượt tải đủ, màn hình đứng và báo mất mạng tới khi hỏi được |
 | DB-17 | Vừa, sát Thấp | Hỏi được tài khoản mà tải dữ liệu hỏng thì máy thử lại đều đều, không thưa dần, vì `connect()` đặt lại nhịp ngay sau khi biết là ai. Database quá tải thì chính việc thử lại giữ nó quá tải | 10 phút: 198 lượt nếu hỏng ngay, 55 lượt nếu dừng sau 8 giây, đúng ra khoảng 22. Mô hình 30 máy, dữ liệu 5 năm, database chỉ còn một phần tư nhân: 15 phút không máy nào vào được, giãn dần thì vào đủ sau 255 giây. Từ nửa nhân trở lên hai cách gần như nhau | Đã sửa và gộp, PR [#240](https://github.com/minhz99/Gantto/pull/240), bản 1.8.32: chỉ đặt lại nhịp sau khi `pull()` xong. Test 10 phút hỏng liên tục: 201 lượt còn dưới 26. Chưa thấy trên Supabase thật |
 | DB-18 | Thấp | Hàm `accounts` bỏ qua lỗi database ở bốn chỗ đọc rồi báo sang chuyện khác, không ghi log. Lúc dựng lại công ty thì người đó bị tính là hỏng ngay, không được tự thử lại | 2 trên 2 lần với lỗi quá giờ: quản trị thật bị báo "Chỉ quản trị mới quản lý được tài khoản." | Đã sửa, chờ gộp, PR [#280](https://github.com/minhz99/Gantto/pull/280): có lỗi thì ghi log và trả 503. Hàm lên `VERSION` 3, chỉ có tác dụng ở công ty đã được đưa hàm mới lên |
 | DB-19 | Thấp | Tạo tài khoản mà mất câu trả lời của bước tạo phần đăng nhập, hoặc bước ghi và bước gỡ cùng hỏng, thì email đó kẹt: danh sách không có, thêm lại báo "Email này đã có tài khoản." Gantto Admin không gỡ được | 2 trên 2 lần ở mỗi ca | Đã sửa, chờ gộp, cùng PR [#280](https://github.com/minhz99/Gantto/pull/280): dùng lại phần đăng nhập đó với mật khẩu tạm mới và đóng phiên cũ. Mới thử với Supabase giả lập |
-| DB-20 | Thấp | Quản lý bị hạ quyền rồi được trả lại mà `pull()` không biết, vì nhánh của quản lý không xét lần đổi quyền gần nhất. Phần sót của DB-07 và DB-16 | PGlite, 2 trên 2 lần: hạ quyền lúc kênh báo thay đổi đang đứt, tự chấm một buổi, trả lại quyền thì thiếu lần sửa của người khác. Hạ rồi trả quyền cách nhau dưới 0,25 giây thì có lúc chỉ còn phần của nhân viên | Chờ duyệt, xem dưới |
+| DB-20 | Thấp | Quản lý bị hạ quyền rồi được trả lại mà `pull()` không biết, vì nhánh của quản lý không xét lần đổi quyền gần nhất. Phần sót của DB-07 và DB-16 | PGlite, 2 trên 2 lần: hạ quyền lúc kênh báo thay đổi đang đứt, tự chấm một buổi, trả lại quyền thì thiếu lần sửa của người khác. Hạ rồi trả quyền cách nhau dưới 0,25 giây thì có lúc chỉ còn phần của nhân viên | Đã duyệt, đã sửa, chờ gộp, PR [#283](https://github.com/minhz99/Gantto/pull/283) |
 | DB-21 | Thấp | Bản web mở hai thẻ cùng lúc: đăng xuất ở một thẻ thì bản giữ trên máy có lúc chưa được xoá ngay | Test với ổ đĩa giả, 2 trên 2 lần. Chưa thấy trên trình duyệt thật | Đã sửa, chờ gộp, PR [#282](https://github.com/minhz99/Gantto/pull/282): trước và sau khi ghi, thẻ xem phiên dùng chung còn đúng người không |
 | DB-22 | Thấp | Xoá dự án thì chuyến của nó được giữ, có chủ ý. Nhưng `view_moved()` bỏ qua lúc dự án bị xoá hoặc được thêm lại, nên `pull(since)` không nhắc tới chuyến đó: nhân viên vẫn thấy chuyến đã hết hiện, hoặc thiếu chuyến vừa hiện lại, tới lần tải đủ kế tiếp. Dữ liệu trên máy chủ không mất | PGlite, cả hai chiều: xoá thì máy còn 1 chuyến, tải đủ có 0; thêm lại thì ngược lại. Giống lỗi lệch `trips` ở lượt bão `179877336202` của CI, chưa chạy lại được đúng lượt đó | Đã sửa trong `20270101010000_chuyen_theo_du_an.sql`, ra cùng bản 1.9.1. Có từ trước 1.9.0 |
 
@@ -69,11 +69,11 @@ Gantto Admin không tự tắt được: trường `AUDIT_LOG_DISABLE_POSTGRES` 
 
 Đo thêm ngày 31/12/2026 bằng thư viện Supabase thật và đồng hồ giả: một máy để mở làm mới token 24 lần mỗi ngày, đúng mức thấp nhất, không có lời gọi thừa. Cửa sổ ẩn vẫn 24 lần, vì lượt hỏi mỗi phút kéo theo làm mới. Cách giảm không đụng cấu hình Supabase: máy nằm ở khay, không lưu hồ sơ và không có việc đang gửi thì thôi hỏi, hiện lại thì nối ngay. Đổi lại máy đó báo việc mới chậm hơn, nên cần chủ dự án chọn.
 
-### DB-13, DB-14, DB-15, DB-20: đề xuất
+### DB-13, DB-14, DB-15, DB-20: số đo
 
-Gộp trong [`de-xuat/DB-13-14-15-20.sql`](de-xuat/DB-13-14-15-20.sql). Không đụng dòng dữ liệu nào của công ty, chỉ khoá `private.beats` (hai hay ba dòng) trong tích tắc. Cách quay lại ghi ở đầu file. Nên làm kèm lần đổi database kế tiếp.
+Nằm trong `20270101030000_tai_nhe_don_rieng.sql`. Không đụng dòng dữ liệu nào của công ty. Muốn quay lại thì thêm một file nâng cấp đưa các hàm về định nghĩa cũ.
 
-Đã chạy đúng file này trên PGlite, 1.200 dự án, 5.000 chuyến, 15.000 phân công, tài khoản nhân viên:
+PGlite, 1.200 dự án, 5.000 chuyến, 15.000 phân công, tài khoản nhân viên:
 
 | Mã | Cũ | Mới |
 |---|---|---|
@@ -81,8 +81,6 @@ Gộp trong [`de-xuat/DB-13-14-15-20.sql`](de-xuat/DB-13-14-15-20.sql). Không �
 | DB-14, `board()` | 887 ms | 146 ms, câu trả lời giống hệt |
 | DB-15, ép bước dọn sổ chạy nền hỏng | Mã nối quá hạn không được dọn, không báo | Vẫn dọn, `health()` nói bước nào hỏng |
 | DB-20, hạ quyền quản lý rồi trả lại | Chỉ trả phần đổi | Tải đủ |
-
-Các bài thử về đồng bộ, phân quyền, dung lượng và MCP đạt 99 trên 100. Bài còn lại hỏi đúng số thứ tự lúc quản trị vừa bị đổi quyền nên nay được tải đủ, đúng ý DB-20, sửa bài thử lúc áp dụng.
 
 ## Đã xong
 
@@ -134,3 +132,4 @@ Các bài thử về đồng bộ, phân quyền, dung lượng và MCP đạt 9
 - 01/01/2027: chủ dự án duyệt DB-22. Chỉ thay thân `view_moved()`. Bài ngẫu nhiên trong `supabase/pull.test.ts` nay có cả xoá dự án mà giữ chuyến và thêm lại dự án; bỏ bản sửa thì bài này hỏng. 763/763 test, lint đạt, chạy trên PGlite.
 - 01/01/2027, lần 4: rà phần đổi tới bản 1.9.2, không có vấn đề mới. Sửa DB-11 ở PR #279, DB-18 và DB-19 ở PR #280, phần sót của DB-08 ở PR #281. Máy chạy không có Docker nên chưa chạy `npm run test:sim` tại chỗ.
 - 01/01/2027: chủ dự án duyệt DB-02. Sửa DB-21 ở PR #282. Gộp và thử đề xuất cho DB-13, DB-14, DB-15, DB-20.
+- 01/01/2027: chủ dự án duyệt DB-13, DB-14, DB-15, DB-20, làm ở PR #283.
