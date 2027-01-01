@@ -1,5 +1,6 @@
 /* Trang Lưu trữ của quản trị. */
-.space { max-width: 720px }
+.stores { display: grid; gap: 12px; align-items: start }
+@media (min-width: 961px) { .stores { grid-template-columns: repeat(2, minmax(0, 1fr)) } .stores > .use { grid-area: 1/2/3/3 } }
 .space p { margin: 0; overflow-wrap: anywhere }
 .space progress { width: 100%; height: 12px; accent-color: var(--green) }
 .space progress.near { accent-color: var(--amber) }

@@ -30,7 +30,7 @@
 .tl-view i::after { content: ""; position: absolute; top: 7px; bottom: 7px; left: 4px; width: 2px; border-radius: 1px; background: var(--link) }
 .tl-view i:first-child { left: 0 } .tl-view i:last-child { right: 0 }
 
-.pg-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px }
+.pg-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px }
 .pg-tools select { width: auto }
 #root > main > .pg-tools .legend { gap: 2px 12px; font-size: var(--fs-sm) } /* chỉ trên máy tính, bản web và kiểu chiếu có cỡ riêng */
 /* Chú giải vẽ đúng hình của mốc và thanh trong biểu đồ. Vạch ngăn: loại mốc, trạng thái, thời hạn. */

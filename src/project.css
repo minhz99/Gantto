@@ -8,13 +8,13 @@
 .project-form [hidden] { display: none }
 
 /* Trang tóm tắt cho người chỉ xem. */
-.facts { gap: 18px }
+.facts { gap: 20px }
 .facts-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
 .facts dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0 }
 .facts dt { color: var(--mute) }
 .facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line }
 .facts section { display: grid; gap: 8px }
-.facts-steps li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 38px; padding: 5px 0; border-top: 1px solid var(--line) }
+.facts-steps li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; min-height: 38px; padding: 5px 0; border-top: 1px solid var(--line) }
 .facts-steps time { color: var(--mute); font-size: var(--fs-md); font-variant-numeric: tabular-nums }
 .facts .call { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 5px 18px; border-radius: var(--r-md); background: var(--brand); color: #fff; font-weight: 600; text-decoration: none }
 

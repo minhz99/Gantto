@@ -109,7 +109,9 @@ test('đăng nhập ở bản web rồi quay về Claude với mã một lần',
   assert.equal(back.origin + back.pathname, CLAUDE);
   assert.equal(back.searchParams.get('state'), 'trang-thai');
   assert.equal(back.searchParams.get('iss'), BASE);
-  assert.equal((await post('/approve', { request: request.slice(0, -2) + 'xx', session: await signIn('ql@cty.vn') })).status, 410, 'yêu cầu bị sửa');
+  // Đổi hẳn một ký tự ở giữa. Chuỗi là ngẫu nhiên, thay đoạn cuối bằng chữ định sẵn thì có lần trùng đúng chữ cũ.
+  const mid = request.length >> 1, forged = request.slice(0, mid) + (request[mid] === 'A' ? 'B' : 'A') + request.slice(mid + 1);
+  assert.equal((await post('/approve', { request: forged, session: await signIn('ql@cty.vn') })).status, 410, 'yêu cầu bị sửa');
 });
 
 test('ChatGPT đăng ký, đăng nhập, đổi mã rồi gọi được công cụ', async () => {

@@ -16,7 +16,7 @@ import { useHere } from './Docs';
 import { LoadError, useSubmit } from './Gate';
 
 export function Storage() {
-  return <>{HAS_DOCS && <History />}<Space /><Running /></>;
+  return <div className="stores">{HAS_DOCS && <History />}<Space /><Running /></div>;
 }
 
 const CHECKING = <span className="tag near">Đang kiểm tra</span>;
@@ -90,7 +90,7 @@ function Space() {
   };
   const level = use && levelOf(use), quota = use ? quotaOf(use) : 0;
   return (
-    <section className="panel space">
+    <section className="panel space use">
       <div className="panel-head">
         <h2>Dung lượng database</h2>
         {use ? <span className={level === 'full' ? 'tag bad' : level === 'near' ? 'tag near' : 'tag on'}>{percent(share(use))}</span> : !first.error && CHECKING}
@@ -160,7 +160,7 @@ export function HealthAlert() {
   return (
     <div className="warn no-manager" role="alert">
       <span>Không chạy được: {bad.map(j => JOBS[j].toLowerCase()).join(', ')}.</span>
-      <button type="button" className="primary" onClick={() => { location.hash = 'luu-tru'; }}>Xem chi tiết</button>
+      <button type="button" onClick={() => { location.hash = 'luu-tru'; }}>Xem chi tiết</button>
     </div>
   );
 }
@@ -182,7 +182,7 @@ export function SpaceAlert() {
   return (
     <div className="warn no-manager" role="alert">
       <span>Database đã dùng {percent(share(use))} dung lượng.</span>
-      <button type="button" className="primary" onClick={() => { location.hash = 'luu-tru'; }}>Mở phần lưu trữ</button>
+      <button type="button" onClick={() => { location.hash = 'luu-tru'; }}>Mở phần lưu trữ</button>
     </div>
   );
 }
