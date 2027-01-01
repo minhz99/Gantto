@@ -56,7 +56,7 @@ Mốc để so các lần sau (PGlite, trung vị, 1 năm rồi 5 năm):
 | DB-19 | Thấp | Tạo tài khoản mà mất câu trả lời của bước tạo phần đăng nhập, hoặc bước ghi và bước gỡ cùng hỏng, thì email đó kẹt: danh sách không có, thêm lại báo "Email này đã có tài khoản." Gantto Admin không gỡ được | 2 trên 2 lần ở mỗi ca | Mở, nên làm cùng DB-18: gặp email đã có mà bảng `accounts` không có thì dùng lại phần đăng nhập đó |
 | DB-20 | Thấp | Quản lý bị hạ quyền rồi được trả lại mà `pull()` không biết, vì nhánh của quản lý không xét lần đổi quyền gần nhất. Phần sót của DB-07 và DB-16 | PGlite, 2 trên 2 lần: hạ quyền lúc kênh báo thay đổi đang đứt, tự chấm một buổi, trả lại quyền thì thiếu lần sửa của người khác. Hạ rồi trả quyền cách nhau dưới 0,25 giây thì có lúc chỉ còn phần của nhân viên | Chờ duyệt, xem dưới |
 | DB-21 | Thấp | Bản web mở hai thẻ cùng lúc: đăng xuất ở một thẻ thì bản giữ trên máy có lúc chưa được xoá ngay | Test với ổ đĩa giả, 2 trên 2 lần. Chưa thấy trên trình duyệt thật | Mở. `src/offline.ts`: hai thẻ chưa biết lượt đăng xuất của nhau |
-| DB-22 | Thấp | Xoá dự án thì chuyến của nó được giữ, có chủ ý. Nhưng `view_moved()` bỏ qua lúc dự án bị xoá hoặc được thêm lại, nên `pull(since)` không nhắc tới chuyến đó: nhân viên vẫn thấy chuyến đã hết hiện, hoặc thiếu chuyến vừa hiện lại, tới lần tải đủ kế tiếp. Dữ liệu trên máy chủ không mất | PGlite, cả hai chiều: xoá thì máy còn 1 chuyến, tải đủ có 0; thêm lại thì ngược lại. Giống lỗi lệch `trips` ở lượt bão `179877336202` của CI, chưa chạy lại được đúng lượt đó | Chờ duyệt, xem dưới. Có từ trước 1.9.0 |
+| DB-22 | Thấp | Xoá dự án thì chuyến của nó được giữ, có chủ ý. Nhưng `view_moved()` bỏ qua lúc dự án bị xoá hoặc được thêm lại, nên `pull(since)` không nhắc tới chuyến đó: nhân viên vẫn thấy chuyến đã hết hiện, hoặc thiếu chuyến vừa hiện lại, tới lần tải đủ kế tiếp. Dữ liệu trên máy chủ không mất | PGlite, cả hai chiều: xoá thì máy còn 1 chuyến, tải đủ có 0; thêm lại thì ngược lại. Giống lỗi lệch `trips` ở lượt bão `179877336202` của CI, chưa chạy lại được đúng lượt đó | Đã sửa trong `20270101010000_chuyen_theo_du_an.sql`, chưa phát hành. Có từ trước 1.9.0 |
 
 ### DB-02: đề xuất
 
@@ -73,10 +73,6 @@ Cả ba chỉ thay thân hàm: không đụng dòng dữ liệu nào, không kho
 - **DB-13**: thêm `private.hidden_trips(ids text[])` với điều kiện `t.id = any (ids)`, dùng ở nhánh tải phần đổi của `pull()`. Đã thử trên PGlite: 48 còn 16,8 ms, câu trả lời giống hệt.
 - **DB-14**: bỏ hẳn `board()`. Trước khi bỏ cần chắc không còn máy nào chạy bản dưới 1.0.0. Muốn giữ thì đổi thành `a.person = (select private.person())`: 257 còn 65 ms.
 - **DB-15**: mỗi lệnh xoá một khối `exception` riêng, bước nào hỏng thì ghi vào `private.beats` để `health()` báo. Chưa viết thử.
-
-### DB-22: đề xuất
-
-[`de-xuat/DB-22.sql`](de-xuat/DB-22.sql): `view_moved()` xét cả dự án bị xoá hoặc thêm lại mà còn chuyến, khi đó nhân viên tải lại đủ. Chỉ thay thân một hàm, không đụng dòng dữ liệu nào, không khoá bảng. Đã thử trên PGlite với bài ngẫu nhiên có thêm việc xoá dự án mà giữ chuyến và thêm lại dự án: hàm cũ hỏng, hàm mới đạt cả ba hạt giống. Bài ngẫu nhiên trong `supabase/pull.test.ts` chưa bắt được vì luôn xoá chuyến trước dự án, nên sửa bài đó cùng lúc.
 
 ### DB-20: đề xuất
 
@@ -127,3 +123,4 @@ Cả ba chỉ thay thân hàm: không đụng dòng dữ liệu nào, không kho
 - 01/01/2027: chủ dự án cho sửa tiếp, sửa DB-17 ở PR #240.
 - 01/01/2027: DB-17 ra cùng bản 1.8.32.
 - 01/01/2027: CI của #262 hỏng ở bài bão ngẫu nhiên, truy ra DB-22. Chạy lại thì đạt, mã đồng bộ không đổi so với 1.8.32.
+- 01/01/2027: chủ dự án duyệt DB-22. Chỉ thay thân `view_moved()`. Bài ngẫu nhiên trong `supabase/pull.test.ts` nay có cả xoá dự án mà giữ chuyến và thêm lại dự án; bỏ bản sửa thì bài này hỏng. 763/763 test, lint đạt, chạy trên PGlite.
