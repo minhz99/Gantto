@@ -5,13 +5,13 @@ import { afterEach, assert, beforeEach, test, vi } from 'vitest';
 import { button, buttons, show } from './testui';
 import { Notify } from './views/Notify';
 
-const at = vi.hoisted(() => ({ joined: 0 }));
+const at = vi.hoisted(() => ({ joined: 0, mine: async (): Promise<unknown> => null }));
 vi.mock('./store', async load => {
   const real = await load<typeof import('./store')>();
   return {
     ...real,
     useStore: () => ({ ...real.useStore(), user: { id: 'u', person: 'p1', role: 'nhanvien', name: 'Lê Hữu Phúc' } }),
-    backend: Promise.resolve({ pushKey: async () => 'AAAA', pushMine: async () => null, pushJoin: async () => { at.joined++; } }),
+    backend: Promise.resolve({ pushKey: async () => 'AAAA', pushMine: () => at.mine(), pushJoin: async () => { at.joined++; } }),
   };
 });
 const sub = { endpoint: 'https://day.invalid/1', options: {}, toJSON: () => ({ keys: { p256dh: 'AAAA', auth: 'AAAA' } }), unsubscribe: async () => true };
@@ -25,7 +25,7 @@ function browser(worker: { register: () => Promise<unknown>; ready: Promise<unkn
 const never = new Promise<never>(() => {});
 const errors = () => [...document.querySelectorAll('[role=alert]')].map(x => x.textContent);
 const press = (name: string) => act(async () => { button(name).click(); });
-beforeEach(() => { at.joined = 0; });
+beforeEach(() => { at.joined = 0; at.mine = async () => null; });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); Reflect.deleteProperty(navigator, 'serviceWorker'); });
 async function open() { await act(async () => { show(<Notify />); }); await press('Thông báo'); }
 
@@ -63,4 +63,32 @@ test('bấm việc khác thì câu báo của lần trước mất, đổi giờ
   assert.lengthOf(errors(), 1);
   await press('Lưu');
   assert.lengthOf(errors(), 0);
+});
+
+test('trình duyệt không đăng ký được thì báo bằng tiếng Việt', async () => {
+  const bad = { pushManager: { ...reg.pushManager, subscribe: async () => { throw new DOMException('Registration failed - push service error', 'AbortError'); } } };
+  browser({ register: async () => bad, ready: Promise.resolve(bad), getRegistration: async () => bad });
+  await open();
+  await press('Bật thông báo');
+  assert.match(errors()[0]!, /không đăng ký được thông báo/);
+});
+
+test('không đọc được giờ đã chọn thì chưa cho bật, đọc được thì hiện đúng giờ cũ', async () => {
+  browser({ register: async () => reg, ready: Promise.resolve(reg), getRegistration: async () => reg });
+  at.mine = async () => { throw new Error('Không kết nối được máy chủ.'); };
+  await open();
+  assert.notInclude(buttons(), 'Bật thông báo');
+  at.mine = async () => ({ endpoint: sub.endpoint, morning: 9, remind: false });
+  await press('Thử lại');
+  assert.equal(document.querySelector('select')!.value, '9');
+});
+
+test('cho phép lại trong cài đặt trình duyệt rồi quay về thì hộp không còn ghi đã chặn', async () => {
+  browser({ register: async () => reg, ready: Promise.resolve(reg), getRegistration: async () => reg });
+  vi.stubGlobal('Notification', { permission: 'denied', requestPermission: async () => 'denied' });
+  await open();
+  assert.include(document.body.textContent, 'đã chặn');
+  vi.stubGlobal('Notification', { permission: 'granted', requestPermission: async () => 'granted' });
+  await act(async () => { window.dispatchEvent(new Event('focus')); });
+  assert.notInclude(document.body.textContent, 'đã chặn');
 });

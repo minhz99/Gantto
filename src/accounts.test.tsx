@@ -84,3 +84,10 @@ test('đang tạo tài khoản thì chưa đóng được hộp thoại, nếu k
   assert.include(document.querySelector('dialog')!.textContent, 'Matkhau123456');
   assert.isFalse(button('Đóng').disabled);
 });
+
+test('mở hộp thêm tài khoản thì con trỏ ở ô Họ tên, không ở nút Đóng', async () => {
+  act(() => replaceAll(makeSeed('2026-12-30')));
+  show(<Accounts />);
+  click(button('Thêm tài khoản'));
+  assert.strictEqual(document.activeElement, field('Họ tên'));
+});

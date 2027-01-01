@@ -39,9 +39,11 @@ export function Functions({ rows, reload, first }: ReturnType<typeof useFunction
   const old = rows?.filter(isOld) ?? [];
   /** Supabase cần vài giây mới chạy bản vừa đưa lên. */
   const settle = async () => { for (let i = 0; i < 10; i++) { if (!(await reload().catch(() => null))?.some(isOld)) return; await new Promise(r => setTimeout(r, 3000)); } };
-  const now = useSubmit(async () => { await refresh(); await settle(); });
+  /** Hỏng giữa chừng thì các hàm trước đó đã lên rồi, nên xem lại bảng rồi mới báo. */
+  const rest = async <T,>(job: Promise<T>): Promise<T> => { try { return await job; } catch (e) { await reload().catch(() => {}); throw e; } };
+  const now = useSubmit(async () => { await rest(refresh()); await settle(); });
   const send = useSubmit(async () => {
-    const kept = await applyToken(token);
+    const kept = await rest(applyToken(token));
     now.setError('');
     setToken('');
     setAsking(false);
@@ -59,7 +61,7 @@ export function Functions({ rows, reload, first }: ReturnType<typeof useFunction
         <div className="row">
           {old.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => void now.submit()}>Cập nhật ngay</button>}
           {!asking && <button type="button" disabled={busy} onClick={() => { setSaid(''); setAsking(true); }}>Đổi mã</button>}
-          <DeleteButton label="Ngừng tự cập nhật" sure="Xoá mã khỏi máy này" onDelete={() => { forgetToken(); setSaid('Đã xoá mã khỏi máy này. Xoá cả mã đó trên trang Supabase để không ai dùng được nữa.'); }} />
+          <DeleteButton label="Ngừng tự cập nhật" sure="Xoá mã khỏi máy này" busy={busy} onDelete={() => { forgetToken(); setSaid('Đã xoá mã khỏi máy này. Xoá cả mã đó trên trang Supabase để không ai dùng được nữa.'); }} />
         </div>
       </> : !asking && <>
         <p>Dán mã một lần, từ đó Gantto Admin tự cập nhật các hàm này. Chưa cập nhật thì bản cũ vẫn chạy.</p>

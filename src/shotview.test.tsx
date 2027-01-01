@@ -46,3 +46,21 @@ test('bấm đúp nút Chụp thì chỉ mở lớp chụp, không chụp luôn'
   assert.ok(document.querySelector('.shot-cover'));
   assert.isNull(document.querySelector('.shot-done'));
 });
+
+test('Chép lại vẫn hỏng thì nói ra, đóng thẻ trong lúc đang chép thì thẻ không hiện lại', async () => {
+  let fail = () => {};
+  vi.stubGlobal('ClipboardItem', class {});
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: async () => { throw new Error('chặn'); } } });
+  show(<main><ShotButton label="Dự án" /></main>);
+  click(button('Chụp'));
+  await act(async () => { button('Cả trang').click(); });
+  await vi.waitFor(() => act(async () => { button('Chép lại'); }));
+  await act(async () => { button('Chép lại').click(); });
+  assert.include(document.body.textContent, 'Vẫn chưa chép được');
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: () => new Promise<void>((_, no) => { fail = () => no(new Error('chặn')); }) } });
+  await act(async () => { button('Chép lại').click(); });
+  click(button('Đóng'));
+  await act(async () => { fail(); });
+  assert.isNull(document.querySelector('.shot-done'));
+  vi.unstubAllGlobals();
+});

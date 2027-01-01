@@ -145,7 +145,7 @@ export function Upgrade() {
   if (trying) return <Panel title="Đang nâng cấp cơ sở dữ liệu" />;
   return (
     <Panel wide title="Nâng cấp cơ sở dữ liệu">
-      {failed && <p className="warn" role="alert">{failed}</p>}
+      {failed && !busy && !error && <p className="warn" role="alert">{failed}</p>}
       {failed && <button type="button" disabled={busy} onClick={() => { setFailed(''); setTrying(true); setTurn(n => n + 1); }}>Thử lại</button>}
       <form onSubmit={submit}>
         <TokenGuide />

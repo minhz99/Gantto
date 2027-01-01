@@ -4,7 +4,7 @@ import { act } from 'react';
 import { assert, test, vi } from 'vitest';
 import { makeSeed } from './seed';
 import { button, buttons, click, field, show, type } from './testui';
-import { Backup } from './views/Backup';
+import { Backup, OpenFile } from './views/Backup';
 
 const wait = vi.hoisted(() => ({ done: () => {}, old: null as unknown, put: [] as unknown[], lost: false, key: null as unknown }));
 vi.mock('./backend', async load => ({ ...await load<typeof import('./backend')>(), CLOUD: { url: 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co', key: 'sb_publishable_thu' } }));
@@ -62,4 +62,13 @@ test('đã sao lưu xong mà tải lại danh sách hỏng thì vẫn nói là �
   wait.lost = false;
   await act(async () => { button('Thử lại').click(); });
   assert.notInclude(document.body.textContent, 'Mất mạng.');
+});
+
+test('file sao lưu bị ghi đè sau khi chọn thì báo bằng tiếng Việt', async () => {
+  show(<OpenFile settings={[]} onOpen={() => {}} />);
+  const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+  Object.defineProperty(input, 'files', { value: [{ name: 'a.json', arrayBuffer: async () => { throw new DOMException('The requested file could not be read', 'NotReadableError'); } }] });
+  act(() => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+  await act(async () => { document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  assert.match(document.querySelector('[role=alert]')!.textContent!, /Không đọc được file này/);
 });

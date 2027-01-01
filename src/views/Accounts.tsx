@@ -95,7 +95,7 @@ function HandOver({ heir, onClose }: { heir?: Account; onClose: () => void }) {
     <Modal guard title="Chuyển quyền quản trị" busy={busy} onClose={onClose}>
       <form onSubmit={submit}>
         <div className="body">
-          <Field label="Họ tên quản trị mới"><input required {...NOT_BLANK} maxLength={200} value={to.name} onChange={e => setTo({ ...to, name: e.target.value })} /></Field>
+          <Field label="Họ tên quản trị mới"><input required data-first {...NOT_BLANK} maxLength={200} value={to.name} onChange={e => setTo({ ...to, name: e.target.value })} /></Field>
           <Field label="Email chưa dùng trong Gantto"><input required type="email" autoCapitalize="none" value={to.username} onChange={e => setTo({ ...to, username: e.target.value })} /></Field>
           {CLOUD && <Field label="Mật khẩu của bạn"><input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>}
           <p className="warn">Khi người mới đặt xong mật khẩu, tài khoản quản trị của bạn bị khoá.{docs?.hub && ' Máy lưu hồ sơ ngừng nhận file cho tới khi quản trị mới đăng nhập trên máy đó hoặc chọn máy khác.'}</p>
@@ -140,7 +140,7 @@ function AccountForm({ initial, only, onClose }: { initial: Account; /** Quản 
             <option value="">Không gắn với ai</option>
             {db.people.filter(p => p.active || p.id === u.person).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select></Field>
-          <Field label="Họ tên"><input required {...NOT_BLANK} value={u.name} onChange={e => setU({ ...u, name: e.target.value })} /></Field>
+          <Field label="Họ tên"><input required data-first {...NOT_BLANK} value={u.name} onChange={e => setU({ ...u, name: e.target.value })} /></Field>
           <Field label="Email"><input required type="email" disabled={!!u.id} autoCapitalize="none" value={u.username} onChange={e => setU({ ...u, username: e.target.value })} /></Field>
           <Field label="Quyền" wide><select value={u.role} disabled={only} onChange={e => setU({ ...u, role: e.target.value as Role })}>
             {[...(initial.role === 'admin' ? ['admin' as const] : []), ...CHOICES].map(r => <option key={r} value={r}>{ROLES[r].name}</option>)}
