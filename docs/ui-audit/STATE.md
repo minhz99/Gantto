@@ -4,11 +4,11 @@ Kiểm cuốn chiếu: mỗi lần chạy kiểm kỹ một số màn hình, sau
 
 Liên quan: [`AUDIT.md`](../../AUDIT.md) là đợt kiểm giao diện một lần ở `e68a0a3`, mã lỗi U-xx. [`docs/audit/STATE.md`](../audit/STATE.md) theo dõi mã nguồn.
 
-## Vòng 5
+## Vòng 6
 
-Lần kiểm màn hình gần nhất: 01/01/2027, lần 18, trên commit `b0e9eda` (bản 1.9.3).
+Lần kiểm màn hình gần nhất: 01/01/2027, lần 19, trên commit `4c9cd49` (bản 1.9.3).
 
-**Vòng 5 đã kiểm đủ 62 trên 62 màn hình, 100%.** Vòng 1 xong ở lần 5, vòng 2 ở lần 8, vòng 3 ở lần 11, vòng 4 ở lần 14, vòng 5 ở lần 18. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. Phần không thử được ghi ở cột cuối.
+**Vòng 6 đã kiểm 11 trên 62 màn hình, 18%**: M17, M18, M20, M21, M23, M26, M30, M34 đến M37. Các dòng khác là của vòng 5. Vòng 1 xong ở lần 5, vòng 2 ở lần 8, vòng 3 ở lần 11, vòng 4 ở lần 14, vòng 5 ở lần 18. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. Phần không thử được ghi ở cột cuối.
 
 Từ 31/12/2026, chủ dự án giao: chạy nối các lần kiểm, tự chọn phương án, CI xanh thì tự gộp PR và tự phát hành. Từ lần 13, chủ dự án yêu cầu lại: chỉ mở PR, không tự gộp, không phát hành. Từ 01/01/2027, chủ dự án cho tự gộp PR khi CI xanh. Phát hành vẫn chờ chủ dự án.
 
@@ -39,20 +39,20 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M14 | Dự án: Tiến độ | `Projects`, `Gantt` | A | 01/01/2027, `da7e9d4`. Kéo mốc lúc máy khác sửa hoặc xoá đúng dự án đó, máy chủ chậm và từ chối, lọc bộ phận. Chưa thử điện thoại thật |
 | M15 | Dự án: Từng người | `Board` | B | 01/01/2027, `b0e9eda`. Tab 30 bước ở 768, không thẻ nào bị thanh trên che. Chưa thử điện thoại thật |
 | M16 | Dự án: Bảng | `Projects` | A | 01/01/2027, `da7e9d4`. Lọc bộ phận, bản web từ 320 tới 412. Chưa thử xếp trên điện thoại, điện thoại thật |
-| M17 | Dự án: Khách hàng | `Customers` | B | 31/12/2026, `1800b13`. Đã nộp hồ sơ từ đây bằng file giả, tên dài, vai nhân viên, Tab hết trang. Còn G-261. Chưa thử vai quản trị |
-| M18 | Điều phối: Lịch, cả bản điện thoại | `TripViews`, `TripPhone` | A | 31/12/2026, `1800b13`. Đã thử mất mạng lúc lưu, điện thoại xoay ngang, kéo hai mốc cùng ngày. Chưa thử máy chủ từ chối lưu |
+| M17 | Dự án: Khách hàng | `Customers` | B | 01/01/2027, `4c9cd49`. Vai nhân viên: danh sách và mở một khách hàng. Gantto Admin không có trang này. Chưa thử gộp khách hàng |
+| M18 | Điều phối: Lịch, cả bản điện thoại | `TripViews`, `TripPhone` | A | 01/01/2027, `4c9cd49`. Máy chủ từ chối lúc lưu chuyến: báo và trả lại như cũ. Bản web 360 sáng, 740 ngang tối. Chưa thử điện thoại thật |
 | M19 | Điều phối: Danh sách chuyến | `TripViews` | B | 31/12/2026, `cd4f2e4`. Đã kéo giữa các nhóm, thử nút Xoá của 38 chuyến. Còn G-269. Chưa thử mất mạng lúc đang kéo |
-| M20 | Điều phối: Theo người | `ByPerson` | A | 31/12/2026, `1800b13`. Đã Tab tới ô cuối, 598 bước, kéo thanh sang người khác. Chưa thử quét nhiều ngày |
-| M21 | Điều phối: Theo dự án | `ByProject` | B | 31/12/2026, `1800b13`. Đã Tab tới ô cuối ở 768, bấm đúp, chép cả nhóm. Còn G-263. Chưa kéo thanh thời gian |
+| M20 | Điều phối: Theo người | `ByPerson` | A | 01/01/2027, `4c9cd49`. Quét nhiều ngày theo hai chiều và lệch dòng, phân công bằng bấm đúp, hoàn tác. Chưa thử trên danh sách vài trăm người |
+| M21 | Điều phối: Theo dự án | `ByProject` | B | 01/01/2027, `4c9cd49`. Kéo thanh thời gian. Chưa thử điện thoại thật |
 | M22 | Điều phối: Tải công việc | `Load` | B | 01/01/2027, `da7e9d4`. Lọc bộ phận, tìm. Vai nhân viên không có góc nhìn này |
-| M23 | Chấm công: Theo người | `Attendance` | A | 01/01/2027, `da7e9d4`. Lọc bộ phận rồi quét chuột chọn nhiều ô, hai vai, phóng 200%. Chưa chấm thật cả loạt |
+| M23 | Chấm công: Theo người | `Attendance` | A | 01/01/2027, `4c9cd49`. Quét 3 người 4 ngày rồi chấm cả loạt bằng bấm đúp, hoàn tác. Chưa thử mất mạng giữa chừng |
 | M24 | Chấm công: Theo nơi | `Attendance` | B | 01/01/2027, `b0e9eda`. Bàn phím, phóng 200%. Chưa chấm thật cả loạt |
 | M25 | Chấm công trên điện thoại | `Punch` | A | 31/12/2026, `1800b13`. Đã chạm đúp mọi nút, mất mạng, qua nửa đêm, đổi vai. Còn G-232. Chưa thử điện thoại thật |
-| M26 | Hồ sơ | `Docs` | A | 31/12/2026, `cd4f2e4`. Bản dựng thật với kênh báo giả: tải khi mở, tin tới giữa lúc hỏi, đổi vai. File và máy lưu hồ sơ đều là giả. Còn G-226, G-234. Chưa thử vai quản trị, bàn phím |
+| M26 | Hồ sơ | `Docs` | A | 01/01/2027, `4c9cd49`. Vai quản trị ở 1440, Tab 14 bước. File và máy lưu hồ sơ là giả. Chưa nộp file bằng bàn phím |
 | M27 | Nhân sự | `People` | B | 01/01/2027, `b0e9eda`. Xếp thứ tự hai cột của vai quản trị bằng bàn phím. Chưa thử danh sách vài trăm người |
 | M28 | Tài khoản | `Accounts` | B | 01/01/2027, `b0e9eda`. Mất mạng lúc mở rồi Thử lại. Chưa thử nhiều quản trị, lời mời hết hạn |
 | M29 | Lưu trữ | `Storage` | B | 01/01/2027, `b0e9eda`. Xem cả trang ở 1440. Chưa thử dải báo ở các trang khác |
-| M30 | Bản web | `WebSite` | B | 01/01/2027, `b0e9eda`. Lưu, xoá khoá, đưa web lên, gỡ, 420 tới 1440 sáng và tối. Cloudflare là giả. Chưa thử gửi file theo nhóm |
+| M30 | Bản web | `WebSite` | B | 01/01/2027, `4c9cd49`. Câu xác nhận gỡ ở 420 và 1440. Cloudflare là giả. Chưa thử gửi file theo nhóm |
 | M31 | Cài đặt công ty, 4 thẻ | `Settings`, `Rows`, `Rights` | B | 01/01/2027, `da7e9d4`. Xem đủ 4 thẻ, kéo thả bằng chuột ở 1440, axe sáng và tối. Lần 18 kéo lại ở 420: được cả bảy danh sách, lần trước là lỗi kịch bản |
 | M32 | Chiếu TV | `Tv` | C | 01/01/2027, `b0e9eda`. Xem 1280 và 1920. Chưa thử TV thật |
 
@@ -61,10 +61,10 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | Mã | Màn hình | File trong `src/views` | Mức | Kiểm gần nhất |
 |---|---|---|---|---|
 | M33 | Thêm, sửa dự án, 4 thẻ | `ProjectForm`, `LeadUnits`, `DataList` | A | 01/01/2027, `da7e9d4`. Xem đủ 4 thẻ ở 768, tên rất dài, thêm dự án khi đang lọc, máy khác sửa cùng lúc. Gantto Admin không có phần dự án nên không có vai quản trị. Bản web chỉ xem |
-| M34 | Xem dự án | `ProjectFacts` | A | 01/01/2027, `da7e9d4`. Xem trên bản web từ 320 tới 430. Chưa thử dữ liệu đổi từ máy khác lúc đang mở |
-| M35 | Sửa mốc, Thêm mốc | `StepForm` | A | 31/12/2026, `1800b13`. Đã xem ảnh ở 420, máy khác xoá mốc và dự án lúc hộp đang mở. Còn G-262, G-227 đến G-229. Chưa thử nút Back |
-| M36 | Thêm, sửa, xem chuyến | `TripForm` | A | 31/12/2026, `1800b13`. Đã thử nút Back, bấm đúp Lưu, máy khác sửa và xoá chuyến. Còn G-247. Chưa thử máy chủ từ chối lưu |
-| M37 | Phân công | `AssignForm` | A | 31/12/2026, `cd4f2e4`. Đã xem ba bề rộng, sáng và tối, máy khác xoá dự án lúc hộp đang mở. Còn G-270. Chưa thử mất mạng, khoảng trên 92 ngày |
+| M34 | Xem dự án | `ProjectFacts` | A | 01/01/2027, `4c9cd49`. Dự án bị đổi tên rồi bị xoá từ máy khác lúc đang mở, 360 sáng, 412 tối. Chưa thử điện thoại thật |
+| M35 | Sửa mốc, Thêm mốc | `StepForm` | A | 01/01/2027, `4c9cd49`. Nút Back lúc chưa sửa và đang sửa dở, mở bằng phím. Chưa thử xoá mốc |
+| M36 | Thêm, sửa, xem chuyến | `TripForm` | A | 01/01/2027, `4c9cd49`. Máy chủ từ chối lưu: hộp đóng, báo lỗi, chuyến không được thêm. Chưa thử điện thoại thật |
+| M37 | Phân công | `AssignForm` | A | 01/01/2027, `4c9cd49`. Khoảng trên 92 ngày, mở từ quét nhiều ngày. Chưa thử mất mạng |
 | M38 | Tìm nhanh | `Finder` | A | 31/12/2026, `cd4f2e4`. Đã thử 14 từ khoá, bàn phím, bấm đúp, hai vai. Còn G-235. Chưa thử bộ gõ tiếng Việt thật |
 | M39 | Thêm, sửa, xem khách hàng | `Customers` | B | 31/12/2026, `cd4f2e4`. Đã thử mất mạng lúc lưu, mất câu trả lời, bấm đúp Lưu. Còn G-265. Chưa thử gộp khi mất mạng, vai nhân viên |
 | M40 | Sửa người | `People` | B | 01/01/2027, `b0e9eda`. Tên trống, Escape lúc đang sửa, máy khác sửa cùng lúc. Chưa Tab hết biểu mẫu |
@@ -96,7 +96,7 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | 01/01/2027, `b0e9eda`. Kéo và phím mũi tên ở bảy danh sách, 420 và 1440. Chưa thử danh sách dài phải cuộn khi kéo |
 | M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 01/01/2027, `b0e9eda`. Xem ở 420 và phóng 200%, bản tối |
 
-Lần sau: mở vòng 6 từ luồng chính: M01, M02, M13, M14, M18, M20, M23, M25, M26, M33 đến M37. Ưu tiên phần ghi "Chưa thử" ở cột cuối.
+Lần sau: làm tiếp vòng 6 từ luồng chính: M01, M02, M13, M14, M16, M25, M33, M38, M43, M46, rồi các màn hình mức B. Ưu tiên phần ghi "Chưa thử" ở cột cuối.
 
 ## Đã sửa
 
@@ -391,6 +391,8 @@ Lần sau: mở vòng 6 từ luồng chính: M01, M02, M13, M14, M18, M20, M23, 
 | G-289 | Thấp | Hoàn tác "Thêm người" mà nơi khác đã giao người đó phụ trách dự án: database từ chối với câu "Bản ghi trỏ tới mục không tồn tại.", không nói vì sao | `store.ts`: `stillUsed` | `store.test.ts` | [#288](https://github.com/minhz99/Gantto/pull/288) |
 | G-290 | Thấp, trước là N-52 | Gõ hai dấu cách liền nhau thì mọi ô tìm trong trang đều không ra | `customers.ts`: `plain` | `states.test.tsx` | [#288](https://github.com/minhz99/Gantto/pull/288) |
 | G-291 | Trung bình, trước là N-35 | Gantto Admin: dán mã Supabase hoặc khoá Cloudflare rồi bỏ đó năm phút thì máy coi là rảnh, tự cập nhật và mở lại, mất mã vừa dán. Mã chỉ hiện một lần nên phải tạo lại. Gặp ở Thông báo đẩy, bước 2 của Bản web, Nâng cấp, Quên mật khẩu | `views/NewCompany.tsx`: `TokenField`, `views/WebSite.tsx`: `SetUp` | `website.test.tsx` | [#289](https://github.com/minhz99/Gantto/pull/289) |
+| G-292 | Thấp | Đang xem dự án, trên điện thoại hoặc vai nhân viên, mà người khác xoá dự án đó: hộp vẫn hiện như bình thường, tên và ngày quay về bản lúc mới mở | `views/ProjectFacts.tsx` | `tell.test.tsx` | [#290](https://github.com/minhz99/Gantto/pull/290) |
+| G-293 | Thấp, trước là N-58 | Gỡ bản web xoá luôn khoá Cloudflare đã lưu mà không nói trước. Chủ dự án chọn vẫn xoá, ghi rõ trên nút xác nhận | `views/WebSite.tsx`: `Live` | Xem ở 420 và 1440 | [#290](https://github.com/minhz99/Gantto/pull/290) |
 
 G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. G-174, G-217 đến G-221 ra cùng bản 1.8.28. G-141, G-192, G-222, G-224, G-225, G-236 ra cùng bản 1.8.29. G-237 đến G-240 ra cùng bản 1.8.30. G-69, G-100, G-137, G-185 đến G-187, G-223, G-252, G-257 đến G-259, G-266, G-267, G-274, G-279 ra cùng bản 1.8.31. G-67, G-75, G-78, G-79, G-82, G-130 đến G-132, G-268 ra cùng bản 1.8.32, chưa có ảnh trước và sau. G-64, G-65, G-68, G-71, G-72, G-73, G-74, G-76, G-83, G-84, G-85, G-86, G-88, G-89, G-90, G-142, G-143, G-188, G-189, G-190, G-191, G-226 ra cùng bản 1.8.32. G-70, G-77, G-81, G-87, G-184, G-194, G-282 đến G-286, 58 lỗi Thấp ở PR #253 đến #256 và 40 lỗi Thấp ở PR #259, #260 ra cùng bản 1.9.0. 30 lỗi Thấp ở PR #264, #265, #268, #269 ra cùng bản 1.9.1. Ảnh trước và sau nằm trong [`anh/`](anh).
 
@@ -459,7 +461,7 @@ Bổ sung: G-172 bị cả ở cửa sổ 1360 với tên khách 108 ký tự. G
 - **N-55**: quản lý lưu lúc mất mạng, trong lúc đó bị đổi thành nhân viên gắn người khác, thì câu báo là "Người khác vừa sửa mục này", không nói là đã đổi quyền. Đang gõ trong Sửa dự án mà bị đổi thành nhân viên thì hộp chuyển sang chỉ xem, chữ đang gõ mất, không báo.
 - **N-56**: dựng công ty mới, mất câu trả lời lúc tạo dự án rồi dán một mã truy cập khác của cùng tài khoản thì có thể tạo hai dự án. Mới gặp một lần, gần N-50.
 - **N-57**: Điều phối: đang cuộn mà bấm Tiến rồi sang góc nhìn khác thì cuối trang có thể còn khoảng trống, vì chiều cao giữ cho nút Tiến chỉ bỏ khi sang trang khác (`PeriodPicker.tsx`: `stay`). Mới thấy giá trị còn lại, chưa thấy gây trở ngại.
-- **N-58**: bấm Gỡ bản web thì khoá Cloudflare đã lưu ở phần Tự động cập nhật cũng bị xoá khỏi máy, không nói trước (`site.ts`: `close`). Đã tái hiện hai lần, nhưng có thể cố ý vì gỡ xong thì không còn gì dùng tới khoá. Chờ chủ dự án.
+- **N-58**: chủ dự án đã quyết, thành G-293.
 
 ## Đề xuất, cần chủ dự án duyệt
 
@@ -600,6 +602,8 @@ Lần 17, ở `da7e9d4`: lint, bốn bản dựng đạt, 801/801 test. Sau khi 
 
 Lần 18, ở `b0e9eda`: lint, `tsc`, bốn bản dựng đạt, 803/803 test. Test mới hỏng trên mã cũ. Chạy lại kịch bản G-291 hai lần: trước khi sửa máy coi là rảnh, sau khi sửa thì không. Chưa chờ một lần tự cập nhật thật từ đầu tới cuối vì cần ứng dụng Windows. `npm run test:sim` do CI chạy.
 
+Lần 19, ở `4c9cd49`: lint, `tsc`, bốn bản dựng đạt, 804/804 test. Test mới của G-292 hỏng trên mã cũ. `npm run test:sim` do CI chạy. Chưa thử trên ứng dụng Windows, điện thoại thật.
+
 ## Nhật ký
 
 - 30/12/2026: lần đầu. Lập danh sách 62 màn hình, kiểm 29 màn hình thuộc luồng chính. Sửa G-01 đến G-05, ghi G-06 đến G-13.
@@ -649,3 +653,4 @@ Lần 18, ở `b0e9eda`: lint, `tsc`, bốn bản dựng đạt, 803/803 test. T
 - 01/01/2027: PR #277 đã gộp. Chủ dự án cho phát hành 1.9.2, gồm PR #272 đến #277.
 - 01/01/2027, lần 17: kiểm 13 màn hình, sáu màn hình lần đầu ở vòng này. Ghi và sửa G-287 đến G-290 ở PR #288, ghi N-57. Đã gộp, chưa phát hành.
 - 01/01/2027, lần 18: kiểm nốt 29 màn hình, xong vòng 5. Sửa G-291 (trước là N-35) ở PR #289, ghi N-58. Chủ dự án cho tự gộp PR khi CI xanh, đã ghi vào lệnh. Chưa phát hành.
+- 01/01/2027, lần 19: PR #289 đã gộp. Mở vòng 6, kiểm 11 màn hình, chủ yếu phần chưa thử ở vòng 5. Sửa G-292, G-293 (trước là N-58) ở PR #290. Chưa phát hành.
