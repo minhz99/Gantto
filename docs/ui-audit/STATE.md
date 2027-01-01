@@ -633,3 +633,4 @@ Rà giao diện theo skill `unslop-dashboard`, ở `8845658`: mười màn hình
 - 01/01/2027: PR #272 đến #274 đã gộp, chưa phát hành. Sửa G-273 theo D-07, 783/783 test, lint đạt. Còn mở: G-147, G-193.
 - 01/01/2027: PR #275 đã gộp. Chủ dự án duyệt đổi database cho G-193, làm ở PR #276, 784/784 test trên PGlite. Cách gỡ liên kết đơn thuần làm mất liên kết khi khôi phục bản sao lưu hai lần, nên có thêm phần nhớ và nối lại. Còn mở: G-147.
 - 01/01/2027: PR #276 đã gộp. Sửa G-147 ở PR #277, 788/788 test, lint đạt, đã thử trên Edge với máy chủ giả. Không còn lỗi nào đã tái hiện mà chưa sửa.
+- 01/01/2027: PR #277 đã gộp. Chủ dự án cho phát hành 1.9.2, gồm PR #272 đến #277.

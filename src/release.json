@@ -1,12 +1,11 @@
 {
-  "version": "1.9.1",
+  "version": "1.9.2",
   "notes": [
-    "Cài đặt công ty: đang gõ mà nơi khác vừa lưu hoặc máy chủ từ chối thì phần đang gõ không mất.",
-    "Dự án bị xoá hoặc được thêm lại thì lịch chuyến trên máy nhân viên khớp ngay.",
-    "Mở phần mềm lúc mất mạng thì báo ngay, không đứng ở màn hình Đang mở.",
-    "Thanh thời gian co giãn được bằng hai ngón. Điện thoại bấm Tiến liên tiếp thì nút đứng yên.",
-    "Cửa sổ hẹp: mỗi ô trong Cài đặt công ty có tên đi kèm, tên dài tự xuống dòng, bảng màu không bị che.",
-    "Lùi trang lúc menu đang mở chỉ đóng menu. Tìm lại đúng người vừa mở thì trang mở lại.",
-    "Câu báo ở ô bỏ trống hiện bằng tiếng Việt trên mọi máy."
+    "Bị đăng xuất từ nơi khác lúc đang gõ: đăng nhập lại đúng tài khoản thì phần đang gõ còn nguyên.",
+    "Máy chủ không trả lời lúc mở phần mềm thì báo mất kết nối sau tối đa 10 giây.",
+    "Tổng quan: người có việc Di chuyển được tính là đi công tác. Bấm vào ngày thì thấy họ trong danh sách.",
+    "Hoàn tác Thêm người: người đã được xếp vào chuyến, lịch hay nhóm thì không bị xoá, có báo vì sao.",
+    "Xoá một người thì tài khoản của họ được gỡ ra, người đó được khôi phục thì nối lại.",
+    "Giờ báo hằng ngày luôn hiện theo 24 giờ. Nút vừa bấm biến mất thì con trỏ bàn phím ở lại đúng chỗ."
   ]
 }
