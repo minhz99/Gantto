@@ -68,4 +68,6 @@ test('chỉ gửi tới máy chủ thông báo của trình duyệt; đăng ký 
   assert.equal(await push(b.target, {}, v, 'https://x.vn/', reply(500)), 'fail');
   assert.equal(await push({ ...b.target, endpoint: 'https://abc.supabase.co/' }, {}, v, 'https://x.vn/', reply(201)), 'gone');
   assert.lengthOf(seen, 3);
+  for (const code of [400, 401, 403, 413]) assert.equal(await push(b.target, {}, v, 'https://x.vn/', reply(code)), 'refused', `${code}`);
+  for (const code of [408, 429, 503]) assert.equal(await push(b.target, {}, v, 'https://x.vn/', reply(code)), 'fail', `${code}: lượt sau gửi lại`);
 });

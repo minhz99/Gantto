@@ -43,7 +43,8 @@ export function handler(env: Env) {
           if (result === 'gone') return { id: s.id, gone: true };
           // Gửi hỏng thì lượt sau gửi lại từ tin này, các tin trước đã tới nơi.
           if (result === 'fail') { failed++; return last; }
-          sent++;
+          // Bị từ chối hẳn thì coi như đã báo. Gửi lại mỗi 15 phút thì lượt nào cũng phải đọc cả dữ liệu.
+          if (result === 'refused') failed++; else sent++;
           last = p.sent[i];
         }
         return p.next;
