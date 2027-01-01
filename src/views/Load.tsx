@@ -49,8 +49,8 @@ export function Load({ span, by, find = '', onPick }: { span: Span; by: 'week' |
                 return (
                   <td key={cols[i].start}>
                     <button type="button" className={'h' + level} onClick={() => onPick(cols[i].start)}
-                      aria-label={`${p.name}, ${cols[i].said}: ${w.capacity ? `bận ${w.used} trên ${w.capacity} ngày` : 'nghỉ cả kỳ'}${w.weekend ? `, thêm ${w.weekend} ngày cuối tuần` : ''}`}>
-                      {!w.capacity ? 'Nghỉ' : phone ? <span>{w.used}<wbr />/{w.capacity}</span> : `${w.used}/${w.capacity}`}{w.weekend > 0 && <small>+{w.weekend}{!phone && ' cuối tuần'}</small>}
+                      aria-label={`${p.name}, ${cols[i].said}: ${w.capacity ? `bận ${w.used} trên ${w.capacity} ngày` : 'nghỉ cả kỳ'}${w.weekend ? `, thêm ${w.weekend} ngày nghỉ` : ''}`}>
+                      {!w.capacity ? 'Nghỉ' : phone ? <span>{w.used}<wbr />/{w.capacity}</span> : `${w.used}/${w.capacity}`}{w.weekend > 0 && <small>+{w.weekend}{!phone && ' ngày nghỉ'}</small>}
                     </button>
                   </td>
                 );

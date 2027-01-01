@@ -1,5 +1,5 @@
 import type { DataItem } from '../types';
-import { dropRow } from '../ui';
+import { dropRow, NOT_BLANK } from '../ui';
 
 const STATES: Record<DataItem['state'], string> = { thieu: 'Thiếu', co: 'Đã có', khong: 'Không áp dụng' };
 
@@ -10,7 +10,7 @@ export function DataList({ value, onChange }: { value: DataItem[]; onChange: (v:
     <>
       {value.length > 0 && <ul className="data-list">{value.map((x, i) => (
         <li key={i}>
-          <input required aria-label="Tên số liệu" value={x.name} onChange={e => set(i, { name: e.target.value })} />
+          <input required {...NOT_BLANK} aria-label="Tên số liệu" value={x.name} onChange={e => set(i, { name: e.target.value })} />
           <select aria-label={`Tình trạng ${x.name}`} className={x.state} value={x.state} onChange={e => set(i, { state: e.target.value as DataItem['state'] })}>
             {Object.entries(STATES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>

@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import '../gantt.css';
 import { workMenu } from '../actions';
-import { plain } from '../customers';
+import { extraOf, plain } from '../customers';
 import * as L from '../logic';
 import { during, type Span } from '../period';
 import { openMenu } from '../menu';
@@ -85,9 +85,9 @@ export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'fin
             <Fragment key={p.id}>
               <div className="grow" data-project={p.id}>
                 <div className="gname">
-                  <button type="button" className="expand" aria-expanded={isShown} aria-label={`Thành viên của ${p.company}`}
+                  <button type="button" className="expand" aria-expanded={isShown} aria-label={`Thành viên của ${[p.company, extraOf(db, p)].filter(Boolean).join(' ')}`}
                     onClick={() => setShown(isShown ? shown.filter(x => x !== p.id) : [...shown, p.id])}>{isShown ? '−' : '+'}</button>
-                  <div><button type="button" className="link" onClick={() => setEdit(db.projects.find(x => x.id === p.id) ?? null)}>{p.company}</button>
+                  <div><button type="button" className="link" onClick={() => setEdit(db.projects.find(x => x.id === p.id) ?? null)}>{p.company}</button>{extraOf(db, p) && <small>{extraOf(db, p)}</small>}
                     <div className="gmeta">
                       <span className={state === 'qua' ? 'red' : ''}>{p.status === 'tamdung' && 'Tạm dừng. '}{p.due ? `${state === 'qua' ? 'Quá hạn' : 'Hạn'} ${dmy(p.due)}` : 'Chưa có thời hạn'}</span>
                       {midSteps.length > 0 && <span className="done-pill">{midDone}/{midSteps.length} mốc</span>}
@@ -116,7 +116,7 @@ export function ByProject({ span, find = '', open, tools }: Pick<ViewProps, 'fin
             </Fragment>
           );
         })}
-        {!rows.length && <p className="empty-note">Không có dự án nào trong khoảng này</p>}
+        {!rows.length && <p className="empty-note">{words ? 'Không có dự án nào khớp' : db.projects.length ? 'Không có dự án nào trong khoảng này' : 'Chưa có dự án nào'}</p>}
       </div>
     </div>
     {edit && <ProjectForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}

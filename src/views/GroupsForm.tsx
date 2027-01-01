@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { newId, update, useStore } from '../store';
+import { nameKey } from '../settings';
 import type { Group } from '../types';
 import { blendList } from '../changes';
 import { Clash, dropRow, Field, Modal, NOT_BLANK, unlessClash } from '../ui';
@@ -14,8 +15,10 @@ export function GroupsForm({ picked, onClose }: { picked: string[]; onClose: () 
   /** Nhóm trống tự thêm sẵn: đã sửa chỗ khác mà không dùng tới nó thì không bắt đặt tên. */
   const spare = list !== first && first.length > db.groups.length ? first.at(-1) : undefined;
   const set = (id: string, v: Partial<Group>) => setList(list.map(g => (g.id === id ? { ...g, ...v } : g)));
+  const names = list.map(g => nameKey(g.name)), twin = list.find((_, i) => names[i] && names.indexOf(names[i]) < i);
   const save = (e: FormEvent) => {
     e.preventDefault();
+    if (twin) return;
     const groups = unlessClash(() => blendList(db.groups, was, list.map(g => ({ ...g, name: g.name.trim() })).filter(g => g.name)));
     if (!groups) return setClash(true);
     update(d => ({ ...d, groups }));
@@ -29,13 +32,14 @@ export function GroupsForm({ picked, onClose }: { picked: string[]; onClose: () 
             <li key={g.id}>
               <Field label="Tên nhóm"><input required={g !== spare} {...NOT_BLANK} value={g.name} onChange={e => set(g.id, { name: e.target.value })} /></Field>
               <PeoplePicker label="Thành viên" people={db.people.filter(p => p.active || g.members.includes(p.id))} value={g.members} onChange={members => set(g.id, { members })} />
-              <button type="button" className="danger" onClick={() => dropRow(() => setList(list.filter(x => x !== g)))}>Xoá</button>
+              <button type="button" className="danger" aria-label={`Xoá nhóm ${g.name}`.trim()} onClick={() => dropRow(() => setList(list.filter(x => x !== g)))}>Xoá</button>
             </li>
           ))}</ul>
           <div><button type="button" data-add onClick={() => setList([...list, blank([])])}>Thêm nhóm</button></div>
+          {twin && <p className="warn" role="alert">Đã có nhóm {twin.name.trim()}.</p>}
           <Clash on={clash} />
         </div>
-        <footer><button className="primary">Lưu</button></footer>
+        <footer><button className="primary" disabled={!!twin}>Lưu</button></footer>
       </form>
     </Modal>
   );

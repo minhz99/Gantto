@@ -49,7 +49,8 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const ready = added.length > 0 && !noProject;
   const clashes = ready ? L.newConflicts(db, added) : [];
   const inDays = new Set(days);
-  const busy = (id: string) => new Set([...L.withTrips(db).assignments.filter(a => a.person === id).map(a => a.date), ...[...L.restsOf(db, id)].flatMap(([d, r]) => (r.whole ? [d] : []))].filter(d => inDays.has(d))).size;
+  const placed = L.withTrips(db).assignments, taken = span < 0 || span > 92 ? placed : [...placed, ...L.surveyWork([...db.projects, ...others], placed, db.trips, from, to, s)];
+  const busy = (id: string) => new Set([...taken.filter(a => a.person === id).map(a => a.date), ...[...L.restsOf(db, id)].flatMap(([d, r]) => (r.whole ? [d] : []))].filter(d => inDays.has(d))).size;
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!ready) {

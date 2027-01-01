@@ -165,7 +165,11 @@ function lunarSpan({ from, to }: Span, year: number): Span {
 }
 /** Ngày nghỉ của lễ này trong năm, để hiện ở Cài đặt. */
 export function holidayIn(h: Holiday, year: number): Span {
-  if (h.lunar) return [year - 1, year].map(y => lunarSpan(h, y)).find(x => Number(x.from.slice(0, 4)) === year) ?? lunarSpan(h, year);
+  if (h.lunar) {
+    // Một năm dương có thể có hai kỳ, như tháng 1 và cuối tháng 12: lấy đúng kỳ đã chọn.
+    const all = [year - 1, year].map(y => lunarSpan(h, y)).filter(x => Number(x.from.slice(0, 4)) === year);
+    return all.find(x => x.from === h.from) ?? all[0] ?? lunarSpan(h, year);
+  }
   if (!h.yearly || h.from > h.to) return h; // đang gõ dở ngày cuối trước ngày đầu: để nguyên cho ô báo sai, đừng hiểu là vắt qua năm mới
   const on = (y: number, md: string) => (md === '02-29' && new Date(Date.UTC(y, 1, 29)).getUTCMonth() !== 1 ? `${y}-02-28` : `${y}-${md}`);
   const a = h.from.slice(5), b = h.to.slice(5);

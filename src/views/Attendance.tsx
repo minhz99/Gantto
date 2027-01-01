@@ -125,7 +125,7 @@ function Month({ month, days, only, others, setOthers, children }: { month: stri
   };
   const { span, start, over } = useSweep((a, b) => {
     const { top, bottom, left, right } = area(a, b);
-    const list = people.slice(top, bottom + 1).flatMap(p => days.slice(left, right + 1).filter(date => duty(p.id, date)).map(date => ({ person: p.id, date })));
+    const list = people.slice(top, bottom + 1).filter(p => p.active || top === bottom).flatMap(p => days.slice(left, right + 1).filter(date => duty(p.id, date)).map(date => ({ person: p.id, date })));
     const who = [...new Set(list.map(c => c.person))], at = scroll.current?.querySelector<HTMLElement>(`[data-cell="${b}"]`);
     if (at) ask(at, who.length === 1 ? people.find(p => p.id === who[0])!.name : `${who.length} người`, list);
   });

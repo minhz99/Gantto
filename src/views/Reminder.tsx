@@ -54,7 +54,7 @@ export function useReminders(user: User) {
 
 export function ReminderForm({ user }: { user: User }) {
   const { prefs: v, canAll, dueNow } = useReminders(user);
-  const [days, setDays] = useState(String(v.days));
+  const [days, setDays] = useState(String(v.days)), [before, setBefore] = useState(v.days);
   const good = /^\d+$/.test(days) && Number(days) <= MAX_DAYS;
   const set = (part: Partial<Prefs>) => {
     store(prefsKey(user.id), JSON.stringify({ ...v, ...part }));
@@ -64,10 +64,10 @@ export function ReminderForm({ user }: { user: User }) {
     <div className="reminder">
       <label className="check"><input type="checkbox" checked={v.on} onChange={e => set({ on: e.target.checked })} /> Thông báo trên màn hình</label>
       <div className="row">
-        <Field label="Báo trước (ngày)"><input type="number" min={0} max={MAX_DAYS} value={days} aria-invalid={!good} onChange={e => {
+        <Field label="Báo trước (ngày)"><input type="number" min={0} max={MAX_DAYS} value={days} aria-invalid={!good} onFocus={() => setBefore(good ? Number(days) : v.days)} onChange={e => {
           setDays(e.target.value);
           const n = e.target.valueAsNumber;
-          if (Number.isInteger(n) && n >= 0 && n <= MAX_DAYS) set({ days: n });
+          if (Number.isInteger(n) && n >= 0 && n <= MAX_DAYS) set({ days: n }); else set({ days: before }); // số đang sai thì giữ số cũ, không lấy phần gõ dở
         }} /></Field>
         <Field label="Giờ báo hằng ngày"><input type="time" disabled={!v.on} value={v.time} onChange={e => { if (e.target.value) set({ time: e.target.value }); }} /></Field>
       </div>

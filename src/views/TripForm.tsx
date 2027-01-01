@@ -20,7 +20,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
   const all = useMemo(() => visitsOf(db, others), [db, others]);
   const isNew = !initial.id, stays = useMemo(() => staysOn(db, others, initial), [db, others, initial]);
   const [v, setV] = useState<Visit>(() => (isNew && !initial.works.length ? { ...initial, works: [tripWorks(s)[0].key] } : initial));
-  const [dirty, setDirty] = useState(false), [clash, setClash] = useState(false);
+  const [dirty, setDirty] = useState(false), [clash, setClash] = useState(false), [dated, setDated] = useState<Visit | null>(null);
   /** Đã bấm Lưu mà còn thiếu. */
   const [asked, setAsked] = useState(false), title = useRef<HTMLInputElement>(null);
   const push = useEnd(v.to);
@@ -79,7 +79,13 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
             <Field label="Đến ngày"><DateInput required min={v.from} value={v.to} onChange={d => d && set({ to: d })} /></Field>
           </> : <Field label="Trong tháng" wide><select value={v.month} onChange={e => set({ month: e.target.value })}>{months.map(m => <option key={m} value={m}>Tháng {Number(m.slice(5))}/{m.slice(0, 4)}</option>)}</select></Field>}
           <div className="trip-checks wide">
-            <label className="check"><input type="checkbox" checked={!v.from} onChange={e => (e.target.checked ? set({ month: (v.from || now).slice(0, 7), from: '', to: '', firm: false }) : (d => set({ from: d, to: d, month: '' }))(v.month > now.slice(0, 7) ? `${v.month}-01` : now))} />Chưa có ngày</label>
+            <label className="check"><input type="checkbox" checked={!v.from} onChange={e => {
+              if (e.target.checked) { setDated(v); return set({ month: (v.from || now).slice(0, 7), from: '', to: '', firm: false }); }
+              // Bỏ tick ngay thì về đúng ngày cũ. Đã chọn tháng khác thì theo tháng đó.
+              if (dated?.from.startsWith(v.month)) return set({ from: dated.from, to: dated.to, firm: dated.firm, month: '' });
+              const d = v.month > now.slice(0, 7) ? `${v.month}-01` : now;
+              set({ from: d, to: d, month: '' });
+            }} />Chưa có ngày</label>
             <label className="check"><input type="checkbox" disabled={!v.from} checked={v.firm} onChange={e => set({ firm: e.target.checked })} />Kế hoạch chính thức</label>
           </div>
           <fieldset className="wide trip-box"><legend>Loại việc</legend><div className="trip-checks">

@@ -390,7 +390,7 @@ const MarkSelect = ({ label, list, value, none, off = false, onChange }: { label
 /** Các lựa chọn, cách nhau bằng dấu phẩy. */
 function Options({ label, value, onChange }: { label: string; value: string[]; onChange: (list: string[]) => void }) {
   const now = value.join(', '), [typed, setTyped] = useState({ text: now, of: now });
-  return <input required className="row" aria-label={label} placeholder="Lựa chọn 1, Lựa chọn 2" value={typed.of === now ? typed.text : now} onChange={e => {
+  return <input required className="row" aria-label={label} pattern=".*[^\s,].*" title="Cần ít nhất một lựa chọn" placeholder="Lựa chọn 1, Lựa chọn 2" value={typed.of === now ? typed.text : now} onChange={e => {
     const list = [...new Set(e.target.value.split(',').map(x => x.trim()).filter(Boolean))];
     setTyped({ text: e.target.value, of: list.join(', ') });
     onChange(list);
@@ -400,7 +400,7 @@ function Options({ label, value, onChange }: { label: string; value: string[]; o
 /** Nhận cả dấu phẩy và dấu chấm. */
 function Amount({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
   const now = String(value).replace('.', ','), [typed, setTyped] = useState({ text: now, of: value });
-  return <input required aria-label={label} inputMode="decimal" pattern="\d{1,2}([.,]\d{1,3})?" value={typed.of === value ? typed.text : now} onChange={e => {
+  return <input required aria-label={label} inputMode="decimal" pattern="10([.,]0{1,3})?|\d([.,]\d{1,3})?" title="Từ 0 đến 10" value={typed.of === value ? typed.text : now} onChange={e => {
     const n = Number(e.target.value.trim().replace(',', '.')), ok = !!e.target.value.trim() && Number.isFinite(n);
     setTyped({ text: e.target.value, of: ok ? n : value });
     if (ok) onChange(n);
