@@ -75,4 +75,4 @@
 .phones { display: grid; gap: 20px }
 .qr { width: min(260px, 100%); border: 1px solid var(--line); border-radius: var(--radius) }
 .pair-type { display: grid; gap: 12px; justify-items: center }
-.pair-type input { width: 6ch; font-size: 28px; text-align: center; letter-spacing: .2em; font-variant-numeric: tabular-nums }
+.pair-type label input { width: 6ch; font-size: 28px; text-align: center; letter-spacing: .2em; font-variant-numeric: tabular-nums }

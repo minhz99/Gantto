@@ -20,3 +20,4 @@
 .own-steps .count { text-align: right; font-size: var(--fs-md); color: var(--mute); white-space: nowrap }
 dialog:has(.history) { width: min(980px, calc(100vw - 24px)); max-width: none }
 .history .docs-add { margin-top: 6px }
+.history td:has(> .docs-add) { min-width: 240px }
