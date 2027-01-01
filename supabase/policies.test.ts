@@ -656,6 +656,33 @@ test('chỉ quản trị sửa tài khoản, và phải còn một quản trị'
   assert.equal(await code(as('admin', "update public.accounts set username = 'x'")), '42501');
 });
 
+test('xoá một người thì tài khoản của người đó được gỡ ra, tài khoản khác giữ nguyên', async () => {
+  const linked = async () => Object.fromEntries((await pg.query<{ username: string; person: string }>('select username, person from public.accounts')).rows.map(r => [r.username, r.person]));
+  const person = { ...seed.people[0], id: 'vua-them', name: 'Vừa thêm' }, more = { ...seed, people: [...seed.people, person] };
+  await save('dieuphoi', diff(seed, more));
+  await pg.query('update public.accounts set person = $2 where id = $1', [uuid(ids.xem), person.id]);
+  const before = await linked(), { seq } = await pull('xem');
+  await save('dieuphoi', diff(more, seed)); // hoàn tác, do người quản lý làm chứ không phải quản trị
+  assert.deepEqual(await linked(), { ...before, xem: '' });
+  assert.deepEqual((await pg.query('select role, active from public.accounts where id = $1', [uuid(ids.xem)])).rows, [{ role: 'nhanvien', active: true }]);
+  assert.isTrue((await pull('xem', seq)).whole, 'quyền xem vừa đổi nên máy đó tải lại đủ');
+  // Khôi phục nhầm bản rồi khôi phục lại đúng bản: người đó trở lại thì tài khoản nối lại.
+  await save('dieuphoi', diff(seed, more));
+  assert.deepEqual(await linked(), before);
+  // Trong lúc đó quản trị gắn tài khoản với người khác thì giữ theo quản trị.
+  await save('dieuphoi', diff(more, seed));
+  await pg.query('update public.accounts set person = $2 where id = $1', [uuid(ids.xem), seed.people[1].id]);
+  await save('dieuphoi', diff(seed, more));
+  assert.equal((await linked()).xem, seed.people[1].id);
+  await pg.query("update public.accounts set person = '' where id = $1", [uuid(ids.xem)]);
+  await save('dieuphoi', diff(more, seed));
+  // Người không gắn với tài khoản nào thì không báo cho các máy là tài khoản vừa đổi.
+  await save('dieuphoi', diff(seed, more));
+  const noted = async () => (await pg.query('select * from private.viewer_changed order by id')).rows, was = await noted();
+  await save('dieuphoi', diff(more, seed));
+  assert.deepEqual(await noted(), was);
+});
+
 test('mật khẩu tạm chưa đổi hoặc quá hạn thì không vào được dữ liệu', async () => {
   const id = uuid(ids.nhanvien);
   const issue = async (hash: string) => { // như hàm accounts khi cấp lại

@@ -129,6 +129,12 @@
 --   pairings_code_key: UNIQUE (code)
 --   pairings_pkey: PRIMARY KEY (id)
 
+-- private.parted
+--   account uuid not null
+--   person text not null
+--   parted_account_fkey: FOREIGN KEY (account) REFERENCES accounts(id) ON DELETE CASCADE
+--   parted_pkey: PRIMARY KEY (account)
+
 -- private.phones
 --   id uuid not null default gen_random_uuid()
 --   account uuid not null
@@ -447,6 +453,7 @@ CREATE UNIQUE INDEX packs_pkey ON private.packs USING btree (first);
 CREATE UNIQUE INDEX pairings_account_key ON private.pairings USING btree (account);
 CREATE UNIQUE INDEX pairings_code_key ON private.pairings USING btree (code);
 CREATE UNIQUE INDEX pairings_pkey ON private.pairings USING btree (id);
+CREATE UNIQUE INDEX parted_pkey ON private.parted USING btree (account);
 CREATE INDEX phones_account ON private.phones USING btree (account);
 CREATE UNIQUE INDEX phones_pkey ON private.phones USING btree (id);
 CREATE UNIQUE INDEX phones_session_key ON private.phones USING btree (session);
@@ -513,6 +520,7 @@ CREATE TRIGGER no_phone BEFORE INSERT OR DELETE OR UPDATE ON public.people FOR E
 CREATE TRIGGER no_phone BEFORE INSERT OR DELETE OR UPDATE ON public.projects FOR EACH STATEMENT EXECUTE FUNCTION private.no_phone();
 CREATE TRIGGER no_phone BEFORE INSERT OR DELETE OR UPDATE ON public.settings FOR EACH STATEMENT EXECUTE FUNCTION private.no_phone();
 CREATE TRIGGER no_phone BEFORE INSERT OR DELETE OR UPDATE ON public.trips FOR EACH STATEMENT EXECUTE FUNCTION private.no_phone();
+CREATE TRIGGER part_person AFTER INSERT OR DELETE ON public.people FOR EACH ROW EXECUTE FUNCTION private.part_person();
 CREATE TRIGGER phone_days BEFORE INSERT OR DELETE OR UPDATE ON public.duties FOR EACH ROW EXECUTE FUNCTION private.phone_days();
 CREATE TRIGGER staff_duties BEFORE INSERT OR DELETE OR UPDATE ON public.duties FOR EACH ROW EXECUTE FUNCTION private.staff_duties();
 CREATE TRIGGER temporary_issued AFTER INSERT OR UPDATE OF must_change ON public.accounts FOR EACH ROW WHEN (new.must_change) EXECUTE FUNCTION private.temporary_issued();
@@ -1368,6 +1376,28 @@ CREATE OR REPLACE FUNCTION private.only_admin()
 AS $function$
 begin
   if private.role() is distinct from 'admin' then raise exception 'Chỉ quản trị mới sao lưu và khôi phục được.' using errcode = '42501'; end if;
+end $function$;
+
+-- gọi được: chỉ database
+CREATE OR REPLACE FUNCTION private.part_person()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  -- Xét trước, vì lệnh update không trúng dòng nào vẫn báo cho mọi máy là tài khoản vừa đổi.
+  if tg_op = 'DELETE' then
+    if exists (select from public.accounts a where a.person = old.id) then
+      insert into private.parted (account, person) select a.id, a.person from public.accounts a where a.person = old.id on conflict (account) do update set person = excluded.person;
+      update public.accounts set person = '' where person = old.id;
+    end if;
+  elsif exists (select from private.parted x where x.person = new.id) then
+    -- Quản trị đã gắn tài khoản với người khác trong lúc đó thì giữ theo quản trị.
+    update public.accounts a set person = new.id from private.parted x where x.account = a.id and x.person = new.id and a.person = '';
+    delete from private.parted where person = new.id;
+  end if;
+  return null;
 end $function$;
 
 -- gọi được: authenticated
