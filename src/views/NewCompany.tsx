@@ -63,6 +63,14 @@ export function TokenField({ value, onChange }: { value: string; onChange: (v: s
   return <Field label="Dán mã vào đây (Ctrl+V)"><input required type="password" autoComplete="off" placeholder="sbp_..." value={value} onChange={e => onChange(e.target.value)} /></Field>;
 }
 
+/** Lần cài dở dang, giữ qua lần tải lại trang hay đóng phần mềm, để không tạo thêm dự án cùng tên. Chỉ có tên và mã dự án, không có mã truy cập. */
+const HALF = 'quan-ly-du-an/cai-do-dang';
+interface Half { tried?: I.Tried | null; ref?: string; name?: string }
+const halfway = (): Half => { try { return JSON.parse(localStorage.getItem(HALF) ?? '{}') as Half; } catch { return {}; } };
+const keepHalf = (h: Half) => (h.tried || h.ref ? localStorage.setItem(HALF, JSON.stringify(h)) : localStorage.removeItem(HALF));
+/** Như useRef, kèm ghi xuống máy. */
+const keptTried = () => { let now: I.Tried | null = null; return { get current() { return now; }, set current(t) { now = t; keepHalf(t ? { tried: t } : {}); } }; };
+
 /** `from`: dựng lại công ty từ file sao lưu, cài xong thì đưa dữ liệu và tài khoản vào luôn. */
 export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: () => void; onDone: () => void }) {
   const boss = from?.staff.find(x => x.role === 'admin');
@@ -77,7 +85,7 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
   const [again, setAgain] = useState('');
   const [step, setStep] = useState<I.StepName | null>(null);
   const [link, setLink] = useState<Link | null>(null);
-  const tried = useRef<I.Tried | null>(null), looked = useRef('');
+  const [tried] = useState(keptTried), looked = useRef('');
   const installing = step !== null;
   useEffect(() => { window.scrollTo(0, 0); }, [page, installing, link]);
   const connectTo = async () => (__PREVIEW__ ? fakeCall(token) : caller(token));
@@ -86,8 +94,13 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
     if (!token.trim().startsWith('sbp_')) throw new Error('Đây chưa phải mã truy cập. Mã đúng bắt đầu bằng sbp_. Quay lại trang Supabase, bấm Copy rồi dán lại.');
     const call = await connectTo();
     const [projects, orgs] = await Promise.all([I.projects(call), I.organizations(call)]);
+    const half = looked.current ? {} : halfway();
     if (looked.current !== token.trim()) tried.current = null;
     looked.current = token.trim();
+    // Lần trước cài dở rồi trang bị tải lại: nhận lại đúng dự án đó, nếu vẫn là tài khoản Supabase ấy.
+    if (half.tried && orgs.some(o => o.slug === half.tried!.organization)) { tried.current = half.tried; setCompany(was => was || half.tried!.name); }
+    const mine = projects.find(p => p.ref === half.ref);
+    if (mine) { keepHalf(half); setTarget(mine.ref); setCompany(was => was || mine.name); }
     // Quay lại dán mã khác có thể là tài khoản Supabase khác: thứ đã chọn chỉ giữ khi vẫn còn trong danh sách mới.
     const slugs = orgs.map(o => o.slug), last = tried.current?.organization ?? ''; // nhóm phần mềm tự tạo ở lần dở dang
     setOrg(was => [was, last].find(s => slugs.includes(s)) ?? slugs[0] ?? '');
@@ -98,13 +111,14 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
   });
   const run = useSubmit(async () => {
     if (admin.password !== again) throw new Error('Hai lần nhập mật khẩu không giống nhau.');
-    if (target) tried.current = null; // đã chọn hẳn một dự án thì lần tạo dở dang không còn nghĩa gì
+    if (target) { const half = halfway(); tried.current = null; if (half.ref === target) keepHalf(half); } // đã chọn hẳn một dự án thì lần tạo dở dang không còn nghĩa gì
     try {
       const done = await I.setUp({ target: target ? { ref: target } : { name: company.trim(), organization: org, tried }, admin },
         { call: await connectTo(), sources: __PREVIEW__ ? { migrations: [], accounts: '' } : await I.sources(), send: (...a) => fetch(...a), on: setStep, ...(__PREVIEW__ ? { send: fakeSend, wait: quickWait } : {}) },
-        (ref, name) => { setTarget(ref); setFound(f => ({ ...f, projects: [...f.projects.filter(p => p.ref !== ref), { ref, name, status: '' }] })); });
+        (ref, name) => { keepHalf({ ref, name }); setTarget(ref); setFound(f => ({ ...f, projects: [...f.projects.filter(p => p.ref !== ref), { ref, name, status: '' }] })); });
       if (from) setInvited(await revive(done, admin, from, (...a) => fetch(...a), setStep));
       if (!__PREVIEW__) saveLink(done);
+      keepHalf({});
       setToken('');
       setLink(done);
     } catch (e) {

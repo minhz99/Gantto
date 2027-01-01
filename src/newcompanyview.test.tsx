@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
 // Dựng công ty mới: quay lại dán mã khác thì những gì đã chọn ở tài khoản Supabase trước chỉ còn khi vẫn có thật.
 import { act } from 'react';
-import { assert, test, vi } from 'vitest';
+import { assert, beforeEach, test, vi } from 'vitest';
 import { button, click, field, show, type } from './testui';
 import { NewCompany } from './views/NewCompany';
 
-const has = vi.hoisted(() => ({ fail: 0, projects: [] as { ref: string; name: string; status: string }[], orgs: [] as { slug: string; name: string }[], targets: [] as { name: string; tried: { current: unknown } }[] }));
+const has = vi.hoisted(() => ({ fail: 0, born: null as { ref: string; name: string } | null, projects: [] as { ref: string; name: string; status: string }[], orgs: [] as { slug: string; name: string }[], targets: [] as { name: string; tried: { current: unknown } }[] }));
 vi.mock('./external', async load => ({ ...await load<typeof import('./external')>(), caller: async () => async () => ({}) }));
-vi.mock('./install', async load => ({ ...await load<typeof import('./install')>(), projects: async () => has.projects, organizations: async () => has.orgs, sources: async () => ({}), setUp: async (plan: { target: { name: string; tried: { current: unknown } } }) => { has.targets.push(plan.target); if (has.fail) throw new (await import('./install')).InstallError(has.fail, 'Mã hết hạn.'); throw new Error('Dự án này đang chứa dữ liệu khác.'); } }));
+vi.mock('./install', async load => ({ ...await load<typeof import('./install')>(), projects: async () => has.projects, organizations: async () => has.orgs, sources: async () => ({}), setUp: async (plan: { target: { name: string; tried: { current: unknown } } }, _: unknown, created: (ref: string, name: string) => void) => { if (has.born) { plan.target.tried.current = null; created(has.born.ref, has.born.name); } has.targets.push(plan.target); if (has.fail) throw new (await import('./install')).InstallError(has.fail, 'Mã hết hạn.'); throw new Error('Dự án này đang chứa dữ liệu khác.'); } }));
 
+beforeEach(() => localStorage.clear());
 const ADMIN: [string, string][] = [['Họ tên', 'Lan'], ['Email', 'lan@vi-du.vn'], ['Mật khẩu, ít nhất', 'matkhau123'], ['Nhập lại mật khẩu', 'matkhau123']];
 const next = () => act(async () => { document.querySelector('form')!.requestSubmit(); });
 const pick = (name: string, value: string) => act(() => { const el = field(name); el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); });
@@ -95,4 +96,33 @@ test('mã hết hạn lúc đang cài: về trang có ô dán mã, kèm câu bá
   type(field('Dán mã vào đây'), 'sbp_hai');
   await next();
   assert.deepEqual([field('Tên công ty').value, field('Email').value], ['A', 'lan@vi-du.vn']);
+});
+
+test('cài dở mà trang bị tải lại: nhận lại đúng dự án vừa tạo, không tạo thêm. Tài khoản Supabase khác thì thôi', async () => {
+  let draw: ReturnType<typeof show> | undefined;
+  const start = async (token: string) => { draw?.(null); draw = show(<NewCompany onBack={() => {}} onDone={() => {}} />); click(button('Tôi đã có tài khoản, tiếp tục')); type(field('Dán mã vào đây'), token); await next(); };
+  has.projects = [];
+  has.orgs = [{ slug: 'mot', name: 'Một' }];
+  has.targets.length = 0;
+  await start('sbp_mot');
+  fill([['Tên công ty', 'Nắng Mới'], ...ADMIN]);
+  await next();
+  const half = { name: 'Nắng Mới', organization: 'mot', known: ['x'] };
+  has.targets[0].tried.current = half;
+  await start('sbp_mot');
+  assert.equal(field('Tên công ty').value, 'Nắng Mới');
+  fill(ADMIN);
+  await next();
+  assert.deepEqual(has.targets.at(-1)!.tried.current, half);
+  // Dự án đã tạo xong, đang cài thì tải lại.
+  has.born = { ref: 'moi', name: 'Nắng Mới' };
+  await next();
+  has.born = null;
+  has.projects = [{ ref: 'moi', name: 'Nắng Mới', status: '' }];
+  await start('sbp_mot');
+  assert.equal(field('Nơi cất dữ liệu').value, 'moi');
+  has.projects = [];
+  has.orgs = [{ slug: 'hai', name: 'Hai' }];
+  await start('sbp_hai');
+  assert.equal(field('Tên công ty').value, '');
 });

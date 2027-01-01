@@ -146,7 +146,7 @@ export function LoadError({ load: { submit, busy, error } }: { load: ReturnType<
 }
 
 function Login({ unsaved }: { unsaved: number }) {
-  const { other } = useStore();
+  const { other, ended } = useStore();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [lost, setLost] = useState(false);
@@ -170,6 +170,7 @@ function Login({ unsaved }: { unsaved: number }) {
   return (
     <Panel title={APP}>
       {other && <p className="warn">Tài khoản quản trị đã chuyển sang máy {other}.</p>}
+      {ended && !other && <p className="warn" role="alert">Tài khoản đã bị đăng xuất khỏi máy này từ nơi khác, hoặc phiên đã hết hạn.</p>}
       {unsaved > 0 && <p className="warn">Còn {unsaved} thay đổi chưa lưu. Đăng nhập lại đúng tài khoản cũ để lưu tiếp.</p>}
       <form onSubmit={submit} onPaste={e => {
         const found = inviteIn(e.clipboardData.getData('text'));
