@@ -1,12 +1,12 @@
 {
-  "version": "1.8.32",
+  "version": "1.9.0",
   "notes": [
-    "Tổng quan: bấm một con số thì danh sách mở ra đúng chừng ấy dự án, kể cả khi xem theo tháng, quý, năm.",
-    "Để máy mở qua đêm thì Chấm công, Điều phối và Lịch tự sang ngày mới.",
-    "Chấm công: cột Công tháng không còn bị cột tên che mất chữ số.",
-    "Cài đặt công ty: cửa sổ hẹp vẫn thấy đủ tên, bấm đúp Lưu cài đặt không xoá nhầm dòng bên dưới.",
-    "Cấp mật khẩu tạm không còn làm mất phần đang sửa của tài khoản.",
-    "Đăng nhập và vào công ty: báo đúng lý do khi máy chủ bận hoặc lời mời của công ty khác.",
-    "Bản web: đổi tài khoản Cloudflare không còn lẫn địa chỉ, đưa web lên bị lỗi thì luôn có báo."
+    "Gantto Admin: lưu mã Supabase và khoá Cloudflare một lần, từ đó bản web, hàm và database tự lên theo bản mới.",
+    "Lọc theo bộ phận ở Tổng quan, Dự án, Điều phối và Chấm công.",
+    "Hai người cùng sửa một chuyến, một dự án hay ngày lễ thì giữ phần của cả hai.",
+    "Mục đang mở bị người khác xoá thì hộp nói rõ, không bảo đóng rồi mở lại.",
+    "Không kéo hạn, chép việc hay chấm công được thì Gantto nói rõ vì sao.",
+    "Chuông và thẻ nhắc không còn đếm việc đã xem hoặc đã xong.",
+    "Số đếm, ngày và tên khớp nhau giữa các trang. Cửa sổ hẹp không còn chữ tràn, nút gãy dòng."
   ]
 }
