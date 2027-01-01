@@ -31,10 +31,11 @@ export function AutoBackup({ open = false, onOpen }: { open?: boolean; onOpen?: 
     return () => { clearTimeout(first); clearInterval(t); };
   }, []);
 
-  if (!missing && !error) return null;
+  const why = error && folder()?.error; // đã ngừng hoặc đổi thư mục thì lỗi cũ không còn đúng
+  if (!missing && !why) return null;
   return (
     <div className="warn no-manager" role="alert">
-      <span>{missing ? 'Chưa có khoá khôi phục nên chưa lưu được dữ liệu ra ngoài Supabase.' : `Không tự lưu được bản sao vào thư mục trên máy: ${error}`}</span>
+      <span>{missing ? 'Chưa có khoá khôi phục nên chưa lưu được dữ liệu ra ngoài Supabase.' : `Không tự lưu được bản sao vào thư mục trên máy: ${why}`}</span>
       {access.admin && onOpen && <button type="button" className="primary" onClick={onOpen}>{missing ? 'Tạo khoá khôi phục' : 'Mở phần sao lưu'}</button>}
     </div>
   );

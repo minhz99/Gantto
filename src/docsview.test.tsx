@@ -9,8 +9,8 @@ import { click, show } from './testui';
 import type { Shown } from './transfer';
 import { Docs } from './views/Docs';
 
-const at = vi.hoisted(() => ({ now: null as unknown }));
-vi.mock('./docs', async load => ({ ...await load<typeof import('./docs')>(), useDocs: () => at.now }));
+const at = vi.hoisted(() => ({ now: null as unknown, got: [] as string[] }));
+vi.mock('./docs', async load => ({ ...await load<typeof import('./docs')>(), useDocs: () => at.now, reveal: async () => { throw new Error('không có file'); }, docs: () => ({ fetchDoc: async (x: { id: string }) => { at.got.push(x.id); } }) }));
 vi.mock('./store', async load => {
   const real = await load<typeof import('./store')>();
   return { ...real, useAccess: () => ({ ...real.useAccess(), admin: false, can: () => true }) };
@@ -60,4 +60,17 @@ test('nén hỏng lúc máy lưu hồ sơ đang tắt: vẫn thấy lý do và n
   show(<Docs />);
   const rows = [...document.querySelectorAll('section.panel .docs li')].map(li => [li.querySelector('small')!.textContent!.split('. ').at(-1), [...li.querySelectorAll('button')].map(b => b.textContent)]);
   assert.deepEqual(rows, [['File đang mở trong phần mềm khác.', ['Thử lại', 'Huỷ']], ['Chờ máy lưu hồ sơ', ['Huỷ']]]);
+});
+
+test('file đã tải về mà bị dời hoặc xoá: bấm Mở thư mục thì nói ra và cho tải lại', async () => {
+  const db = makeSeed('2026-12-30'), p = db.projects[0];
+  at.now = { docs: { hub: { name: 'Máy', on: true, device: '' }, list: [{ id: 'f1', project: p.id, name: 'a.pdf', kind: 'file', size: 1, who: 'A', at: '2026-12-30T01:00:00Z', ready: true, path: '' }] }, error: '', hubError: '', lost: false, live: {},
+    jobs: [{ id: 'f1', op: 'tai', project: p.id, company: p.company, name: 'a.pdf', size: 1, local: '', saved: 'D:/Tai/a.pdf' }] } as unknown as Shown;
+  act(() => replaceAll(db));
+  show(<Docs />);
+  const box = document.querySelector(`[data-project="${p.id}"]`)!, named = (x: string) => [...box.querySelectorAll('button')].filter(b => b.textContent === x);
+  for (const b of named('Mở thư mục')) await act(async () => { b.click(); });
+  assert.include(box.textContent, 'Không thấy D:/Tai/a.pdf');
+  await act(async () => { named('Tải về')[0].click(); });
+  assert.deepEqual(at.got, ['f1']);
 });

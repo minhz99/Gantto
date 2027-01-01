@@ -138,6 +138,8 @@ export function Add({ project: p }: { project: Project }) {
 }
 
 export function DocList({ list, company }: { list: Doc[]; company: string }) {
+  /** File đã tải về mà không còn ở chỗ cũ, tải lại được. */
+  const [lost, setLost] = useState<string[]>([]);
   const access = useAccess(), here = useHere(), { jobs } = useDocs();
   const drop = useSubmit(async () => {});
   const remove = (id: string) => void docs()?.drop(id).catch(e => drop.setError((e as Error).message));
@@ -150,8 +152,8 @@ export function DocList({ list, company }: { list: Doc[]; company: string }) {
             <li key={x.id}>
               <div><b>{x.name}</b><small>{x.ready ? KIND[x.kind] : 'Chưa gửi xong'}, {bytes(x.size)}, {x.who}, {dmy(today(new Date(x.at)))}</small></div>
               {here && x.ready ? <button type="button" onClick={() => void reveal(x.path).catch(() => drop.setError(`Không thấy ${x.path}`))}>Mở thư mục</button>
-                : x.ready && (!job || job.saved) && (job?.saved ? <button type="button" onClick={() => void reveal(job.saved)}>Mở thư mục</button>
-                  : <button type="button" onClick={() => void docs()?.fetchDoc(x, company)}>Tải về</button>)}
+                : x.ready && (!job || job.saved) && (job?.saved && !lost.includes(job.saved) ? <button type="button" onClick={() => void reveal(job.saved).catch(() => { setLost([...lost, job.saved]); drop.setError(`Không thấy ${job.saved}`); })}>Mở thư mục</button>
+                  : <button type="button" onClick={() => { drop.setError(''); void docs()?.fetchDoc(x, company); }}>Tải về</button>)}
               {(access.edit || access.admin) && !job && <DeleteButton label="Gỡ" sure="Gỡ khỏi dự án" onDelete={() => remove(x.id)} />}
             </li>
           );
@@ -174,7 +176,7 @@ function JobRow({ job: j, live, withProject }: { job: Job; live?: Live; withProj
     <li>
       <div><b>{j.name}</b><small className={s === 'loi' && !waiting ? 'red' : undefined}>{withProject && `${p ? labelOf(db, p) : j.company}. `}{text}</small>
         {!j.saved && (s === 'chay' || s === 'nen') && <progress max={100} value={percent} aria-label={`Tiến độ ${j.name}`} />}{off.error}</div>
-      {j.saved ? <button type="button" onClick={() => void reveal(j.saved)}>Mở thư mục</button> : <>
+      {j.saved ? <button type="button" onClick={() => void reveal(j.saved).catch(() => off.setError(`Không thấy ${j.saved}`))}>Mở thư mục</button> : <>
         {s === 'loi' && !waiting && <button type="button" onClick={() => docs()?.now(j)}>Thử lại</button>}
         {s !== 'xong' && <button type="button" className="danger" disabled={off.busy} onClick={() => void off.submit()}>Huỷ</button>}
       </>}

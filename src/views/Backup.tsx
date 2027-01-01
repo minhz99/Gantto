@@ -108,7 +108,7 @@ function Outside({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
         {auto?.error && <p className="warn" role="alert">Không ghi được vào thư mục này: {auto.error}</p>}
         {toFile.error}{pick.error}{readable.error}
       </section>
-      {making && <RecoveryKey replacing={!!key} onClose={() => setMaking(false)} onDone={k => { setMaking(false); void use(k); onDone('Đã đặt khoá khôi phục.'); if (auto) void toFolder(); }} />}
+      {making && <RecoveryKey replacing={!!key} onClose={() => { setMaking(false); void first.submit(); }} onDone={k => { setMaking(false); void use(k); onDone('Đã đặt khoá khôi phục.'); if (auto) void toFolder(); }} />}
     </>
   );
 }
