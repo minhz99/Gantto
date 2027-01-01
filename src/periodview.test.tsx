@@ -17,13 +17,13 @@ const label = () => document.querySelector('.period-now')!.textContent;
 test('rời kỳ hiện tại không hiện thêm nút nào, nên cụm Lùi, Tiến đứng yên dưới con trỏ đang bấm', () => {
   for (const compact of [false, true]) {
     const draw = show(<Tool compact={compact} />), count = buttons().length;
-    assert.isTrue(button('Hiện tại').disabled, 'đang ở kỳ hiện tại');
+    assert.isTrue(button('Kỳ này').disabled, 'đang ở kỳ hiện tại');
     click(button('Tiến'));
-    assert.deepEqual([label(), buttons().length, button('Hiện tại').disabled], ['Tháng 1/2027', count, false]);
+    assert.deepEqual([label(), buttons().length, button('Kỳ này').disabled], ['Tháng 1/2027', count, false]);
     click(button('Tiến'));
     assert.equal(label(), 'Tháng 2/2027');
-    click(button('Hiện tại'));
-    assert.deepEqual([label(), buttons().length, button('Hiện tại').disabled], ['Tháng 12/2026', count, true]);
+    click(button('Kỳ này'));
+    assert.deepEqual([label(), buttons().length, button('Kỳ này').disabled], ['Tháng 12/2026', count, true]);
     draw(null);
   }
 });

@@ -128,6 +128,28 @@ export function keepUsed(v: Settings, now: Settings, u: Usage): Settings {
   return roles.length ? withRoles(next, [...allRoles(next), ...retired(now, roles, allRoles(next).map(x => roleName(next, x.key)))]) : next;
 }
 
+/** Ô bỏ trống mà không còn hiện trên trang, vì dòng đã ngừng dùng hay phần đó đã ẩn, thì về giá trị đang lưu. Ô đang hiện thì trình duyệt đã chặn từ trước. */
+export function filled(v: Settings, now: Settings): Settings {
+  const fill = <T extends { key: string; name: string }>(list: T[], was: { key: string; name: string }[], more?: (x: T, old?: T) => T) => list.flatMap(x => {
+    const old = was.find(y => y.key === x.key), y = more ? more(x, old as T | undefined) : x;
+    return y.name.trim() ? [y] : old ? [{ ...y, name: old.name }] : y.name ? [y] : [];
+  });
+  const r = v.rules, tasks = tasksOf(now), num = (n: number, was?: number) => (Number.isFinite(n) ? n : was ?? 0);
+  return {
+    ...v,
+    rules: {
+      ...r,
+      ...(r.phases ? { phases: fill(r.phases, now.rules.phases ?? []) } : {}), ...(r.waits ? { waits: fill(r.waits, waitsOf(now)) } : {}),
+      ...(r.stages ? { stages: Object.fromEntries(Object.entries(r.stages).map(([k, { name, ...x }]) => [k, name?.trim() ? { ...x, name } : x])) } : {}),
+      ...(r.roles ? { roles: r.roles.map(x => (x.n ? x : { ...x, n: allRoles(now).find(y => y.key === x.key)?.n || 1 })) } : {}),
+      ...(r.lock && !r.lock.n ? { lock: now.rules.lock } : {}),
+    },
+    marks: fill(v.marks, marksOf(now), (x, old) => ({ ...x, short: x.short.trim() ? x.short : old?.short ?? x.short, day: num(x.day, old?.day), sat: num(x.sat, old?.sat) })),
+    types: fill(v.types, now.types, (x, old) => (x.off && old && x.name.includes('+') ? { ...x, name: old.name } : x)),
+    fields: fill(v.fields, now.fields), steps: fill(v.steps, now.steps), jobs: fill(v.jobs, tasks), works: fill(v.works, tasks),
+  };
+}
+
 /** Chỉ ghi những gì khác mặc định. */
 function tidy(v: Settings): Rules {
   const r = v.rules;

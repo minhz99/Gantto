@@ -1,9 +1,9 @@
-import { useDeferredValue, useState, type FormEvent } from 'react';
+import { useDeferredValue, useEffect, useState, type FormEvent } from 'react';
 import '../people.css';
 import { useKept } from '../kept';
 import * as L from '../logic';
 import { pickPeople, type PersonKey, type PersonSort } from '../people';
-import { newId, update, useAccess, useStore } from '../store';
+import { newId, say, update, useAccess, useStore } from '../store';
 import { isOver, settingsOf, unitName, unitOf, unitsOf } from '../settings';
 import { leadsOf } from '../units';
 import type { Person, Settings } from '../types';
@@ -30,6 +30,13 @@ export function People() {
   // Bộ phận đang lọc có thể vừa bị xoá hoặc hết người.
   const at = units.some(u => u[0] === unit) ? unit : '';
   const rows = pickPeople(list, words, at, sort);
+  const [just, setJust] = useState<{ id: string; isNew: boolean } | null>(null), hidden = just && !rows.some(r => r.p.id === just.id) && db.people.find(p => p.id === just.id);
+  useEffect(() => {
+    if (!just) return;
+    setJust(null);
+    if (!hidden) return;
+    if (just.isNew) { setQ(''); setUnit(''); } else say(`Đã lưu ${hidden.name}`);
+  }, [just, hidden, setQ, setUnit]);
   const head = (by: PersonKey, label: string, n?: boolean) => {
     const on = sort?.by === by;
     return <th className={n ? 'n' : undefined} aria-sort={on ? (sort.down ? 'descending' : 'ascending') : undefined}>
@@ -43,7 +50,7 @@ export function People() {
           <option value="">Mọi bộ phận</option>
           {units.map(([key, name]) => <option key={key} value={key}>{name} ({list.filter(r => r.unit === key).length})</option>)}
         </select>}
-        {access.admin && <button type="button" className="primary" onClick={() => setEdit({ id: '', name: '', short: '', ...place(s, unitsOf(s)[0].key), active: true })}>Thêm người</button>}
+        {access.admin && <button type="button" className="primary" onClick={() => setEdit({ id: '', name: '', short: '', ...place(s, (unitsOf(s).find(u => u.key === at) ?? unitsOf(s)[0]).key), active: true })}>Thêm người</button>}
       </div>
       {rows.length > 0 ? <div className="scroll" tabIndex={0} role="region" aria-label="Danh sách nhân sự">
         <table className="people">
@@ -62,7 +69,7 @@ export function People() {
         </table>
       </div> : <p className="empty-note people-none">{q || at ? 'Không có ai khớp' : 'Chưa có ai'}
         {(q || at) && <button type="button" onClick={() => { setQ(''); setUnit(''); }}>Xoá lọc</button>}</p>}
-      {edit && <PersonForm key={edit.id} initial={edit} onClose={() => setEdit(null)} />}
+      {edit && <PersonForm key={edit.id} initial={edit} onSaved={id => setJust({ id, isNew: !edit.id })} onClose={() => setEdit(null)} />}
     </>
   );
 }
@@ -70,7 +77,7 @@ export function People() {
 /** Chỗ ghi bộ phận của một người. */
 const place = (s: Settings, key: string): Pick<Person, 'dept' | 'team'> => { const u = unitsOf(s).find(x => x.key === key); return { dept: u?.base ?? 'KT', team: key === 'KT' || key === 'KD' ? '' : key }; };
 
-export function PersonForm({ initial, onClose }: { initial: Person; onClose: () => void }) {
+export function PersonForm({ initial, onSaved, onClose }: { initial: Person; onSaved?: (id: string) => void; onClose: () => void }) {
   const { db } = useStore(), s = settingsOf(db);
   const [p, setP] = useState(initial), [clash, setClash] = useState(false);
   const save = (e: FormEvent) => {
@@ -80,7 +87,9 @@ export function PersonForm({ initial, onClose }: { initial: Person; onClose: () 
     const next = { ...p, name, short: p.short.trim() || (name.split(' ').at(-1) ?? name) };
     const saved = next.id ? unlessClash(() => blend(db.people.find(x => x.id === next.id), initial, next)) : next;
     if (!saved) return setClash(true);
-    update(d => ({ ...d, people: next.id ? d.people.map(x => (x.id === next.id ? saved : x)) : [...d.people, { ...next, id: newId('n') }] }));
+    const id = next.id || newId('n');
+    update(d => ({ ...d, people: next.id ? d.people.map(x => (x.id === id ? saved : x)) : [...d.people, { ...next, id }] }));
+    onSaved?.(id);
     onClose();
   };
   return (
