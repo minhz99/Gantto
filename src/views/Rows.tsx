@@ -6,6 +6,9 @@ import { dropRow } from '../ui';
 export const List = ({ className, heads, children }: { className: string; heads?: string[]; children: ReactNode }) =>
   <ul className={`own-steps ${className}`}>{heads && <li className="heads" aria-hidden="true">{heads.map((h, i) => <span key={h || i}>{h}</span>)}</li>}{children}</ul>;
 
+/** Ô có tên cột đi kèm, hiện khi cửa sổ hẹp không còn dòng tên cột. */
+export const Cell = ({ name, children }: { name: string; children: ReactNode }) => <div className="cell"><small aria-hidden="true">{name}</small>{children}</div>;
+
 /** Kéo để đổi thứ tự, hoặc dùng phím mũi tên. Các dòng đổi chỗ được mang `data-key`. */
 export function Grip({ name, onMove }: { name: string; onMove: (to: string) => void }) {
   const move = useRef(onMove), stop = useRef<() => void>(undefined);

@@ -6,7 +6,7 @@
 /* Thanh việc nối liền nhiều ngày. Thanh nằm đè lên các ô sau, còn bấm và quét vẫn ăn vào từng ô. */
 .runs td { position: relative; height: 46px }
 .runs td button { position: relative; align-content: center; min-height: 42px }
-.runs .chip { pointer-events: none; padding: 3px 7px; border-radius: var(--r-md); line-height: 1.3; -webkit-line-clamp: 2 }
+.runs .chip { pointer-events: none; padding: 3px 7px; border-radius: var(--r-md); line-height: 1.3; -webkit-line-clamp: 2; overflow: clip; overflow-clip-margin: content-box }
 .runs .long { position: relative; z-index: 1; display: block; white-space: nowrap; text-overflow: ellipsis; padding-block: 7px }
 /* Cuộn ngang thì thanh việc chui dưới cột tên, vẫn dưới dòng ngày. */
 .runs tbody .name { z-index: 2 }

@@ -102,7 +102,7 @@
 .pg-due { top: 2px }
 .pg-due > i { flex: none; width: 4px; height: 22px; border-radius: 2px; background: var(--ink) }
 .pg-due.late > i { background: var(--red) }
-.pg-step.can, .pg-due.can { cursor: ew-resize; touch-action: none }
+.pg-step.can, .pg-due.can { cursor: ew-resize; touch-action: pan-y }
 .pg-step:hover:not(:disabled), .pg-step.on, .pg-step:focus-visible, .pg-due.on, .pg-due:focus-visible { z-index: 5 }
 .pg-step.on span, .pg-due.on span { background: var(--ink); color: var(--card) }
 .pg-step:hover:not(:disabled) > i, .pg-step.on > i { box-shadow: 0 0 0 1.5px var(--card), 0 0 0 4px color-mix(in srgb, var(--edge) 45%, transparent) }

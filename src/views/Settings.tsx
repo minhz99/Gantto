@@ -13,7 +13,7 @@ import { STAGE, today } from '../logic';
 import type { AutoCase, Base, DutyLock, Holiday, Mark, OwnField, OwnTab, Part as ProjectPart, ProjectType, Role, Rules, Settings as Values, Stage, StaffJob, Use, Wait, Work } from '../types';
 import { ColorPick, DateInput, dropRow, Field, swallowSecond } from '../ui';
 import { Picker } from './PeoplePicker';
-import { AddRow, Drop, Grip, List } from './Rows';
+import { AddRow, Cell, Drop, Grip, List } from './Rows';
 import { Rights } from './Rights';
 
 /** Nội dung cài đặt, không kể thứ tự các mục trong một dòng: database trả về theo thứ tự khác lúc gửi. */
@@ -167,8 +167,8 @@ function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset 
           return (
             <li key={x.key} data-key={x.key}>
               <input data-name required maxLength={60} aria-label="Tên ngày lễ" value={x.name} onChange={e => put({ name: e.target.value })} />
-              <DateInput label={`Từ ngày của ${x.name}`} required value={at.from} onChange={d => d && move({ from: d })} />
-              <DateInput label={`Đến ngày của ${x.name}`} required min={at.from} value={at.to} onChange={d => d && move({ to: d })} />
+              <Cell name="Từ ngày"><DateInput label={`Từ ngày của ${x.name}`} required value={at.from} onChange={d => d && move({ from: d })} /></Cell>
+              <Cell name="Đến ngày"><DateInput label={`Đến ngày của ${x.name}`} required min={at.from} value={at.to} onChange={d => d && move({ to: d })} /></Cell>
               <select aria-label={`Lặp lại ${x.name}`} value={x.lunar ? 'am' : x.yearly ? 'duong' : ''} onChange={e => { const { lunar: _, ...rest } = x, how = e.target.value; rule({ holidays: holidays.map(y => (y === x ? { ...rest, from: at.from, to: at.to, yearly: how === 'duong', ...(how === 'am' ? { lunar: true } : {}) } : y)) }); }}><option value="">Một lần</option><option value="duong">Hằng năm</option><option value="am">Hằng năm, âm lịch</option></select>
               <button type="button" className="danger" aria-label={`Xoá ngày lễ ${x.name}`} title="Xoá ngày lễ" onClick={() => dropRow(() => rule({ holidays: holidays.filter(y => y !== x) }))}>✕</button>
             </li>
@@ -186,13 +186,13 @@ function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset 
             <li key={x.key} data-key={x.key}>
               <Grip name={name} onMove={to => setRoles(shift(roles, x.key, to))} />
               <input data-name required={unit === '' && !help} maxLength={40} aria-label="Tên vai trò" placeholder={roleName({ ...v, rules: { ...r, roles: roles.map(y => (y === x ? { ...x, name: undefined } : y)) } }, x.key)} value={x.name ?? name} onChange={e => setRole(x, { name: e.target.value })} />
-              <select aria-label={`Bộ phận của ${name}`} value={unit} disabled={help || used} onChange={e => {
+              <Cell name="Bộ phận"><select aria-label={`Bộ phận của ${name}`} value={unit} disabled={help || used} onChange={e => {
                 // Đổi bộ phận là thành vai trò khác, dòng được dựng lại nên phải đưa con trỏ về ô này.
                 const next = moveRole(v, x, e.target.value, newId('v'));
                 set(next.settings);
-                requestAnimationFrame(() => form.current?.querySelector<HTMLElement>(`.roles > li[data-key="${CSS.escape(next.key)}"] > select`)?.focus());
-              }}><option value="">Mọi bộ phận</option>{units.map(u => <option key={u.key} value={u.key}>{u.name || '…'}</option>)}{unit && !units.some(u => u.key === unit) && <option value={unit}>Bộ phận đã bỏ</option>}</select>
-              {help ? <span className="blank" /> : <input required type="number" min={1} max={20} step={1} aria-label={`Số người của ${name}`} value={x.n || ''} onChange={e => setRole(x, { n: Math.trunc(Number(e.target.value)) })} />}
+                requestAnimationFrame(() => form.current?.querySelector<HTMLElement>(`.roles > li[data-key="${CSS.escape(next.key)}"] select`)?.focus());
+              }}><option value="">Mọi bộ phận</option>{units.map(u => <option key={u.key} value={u.key}>{u.name || '…'}</option>)}{unit && !units.some(u => u.key === unit) && <option value={unit}>Bộ phận đã bỏ</option>}</select></Cell>
+              {help ? <span className="blank" /> : <Cell name="Số người"><input required type="number" min={1} max={20} step={1} aria-label={`Số người của ${name}`} value={x.n || ''} onChange={e => setRole(x, { n: Math.trunc(Number(e.target.value)) })} /></Cell>}
               <label className="check"><input type="checkbox" aria-label={`${name} được nhắc việc`} checked={!x.quiet} onChange={e => setRole(x, { quiet: !e.target.checked })} /><span className="narrow">Nhắc việc</span></label>
               <Drop name={name} what="vai trò" keep={used || help} disabled={last} onOff={() => setRole(x, { off: true })} onDrop={() => set(dropRole(v, x))} />
             </li>
@@ -283,9 +283,9 @@ function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset 
               <Grip name={x.name} onMove={to => set({ steps: shift(v.steps, x.key, to) })} />
               <input data-name required maxLength={100} aria-label="Tên mốc" value={x.name} onChange={e => step(i, { name: e.target.value })} />
               <ColorPick label={`Màu của mốc ${x.name}`} value={stepLook(v, x).color} onChange={n => step(i, paint(n))} />
-              <select aria-label={`Kiểu của mốc ${x.name}`} value={x.range ? 'range' : 'day'} onChange={e => step(i, { range: e.target.value === 'range' })}><option value="day">Một ngày</option><option value="range">Nhiều ngày</option></select>
-              <MarkSelect label={`Chấm công của mốc ${x.name}`} list={live} value={markOfStep(v, x)?.key ?? ''} none="Không lên lịch" onChange={mark => step(i, { mark })} />
-              <Picker label={`Vai trò phụ trách mốc ${x.name}`} none="Mọi vai trò" options={leads.map(one)} value={stepUnits(v, x).filter(k => leads.some(y => y.key === k))} onChange={list => step(i, { units: same([...list].sort(), usualUnits(v, x.key).filter(k => leads.some(y => y.key === k)).sort()) ? undefined : list })} />
+              <Cell name="Kéo dài"><select aria-label={`Kiểu của mốc ${x.name}`} value={x.range ? 'range' : 'day'} onChange={e => step(i, { range: e.target.value === 'range' })}><option value="day">Một ngày</option><option value="range">Nhiều ngày</option></select></Cell>
+              <Cell name="Chấm công"><MarkSelect label={`Chấm công của mốc ${x.name}`} list={live} value={markOfStep(v, x)?.key ?? ''} none="Không lên lịch" onChange={mark => step(i, { mark })} /></Cell>
+              <Cell name="Phụ trách"><Picker label={`Vai trò phụ trách mốc ${x.name}`} none="Mọi vai trò" options={leads.map(one)} value={stepUnits(v, x).filter(k => leads.some(y => y.key === k))} onChange={list => step(i, { units: same([...list].sort(), usualUnits(v, x.key).filter(k => leads.some(y => y.key === k)).sort()) ? undefined : list })} /></Cell>
               <button type="button" className="more" aria-expanded={open} aria-label={`Chi tiết mốc ${x.name}`} onClick={() => setWide(open ? wide.filter(k => k !== x.key) : [...wide, x.key])}>Chi tiết{more && !open && <i aria-label="đã đặt" />}</button>
               <Drop name={x.name} what="mốc" keep={inUse.has(`moc ${x.key}`)} onOff={() => step(i, { off: true })} onDrop={() => set({ steps: v.steps.filter(y => y !== x) })} />
               {open && <div className="details">
@@ -323,8 +323,8 @@ function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset 
           <li key={x.key} data-key={x.work && x.key}>
             {x.work ? <Grip name={x.name} onMove={to => setWorks(shift(works, x.key, to))} /> : <span />}
             <input data-name required maxLength={60} aria-label="Tên loại việc" value={x.name} onChange={e => set(setTask(v, x, { name: e.target.value }))} />
-            <select aria-label={`Nơi dùng ${x.name}`} value={placeOf(x)} disabled={usesOf(v, x).length < 2} onChange={e => set(setUse(v, x, e.target.value as Use))}>{usesOf(v, x).map(u => <option key={u} value={u}>{USES[u]}</option>)}</select>
-            <MarkSelect label={`Chấm công của ${x.name}`} list={live} off={x.key === 'nghi'} value={x.mark} onChange={mark => set(setTask(v, x, { mark }))} />
+            <Cell name="Dùng cho"><select aria-label={`Nơi dùng ${x.name}`} value={placeOf(x)} disabled={usesOf(v, x).length < 2} onChange={e => set(setUse(v, x, e.target.value as Use))}>{usesOf(v, x).map(u => <option key={u} value={u}>{USES[u]}</option>)}</select></Cell>
+            <Cell name="Chấm công"><MarkSelect label={`Chấm công của ${x.name}`} list={live} off={x.key === 'nghi'} value={x.mark} onChange={mark => set(setTask(v, x, { mark }))} /></Cell>
             {x.work ? <ColorPick label={`Màu của ${x.name}`} value={hueOf(x.work)} onChange={n => setWorks(works.map(y => (y.key === x.key ? { ...y, ...paint(n) } : y)))} /> : <span />}
             <button type="button" className="danger" aria-label={`Xoá loại việc ${x.name}`} title="Xoá loại việc" disabled={!canDrop(v, x)} onClick={() => dropRow(() => set(dropTask(v, x, worked.has(x.key))))}>✕</button>
           </li>
@@ -342,10 +342,10 @@ function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset 
           <li key={m.key} data-key={m.key}>
             <Grip name={m.name} onMove={to => set({ marks: shift(marks, m.key, to) })} />
             <input data-name required maxLength={40} aria-label="Tên loại chấm công" value={m.name} onChange={e => setMark(m, { name: e.target.value })} />
-            <input required maxLength={4} aria-label={`Ký hiệu của ${m.name}`} value={m.short} onChange={e => setMark(m, { short: e.target.value })} />
-            <select aria-label={`Nhóm của ${m.name}`} value={m.base} onChange={e => setMark(m, { base: e.target.value as Base })}>{Object.entries(BASES).map(([k, name]) => <option key={k} value={k}>{name}</option>)}</select>
-            <Amount label={`Công một ngày ${m.name}`} value={m.day} onChange={day => setMark(m, { day })} />
-            <Amount label={`Công một buổi thứ 7 ${m.name}`} value={m.sat} onChange={sat => setMark(m, { sat })} />
+            <Cell name="Ký hiệu"><input required maxLength={4} aria-label={`Ký hiệu của ${m.name}`} value={m.short} onChange={e => setMark(m, { short: e.target.value })} /></Cell>
+            <Cell name="Nhóm"><select aria-label={`Nhóm của ${m.name}`} value={m.base} onChange={e => setMark(m, { base: e.target.value as Base })}>{Object.entries(BASES).map(([k, name]) => <option key={k} value={k}>{name}</option>)}</select></Cell>
+            <Cell name="Công một ngày"><Amount label={`Công một ngày ${m.name}`} value={m.day} onChange={day => setMark(m, { day })} /></Cell>
+            <Cell name="Công một buổi thứ 7"><Amount label={`Công một buổi thứ 7 ${m.name}`} value={m.sat} onChange={sat => setMark(m, { sat })} /></Cell>
             <Drop name={m.name} what="loại chấm công" keep={marked.has(m.key)} onOff={() => set(retireMark(v, m, true))} onDrop={() => set(retireMark(v, m, false))} />
           </li>
         ))}</List>

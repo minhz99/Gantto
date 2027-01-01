@@ -19,12 +19,22 @@ export const sharpness = (w: number, h: number, screen: number) => Math.min(Math
 export const scrolls = (el: Element) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
 
 const tables = (el: Element) => (el.localName === 'main' ? [...el.children].filter(c => c.matches('.scroll, .trip-scroll') && scrolls(c)) : []);
+/** Bảng giãn hết ra thì trang rộng hơn, chữ bớt xuống dòng nên thấp đi. Đặt thử bề rộng đó rồi trả lại ngay, người dùng không thấy gì. */
+function tallAt(el: HTMLElement, w: number): number {
+  const was = el.style.cssText, at = [scrollX, scrollY] as const;
+  el.style.cssText += `;box-sizing:border-box;width:${w}px;max-width:none`;
+  const h = el.getBoundingClientRect().height / pageZoom();
+  el.style.cssText = was;
+  if (scrollY !== at[1] || scrollX !== at[0]) scrollTo(...at);
+  return h;
+}
 /** Cả khung, gồm phần phải cuộn mới thấy. */
 export function whole(el: HTMLElement): Shot {
   const box = el.getBoundingClientRect(), z = pageZoom(), edge = el.clientLeft * 2;
   const cut = scrolls(el) && getComputedStyle(el).overflow !== 'visible';
   const wider = Math.max(0, ...tables(el).map(t => t.scrollWidth - t.clientWidth)), taller = tables(el).reduce((n, t) => n + t.scrollHeight - t.clientHeight, 0);
-  return { open: true, area: { x: 0, y: 0, w: cut ? el.scrollWidth + edge : box.width / z + wider, h: cut ? el.scrollHeight + el.clientTop * 2 : box.height / z + taller }, left: 0, top: 0 };
+  const w = cut ? el.scrollWidth + edge : box.width / z + wider;
+  return { open: true, area: { x: 0, y: 0, w, h: cut ? el.scrollHeight + el.clientTop * 2 : (wider ? tallAt(el, w) : box.height / z) + taller }, left: 0, top: 0 };
 }
 
 const kept = new Map<string, Promise<string>>();

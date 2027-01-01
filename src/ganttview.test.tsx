@@ -133,3 +133,22 @@ test('tạo dự án giống thế này từ biểu đồ: dự án mới chỉ 
   assert.equal(made.company, p.company);
   assert.deepEqual(Object.keys(made).filter(k => !(k in p)), []);
 });
+
+test('chụm hai ngón trên thanh thời gian: co giãn quanh giữa khung, nhấc một ngón thì khung đứng yên', () => {
+  open();
+  const bar = document.querySelector<HTMLElement>('.tl-bar')!, said = () => document.querySelector('.tl > strong')!.textContent!;
+  const days = () => { const [a, b] = said().split(' đến ').map(x => { const [d, m, y] = x.split('/').map(Number); return Date.UTC(y, m - 1, d) / 864e5; }); return { wide: b - a + 1, mid: (a + b) / 2 }; };
+  const touch = (type: string, id: number, x: number) => act(() => { bar.dispatchEvent(new PointerEvent(type, { clientX: x, button: 0, pointerId: id, isPrimary: id === 1, bubbles: true })); });
+  const was = days();
+  touch('pointerdown', 1, 400);
+  touch('pointerdown', 2, 500);
+  touch('pointermove', 1, 350);
+  touch('pointermove', 2, 550);
+  const near = days();
+  assert.approximately(near.wide, was.wide / 2, 2);
+  assert.approximately(near.mid, was.mid, 2);
+  touch('pointerup', 2, 550);
+  touch('pointermove', 1, 100);
+  touch('pointerup', 1, 100);
+  assert.deepEqual(days(), near);
+});
