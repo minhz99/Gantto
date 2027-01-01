@@ -2,7 +2,8 @@
 import { act, useEffect } from 'react';
 import { afterEach, assert, beforeEach, test, vi } from 'vitest';
 import { punched } from './attendance';
-import { useStore } from './store';
+import { settingsOf } from './settings';
+import { update, useStore } from './store';
 import { click, show } from './testui';
 import type { Db } from './types';
 import { Punch } from './views/Punch';
@@ -61,4 +62,10 @@ test('chạm đúp một loại công lúc buổi đó còn trống thì công v
   }
   click(mark('chiều', 'Xoá'));
   assert.equal(today().length, 1, 'một giây sau thì xoá được như thường');
+});
+
+test('công ty tắt quyền tự chấm công thì trang nói ra, không chỉ còn bảng tháng', () => {
+  act(() => update(d => { const s = settingsOf(d); return { ...d, settings: [{ ...s, rules: { ...s.rules, deny: ['cong'] } }] }; }));
+  show(<Punch />);
+  assert.include(document.body.textContent, 'Công ty chưa cho nhân viên tự chấm công.');
 });

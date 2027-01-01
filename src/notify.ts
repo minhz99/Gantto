@@ -46,7 +46,7 @@ export async function turnOn(key: string, prefs: PushPrefs) {
   let sub = await reg.pushManager.getSubscription();
   // Đăng ký theo khoá cũ thì không nhận được nữa.
   if (sub && clean(b64url(new Uint8Array(sub.options.applicationServerKey ?? new ArrayBuffer(0)))) !== key) { await sub.unsubscribe().catch(() => {}); sub = null; }
-  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64url(key) });
+  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64url(key) }).catch(() => { throw new Error('Trình duyệt không đăng ký được thông báo. Kiểm tra mạng rồi thử lại.'); });
   await (await backend).pushJoin(partsOf(sub), prefs);
 }
 export async function turnOff() {

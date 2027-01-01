@@ -84,9 +84,13 @@ function Space() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void first.submit(); }, []);
   const plan = useSubmit(async () => {});
+  /** Gói vừa chọn, đang chờ máy chủ. */
+  const [picking, setPicking] = useState<number | null>(null);
   const pick = async (bytes: number) => {
     plan.setError('');
+    setPicking(bytes);
     try { await (await backend).setQuota(bytes); await load(); } catch (e) { plan.setError((e as Error).message); }
+    setPicking(null);
   };
   const level = use && levelOf(use), quota = use ? quotaOf(use) : 0;
   return (
@@ -102,7 +106,7 @@ function Space() {
           <tbody>{partsOf(use).map(p => <tr key={p.key}><td>{p.name}</td><td className="num">{megabytes(p.size)}</td></tr>)}</tbody>
         </table>
         <div className="row"><Field label="Gói Supabase">
-          <select value={quota} onChange={e => void pick(Number(e.target.value))}>
+          <select value={picking ?? quota} disabled={picking !== null} onChange={e => void pick(Number(e.target.value))}>
             {PLANS.map(([bytes, name]) => <option key={bytes} value={bytes}>{name}</option>)}
             {!PLANS.some(p => p[0] === quota) && <option value={quota}>{megabytes(quota)}</option>}
           </select>

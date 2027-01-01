@@ -155,7 +155,9 @@ function Support({ user }: { user: User | null }) {
   const copy = async () => {
     setDone(await toClipboard(report(user ? ROLES[user.role].name : '', online)) ? 'Đã chép, dán vào tin nhắn để gửi' : NO_COPY);
   };
+  const [round, setRound] = useState(0);
   const reset = async () => {
+    setRound(n => n + 1);
     setPersonal(DEFAULTS);
     if (user) store(prefsKey(user.id), null);
     try {
@@ -166,7 +168,7 @@ function Support({ user }: { user: User | null }) {
   return (
     <>
       <div className="row"><button type="button" onClick={() => void copy()}>Chép thông tin lỗi</button></div>
-      <DeleteButton key={done} label="Đưa cài đặt về mặc định" sure="Về mặc định" onDelete={() => void reset()} />
+      <DeleteButton key={round} label="Đưa cài đặt về mặc định" sure="Về mặc định" onDelete={() => void reset()} />
       {done && <p role="status">{done}</p>}
     </>
   );

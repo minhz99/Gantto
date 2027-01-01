@@ -37,7 +37,8 @@ const placeAt = (m: Milestone, day: string): Milestone =>
 export function shiftStep(p: Project, step: L.Step, days: number) {
   const plan = L.addDays(step.plan, days);
   if (L.kindOf(step) !== 'han') return setStep(p.id, step.key, m => ({ ...m, plan, ...(m.from ? { from: L.addDays(m.from, days) } : {}) }));
-  if (!(p.signed && plan < p.signed)) setDue(p, step.product, plan);
+  if (p.signed && plan < p.signed) return tell('Thời hạn không được sớm hơn ngày ký.');
+  setDue(p, step.product, plan);
 }
 const setDue = (p: Project, product: string, day: string) => setProject(p.id, x => (product
   ? { ...x, products: x.products.map(y => (y.id === product ? { ...y, deadline: day } : y)) } : { ...x, deadline: day }));
@@ -121,9 +122,15 @@ export function stepMenu(access: Access, p: Project, s: L.Step): Entry[] {
   ];
 }
 
-const addWork = (list: Omit<Assignment, 'id'>[]) => update(d => ({
-  ...d, assignments: [...d.assignments, ...list.map(a => ({ ...a, id: newId('a') })).filter(a => !d.assignments.some(b => L.sameWork(a, b)))],
-}));
+function addWork(list: Omit<Assignment, 'id'>[]) {
+  let added = 0;
+  update(d => {
+    const fresh = list.map(a => ({ ...a, id: newId('a') })).filter(a => !d.assignments.some(b => L.sameWork(a, b)));
+    added = fresh.length;
+    return added ? { ...d, assignments: [...d.assignments, ...fresh] } : d;
+  });
+  if (!added) tell('Ngày đó đã có sẵn việc này.');
+}
 const dropWork = (ids: string[]) => update(d => ({ ...d, assignments: d.assignments.filter(a => !ids.includes(a.id)) }));
 
 /** Một người trong một ngày của lịch điều phối. `trips` là các chuyến của người đó trong ngày. Người đã nghỉ việc thì không có các mục thêm việc. */

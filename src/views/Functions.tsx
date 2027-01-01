@@ -17,9 +17,11 @@ export function useFunctions() {
   const reload = async () => { const next = await load(); first.setError(''); return next; };
   /** Supabase cần vài giây mới chạy bản vừa đưa lên. */
   const settle = async () => { for (let i = 0; i < 10; i++) { if (!(await reload().catch(() => null))?.some(isOld)) return; await new Promise(r => setTimeout(r, 3000)); } };
+  /** Hỏng giữa chừng thì các hàm trước đó đã lên rồi, nên xem lại bảng rồi mới báo. */
+  const rest = async <T,>(job: Promise<T>): Promise<T> => { try { return await job; } catch (e) { await reload().catch(() => {}); throw e; } };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void first.submit(); }, []);
-  return { rows, reload, first, settle };
+  return { rows, reload, first, settle, rest };
 }
 
 /** Nhãn theo mã nguồn mở của trang Supabase tháng 12/2026, xem AccessTokens/Scoped trong supabase/supabase. */
@@ -35,13 +37,13 @@ const Guide = () => (
 
 const stateOf = (r: Row) => (r.fn === 'push' && !r.ready ? 'Chưa bật' : isOld(r) ? (r.fn === 'mcp' && !r.have ? 'Chưa cài' : 'Còn bản cũ') : 'Bản mới nhất');
 
-export function Functions({ rows, first, settle }: Omit<ReturnType<typeof useFunctions>, 'reload'>) {
+export function Functions({ rows, first, settle, rest }: Omit<ReturnType<typeof useFunctions>, 'reload'>) {
   const keeping = useKeeping(), failed = useFunctionsError();
   const [asking, setAsking] = useState(false), [token, setToken] = useState(''), [said, setSaid] = useState('');
   const old = rows?.filter(isOld) ?? [];
-  const now = useSubmit(async () => { await refresh(); await settle(); });
+  const now = useSubmit(async () => { await rest(refresh()); await settle(); });
   const send = useSubmit(async () => {
-    const kept = await applyToken(token);
+    const kept = await rest(applyToken(token));
     now.setError('');
     setToken('');
     setAsking(false);
@@ -58,7 +60,7 @@ export function Functions({ rows, first, settle }: Omit<ReturnType<typeof useFun
       {keeping ? (keeping === 'narrow' || old.length > 0) && <div className="row">
           {old.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => void now.submit()}>Cập nhật ngay</button>}
           {keeping === 'narrow' && !asking && <button type="button" disabled={busy} onClick={start}>Đổi mã</button>}
-          {keeping === 'narrow' && <DeleteButton label="Ngừng tự cập nhật" sure="Xoá mã khỏi máy này" onDelete={() => { forgetToken(); setSaid('Đã xoá mã khỏi máy này. Xoá cả mã đó trên trang Supabase để vô hiệu hẳn.'); }} />}
+          {keeping === 'narrow' && <DeleteButton label="Ngừng tự cập nhật" sure="Xoá mã khỏi máy này" busy={busy} onDelete={() => { forgetToken(); setSaid('Đã xoá mã khỏi máy này. Xoá cả mã đó trên trang Supabase để vô hiệu hẳn.'); }} />}
         </div> : !asking && <div className="row"><button type="button" onClick={start}>Dùng mã quyền hẹp</button></div>}
       {asking && <form data-unsaved={!!token || undefined} onSubmit={send.submit}>
         <Guide />

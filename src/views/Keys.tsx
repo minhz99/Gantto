@@ -9,11 +9,11 @@ import type { useFunctions } from './Functions';
 import { useSubmit } from './Gate';
 import { TokenField, TokenGuide } from './NewCompany';
 
-export function Keys({ settle }: { settle: ReturnType<typeof useFunctions>['settle'] }) {
+export function Keys({ settle, rest }: Pick<ReturnType<typeof useFunctions>, 'settle' | 'rest'>) {
   const supabase = useKeeping(), cloudflare = useKeyKept(), site = useSite();
   const [asking, setAsking] = useState<'' | 'supabase' | 'cloudflare'>(''), [text, setText] = useState(''), [said, setSaid] = useState('');
   /** Lưu xong mới cập nhật, nên cập nhật hỏng thì mã vẫn còn và lần chạy ngầm sau thử lại. */
-  const now = useSubmit(async () => { await refresh(); await settle(); });
+  const now = useSubmit(async () => { await rest(refresh()); await settle(); });
   const save = useSubmit(async () => {
     const kind = asking;
     await (kind === 'supabase' ? saveFullToken(text) : saveKey(text));

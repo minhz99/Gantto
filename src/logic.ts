@@ -276,7 +276,7 @@ export function openSteps<P extends Site | Project>(sites: P[], trips: Trip[], d
 }
 /** Các mốc chưa ai xếp, xem openSteps, thành lịch của những vai được chọn cho mốc đó trong Cài đặt. Chỉ để hiện và tính, không lưu. */
 export function surveyWork(sites: (Site | Project)[], assigned: Assignment[], trips: Trip[], start: string, end: string, s: Settings): Assignment[] {
-  const have = new Set(assigned.filter(a => a.kind === 'khaosat').map(a => `${a.person} ${a.project} khaosat ${a.date}`)), out: Assignment[] = [];
+  const have = new Set(assigned.filter(a => a.kind === 'khaosat' && (!a.step || a.step === 'khaosat')).map(a => `${a.person} ${a.project} khaosat ${a.date}`)), out: Assignment[] = [];
   for (const { p, m, mark } of openSteps(sites, trips, assigned, s)) {
     const step = boundKey(m), survey = step === 'khaosat';
     const { from, to } = extent(m), last = addDays(from, MAX_STEP_DAYS), stop = to < last ? to : last, a = from > start ? from : start, b = stop < end ? stop : end;

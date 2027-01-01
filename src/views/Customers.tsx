@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import '../customers.css';
 import { editProject } from '../actions';
-import { calledOf, clientsOf, mergeClient, nowOf, plain, saveClient, twinOf, yearOf, type Client } from '../customers';
+import { clientOf, calledOf, clientsOf, mergeClient, nowOf, plain, saveClient, twinOf, yearOf, type Client } from '../customers';
 import { HAS_DOCS, useDocs } from '../docs';
 import * as L from '../logic';
 import { openDialog } from '../menu';
@@ -73,7 +73,7 @@ function History({ projects, onOpen }: { projects: Project[]; onOpen?: (p: Proje
 
 export function ClientDialog({ client, onClose, onOpen }: { client: Client; onClose: () => void; onOpen?: (p: Project) => void }) {
   const { db } = useStore();
-  const now = clientsOf(db).find(c => (client.id ? c.id === client.id : nameKey(c.name) === nameKey(client.name))) ?? { ...client, projects: [] };
+  const now = clientsOf(db).find(c => (client.id ? c.id === client.id : nameKey(c.name) === nameKey(client.name))) ?? client.projects.map(p => clientOf(db, p.id)).find(c => !!c) ?? { ...client, projects: [] };
   return (
     <Modal title={calledOf(now)} onClose={onClose}>
       <div className="body">

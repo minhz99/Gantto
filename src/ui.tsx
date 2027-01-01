@@ -108,7 +108,13 @@ export function Modal({ title, onClose, children, guard, dirty, busy }: { title:
 }
 
 /** Người khác vừa sửa đúng chỗ này trong lúc biểu mẫu đang mở. */
-export const Clash = ({ on }: { on: boolean }) => (on ? <p className="warn wide" role="alert">Người khác vừa sửa đúng phần này. Đóng rồi mở lại để xem bản mới nhất.</p> : null);
+export const Clash = ({ on, gone }: { on: boolean; /** Mục này không còn nữa. */ gone?: boolean }) => (gone ? <p className="warn wide" role="alert">Người khác vừa xoá mục này.</p>
+  : on ? <p className="warn wide" role="alert">Người khác vừa sửa đúng phần này. Đóng rồi mở lại để xem bản mới nhất.</p> : null);
+/** Thêm một dòng rồi đưa con trỏ vào ô tên còn trống của nó (`data-name`), để gõ luôn. */
+export function addRow(box: Element | null | undefined, add: () => void) {
+  add();
+  requestAnimationFrame(() => [...box?.querySelectorAll<HTMLInputElement>('input[data-name]') ?? []].filter(x => !x.value).at(-1)?.focus());
+}
 /** Chạy `make`, trả về null nếu hai người cùng sửa một chỗ. */
 export function unlessClash<T>(make: () => T): T | null {
   try { return make(); } catch (e) { if (e instanceof ConflictError) return null; throw e; }

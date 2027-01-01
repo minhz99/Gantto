@@ -19,7 +19,7 @@ export function WebSite() {
   const [rekey, setRekey] = useState(false);
   return <>
     {site && !rekey ? <Live site={site} onKey={() => setRekey(true)} /> : <SetUp old={site} onDone={() => setRekey(false)} />}
-    {CAN_KEEP && <Keys settle={fns.settle} />}
+    {CAN_KEEP && <Keys settle={fns.settle} rest={fns.rest} />}
     <Functions {...fns} />
     <ClaudeSetup site={!!site} row={row('mcp')} lost={!!fns.first.error} />
     <PushSetup site={!!site} row={row('push')} lost={!!fns.first.error} reload={fns.reload} />

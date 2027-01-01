@@ -17,6 +17,8 @@ export type StepName = keyof typeof STEPS;
 
 export function apiCall(token: string, send: typeof fetch): Call {
   return async (method, path, body) => {
+    // Chữ có dấu hay dấu cách thì không gửi đi được, và chắc chắn không phải mã.
+    if (/[^\x21-\x7e]/.test(token)) throw new InstallError(401, 'Đây chưa phải mã truy cập. Quay lại trang Supabase, bấm Copy rồi dán lại.');
     const form = body instanceof FormData;
     let r: Response;
     try {

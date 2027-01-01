@@ -8,7 +8,7 @@ import { newId, update, useAccess, useStore } from '../store';
 import { holidayOn, initials, inUnit, isOff, lookOf, settingsOf, unitName, workName, workShort } from '../settings';
 import { lanes } from '../timeline';
 import { useDrag } from '../drag';
-import { daysOf, isVisit, moveTrip, stateOf, toneOf, visitsOf, workNames, type Visit } from '../trips';
+import { daysOf, freshVisit, isVisit, moveTrip, stateOf, toneOf, visitsOf, workNames, type Visit } from '../trips';
 import type { Assignment } from '../types';
 import { usePeek } from './Peek';
 import { openTrip, whenOf } from './TripForm';
@@ -39,7 +39,7 @@ export function ByPerson({ span: { start, end }, find = '', unit = '', open }: O
   // Kéo thanh chuyến đi: ngang là dời ngày, sang dòng khác là đổi người.
   /** Người đã nghỉ việc không nhận chuyến của người khác. */
   const takes = (row: string, person: string) => row === person || !!db.people.find(p => p.id === row)?.active;
-  const { live, grab: lift, dragged } = useDrag<{ v: Visit; person: string }>(({ v, person }, from, to) => { if (from && takes(to.row, person)) update(d => moveTrip(d, v, L.addDays(v.from, L.diffDays(from.day, to.day)), [person, to.row], () => newId('c'))); });
+  const { live, grab: lift, dragged } = useDrag<{ v: Visit; person: string }>(({ v, person }, from, to) => { if (from && takes(to.row, person)) update(d => { const now = freshVisit(d, others, v); return now ? moveTrip(d, now, L.addDays(v.from, L.diffDays(from.day, to.day)), [person, to.row], () => newId('c')) : d; }); });
   const landing = (person: string, d: string) => {
     if (!live?.to || !live.from || live.to.row !== person || !takes(person, live.item.person)) return false;
     const at = L.addDays(live.item.v.from, L.diffDays(live.from.day, live.to.day));

@@ -32,6 +32,7 @@ export function Punch() {
           {db.people.filter(p => (p.active && inUnit(s, p, unit)) || p.id === person).map(p => <option key={p.id} value={p.id}>{p.name}{p.id === user.person ? ' (bạn)' : ''}</option>)}
         </select>
       </label></div>}
+      {!boss && !staffMay(s, 'cong') && <p className="empty-note">Công ty chưa cho nhân viên tự chấm công.</p>}
       {person && days.map(date => <Day key={date} person={person} date={date} label={date === now ? 'Hôm nay' : 'Hôm qua'} pending={pending} />)}
       {!online && <p className="punch-hint">Đang mất mạng. Công vừa chấm được giữ trên điện thoại này và tự gửi khi có mạng.</p>}
       {person && <Month person={person} month={now.slice(0, 7)} />}

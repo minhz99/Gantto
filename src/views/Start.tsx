@@ -150,7 +150,7 @@ export function Upgrade() {
   if (trying) return <Panel title="Đang nâng cấp cơ sở dữ liệu" />;
   return (
     <Panel wide title="Nâng cấp cơ sở dữ liệu">
-      {failed && <p className="warn" role="alert">{failed}</p>}
+      {failed && !working && !error && !saved.error && <p className="warn" role="alert">{failed}</p>}
       {failed && <button type="button" disabled={working} onClick={() => { setFailed(''); setTrying(true); setTurn(n => n + 1); }}>Thử lại</button>}
       {kept && <button type="button" className="primary" disabled={working} onClick={() => void saved.submit()}>{saved.busy ? 'Đang nâng cấp' : 'Nâng cấp bằng mã đã lưu'}</button>}
       {saved.error}

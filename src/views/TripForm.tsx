@@ -6,41 +6,41 @@ import { openDialog } from '../menu';
 import { hueOf, settingsOf, stepLook, tripWorks, worksOf } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
 import { bind, busyWith, freeSteps, gearNames, gearText, placeOf, removeTrip, saveTrip, staysOn, visitsOf, workNames, type Visit } from '../trips';
-import type { Gear } from '../types';
+import type { Db, Gear } from '../types';
 import { blend } from '../changes';
 import { Clash, DateInput, DeleteButton, dmy, dropRow, Field, Modal, unlessClash, useEnd } from '../ui';
 
-export const openTrip = (v: Visit) => openDialog(close => <TripForm initial={v} onClose={close} />);
+export const openTrip = (v: Visit, also?: Partial<Visit>) => openDialog(close => <TripForm initial={v} also={also} onClose={close} />);
+/** Chuyến gắn vào dự án này. Tên và nơi đến theo dự án, trừ khi người dùng đã tự gõ. */
+export function tripFor(db: Db, project: string, v: Visit): Visit {
+  const p = db.projects.find(x => x.id === project), old = db.projects.find(x => x.id === v.project);
+  return { ...v, project, ...bind(freeSteps(db, project, v.id).some(x => x.key === 'khaosat' && x.open) ? 'khaosat' : ''),
+    ...(!v.title.trim() || v.title === (old?.company ?? '') ? { title: p?.company ?? '' } : {}),
+    ...(!v.place.trim() || v.place === placeOf(old?.address ?? '') ? { place: placeOf(p?.address ?? '') } : {}) };
+}
 export const whenOf = (v: Pick<Visit, 'from' | 'to' | 'month'>) => (!v.from ? `Trong tháng ${Number(v.month.slice(5))}/${v.month.slice(0, 4)}` : v.from === v.to ? dmy(v.from) : `${v.from.slice(0, 4) === v.to.slice(0, 4) ? dmy(v.from).slice(0, 5) : dmy(v.from)} – ${dmy(v.to)}`);
 
-function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void }) {
+/** `also` là phần đổi sẵn khi mở, như khi kéo chuyến chưa có ngày sang nhóm chính thức. */
+function TripForm({ initial, also, onClose }: { initial: Visit; also?: Partial<Visit>; onClose: () => void }) {
   const { db, others } = useStore();
   const access = useAccess();
   const s = settingsOf(db), now = L.today(), works = worksOf(s).filter(w => tripWorks(s).some(x => x.key === w.key) || initial.works.includes(w.key));
   const all = useMemo(() => visitsOf(db, others), [db, others]);
   const isNew = !initial.id, stays = useMemo(() => staysOn(db, others, initial), [db, others, initial]);
-  const [v, setV] = useState<Visit>(() => (isNew && !initial.works.length ? { ...initial, works: [tripWorks(s)[0].key] } : initial));
-  const [dirty, setDirty] = useState(false), [clash, setClash] = useState(false), [dated, setDated] = useState<Visit | null>(null);
+  const [v, setV] = useState<Visit>(() => (isNew && !initial.works.length ? { ...initial, works: [tripWorks(s)[0].key] } : { ...initial, ...also }));
+  const [dirty, setDirty] = useState(!!also), [clash, setClash] = useState(false), [dated, setDated] = useState<Visit | null>(null);
   /** Đã bấm Lưu mà còn thiếu. */
   const [asked, setAsked] = useState(false), title = useRef<HTMLInputElement>(null);
   const push = useEnd(v.to);
   const set = (part: Partial<Visit>) => { setV(old => ({ ...old, ...part })); setDirty(true); };
-  const company = (id: string) => db.projects.find(p => p.id === id)?.company ?? '';
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
-  const pick = (project: string) => {
-    const p = db.projects.find(x => x.id === project);
-    // Tên và nơi đến theo dự án, trừ khi người dùng đã tự gõ.
-    set({ project, ...bind(freeSteps(db, project, initial.id).some(x => x.key === 'khaosat' && x.open) ? 'khaosat' : ''),
-      ...(!v.title.trim() || v.title === company(v.project) ? { title: p?.company ?? '' } : {}),
-      ...(!v.place.trim() || v.place === placeOf(db.projects.find(x => x.id === v.project)?.address ?? '') ? { place: placeOf(p?.address ?? '') } : {}) });
-  };
   const months = [...new Set([...(v.month ? [v.month] : []), ...Array.from({ length: 12 }, (_, i) => L.addMonths(now.slice(0, 7), i))])].sort();
   const long = !!v.from && L.diffDays(v.from, v.to) > L.MAX_TRIP_DAYS;
   const ready = !!v.title.trim() && !long && (v.from ? v.from <= v.to : !!v.month);
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!ready) { setAsked(true); if (!v.title.trim()) title.current?.focus(); return; }
-    const now = all.find(x => x.id === initial.id), next = isNew ? v : unlessClash(() => blend(now, initial, v));
+    const now = all.find(x => x.id === initial.id), mine = v.from ? v : { ...v, firm: false }, next = isNew ? mine : unlessClash(() => blend(now, initial, mine));
     if (!next || next.from > next.to) return setClash(true);
     update(d => saveTrip(d, isNew ? null : now!, next, () => newId('c')));
     onClose();
@@ -66,7 +66,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
     <Modal guard dirty={dirty} title={isNew ? 'Thêm chuyến' : 'Sửa chuyến'} onClose={onClose}>
       <form onSubmit={save}>
         <div className="body grid">
-          <Field label="Dự án"><select data-first={isNew || undefined} value={v.project} onChange={e => pick(e.target.value)}>
+          <Field label="Dự án"><select data-first={isNew || undefined} value={v.project} onChange={e => set(tripFor(db, e.target.value, v))}>
             <option value="">Không thuộc dự án</option>
             {db.projects.filter(p => L.isOpen(p) || p.id === v.project).sort((a, b) => a.company.localeCompare(b.company, 'vi')).map(p => <option key={p.id} value={p.id}>{labelOf(db, p)}</option>)}
           </select></Field>
@@ -115,7 +115,7 @@ function TripForm({ initial, onClose }: { initial: Visit; onClose: () => void })
             <datalist id="thiet-bi-da-dung">{known.map(n => <option key={n} value={n} />)}</datalist>
           </div></fieldset>
           {long && <p className="warn wide" role="alert">Mỗi chuyến dài tối đa 3 tháng.</p>}
-          <Clash on={clash} />
+          <Clash on={clash} gone={!isNew && !all.some(x => x.id === initial.id)} />
         </div>
         <footer>
           {!isNew && !stays && <DeleteButton label="Xoá" sure="Xoá chuyến" onDelete={() => { update(d => removeTrip(d, initial)); onClose(); }} />}

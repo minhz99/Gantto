@@ -44,7 +44,7 @@ export function StepDates({ value: m, off, tick, onChange }: { value: Milestone;
   return (
     <>
       <Field label="Từ ngày"><DateInput value={start} disabled={off} onChange={setStart} /></Field>
-      <Field label="Đến ngày"><DateInput value={m.plan} disabled={off} onChange={plan => { setMany(true); put({ plan }); }} /></Field>
+      <Field label="Đến ngày"><DateInput value={m.plan} disabled={off} onChange={plan => { setMany(true); put(!many && start && plan > start ? { from: start, plan } : { plan }); }} /></Field>
       {L.badRange(m) && <p className="warn wide" role="alert">Ngày cuối phải từ ngày đầu trở đi.</p>}
       {L.tooLong(m) && <p className="warn wide" role="alert">{L.LONG_STEP}</p>}
     </>
@@ -95,7 +95,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
           <div className="wide step-name"><StepColor value={m} off={!dates} onChange={setM} /></div>
           <label className="check wide"><input type="checkbox" checked={!!m.done} disabled={!tick} onChange={e => setM({ ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />Đã xong</label>
           {m.done && <Field label="Ngày xong"><DateInput required max={latest} disabled={!tick} value={m.done} onChange={done => done && setM({ ...m, done })} /></Field>}
-          <Clash on={clash} />
+          <Clash on={clash} gone={!p} />
         </div></fieldset>
         {can && <footer>
           {tick && !m.done && <button type="button" onClick={e => { if (e.currentTarget.form!.reportValidity()) save({ ...m, done: L.doneDay(m, L.today()) }); }}>Đã xong ngày {dm(L.doneDay(m, L.today()))}</button>}

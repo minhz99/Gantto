@@ -21,7 +21,9 @@ export function Grip({ name, onMove }: { name: string; onMove: (to: string) => v
     const drag = (ev: globalThis.PointerEvent) => {
       if (ev.pointerId !== id) return;
       const rows = [...list.querySelectorAll<HTMLElement>(':scope > li[data-key]')], at = rows.indexOf(row);
-      const over = rows.findIndex(r => { const b = r.getBoundingClientRect(); return ev.clientY >= b.top && ev.clientY <= b.bottom; });
+      // Kéo nhanh ra ngoài danh sách thì tính là dòng đầu hoặc dòng cuối.
+      const inside = rows.findIndex(r => { const b = r.getBoundingClientRect(); return ev.clientY >= b.top && ev.clientY <= b.bottom; });
+      const over = ev.clientY < rows[0].getBoundingClientRect().top ? 0 : ev.clientY > rows.at(-1)!.getBoundingClientRect().bottom ? rows.length - 1 : inside;
       if (over < 0 || over === at) return;
       // Qua nửa dòng kia mới đổi, để hai dòng cao thấp khác nhau không nhảy qua lại.
       const b = rows[over].getBoundingClientRect(), middle = b.top + b.height / 2;
