@@ -117,7 +117,7 @@ export class Player {
       console: { ...console, warn() {}, info() {}, debug() {} },
       setTimeout: later(false), setInterval: later(true), clearTimeout: cancel, clearInterval: cancel, queueMicrotask,
       fetch: (url: string | URL | Request, init?: RequestInit) => this.call(url, init, alive),
-      URL, URLSearchParams, Headers, Request, Response, Blob, FormData, AbortController, AbortSignal, TextEncoder, TextDecoder, CompressionStream, DecompressionStream, ReadableStream, Event, EventTarget, crypto, atob, btoa, structuredClone, performance,
+      URL, URLSearchParams, Headers, Request, Response, Blob, FormData, AbortController, AbortSignal, DOMException, TextEncoder, TextDecoder, CompressionStream, DecompressionStream, ReadableStream, Event, EventTarget, crypto, atob, btoa, structuredClone, performance,
       WebSocket: class { readyState = 0; close() {} send() {} addEventListener() {} removeEventListener() {} }, // kênh báo thay đổi không nối được, chỉ còn cách hỏi định kỳ và nudge()
       ...(this.idb ? { indexedDB: this.idb } : {}), localStorage: seat.disk, sessionStorage: seat.session, navigator: { userAgent: 'bo-thu' }, location: new URL(`${HOST}/`),
       document: { documentElement: { dataset: {}, style: {} }, hidden: false, addEventListener: hear, removeEventListener() {}, querySelector: () => null },
