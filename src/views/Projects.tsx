@@ -10,7 +10,7 @@ import { store, useStored } from '../personal';
 import { usePhone } from '../phone';
 import { useAccess, useStore } from '../store';
 import { allStages, hasPart, inText, isMine, settingsOf, stageName, stageTone, stagesOf } from '../settings';
-import { leadsIn, leadsOf } from '../units';
+import { isTask, leadsIn, leadsOf } from '../units';
 import type { Db, Project, Dept } from '../types';
 import { progress, takesPart, urgency } from '../track';
 import { dmy, leftText } from '../ui';
@@ -42,7 +42,9 @@ export function rowsOf(db: Db, now: string): Row[] {
 type Filter = '' | 'open' | 'behind' | 'late' | 'near' | 'waiting' | (string & {});
 const QUICK: [Filter, string][] = [['open', 'Chưa kết thúc'], ['behind', 'Có mốc trễ'], ['late', 'Quá hạn hợp đồng'], ['near', 'Sắp đến hạn hợp đồng'], ['waiting', 'Đang chờ'], ['', 'Tất cả']];
 /** Bộ lọc khớp với hai con số ghi cạnh tên một người, chỉ có trong danh sách khi mở từ con số đó: cột ở trang Nhân sự, và số đem so với mức tối đa (L.openCount). */
-const COUNTED: [Filter, string][] = [['phu-trach', 'Đang phụ trách'], ['lam-bao-cao', 'Còn phải làm báo cáo']];
+const COUNTED: [Filter, string][] = [['phu-trach', 'Đang phụ trách'], ['lam-bao-cao', 'Còn phải làm báo cáo'], ['da-phu-trach', 'Phụ trách']];
+/** Khoảng thời gian trong địa chỉ, như `quy.2026-10-01`. */
+const periodIn = (text: string): Period | null => { const m = /^(thang|quy|nam)\.(\d{4}-\d{2}-\d{2})$/.exec(text); return m && { unit: m[1] as Period['unit'], at: m[2] }; };
 /** Góc nhìn dùng lần trước, nhớ trên từng máy. */
 export const VIEW = 'quan-ly-du-an/goc-nhin';
 
@@ -51,8 +53,8 @@ export function Projects() {
   const access = useAccess(), phone = usePhone();
   const { me } = access, views = viewsOf(me);
   const seen = useStored(VIEW), view = views.find(v => v[0] === seen)?.[0] ?? 'gantt';
-  // Trang Tổng quan mở trang này kèm bộ lọc: #du-an/<giai đoạn>/<người>.
-  const [, asked = '', askedPerson = ''] = location.hash.split('/');
+  // Trang Tổng quan mở trang này kèm bộ lọc: #du-an/<giai đoạn>/<người>/<khoảng thời gian>.
+  const [, asked = '', askedPerson = '', askedPeriod = ''] = location.hash.split('/');
   const filters: [Filter, string][] = [...QUICK, ...COUNTED.filter(f => f[0] === asked), ...allStages(set).map((k): [Filter, string] => [k, stageName(set, k)])];
   // Mở từ một con số thì luôn theo đúng địa chỉ, không nhớ bộ lọc đổi lần trước, kẻo danh sách khác con số vừa bấm. Bấm thẻ Dự án là về bộ lọc mình đang dùng.
   const spot = (name: string) => (asked ? null : `du-an/${name}`);
@@ -61,7 +63,7 @@ export function Projects() {
   /** Nhân viên bấm thẻ Dự án là thấy dự án của mình trước. Mở từ một con số thì theo đúng địa chỉ. */
   const home = asked ? askedPerson : me;
   const [person, setPerson] = useKept(spot('nguoi'), home);
-  const [period, setPeriod] = useKept<Period | null>(spot('thoi-gian'), null);
+  const [period, setPeriod] = useKept<Period | null>(spot('thoi-gian'), () => periodIn(askedPeriod));
   const [sort, setSort] = useKept<{ by: number; down: boolean } | null>('du-an/xep', null);
   /** Trên điện thoại các ô lọc nằm gọn sau nút Lọc. */
   const [unfold, setUnfold] = useState(false);
@@ -77,12 +79,13 @@ export function Projects() {
     switch (f) {
       case '': return true;
       case 'open': return p.stage !== 'xong';
-      case 'behind': return L.isOpen(p) && p.status !== 'tamdung' && p.steps.some(s => s.state === 'late');
+      case 'behind': return L.dueSteps(db, p, now, -1).some(s => !me || person !== me || isTask(set, p, s, me));
       case 'late': return L.isOpen(p) && L.deadlineState(p, now, set) === 'qua';
       case 'near': return L.isOpen(p) && L.deadlineState(p, now, set) === 'sap';
       case 'waiting': return L.waited(p, now) !== null;
       case 'phu-trach': return L.isOpen(p) && leadsOf(p).some(x => !person || x === person);
       case 'lam-bao-cao': return L.isWorking(p, set) && leadsIn(set, p, 'KT').some(x => !person || x === person);
+      case 'da-phu-trach': return leadsIn(set, p, 'KT').some(x => !person || x === person);
       default: return p.stage === f;
     }
   };

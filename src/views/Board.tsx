@@ -15,9 +15,10 @@ export function Board({ rows, person, filtered, open }: {
   const s = settingsOf(db);
   const now = L.today();
   /** Dự án tạm dừng nằm ở cột tên. Giai đoạn đã ngừng dùng mà còn dự án thì vẫn hiện. */
-  const cols = allStages(s).filter(c => c !== 'tamdung' && c !== 'xong' && (stagesOf(s).some(([k]) => k === c) || rows.some(r => r.stage === c)));
+  const ended = rows.length > 0 && rows.every(r => r.stage === 'xong'); // đang lọc riêng dự án đã xong
+  const cols = ended ? ['xong' as const] : allStages(s).filter(c => c !== 'tamdung' && c !== 'xong' && (stagesOf(s).some(([k]) => k === c) || rows.some(r => r.stage === c)));
   const joined = new Set(L.withTrips(db).assignments.map(a => a.person + '|' + a.project));
-  const active = rows.filter(r => r.stage !== 'xong');
+  const active = ended ? rows : rows.filter(r => r.stage !== 'xong');
   const people = (person ? db.people.filter(p => p.id === person) : boardPeople(s, db.people, active)).map(p => {
     const leads = (r: Row) => leadsOf(r).includes(p.id);
     const mine = active.filter(r => leads(r) || r.helpers.includes(p.id) || joined.has(p.id + '|' + r.id)).map(r => ({ ...r, lead: leads(r), helps: r.helpers.includes(p.id) }));
