@@ -678,6 +678,27 @@ test('đang dùng mà bị đăng xuất từ nơi khác thì màn hình Đăng 
   assert.deepEqual([s.state().phase, s.state().ended], ['login', false]);
 });
 
+test('bị đăng xuất từ nơi khác thì nhớ là ai tới khi có người khác đăng nhập, tự đăng xuất thì quên ngay', async () => {
+  const s = await shared(), seen: (string | undefined)[] = [];
+  s.as(null);
+  await s.store.connect();
+  await s.store.connect();
+  assert.deepEqual([s.state().phase, s.state().user?.id, s.state().ended], ['login', 'A', true]);
+  s.store.update(db => ({ ...db, people: [] }));
+  await s.rest();
+  assert.equal(s.sent.length, 0, 'chưa đăng nhập lại thì không gửi gì');
+  s.as('B');
+  const go = s.hold(), entering = s.store.enter();
+  await s.rest();
+  seen.push(s.state().user?.id);
+  go();
+  await entering;
+  seen.push(s.state().user?.id);
+  assert.deepEqual(seen, [undefined, 'B']);
+  await s.store.logout();
+  assert.equal(s.state().user, null);
+});
+
 test('mở phần mềm mà máy chủ không trả lời: báo mất kết nối sau 10 giây, không đứng mãi ở Đang mở', async () => {
   const s = await shared(), cloud = (await import('./cloud')).cloud, me = cloud.me;
   cloud.me = () => new Promise(() => {});

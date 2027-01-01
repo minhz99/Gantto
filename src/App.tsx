@@ -54,10 +54,12 @@ const UNTITLED = ['du-an', 'dieu-phoi', 'cham-cong', 'nhan-su', 'tai-khoan'];
 const current = () => TABS.find(t => t[0] === (location.hash.slice(1).split('/')[0] || personal().start)) ?? TABS[0];
 
 export function App() {
-  const { db, history, persistent, user, online, unsaved, safe, notice, said, asleep } = useStore();
+  const { db, history, persistent, user, phase, online, unsaved, safe, notice, said, asleep } = useStore();
   const access = useAccess(), draft = useDraft();
   useToday();
   const role = user?.role;
+  /** Trang đang nằm dưới màn hình Đăng nhập thì việc chạy nền và phím tắt phải ngừng. */
+  const live = phase === 'ready' && !user?.mustChange;
   useEffect(() => { if (role && role !== 'admin') void openByDefault().catch(() => {}); }, [role]);
   // Bản chung cho cả hai (bản xem thử) thì màu theo tài khoản.
   const admin = __EDITION__ === 'all' && access.admin;
@@ -79,9 +81,9 @@ export function App() {
     return () => clearTimeout(t);
   }, [said]);
   // Chạy ở mọi trang, để file vẫn đi khi đang làm việc khác.
-  const who = user && `${user.id} ${user.role}`;
+  const who = live && user && `${user.id} ${user.role}`;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => (user && HAS_DOCS ? startDocs(user) : undefined), [who]);
+  useEffect(() => (who && user && HAS_DOCS ? startDocs(user) : undefined), [who]);
   useEffect(() => {
     const f = () => { setTab(current()); setHash(location.hash); };
     const g = () => setRound(n => n + 1);
@@ -92,12 +94,13 @@ export function App() {
   // Màn hình hẹp thì hàng thẻ cuộn ngang, thẻ đang mở phải luôn nhìn thấy.
   useEffect(() => { document.querySelector('nav [aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [tab]);
   useEffect(() => {
+    if (!live) return;
     const f = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !(e.target as HTMLElement).closest?.('input, textarea, dialog')) { e.preventDefault(); undo(); }
     };
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
-  }, []);
+  }, [live]);
   const allowed: Partial<Record<string, boolean>> = { 'ho-so': HAS_DOCS, 'tai-khoan': REMOTE && access.admin, 'nhan-su': true, 'luu-tru': REMOTE && access.admin, 'ban-web': REMOTE && access.admin, 'cai-dat': access.admin };
   const tabs = TABS.filter(t => (allowed[t[0]] ?? access.projects) && tabOn(settingsOf(db), t[0])).map(([id, label, view]) => [id, tabName(id, label, access.me), view] as const);
   // Nhân viên chỉ xem được danh sách nhân sự nên trang đó nằm dưới tên người dùng.
@@ -148,8 +151,8 @@ export function App() {
           <div className="actions">
             {user && access.admin && <span className="whoami" title={user.name}>{user.name}</span>}
             {__EDITION__ !== 'admin' && access.projects && <Finder tabs={tabs.map(([id, label]) => ({ id, label }))} />}
-            {DESKTOP && user && <UpdateButton admin={access.admin} unsaved={unsaved > 0} ask={ask} />}
-            {user?.person && access.projects && <Bell user={user} onSettings={() => setSettings('thong-bao')} />}
+            {DESKTOP && user && live && <UpdateButton admin={access.admin} unsaved={unsaved > 0} ask={ask} />}
+            {user?.person && live && access.projects && <Bell user={user} onSettings={() => setSettings('thong-bao')} />}
             {__EDITION__ !== 'admin' && <ShotButton label={shown[1]} />}
             <button type="button" onClick={undo} disabled={!history.length}>Hoàn tác</button>
             {__EDITION__ !== 'staff' && access.admin && <button type="button" onClick={() => setBackup(true)}>Sao lưu</button>}
@@ -173,11 +176,11 @@ export function App() {
             : `${asleep ? `Supabase đang tạm dừng, dữ liệu vẫn còn.${__EDITION__ === 'staff' ? ' Báo người quản trị bật lại.' : ''}` : 'Mất kết nối máy chủ, đang thử lại.'}${unsaved ? safe ? ` ${unsaved} thay đổi đã giữ trên máy, có mạng sẽ tự gửi.` : ` Còn ${unsaved} thay đổi chưa lưu, đừng đóng phần mềm.` : ''}`}
           {!online && asleep && __EDITION__ !== 'staff' && access.admin && <button type="button" onClick={() => void browse(projectPage())}>Mở trang Supabase</button>}
         </p>}
-        {__EDITION__ !== 'admin' && <AutoDuty />}
-        {__EDITION__ === 'staff' ? <AutoBackup /> : <AutoBackup open={backup} onOpen={() => setBackup(true)} />}
-        {__EDITION__ !== 'staff' && shown[0] !== 'luu-tru' && <><SpaceAlert /><HealthAlert /></>}
-        {__EDITION__ !== 'staff' && access.admin && DESKTOP && <HubWork />}
-        {__EDITION__ !== 'staff' && access.admin && DESKTOP && <><SiteWork at={shown[0]} /><FunctionsWork at={shown[0]} /></>}
+        {__EDITION__ !== 'admin' && live && <AutoDuty />}
+        {live && (__EDITION__ === 'staff' ? <AutoBackup /> : <AutoBackup open={backup} onOpen={() => setBackup(true)} />)}
+        {__EDITION__ !== 'staff' && live && shown[0] !== 'luu-tru' && <><SpaceAlert /><HealthAlert /></>}
+        {__EDITION__ !== 'staff' && live && access.admin && DESKTOP && <HubWork />}
+        {__EDITION__ !== 'staff' && live && access.admin && DESKTOP && <><SiteWork at={shown[0]} /><FunctionsWork at={shown[0]} /></>}
         {/* Bộ lọc của trang Dự án nằm trong địa chỉ, đổi địa chỉ thì phải đọc lại. */}
         <View key={`${shown[0] === 'du-an' ? hash : shown[0]} ${round}`} />
       </main>
@@ -185,8 +188,8 @@ export function App() {
       {!notice && said && said.batch === history.at(-1) && <Toast role="status"><span>{said.text}</span><button type="button" onClick={() => { hush(); undo(); }}>Hoàn tác</button></Toast>}
       {settings && <PersonalSettings user={user} at={settings} tabs={tabs.map(([id, label]) => ({ id, label }))} onClose={() => setSettings(null)} onUpdate={() => { setSettings(null); setAsk(ask + 1); }} />}
       {/* Đứng trước màn hình khoá, để màn hình khoá mở sau và nằm trên. */}
-      {user && DESKTOP && <WhatsNew />}
-      {user && REMOTE && <Lock name={user.name} unsaved={unsaved > 0} />}
+      {user && live && DESKTOP && <WhatsNew />}
+      {user && live && REMOTE && <Lock name={user.name} unsaved={unsaved > 0} />}
       <MenuHost />
       {__EDITION__ !== 'staff' && backup && <Backup onClose={() => setBackup(false)} />}
     </>

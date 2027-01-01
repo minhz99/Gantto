@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import '../account.css';
 import { App } from '../App';
 import { today } from '../logic';
@@ -11,24 +11,48 @@ import { forgetSession, store, touch, useStored } from '../personal';
 import { hold } from '../quiet';
 import { backend, enter, logout, readLocal, REMOTE, replaceAll, useStore } from '../store';
 import type { Db } from '../types';
-import { Field, secondClick } from '../ui';
+import { Field, secondClick, useReturn } from '../ui';
 import { Preview } from './Preview';
 import { Recover } from './Recover';
 import { Join, Start, Upgrade, Waiting } from './Start';
 import { NewCompanyInAdmin, ToAdmin } from './ToAdmin';
-import { UpdateButton } from './Update';
+import { drafting, UpdateButton } from './Update';
 
 /** Vào bằng lời mời thì không phải gõ lại mật khẩu tạm lúc đặt mật khẩu mới. Chỉ nằm trong bộ nhớ. */
 let temporary = '';
 
 /** Công ty đã chọn Bắt đầu trống trên máy này. */
 const STARTED = 'quan-ly-du-an/bat-dau-trong';
-/** Quyết định hiện gì trước khi vào phần mềm: chọn công ty, đăng nhập, đổi mật khẩu, chọn dữ liệu ban đầu. */
 export function Gate() {
-  const { phase, user, db, unsaved, asleep } = useStore();
+  const now = useStore(), id = now.user?.id ?? '';
   const started = useStored(STARTED) === (CLOUD?.url ?? '-');
-  useEffect(() => { if (user && !user.mustChange) temporary = ''; }, [user]);
+  /** Người đang mở trang, và trang của họ có phải nằm chờ dưới màn hình Đăng nhập không. */
+  const [open, setOpen] = useState(''), [covered, setCovered] = useState(false);
+  useEffect(() => { if (now.user && !now.user.mustChange) temporary = ''; }, [now.user]);
+  const held = !!id && open === id, door = REMOTE ? doorOf(now, started, held ? () => void enter() : () => location.reload()) : null, out = !!door;
+  // Phải xét lúc trang còn nguyên và màn hình Đăng nhập chưa lấy mất con trỏ. Cả hai lần vẽ xong trước khi người dùng thấy.
+  useLayoutEffect(() => {
+    if (out && open === id && id && drafting()) return setCovered(true);
+    setCovered(false);
+    setOpen(out ? '' : id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ xét lúc vừa ra khỏi trang, đổi người hoặc vừa vào lại
+  }, [out, id]);
   if (!REMOTE) return __PREVIEW__ ? <Preview /> : <App />;
+  return <>{(!door || held) && <App key={id} />}{!door ? null : !held ? door : covered && <Cover>{door}</Cover>}</>;
+}
+
+/** Che kín trang đang mở. Vào lại đúng tài khoản thì phần đang gõ còn nguyên. */
+function Cover({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const show = () => { if (ref.current && !ref.current.open) ref.current.showModal(); };
+  useReturn();
+  useEffect(show, []);
+  return <dialog ref={ref} className="lock cover" aria-label="Đăng nhập" onCancel={e => { if (e.target === ref.current) e.preventDefault(); }} onClose={e => { if (e.target === ref.current) show(); }}
+    onKeyDown={e => { if (e.key === 'Escape') e.preventDefault(); }}>{children}</dialog>;
+}
+
+/** Quyết định hiện gì trước khi vào phần mềm: chọn công ty, đăng nhập, đổi mật khẩu, chọn dữ liệu ban đầu. Vào được thì trả về null. */
+function doorOf({ phase, user, db, unsaved, asleep }: ReturnType<typeof useStore>, started: boolean, again: () => void): ReactNode {
   if (!CLOUD?.url) return __EDITION__ === 'staff' ? <Join><NewCompanyInAdmin /></Join> : <Start />;
   if (phase === 'loading') return <Panel title="Đang mở..." />;
   if (phase === 'unreachable' && asleep) return (
@@ -36,7 +60,7 @@ export function Gate() {
       {__EDITION__ === 'staff' ? <p>Dữ liệu vẫn còn. Báo người quản trị mở Gantto Admin để bật lại.</p>
         : <p>Dữ liệu vẫn còn. Mở trang Supabase, bấm <b>Resume project</b> rồi đợi vài phút.</p>}
       {__EDITION__ !== 'staff' && <button type="button" className="primary" onClick={() => void browse(projectPage())}>Mở trang Supabase</button>}
-      <button type="button" onClick={() => location.reload()}>Thử lại</button>
+      <button type="button" onClick={again}>Thử lại</button>
       <OtherCompany key="doi-cong-ty" />
     </Panel>
   );
@@ -44,7 +68,7 @@ export function Gate() {
     <Panel title="Không kết nối được máy chủ">
       <p>Kiểm tra mạng rồi thử lại.</p>
       <p>Mạng vẫn tốt thì có thể Supabase đã tạm dừng vì lâu không ai dùng. Người quản trị mở trang Supabase, chọn dự án rồi bấm <b>Resume project</b>. Dữ liệu vẫn còn.</p>
-      <button type="button" className="primary" onClick={() => location.reload()}>Thử lại</button>
+      <button type="button" className="primary" onClick={again}>Thử lại</button>
       {__EDITION__ !== 'staff' && <button type="button" onClick={() => void browse(projectPage())}>Mở trang Supabase</button>}
       <OtherCompany key="doi-cong-ty" />
     </Panel>
@@ -59,7 +83,7 @@ export function Gate() {
     return __EDITION__ !== 'staff' && user.role === 'admin' ? <FirstData onStart={() => store(STARTED, CLOUD?.url ?? '-')} />
       : <Panel title="Chưa có dữ liệu"><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>;
   }
-  return <App />;
+  return null;
 }
 
 /** Đang đổi thì chưa đăng xuất được: máy chủ vẫn đổi mật khẩu mà người dùng không biết, còn mật khẩu tạm thì hết dùng. */
