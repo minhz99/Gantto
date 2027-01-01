@@ -14,7 +14,7 @@ import { button, click, field, show, type } from './testui';
 import { blankTrip, freeSteps } from './trips';
 import type { Db, Milestone, Project, Settings, Trip } from './types';
 import { AssignForm } from './views/AssignForm';
-import { ClientDialog, Customers } from './views/Customers';
+import { ClientDialog, CustomerForm, Customers } from './views/Customers';
 import { DataList } from './views/DataList';
 import { GroupsForm } from './views/GroupsForm';
 import { PersonForm } from './views/People';
@@ -242,4 +242,16 @@ test('nhóm người xem: thành viên bị nơi khác xoá thì không lưu và
   other(d => ({ people: d.people.filter(x => x.id !== 'kt1') }));
   submit();
   assert.deepEqual(db.groups.map(g => g.members), [['kt2']]);
+});
+
+test('sửa khách hàng: nơi khác vừa thêm dự án thì không xoá được nữa, khách bị xoá thì hộp nói là đã xoá', () => {
+  const c = { id: 'kx', name: 'Công ty Cổ phần Sông Xanh', short: 'Sông Xanh' }, drop = () => [...document.querySelectorAll('button')].some(b => b.textContent === 'Xoá khách hàng');
+  other(d => ({ customers: [...d.customers, c] }));
+  show(<CustomerForm initial={{ ...c, projects: [] }} onClose={() => {}} />);
+  assert.ok(drop());
+  other(d => ({ projects: [...d.projects, project({ id: 'moi', company: 'Sông Xanh' })] }));
+  assert.notOk(drop());
+  other(d => ({ projects: d.projects.filter(p => p.id !== 'moi'), customers: d.customers.filter(x => x.id !== 'kx') }));
+  assert.notOk(drop());
+  assert.include(alerts(), 'Người khác vừa xoá mục này.');
 });

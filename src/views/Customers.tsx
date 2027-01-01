@@ -119,8 +119,8 @@ export function CustomerForm({ initial, onClose, onSaved }: { initial: Client; o
             <span>Đã có khách hàng {calledOf(twin)} ({twin.projects.length} dự án).</span>
             <button type="button" onClick={join}>{isNew ? 'Chọn khách hàng này' : 'Gộp vào khách hàng này'}</button>
           </div>}
-          {!isNew && !!initial.id && !initial.projects.length && <DeleteButton label="Xoá khách hàng" sure="Xoá" onDelete={() => { update(d => ({ ...d, customers: d.customers.filter(c => c.id !== initial.id) })); onClose(); }} />}
-          <Clash on={clash} />
+          {!!initial.id && now && !now.projects.length && <DeleteButton label="Xoá khách hàng" sure="Xoá" onDelete={() => { update(d => ({ ...d, customers: d.customers.filter(c => c.id !== initial.id) })); onClose(); }} />}
+          <Clash on={clash} gone={!!initial.id && !now} />
         </div>
         <footer><button className="primary" disabled={!!twin}>Lưu</button></footer>
       </form>
