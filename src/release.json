@@ -1,12 +1,12 @@
 {
-  "version": "1.9.0",
+  "version": "1.9.1",
   "notes": [
-    "Gantto Admin: lưu mã Supabase và khoá Cloudflare một lần, từ đó bản web, hàm và database tự lên theo bản mới.",
-    "Lọc theo bộ phận ở Tổng quan, Dự án, Điều phối và Chấm công.",
-    "Hai người cùng sửa một chuyến, một dự án hay ngày lễ thì giữ phần của cả hai.",
-    "Mục đang mở bị người khác xoá thì hộp nói rõ, không bảo đóng rồi mở lại.",
-    "Không kéo hạn, chép việc hay chấm công được thì Gantto nói rõ vì sao.",
-    "Chuông và thẻ nhắc không còn đếm việc đã xem hoặc đã xong.",
-    "Số đếm, ngày và tên khớp nhau giữa các trang. Cửa sổ hẹp không còn chữ tràn, nút gãy dòng."
+    "Cài đặt công ty: đang gõ mà nơi khác vừa lưu hoặc máy chủ từ chối thì phần đang gõ không mất.",
+    "Dự án bị xoá hoặc được thêm lại thì lịch chuyến trên máy nhân viên khớp ngay.",
+    "Mở phần mềm lúc mất mạng thì báo ngay, không đứng ở màn hình Đang mở.",
+    "Thanh thời gian co giãn được bằng hai ngón. Điện thoại bấm Tiến liên tiếp thì nút đứng yên.",
+    "Cửa sổ hẹp: mỗi ô trong Cài đặt công ty có tên đi kèm, tên dài tự xuống dòng, bảng màu không bị che.",
+    "Lùi trang lúc menu đang mở chỉ đóng menu. Tìm lại đúng người vừa mở thì trang mở lại.",
+    "Câu báo ở ô bỏ trống hiện bằng tiếng Việt trên mọi máy."
   ]
 }
