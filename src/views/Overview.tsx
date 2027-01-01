@@ -34,7 +34,7 @@ export function Overview() {
   /** Ngày đang chọn trên dải 5 tuần, rỗng là xem mọi việc. */
   const [day, setDay] = useState('');
   // Nhân viên mở lên là thấy việc của mình trước, người quản lý thì thấy của mọi người.
-  const [who, setWho] = useKept('tong-quan/ai', me);
+  const [picked, setWho] = useKept('tong-quan/ai', me), who = picked === me || db.people.some(p => p.id === picked) ? picked : '';
   /** null là số liệu của hiện tại. */
   const [period, setPeriod] = useKept<Period | null>('tong-quan/thoi-gian', null);
   const now = L.today(), span = period && spanOf(period);

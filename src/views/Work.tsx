@@ -25,7 +25,7 @@ export function Work({ who, onWho, day, onDay }: { who: string; onWho: (id: stri
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? 'Chưa phân công';
   const groups = jobsByTime(db, mine, now, who), names = whenNames(settingsOf(db));
   const total = Object.values(groups).reduce((n, g) => n + g.length, 0);
-  const others = db.people.filter(p => p.id !== me && db.projects.some(x => L.isOpen(x) && isMine(set, x, p.id)));
+  const others = db.people.filter(p => p.id !== me && (p.id === who || db.projects.some(x => L.isOpen(x) && isMine(set, x, p.id))));
   const box = useRef<HTMLElement>(null);
   /** Việc vừa xong rời khỏi danh sách thì con trỏ sang việc kế tiếp, kẻo người dùng bàn phím phải đi lại từ đầu trang. */
   const tick = (e: MouseEvent<HTMLButtonElement>, { project, step }: Job) => {
