@@ -1833,9 +1833,12 @@ begin
   return exists (select from private.viewer_changed v where v.id = (select auth.uid()) and since <= v.seq)
     or exists (select from private.log l where l.seq > since and case l.tbl
       -- Dự án mới thêm hay vừa xoá thì chưa có, hoặc không còn, dòng nào khác đi kèm mà không nằm trong log.
-      when 'projects' then l.before is not null and l.after is not null and (private.shows(l.before, me) <> private.shows(l.after, me)
+      when 'projects' then case when l.before is null or l.after is null
+        -- Trừ chuyến đi: xoá dự án vẫn giữ chuyến, nên chuyến cũ hiện ra hoặc ẩn đi theo dự án. Chuyến cũng vừa đổi thì changed_for_me() đã nhắc.
+        then exists (select from public.trips t where t.project = l.id and not exists (select from private.log x where x.seq > since and x.tbl = 'trips' and x.id = t.id))
+        else private.shows(l.before, me) <> private.shows(l.after, me)
         -- Chuyến đi của dự án không được xem vẫn hiện tên dự án, xem hidden_trips().
-        or (l.before -> 'company' is distinct from l.after -> 'company' and l.id not in (select private.my_projects())))
+        or (l.before -> 'company' is distinct from l.after -> 'company' and l.id not in (select private.my_projects())) end
       when 'assignments' then coalesce(me in (l.before ->> 'person', l.after ->> 'person'), false)
         and (l.before ->> 'person', l.before ->> 'project') is distinct from (l.after ->> 'person', l.after ->> 'project')
       when 'trips' then (private.on_trip(l.before, me) or private.on_trip(l.after, me))

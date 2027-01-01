@@ -1,8 +1,5 @@
--- DB-22, CHƯA DUYỆT, chưa chạy ở đâu ngoài PGlite.
--- Dự án bị xoá hoặc được thêm lại mà còn chuyến thì nhân viên tải lại đủ.
--- Chỉ thay thân một hàm: không đụng dòng dữ liệu nào, không khoá bảng.
--- Quay lại: chạy lại định nghĩa view_moved() cũ trong supabase/schema.sql.
-
+/* Dự án bị xoá hoặc được thêm lại mà còn chuyến đi: nhân viên tải lại đủ. Trước đây máy vẫn hiện chuyến đã ẩn, hoặc thiếu chuyến vừa hiện lại, tới lần tải đủ kế tiếp.
+   Chỉ thay nhánh projects, phần còn lại như cũ. */
 CREATE OR REPLACE FUNCTION private.view_moved(since bigint)
  RETURNS boolean
  LANGUAGE plpgsql

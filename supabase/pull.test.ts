@@ -61,7 +61,9 @@ test('hàng nghìn thay đổi ngẫu nhiên: tải phần đổi luôn khớp t
     () => add('customers', client), () => put('customers', one(ids.customers), client('x').short ? { short: called() } : { name: called() }), () => drop('customers'),
     () => add('projects', id => project(id, { company: called(), helpers: some(), shared: !rnd(3) })),
     () => put('people', one(WHO), { short: `s${++serial}` }), () => put('groups', 'g', { name: `g${++serial}` }),
-    async () => { const id = one(ids.projects); await pg.query('delete from public.assignments where project = $1', [id]); await pg.query('delete from public.trips where project = $1', [id]); await pg.query('delete from public.projects where id = $1', [id]); for (const t of ['assignments', 'trips'] as const) { const left = new Set((await pg.query<{ id: string }>(`select id from public.${t}`)).rows.map(r => r.id)); ids[t] = ids[t].filter(i => left.has(i)); } ids.projects = ids.projects.filter(i => i !== id); },
+    async () => { const id = one(ids.projects); await pg.query('delete from public.assignments where project = $1', [id]); if (rnd(2)) await pg.query('delete from public.trips where project = $1', [id]); await pg.query('delete from public.projects where id = $1', [id]); for (const t of ['assignments', 'trips'] as const) { const left = new Set((await pg.query<{ id: string }>(`select id from public.${t}`)).rows.map(r => r.id)); ids[t] = ids[t].filter(i => left.has(i)); } ids.projects = ids.projects.filter(i => i !== id); },
+    // Xoá dự án vẫn giữ chuyến, rồi Hoàn tác thì dự án trở lại.
+    async () => { const { rows } = await pg.query<{ p: string }>("select project as p from public.trips where project <> '' and project not in (select id from public.projects) limit 1"); if (rows[0]) { await row('projects', project(rows[0].p, { shared: !rnd(2), viewers: some() })); ids.projects.push(rows[0].p); } },
     async () => { if (!rnd(3)) await pg.query("update public.settings set rules = jsonb_build_object('openDuties', $1::boolean) where true", [!rnd(2)]); },
     async () => { if (!rnd(4)) await pg.query('update public.accounts set person = $2 where id = $1', [uuid(one(STAFF)), rnd(3) ? one(WHO) : '']); },
   ];
@@ -101,6 +103,24 @@ test('hàng nghìn thay đổi ngẫu nhiên: tải phần đổi luôn khớp t
   assert.isAbove(count.part, 150, JSON.stringify(count));
   assert.isAbove(count.whole, 30, JSON.stringify(count));
 }, 100_000);
+
+test('xoá dự án mà còn chuyến, rồi thêm lại: máy nhân viên khớp với tải toàn bộ. Dự án không có chuyến thì không phải tải lại đủ', async () => {
+  await row('projects', project('con'));
+  await row('projects', project('trong'));
+  await row('trips', trip('ở lại', { project: 'con' }));
+  const step = async (job: () => Promise<unknown>) => {
+    const at = await pull(2, null);
+    await job();
+    const part = await pull(2, at.seq), shown = (db: Db) => db.trips.some(x => x.id === 'ở lại');
+    return [part.whole, shown(received(received(EMPTY, at), part)), shown(received(EMPTY, await pull(2, null)))];
+  };
+  assert.deepEqual(await step(() => pg.query("delete from public.projects where id = 'con'")), [true, false, false]);
+  assert.deepEqual(await step(() => row('projects', project('con'))), [true, true, true]);
+  assert.deepEqual(await step(() => pg.query("delete from public.projects where id = 'trong'")), [false, true, true]);
+  assert.deepEqual(await step(() => row('projects', project('trong'))), [false, true, true]);
+  // Xoá chuyến rồi xoá dự án, như cách làm thường ngày
+  assert.deepEqual(await step(() => pg.exec("delete from public.trips where id = 'ở lại'; delete from public.projects where id = 'con'")), [false, false, false]);
+});
 
 test('hết quyền xem thì mất ngay, thay đổi ở dự án không được xem không lộ ra', async () => {
   await pg.exec("delete from public.assignments; delete from public.trips; delete from public.duties; delete from public.projects");
