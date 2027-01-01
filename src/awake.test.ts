@@ -21,6 +21,16 @@ test('Supabase tạm dừng thì không mất phiên đăng nhập đã hết h�
   assert.isFalse(await isAsleep(URL, false), 'đã bật lại');
 }, 60_000);
 
+test('trình duyệt không cho ghi nhớ thì vẫn mỗi ngày một lần, không phải mỗi lượt hỏi', async () => {
+  const no = () => { throw new Error('QuotaExceededError'); };
+  for (const [store, day] of [[{ getItem: () => null, setItem: no }, '2027-03-01'], [{ getItem: no, setItem: no }, '2027-03-02']] as const) {
+    let n = 0;
+    await beat(URL, day, async () => { throw new Error('mất mạng'); }, store).catch(() => {});
+    for (let i = 0; i < 600; i++) await beat(URL, day, async () => { n++; }, store).catch(() => {});
+    assert.equal(n, 1);
+  }
+});
+
 test('mỗi ngày ghi một lần, hỏng thì lần sau ghi lại, đổi công ty thì ghi cho công ty mới', async () => {
   const store = box();
   let n = 0;

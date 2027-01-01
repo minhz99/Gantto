@@ -21,10 +21,14 @@ export async function isAsleep(url: string, desktop: boolean): Promise<boolean> 
 }
 
 const KEY = 'quan-ly-du-an/nhip';
+/** Nhớ cả ở đây, vì bộ nhớ của trình duyệt có thể đầy hoặc bị chặn. */
+let wrote = '';
 /** Mỗi máy ghi vào database một lần mỗi ngày: chỉ đọc thì chưa chắc Supabase coi là đang dùng. Hỏng thì lần hỏi sau ghi lại. */
 export async function beat(url: string, day: string, write: () => Promise<void>, store: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {
   const mark = `${refOf(url)} ${day}`;
-  if (store.getItem(KEY) === mark) return;
+  if (wrote === mark) return;
+  try { if (store.getItem(KEY) === mark) return; } catch { /* bị chặn thì coi như chưa ghi */ }
   await write();
+  wrote = mark;
   store.setItem(KEY, mark);
 }

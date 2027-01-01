@@ -134,6 +134,23 @@ test('hàm push: một đăng ký hỏng không chặn người khác, tin đã 
   assert.deepEqual(done.map(x => [x.id, x.evening_on, x.remind_on, x.count]), [['truoc', day, day, 2], ['hong', null, null, 0], ['nua', day, null, 1]]);
 });
 
+test('máy chủ thông báo từ chối hẳn thì coi như đã báo, không gửi lại và đọc lại dữ liệu mỗi 15 phút; lỗi nhất thời thì vẫn gửi lại', async () => {
+  const v = await newVapid(), pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
+  const keys = { p256dh: b64url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))), auth: b64url(new Uint8Array(16)) };
+  for (const [status, morning, count] of [[403, day, 1], [429, null, 0]] as const) {
+    const done: { morning_on: string | null; count: number; gone?: boolean }[] = [];
+    const send = (async (url: string, init: RequestInit) => {
+      if (String(url).endsWith('/push_work')) return Response.json({ key: v.public, site: '', seq: 20, subs: [{ ...blank, ...keys, notices: [notice(12)] }], db });
+      if (String(url).endsWith('/push_done')) { done.push(...JSON.parse(String(init.body)).results); return new Response(null, { status: 204 }); }
+      return new Response(null, { status });
+    }) as typeof fetch;
+    const h = handler({ url: 'https://abc.supabase.co', key: 'k', secret: 's', vapid: v.secret, cron: 'ma', version: '1', send, now: () => at(7, 10) });
+    const r = await h(new Request('https://abc.supabase.co/functions/v1/push/run', { method: 'POST', headers: { 'x-gantto-cron': 'ma' } }));
+    assert.deepEqual(await r.json(), { subs: 1, sent: 0 });
+    assert.deepEqual(done.map(x => [x.morning_on, x.count, !!x.gone]), [[morning, count, false]], `${status}`);
+  }
+});
+
 test('chuyến gắn với mốc thì báo theo ngày của mốc, như trên lịch', () => {
   const tomorrow = L.addDays(day, 1), week = L.addDays(day, 7), mine = db.projects.find(p => p.tech === person)!;
   const work = (step: string, trip: string) => ({ seq: 20, db: { ...db,
