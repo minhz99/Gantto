@@ -3,7 +3,7 @@ import * as L from '../logic';
 import { useAccess, useStore } from '../store';
 import { holidayOn, isOff, settingsOf } from '../settings';
 import { isTaskOf } from '../units';
-import { daysOf, visitsOf } from '../trips';
+import { daysOf, movesOf, visitsOf } from '../trips';
 import { dm, wd } from '../ui';
 
 const WEEKS = 5;
@@ -15,7 +15,7 @@ export function Ahead({ staff, day, onDay }: { staff: string[]; day: string; onD
   const { db, others } = useStore(), set = settingsOf(db);
   const access = useAccess(), now = L.today(), start = L.monday(now), end = L.addDays(start, WEEKS * 7 - 1);
   const jobs = L.groupBy(db.projects.flatMap(p => L.dueSteps(db, p, now, L.diffDays(now, end)).filter(s => s.plan >= start && isTaskOf(set, p, s, staff))), s => s.plan);
-  const away = L.groupBy(daysOf(visitsOf(db, others), start, end, set).filter(a => !staff.length || staff.includes(a.person)), a => a.date);
+  const away = L.groupBy([...daysOf(visitsOf(db, others), start, end, set), ...movesOf(db, start, end, set)].filter(a => !staff.length || staff.includes(a.person)), a => a.date);
   return (
     <section className="panel ahead" aria-label={`${WEEKS} tuần tới`}>
       <div className="panel-head">
