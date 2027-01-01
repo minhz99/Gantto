@@ -16,6 +16,7 @@ import type { Db, Milestone, Project, Settings, Trip } from './types';
 import { AssignForm } from './views/AssignForm';
 import { ClientDialog, Customers } from './views/Customers';
 import { DataList } from './views/DataList';
+import { GroupsForm } from './views/GroupsForm';
 import { PersonForm } from './views/People';
 import { ProjectForm } from './views/ProjectForm';
 import { StepDates, StepForm } from './views/StepForm';
@@ -217,4 +218,28 @@ test('thêm chuyến: dự án và người đang chọn bị nơi khác xoá th
   other(d => ({ projects: d.projects.filter(x => x.id !== p.id), people: d.people.filter(x => x.id !== 'kt1'), trips: [], assignments: [] }));
   submit();
   assert.deepEqual(db.trips.map(t => [t.title, t.project, t.survey, t.people.map(c => c.person)]), [['Chuyến thử', '', false, ['kt2']]]);
+});
+
+test('sửa dự án: người vừa chọn bị nơi khác xoá thì không lưu người đó, người có sẵn thì giữ', () => {
+  const p = project({ tech: 'kt2', helpers: ['cu'], viewers: ['cu'] }), draw = show(null);
+  other(() => ({ projects: [p], people: [...db.people, { ...db.people[0], id: 'moi', name: 'Người Mới' }, { ...db.people[0], id: 'kd', name: 'Người Kinh Doanh', dept: 'KD' as const }] }));
+  draw(<ProjectForm initial={p} onClose={() => {}} />);
+  click(button('Người hỗ trợ: chưa chọn ai'));
+  const box = [...document.querySelectorAll<HTMLElement>('.pick-list label')].find(x => x.textContent === 'Người Mới')!;
+  click(box.querySelector('input')!);
+  const sales = [...document.querySelectorAll<HTMLSelectElement>('.lead-units .slots select')].at(-1)!;
+  act(() => { sales.value = 'kd'; sales.dispatchEvent(new Event('change', { bubbles: true })); });
+  other(d => ({ people: d.people.filter(x => x.id !== 'moi' && x.id !== 'kd') }));
+  submit();
+  const now = db.projects[0];
+  assert.deepEqual([now.tech, now.sales, now.helpers, now.viewers], ['kt2', '', ['cu'], ['cu']]);
+});
+
+test('nhóm người xem: thành viên bị nơi khác xoá thì không lưu vào nhóm mới', () => {
+  other(() => ({ groups: [] }));
+  show(<GroupsForm picked={['kt1', 'kt2']} onClose={() => {}} />);
+  type(field('Tên nhóm'), 'Nhóm thử');
+  other(d => ({ people: d.people.filter(x => x.id !== 'kt1') }));
+  submit();
+  assert.deepEqual(db.groups.map(g => g.members), [['kt2']]);
 });

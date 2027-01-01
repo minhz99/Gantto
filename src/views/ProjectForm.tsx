@@ -9,7 +9,7 @@ import type { Milestone, OwnField, Product, Project } from '../types';
 import { blend } from '../changes';
 import { addRow, Clash, DateInput, dmy, dropRow, Field, Modal, NOT_BLANK, tabKeys, unlessClash } from '../ui';
 import { keepTrips } from '../trips';
-import { canOf, leadsIn, leadsOf, unitRows } from '../units';
+import { canOf, leadsIn, leadsOf, stillHere, unitRows, withUnits } from '../units';
 import { Rights } from './Rights';
 import { LeadUnits } from './LeadUnits';
 import { GroupsForm } from './GroupsForm';
@@ -115,7 +115,9 @@ function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: 
     e.preventDefault();
     // Quyền có thể vừa bị rút lúc đang gõ: phần đó về như cũ, kẻo máy chủ từ chối cả lần lưu.
     const back = p.id ? [...(canContact ? [] : CONTACT), ...(canInfo ? [] : INFO)] : [];
-    const next = { ...p, ...Object.fromEntries(back.map(k => [k, initial[k]])), company: access.edit ? calledNow() : p.company, milestones: p.milestones.map(L.cleanStep), helpers: canHelp ? p.helpers.filter(x => !leadsOf(p).includes(x)) : p.helpers };
+    const gone = leadsOf(p).some(x => !stillHere(db.people, leadsOf(initial), [x]).length);
+    const now = gone ? withUnits(s, p, unitRows(s, p).map(u => ({ ...u, people: stillHere(db.people, leadsOf(initial), u.people) }))) : p;
+    const next = { ...now, viewers: stillHere(db.people, initial.viewers, p.viewers), ...Object.fromEntries(back.map(k => [k, initial[k]])), company: access.edit ? calledNow() : p.company, milestones: p.milestones.map(L.cleanStep), helpers: canHelp ? stillHere(db.people, initial.helpers, p.helpers).filter(x => !leadsOf(now).includes(x)) : p.helpers };
     if (!next.company) { setTab('chung'); return setAsked(true); }
     if (lateDue) return setTab('chung');
     if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(m => L.badRange(m) || L.tooLong(m, initial.milestones.find(x => x.key === m.key)))) return showWrong(e.currentTarget);
