@@ -83,7 +83,7 @@ test('Điều phối: gõ không dấu cũng tìm ra như gõ có dấu', () => 
   const none = () => {}, names = (ui: ReactNode, at: string) => { const draw = show(ui), all = [...document.querySelectorAll(at)].map(x => x.textContent!); draw(null); return all; };
   const views: [string, string, string, (find: string) => ReactNode][] = [
     ['Phúc', 'phuc', 'tbody .name', find => <ByPerson span={SPAN} find={find} open={none} />],
-    ['Phúc', 'phuc', 'tbody .name', find => <Load span={SPAN} by="week" find={find} onPick={none} />],
+    ['Hữu Phúc', 'huu phuc', 'tbody .name', find => <Load span={SPAN} by="week" find={find} onPick={none} />],
     ['Xi măng', 'xi mang', '.gname .link', find => <ByProject span={null} find={find} open={none} tools={null} />],
     ['Xi măng', 'xi mang', '[data-trip]', find => <TripList find={find} />],
     ['Đăng', 'dang', '.trip', find => <TripCalendar span={SPAN} find={find} />],
@@ -92,6 +92,7 @@ test('Điều phối: gõ không dấu cũng tìm ra như gõ có dấu', () => 
     const all = names(view(''), at), found = names(view(plain), at);
     assert.ok(found.length > 0 && found.length < all.length, `${plain}: ${found.length}/${all.length}`);
     for (const x of names(view(said), at)) assert.include(found, x);
+    assert.deepEqual(names(view(` ${plain.replace(' ', '  ')} `), at), found, 'thừa dấu cách');
   }
 });
 
