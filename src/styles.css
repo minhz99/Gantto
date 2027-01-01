@@ -61,6 +61,7 @@ button { cursor: pointer; font-weight: 500 }
 button:hover:not(:disabled) { border-color: var(--link) }
 button:disabled { opacity: .5; cursor: default }
 :focus-visible { outline: 2px solid var(--link); outline-offset: 2px }
+[data-held]:focus { outline: none }
 .primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600 }
 .primary:hover:not(:disabled) { background: #0f35bd; border-color: #0f35bd }
 .danger { color: var(--red) }

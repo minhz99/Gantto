@@ -44,6 +44,20 @@ export function DuePopup({ due, onOpen, onAll, onClose }: { due: Due[]; onOpen: 
   );
 }
 
+/** Giờ trong ngày, "08:00". Ô giờ của trình duyệt theo ngôn ngữ của Windows nên máy tiếng Anh hiện AM, PM. Nhận cả 8, 830, 8h30. */
+export const timeOf = (text: string) => {
+  const m = /^(\d{1,2})(?:\s*[:h.]\s*(\d{2})?|(\d{2}))?$/i.exec(text.trim()), h = Number(m?.[1]), n = Number(m?.[2] ?? m?.[3] ?? 0);
+  return m && h < 24 && n < 60 ? `${String(h).padStart(2, '0')}:${String(n).padStart(2, '0')}` : '';
+};
+function TimeInput({ value, disabled, onChange }: { value: string; disabled?: boolean; onChange: (time: string) => void }) {
+  const [typed, setTyped] = useState<string | null>(null), bad = typed !== null && !timeOf(typed);
+  const done = () => { const time = typed === null ? '' : timeOf(typed); if (time && time !== value) onChange(time); setTyped(null); };
+  return <input inputMode="numeric" autoComplete="off" placeholder="08:00" maxLength={6} disabled={disabled} aria-invalid={bad || undefined} value={typed ?? value} onChange={e => {
+    setTyped(e.target.value);
+    if (/^\d{2}:\d{2}$/.test(e.target.value) && timeOf(e.target.value)) onChange(e.target.value);
+  }} onBlur={done} onKeyDown={e => { if (e.key === 'Enter') done(); }} />;
+}
+
 /** Cách nhắc của một người trên máy này. */
 export function useReminders(user: User) {
   const { db } = useStore();
@@ -69,7 +83,7 @@ export function ReminderForm({ user }: { user: User }) {
           const n = e.target.valueAsNumber;
           if (Number.isInteger(n) && n >= 0 && n <= MAX_DAYS) set({ days: n }); else set({ days: before }); // số đang sai thì giữ số cũ, không lấy phần gõ dở
         }} /></Field>
-        <Field label="Giờ báo hằng ngày"><input type="time" disabled={!v.on} value={v.time} onChange={e => { if (e.target.value) set({ time: e.target.value }); }} /></Field>
+        <Field label="Giờ báo hằng ngày"><TimeInput disabled={!v.on} value={v.time} onChange={time => set({ time })} /></Field>
       </div>
       {!good && <p className="warn" role="alert">Số ngày báo trước từ 0 đến {MAX_DAYS}</p>}
       <label className="check"><input type="checkbox" checked={v.late} onChange={e => set({ late: e.target.checked })} /> Báo cả việc đã trễ</label>
