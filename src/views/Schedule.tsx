@@ -17,6 +17,7 @@ import { TripPhone } from './TripPhone';
 import { openTrip } from './TripForm';
 import { blankTrip } from '../trips';
 import { PeriodPicker } from './PeriodPicker';
+import { UnitPick, useUnit } from './UnitPick';
 
 type View = 'trips' | 'person' | 'list' | 'project' | 'load';
 /** Góc nhìn dùng lần trước, nhớ trên từng máy. */
@@ -29,13 +30,14 @@ export const viewsOf = (me: string) => VIEWS.filter(v => !me || (v[0] !== 'perso
 const UNITS: Record<View, Unit[]> = { trips: ['sautuan'], list: [], person: ['tuan', 'haituan', 'sautuan', 'thang', 'nam'], project: ['thang', 'quy', 'nam'], load: ['muoihaituan', 'quy', 'nam'] };
 const FIND: Record<View, string> = { trips: 'Tìm khách, nơi, người', list: 'Tìm khách, nơi, người', person: 'Tìm người', project: 'Tìm dự án', load: 'Tìm người' };
 /** Phần chung mà các góc nhìn nhận vào. */
-export interface ViewProps { span: Span; find?: string; open: (d: Draft) => void }
+export interface ViewProps { span: Span; find?: string; /** Bộ phận đang lọc, rỗng là mọi bộ phận. */ unit?: string; open: (d: Draft) => void }
 
 export function Schedule() {
   const phone = usePhone(), access = useAccess(), views = viewsOf(access.me);
   const now = L.today();
   const seen = useStored(VIEW), view = views.find(v => v[0] === seen)?.[0] ?? 'trips', setView = (v: View) => store(VIEW, v);
   const [q, setQ] = useKept('dieu-phoi/tim', ''), find = useDeferredValue(q);
+  const [unit, setUnit] = useUnit('dieu-phoi/bo-phan');
   // Mỗi góc nhìn nhớ khoảng thời gian riêng, vì theo người cần xem gần còn theo dự án cần xem xa.
   const [periods, setPeriods] = useKept<Record<View, Period>>('dieu-phoi/thoi-gian', { trips: { unit: 'sautuan', at: now }, list: { unit: 'thang', at: now }, person: { unit: 'sautuan', at: now }, project: { unit: 'quy', at: now }, load: { unit: 'muoihaituan', at: now } });
   /** Theo dự án thì kéo và co giãn tự do như trang Dự án, chọn tháng, quý, năm là nhảy tới đó. */
@@ -57,6 +59,7 @@ export function Schedule() {
         </div>
         {view !== 'list' && view !== 'project' && <PeriodPicker compact={units.length > 3} value={period} units={units} onChange={p => p && setPeriod(view, p)} />}
         <input type="search" aria-label={FIND[view]} placeholder={phone ? 'Tìm' : FIND[view]} value={q} onChange={e => setQ(e.target.value)} />
+        <UnitPick value={unit} onChange={setUnit} />
         {access.edit && <div className="plan-add">{view !== 'trips' && view !== 'list' && <button type="button" onClick={() => setDraft({ people: [], from: now, to: now })}>Phân công nhóm</button>}
           <button type="button" className="primary" onClick={() => openTrip(blankTrip(now))}>Thêm chuyến</button></div>}
       </div>
@@ -65,11 +68,11 @@ export function Schedule() {
         <span><i className="k-khaosat auto" />Theo mốc dự án</span>
         {keys.map(x => <span key={x.hue} title={x.title}><i className={`mark c-${x.hue}`} />{x.label === 'Mốc khác' ? x.label : `Mốc ${x.label}`}</span>)}
         <span><i className="mark c-khac done" />Đã xong</span><span><i className="mark c-khac late" />Trễ</span></p>}
-      {view === 'trips' && (phone ? <TripPhone span={span} find={find} /> : <TripCalendar span={span} find={find} />)}
-      {view === 'list' && <TripList find={find} />}
-      {view === 'person' && !heat && <ByPerson span={span} find={find} open={setDraft} />}
-      {view === 'project' && <ByProject span={jump && spanOf(jump)} find={find} open={setDraft} tools={<PeriodPicker compact none="Mọi thời gian" units={UNITS.project} value={jump} onChange={setJump} />} />}
-      {heat && <Load span={span} by={period.unit === 'nam' ? 'month' : 'week'} find={find} onPick={at => show({ unit: period.unit === 'nam' ? 'thang' : 'haituan', at })} />}
+      {view === 'trips' && (phone ? <TripPhone span={span} find={find} unit={unit} /> : <TripCalendar span={span} find={find} unit={unit} />)}
+      {view === 'list' && <TripList find={find} unit={unit} />}
+      {view === 'person' && !heat && <ByPerson span={span} find={find} unit={unit} open={setDraft} />}
+      {view === 'project' && <ByProject span={jump && spanOf(jump)} find={find} unit={unit} open={setDraft} tools={<PeriodPicker compact none="Mọi thời gian" units={UNITS.project} value={jump} onChange={setJump} />} />}
+      {heat && <Load span={span} by={period.unit === 'nam' ? 'month' : 'week'} find={find} unit={unit} onPick={at => show({ unit: period.unit === 'nam' ? 'thang' : 'haituan', at })} />}
       {draft && <AssignForm draft={draft} onClose={() => setDraft(null)} />}
     </>
   );

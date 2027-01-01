@@ -5,11 +5,12 @@ import '../punch.css';
 import { TWICE } from '../actions';
 import * as A from '../attendance';
 import * as L from '../logic';
-import { dutyOpen, isOff, markAt, openMarks, settingsOf, staffMay } from '../settings';
+import { dutyOpen, inUnit, isOff, markAt, openMarks, settingsOf, staffMay } from '../settings';
 import { newId, update, useStore, waitingShifts } from '../store';
 import type { Shift } from '../types';
 import { dm, wd } from '../ui';
 import { Marks, TONE } from './Attendance';
+import { UnitPick, useUnit } from './UnitPick';
 
 const SHIFT_NAME: Record<Shift, string> = { S: 'Sáng', C: 'Chiều' };
 const num = (n: number) => String(n).replace('.', ',');
@@ -18,18 +19,19 @@ export function Punch() {
   const { db, user, online } = useStore();
   const boss = user?.role === 'dieuphoi';
   const [picked, setPerson] = useState('');
+  const [unit, setUnit] = useUnit('cham-cong/khoi');
   const person = picked || user?.person || '';
   if (!user || (!user.person && !boss)) return <p className="empty-note">Tài khoản này chưa gắn với ai trong Nhân sự nên chưa chấm công được. Báo người quản lý dự án.</p>;
   const now = L.today(), pending = waitingShifts(), s = settingsOf(db), from = boss ? '' : dutyOpen(s, now);
   const days = boss || staffMay(s, 'cong') ? A.phoneDays(now).filter(d => d >= from) : [];
   return (
     <div className="punch">
-      {boss && <label className="punch-who">Chấm cho
+      {boss && <div className="punch-pick"><UnitPick value={unit} onChange={setUnit} /><label className="punch-who">Chấm cho
         <select value={person} onChange={e => setPerson(e.target.value)}>
           {!person && <option value="">Chọn người</option>}
-          {db.people.filter(p => p.active || p.id === person).map(p => <option key={p.id} value={p.id}>{p.name}{p.id === user.person ? ' (bạn)' : ''}</option>)}
+          {db.people.filter(p => (p.active && inUnit(s, p, unit)) || p.id === person).map(p => <option key={p.id} value={p.id}>{p.name}{p.id === user.person ? ' (bạn)' : ''}</option>)}
         </select>
-      </label>}
+      </label></div>}
       {person && days.map(date => <Day key={date} person={person} date={date} label={date === now ? 'Hôm nay' : 'Hôm qua'} pending={pending} />)}
       {!online && <p className="punch-hint">Đang mất mạng. Công vừa chấm được giữ trên điện thoại này và tự gửi khi có mạng.</p>}
       {person && <Month person={person} month={now.slice(0, 7)} />}

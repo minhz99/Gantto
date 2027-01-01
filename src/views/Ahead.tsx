@@ -1,8 +1,8 @@
 import '../ahead.css';
 import * as L from '../logic';
 import { useAccess, useStore } from '../store';
-import { holidayOn, isMine, isOff, settingsOf } from '../settings';
-import { isTask } from '../units';
+import { holidayOn, isOff, settingsOf } from '../settings';
+import { isTaskOf } from '../units';
 import { daysOf, visitsOf } from '../trips';
 import { dm, wd } from '../ui';
 
@@ -11,12 +11,11 @@ const WEEKS = 5;
 const MOST = 5;
 
 /** Năm tuần kể từ thứ 2 tuần này: mỗi ngày có bao nhiêu mốc, bao nhiêu hạn hợp đồng, mấy người đi công tác. Bấm một ngày để xem riêng ngày đó. */
-export function Ahead({ who, day, onDay }: { who: string; day: string; onDay: (d: string) => void }) {
+export function Ahead({ staff, day, onDay }: { staff: string[]; day: string; onDay: (d: string) => void }) {
   const { db, others } = useStore(), set = settingsOf(db);
   const access = useAccess(), now = L.today(), start = L.monday(now), end = L.addDays(start, WEEKS * 7 - 1);
-  const projects = who ? db.projects.filter(p => isMine(set, p, who)) : db.projects;
-  const jobs = L.groupBy(projects.flatMap(p => L.dueSteps(db, p, now, L.diffDays(now, end)).filter(s => s.plan >= start && (!who || isTask(set, p, s, who)))), s => s.plan);
-  const away = L.groupBy(daysOf(visitsOf(db, others), start, end, set).filter(a => !who || a.person === who), a => a.date);
+  const jobs = L.groupBy(db.projects.flatMap(p => L.dueSteps(db, p, now, L.diffDays(now, end)).filter(s => s.plan >= start && isTaskOf(set, p, s, staff))), s => s.plan);
+  const away = L.groupBy(daysOf(visitsOf(db, others), start, end, set).filter(a => !staff.length || staff.includes(a.person)), a => a.date);
   return (
     <section className="panel ahead" aria-label={`${WEEKS} tuần tới`}>
       <div className="panel-head">

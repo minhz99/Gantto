@@ -1,5 +1,6 @@
 .plan-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
 .plan-tools > input { flex: 1 1 110px; width: auto; max-width: 260px }
+.plan-tools > select { flex: 0 1 auto; width: auto; min-width: 110px; max-width: 200px }
 .plan-add { margin-left: auto; display: flex; gap: 8px }
 
 /* Thanh việc nối liền nhiều ngày. Thanh nằm đè lên các ô sau, còn bấm và quét vẫn ăn vào từng ô. */
@@ -27,7 +28,7 @@
 .tight .chip:not(.long) b { margin: 0 }
 .tight .long { padding-block: 6px }
 @media (max-width: 520px) {
-  .plan-tools > input { max-width: none }
+  .plan-tools > input { max-width: none } .plan-tools > select { flex: 1 1 130px; max-width: none }
   .plan-add { margin-left: 0; flex: 1 1 auto } .plan-add button { flex: 1; white-space: nowrap }
 }
 .heat td, .heat thead th:not(.name) { min-width: 64px }

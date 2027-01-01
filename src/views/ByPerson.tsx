@@ -5,7 +5,7 @@ import { plain } from '../customers';
 import * as L from '../logic';
 import { openMenu } from '../menu';
 import { newId, update, useAccess, useStore } from '../store';
-import { holidayOn, initials, isOff, lookOf, settingsOf, unitName, workName, workShort } from '../settings';
+import { holidayOn, initials, inUnit, isOff, lookOf, settingsOf, unitName, workName, workShort } from '../settings';
 import { lanes } from '../timeline';
 import { useDrag } from '../drag';
 import { daysOf, isVisit, moveTrip, stateOf, toneOf, visitsOf, workNames, type Visit } from '../trips';
@@ -15,7 +15,7 @@ import { openTrip, whenOf } from './TripForm';
 import { briefName, dm, useNowShown, useSweep, wd } from '../ui';
 import type { ViewProps } from './Schedule';
 
-export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewProps, 'open'> & Partial<Pick<ViewProps, 'open'>>) {
+export function ByPerson({ span: { start, end }, find = '', unit = '', open }: Omit<ViewProps, 'open'> & Partial<Pick<ViewProps, 'open'>>) {
   const access = useAccess();
   const { db, others } = useStore();
   const now = L.today(), s = settingsOf(db);
@@ -46,7 +46,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
     return d >= at && d <= L.addDays(at, L.diffDays(live.item.v.from, live.item.v.to));
   };
   const busy = new Set(work.map(a => a.person));
-  const people = db.people.filter(p => (p.dept === 'KT' || busy.has(p.id)) && (plain(p.name).includes(words) || (!!words && plain(unitName(s, p)).includes(words))) && ((p.active && access.sees(p.id)) || busy.has(p.id)));
+  const people = db.people.filter(p => (unit ? inUnit(s, p, unit) : p.dept === 'KT' || busy.has(p.id)) && (plain(p.name).includes(words) || (!!words && plain(unitName(s, p)).includes(words))) && ((p.active && access.sees(p.id)) || busy.has(p.id)));
   const bad = useMemo(() => new Set(L.conflicts(db).map(c => c.person + c.date)), [db]);
   const cells = useMemo(() => L.groupBy(work, a => a.person + a.date), [work]);
   const at = (person: string, d: string): Assignment[] => cells.get(person + d) ?? [];
@@ -74,7 +74,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
     })}
     {isBad && <div><p className="red">Trùng lịch</p></div>}
   </>;
-  const active = people.filter(p => p.dept === 'KT' && p.active && access.sees(p.id));
+  const active = people.filter(p => (unit || p.dept === 'KT') && p.active && access.sees(p.id));
   const free = (d: string) => active.filter(p => at(p.id, d).every(a => a.kind === 'trong') && !L.restsOf(db, p.id).get(d)?.whole).length;
   const box = useNowShown(start + end);
   const side = (d: string) => (isOff(s, d) ? 'sun ' : '') + (L.weekday(d) === 1 ? 'mon ' : '') + (d === now ? 'today ' : '');
@@ -121,7 +121,7 @@ export function ByPerson({ span: { start, end }, find = '', open }: Omit<ViewPro
             </tr>
             );
           })}
-          {!people.length && <tr><td colSpan={days.length + 1}>{words ? 'Không có ai khớp' : 'Chưa có ai'}</td></tr>}
+          {!people.length && <tr><td colSpan={days.length + 1}>{words || unit ? 'Không có ai khớp' : 'Chưa có ai'}</td></tr>}
         </tbody>
       </table>
       {peek.card}

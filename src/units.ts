@@ -1,6 +1,6 @@
 // Những người phụ trách một dự án, theo từng vai trò. Người đầu tiên của kỹ thuật và kinh doanh nằm ở `tech`, `sales` để máy bản cũ vẫn hiểu, những người thêm nằm ở `units`.
 import { kindOf } from './logic';
-import { allRoles, HELPERS, hasPart, leadRoles, roleAt, roleUnit, teamsOf, usualCan } from './settings';
+import { allRoles, HELPERS, hasPart, isMine, leadRoles, roleAt, roleUnit, teamsOf, usualCan } from './settings';
 import type { Dept, Person, Project, Right, Settings, Site, Unit } from './types';
 
 /** Mọi người phụ trách, ở bất kỳ vai trò nào. Phải khớp với private.leads trong supabase/migrations. */
@@ -35,6 +35,8 @@ export function boardPeople(s: Settings, people: Person[], open: Project[]): Per
 
 /** Các vai trò phụ trách của kỹ thuật, lo ba mốc có sẵn khi công ty chưa đặt gì. */
 export const usualUnits = (s: Settings, key: string) => (['khaosat', 'mem', 'cung'].includes(key) ? [...new Set(['KT', ...allRoles(s).filter(r => roleUnit(s, r.key) === 'KT').map(r => r.key)])] : []);
+/** Mốc này là việc của một trong những người đang xem, rỗng là xem mọi người. */
+export const isTaskOf = (s: Settings, p: Project, m: { key: string }, staff: readonly string[]) => !staff.length || staff.some(x => isMine(s, p, x) && isTask(s, p, m, x));
 /** Những vai trò lo mốc này, rỗng là mọi vai trò. */
 export const stepUnits = (s: Settings, m: { key: string }) => { const key = kindOf(m); return s.steps.find(x => x.key === key)?.units ?? usualUnits(s, key); };
 /** Mốc này có phải việc của người này không. Mốc chưa giao cho vai trò nào, hoặc vai trò được giao chưa có ai trong dự án, là việc của mọi người. */

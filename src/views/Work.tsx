@@ -5,27 +5,27 @@ import * as L from '../logic';
 import { openMenu } from '../menu';
 import { useAccess, useStore } from '../store';
 import { jobsByTime, urgency, whenNames, type Job, type When } from '../track';
-import { isMine, nearOf, settingsOf } from '../settings';
-import { isTask } from '../units';
+import { inUnit, isMine, nearOf, settingsOf } from '../settings';
+import { isTaskOf } from '../units';
 import { visitsOf } from '../trips';
 import { dm, leftText, wd } from '../ui';
 import { openTrip } from './TripForm';
+import { UnitPick } from './UnitPick';
 
 /** Mỗi nhóm hiện trước bấy nhiêu việc, để nhóm trễ quá dài không đẩy việc hôm nay ra khỏi màn hình. */
 const FIRST = 10;
 
 /** Việc của mọi dự án theo độ gấp: trễ, hôm nay, 7 ngày tới, rồi tới hết số ngày công ty đặt. */
-export function Work({ who, onWho, day, onDay }: { who: string; onWho: (id: string) => void; day: string; onDay: (d: string) => void }) {
+export function Work({ who, onWho, unit, onUnit, staff, day, onDay }: { who: string; onWho: (id: string) => void; unit: string; onUnit: (unit: string) => void; /** Những người đang xem, rỗng là mọi người. */ staff: string[]; day: string; onDay: (d: string) => void }) {
   const { db, user, others: hidden } = useStore();
   const access = useAccess(), now = L.today(), me = user?.person ?? '', set = settingsOf(db);
-  const mine = who ? db.projects.filter(p => isMine(set, p, who)) : db.projects;
   const [shut, setShut] = useState<When[]>(['next']);
   const [full, setFull] = useState<When[]>([]);
   const flip = (list: When[], w: When) => (list.includes(w) ? list.filter(x => x !== w) : [...list, w]);
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? 'Chưa phân công';
-  const groups = jobsByTime(db, mine, now, who), names = whenNames(settingsOf(db));
+  const groups = jobsByTime(db, db.projects, now, staff), names = whenNames(settingsOf(db));
   const total = Object.values(groups).reduce((n, g) => n + g.length, 0);
-  const others = db.people.filter(p => p.id !== me && (p.id === who || db.projects.some(x => L.isOpen(x) && isMine(set, x, p.id))));
+  const others = db.people.filter(p => p.id !== me && (p.id === who || inUnit(set, p, unit) && db.projects.some(x => L.isOpen(x) && isMine(set, x, p.id))));
   const box = useRef<HTMLElement>(null);
   /** Việc vừa xong rời khỏi danh sách thì con trỏ sang việc kế tiếp, kẻo người dùng bàn phím phải đi lại từ đầu trang. */
   const tick = (e: MouseEvent<HTMLButtonElement>, { project, step }: Job) => {
@@ -49,8 +49,8 @@ export function Work({ who, onWho, day, onDay }: { who: string; onWho: (id: stri
   );
   // Đang chọn một ngày thì chỉ hiện mốc và chuyến đi của ngày đó.
   if (day) {
-    const list = mine.flatMap(project => L.dueSteps(db, project, now, Math.max(0, L.diffDays(now, day))).filter(s => s.plan === day && (!who || isTask(set, project, s, who))).map(step => ({ project, step })));
-    const trips = visitsOf(db, hidden).filter(v => v.from && v.from <= day && v.to >= day && (!who || v.people.some(c => c.person === who)));
+    const list = db.projects.flatMap(project => L.dueSteps(db, project, now, Math.max(0, L.diffDays(now, day))).filter(s => s.plan === day && isTaskOf(set, project, s, staff)).map(step => ({ project, step })));
+    const trips = visitsOf(db, hidden).filter(v => v.from && v.from <= day && v.to >= day && (!staff.length || v.people.some(c => staff.includes(c.person))));
     return (
       <section className="panel work" ref={box} aria-label={`Ngày ${dm(day)}`}>
         <div className="panel-head"><h2>{wd(day)} {dm(day)}</h2><button type="button" onClick={() => onDay('')}>Xem mọi việc</button></div>
@@ -71,6 +71,7 @@ export function Work({ who, onWho, day, onDay }: { who: string; onWho: (id: stri
     <section className="panel work" ref={box} aria-label="Việc cần theo dõi">
       <div className="panel-head">
         <h2>Việc cần theo dõi</h2>
+        <UnitPick value={unit} onChange={onUnit} />
         <select aria-label="Việc của ai" value={who} onChange={e => onWho(e.target.value)}>
           <option value="">Mọi người</option>
           {me && <option value={me}>Của tôi</option>}

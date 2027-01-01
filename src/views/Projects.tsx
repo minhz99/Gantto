@@ -9,7 +9,7 @@ import { during, spanOf, type Period } from '../period';
 import { store, useStored } from '../personal';
 import { usePhone } from '../phone';
 import { say, useAccess, useStore } from '../store';
-import { allStages, hasPart, inText, isMine, settingsOf, stageName, stageTone, stagesOf } from '../settings';
+import { allStages, hasPart, inText, inUnit, isMine, settingsOf, stageName, stageTone, stagesOf } from '../settings';
 import { isTask, leadsIn, leadsOf } from '../units';
 import type { Db, Project, Dept } from '../types';
 import { progress, takesPart, urgency } from '../track';
@@ -20,6 +20,7 @@ import { Gantt } from './Gantt';
 import { OpenUp } from './OpenUp';
 import { PeriodPicker } from './PeriodPicker';
 import { ProjectForm } from './ProjectForm';
+import { UnitPick, useUnit } from './UnitPick';
 
 type View = 'gantt' | 'board' | 'table' | 'customers';
 const VIEWS: [View, string][] = [['gantt', 'Tiến độ dự án'], ['board', 'Việc từng người'], ['table', 'Bảng'], ['customers', 'Khách hàng']];
@@ -63,6 +64,8 @@ export function Projects() {
   /** Nhân viên bấm thẻ Dự án là thấy dự án của mình trước. Mở từ một con số thì theo đúng địa chỉ. */
   const home = asked ? askedPerson : me;
   const [person, setPerson] = useKept(spot('nguoi'), home);
+  /** Bộ phận: dự án có người của bộ phận đó tham gia. */
+  const [unit, setUnit] = useUnit(spot('bo-phan')), staff = unit ? db.people.filter(p => inUnit(set, p, unit)) : [];
   const [period, setPeriod] = useKept<Period | null>(spot('thoi-gian'), () => periodIn(askedPeriod));
   const [sort, setSort] = useKept<{ by: number; down: boolean } | null>('du-an/xep', null);
   /** Trên điện thoại các ô lọc nằm gọn sau nút Lọc. */
@@ -90,11 +93,14 @@ export function Projects() {
     }
   };
   /** Mọi dự án khớp các ô lọc khác, để ghi số dự án cạnh từng lựa chọn. */
+  const planned = useMemo(() => new Set(L.withTrips(db).assignments.map(a => `${a.person} ${a.project}`)), [db]);
+  const joins = (p: Project, id: string) => takesPart(p, id) || planned.has(`${id} ${p.id}`);
   const matched = rowsOf(db, now)
     .sort((a, b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1))
     .filter(p => (!span || during(db, p, span, now))
       // "Của tôi" theo các vai đặt trong Cài đặt, khớp với Việc của tôi. Lọc một người khác thì kể cả nơi họ chỉ có lịch đi.
-      && (!person || (person === me ? isMine(set, p, me) : takesPart(p, person) || L.withTrips(db).assignments.some(a => a.project === p.id && a.person === person)))
+      && (!person || (person === me ? isMine(set, p, me) : joins(p, person)))
+      && (!unit || staff.some(x => joins(p, x.id)))
       && (!words || plain(`${p.company} ${clientOf(db, p.id)?.name ?? ''} ${p.industry} ${p.type}`).includes(words)));
   const rows = matched.filter(p => fits(p, stage));
   const names = (r: Project, base: Dept) => leadsIn(set, r, base).map(name).join(', ');
@@ -108,16 +114,16 @@ export function Projects() {
     return !x || !y ? Number(!x) - Number(!y) : x.localeCompare(y, 'vi') * (sort.down ? -1 : 1);
   });
   const periods = <PeriodPicker compact none="Mọi thời gian" units={['thang', 'quy', 'nam']} value={period} onChange={setPeriod} />;
-  const used = [stage !== 'open', person !== (asked ? '' : me), period].filter(Boolean).length;
-  const clear = () => { setQ(''); setStage('open'); setPerson(asked ? '' : me); setPeriod(null); };
+  const used = [stage !== 'open', person !== (asked ? '' : me), unit, period].filter(Boolean).length;
+  const clear = () => { setQ(''); setStage('open'); setPerson(asked ? '' : me); setUnit(''); setPeriod(null); };
   // Dự án vừa lưu mà không khớp bộ lọc: mới thêm thì bỏ lọc cho thấy, đang sửa thì báo đã lưu.
   const [just, setJust] = useState<{ id: string; isNew: boolean } | null>(null), hidden = just && !rows.some(r => r.id === just.id) && db.projects.find(p => p.id === just.id);
   useEffect(() => {
     if (!just) return;
     setJust(null);
     if (!hidden) return;
-    if (just.isNew) { setQ(''); setStage('open'); setPerson(''); setPeriod(null); } else say(`Đã lưu ${hidden.company}`);
-  }, [just, hidden, setQ, setStage, setPerson, setPeriod]);
+    if (just.isNew) { setQ(''); setStage('open'); setPerson(''); setUnit(''); setPeriod(null); } else say(`Đã lưu ${hidden.company}`);
+  }, [just, hidden, setQ, setStage, setPerson, setUnit, setPeriod]);
   const open = (id: string) => setEdit(db.projects.find(p => p.id === id) ?? null);
   return (
     <>
@@ -131,10 +137,11 @@ export function Projects() {
         <div className={unfold ? 'filters on' : 'filters'}><select aria-label="Giai đoạn" value={stage} onChange={e => setStage(e.target.value as typeof stage)}>
           {filters.filter(([k]) => k === stage || !allStages(set).includes(k) || stagesOf(set).some(x => x[0] === k) || matched.some(p => p.stage === k)).map(([k, label]) => <option key={k} value={k}>{label} ({matched.filter(p => fits(p, k)).length})</option>)}
         </select>
+        <UnitPick value={unit} onChange={u => { setUnit(u); if (person !== me && !db.people.some(p => p.id === person && inUnit(set, p, u))) setPerson(''); }} />
         <select aria-label="Người tham gia" value={person} onChange={e => setPerson(e.target.value)}>
           <option value="">Mọi người</option>
           {me && <option value={me}>Của tôi</option>}
-          {db.people.filter(p => p.id !== me).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {db.people.filter(p => p.id !== me && (inUnit(set, p, unit) || p.id === person)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         {view !== 'gantt' && periods}</div>
         {(used > 0 || q) && <button type="button" className="icon" title="Xoá lọc" aria-label="Xoá lọc" onClick={clear}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 3.5h11L9.5 9v5l-3-1.5V9zM12 11.5l4 4M16 11.5l-4 4" /></svg></button>}
@@ -148,7 +155,7 @@ export function Projects() {
       </div>}
       {view === 'customers' && <Customers words={words} />}
       {view === 'gantt' && <Gantt rows={rows} open={open} fresh={fresh} span={span} tools={periods} />}
-      {view === 'board' && <Board rows={rows} person={person} filtered={!!words || !!span || stage !== 'open'} open={open} />}
+      {view === 'board' && <Board rows={rows} person={person} unit={unit} filtered={!!words || !!unit || !!span || stage !== 'open'} open={open} />}
       {view === 'table' && phone && <div className="sort-row">
         <select aria-label="Xếp theo" value={sort?.by ?? ''} onChange={e => setSort(e.target.value === '' ? null : { by: Number(e.target.value), down: false })}>
           <option value="">Gấp nhất ở trên</option>{cols.map(([label], i) => <option key={i} value={i}>Xếp theo {inText(label)}</option>)}

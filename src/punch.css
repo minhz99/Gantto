@@ -2,6 +2,7 @@
 .punch { display: grid; gap: 16px; max-width: 640px }
 .punch-who { display: flex; align-items: center; gap: 8px; font-weight: 600 }
 .punch-who select { flex: 1 }
+.punch-pick { display: grid; gap: 8px }
 .punch-day h2 small { font-weight: 500; color: var(--mute) }
 .punch-all { width: 100%; margin: 10px 0 2px }
 .punch-shift { padding: 10px 0; border-top: 1px solid var(--line) }
