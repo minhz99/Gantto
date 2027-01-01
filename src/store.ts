@@ -329,6 +329,8 @@ export async function connect() {
   let mine = turn;
   const spare = __WEB__ && !owner ? recall() : null; // đọc cùng lúc hỏi máy chủ, khỏi chờ nối nhau
   try {
+    // Máy báo không có mạng thì khỏi hỏi: thư viện Supabase tự thử lại tới 25 giây mới chịu thôi.
+    if (state.phase === 'loading' && navigator.onLine === false) throw new Error('Không có mạng.');
     const { user, upgrade, other = '' } = await (await backend).me();
     if (mine !== turn) return;
     connecting.hold(); // tải dữ liệu còn có thể hỏng, xong hẳn mới đặt lại nhịp
