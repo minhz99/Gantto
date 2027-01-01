@@ -80,7 +80,7 @@ const GONE = 'Mã Supabase đã lưu hết hạn hoặc không còn dùng đư�
 export const useFunctionsError = () => useStored(FAILED) ?? '';
 export const forgetToken = () => { store(KEY, null); store(FAILED, null); };
 
-const carried = (): Promise<Sources> => (__DEMO__ ? Promise.resolve({ migrations: [], accounts: "const VERSION = '2';", mcp: 'mau', push: 'mau' }) : sources());
+const carried = (): Promise<Sources> => (__DEMO__ ? Promise.resolve({ migrations: [], accounts: "const VERSION = '3';", mcp: 'mau', push: 'mau' }) : sources());
 const wanted = (src: Sources): Record<Fn, string> => ({ accounts: versionIn(src.accounts), mcp: __VERSION__, push: __VERSION__ });
 /** Bản xem thử không gọi tới Supabase. */
 let sample = false;
