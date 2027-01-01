@@ -4,7 +4,7 @@ import { useKept } from '../kept';
 import * as L from '../logic';
 import { pickPeople, type PersonKey, type PersonSort } from '../people';
 import { newId, say, update, useAccess, useStore } from '../store';
-import { isOver, settingsOf, unitName, unitOf, unitsOf } from '../settings';
+import { isOver, nameKey, settingsOf, unitName, unitOf, unitsOf } from '../settings';
 import { leadsOf } from '../units';
 import type { Person, Settings } from '../types';
 import { blend } from '../changes';
@@ -84,7 +84,10 @@ export function PersonForm({ initial, onSaved, onClose }: { initial: Person; onS
     e.preventDefault();
     const name = p.name.trim();
     if (!name) return;
-    const next = { ...p, name, short: p.short.trim() || (name.split(' ').at(-1) ?? name) };
+    const called = (x: string) => x.split(' ').at(-1) ?? x, short = p.short.trim();
+    // Tên gọi do phần mềm tự đặt thì đổi theo họ tên.
+    const own = p.id && short === initial.short && short === called(initial.name.trim());
+    const next = { ...p, name, short: own ? called(name) : short || called(name) };
     const saved = next.id ? unlessClash(() => blend(db.people.find(x => x.id === next.id), initial, next)) : next;
     if (!saved) return setClash(true);
     const id = next.id || newId('n');
@@ -102,7 +105,8 @@ export function PersonForm({ initial, onSaved, onClose }: { initial: Person; onS
             {[...unitsOf(s), ...(unitsOf(s).some(u => u.key === unitOf(s, p)) ? [] : [{ key: unitOf(s, p), name: unitName(s, p) }])].map(u => <option key={u.key} value={u.key}>{u.name}</option>)}
           </select></Field>
           <label className="check wide"><input type="checkbox" checked={p.active} onChange={e => setP({ ...p, active: e.target.checked })} />Đang làm việc</label>
-          <Clash on={clash} />
+          {!!p.name.trim() && db.people.some(x => x.id !== p.id && nameKey(x.name) === nameKey(p.name)) && <p className="warn wide" role="alert">Nhân sự đã có người tên {p.name.trim()}.</p>}
+          <Clash on={clash} gone={!!p.id && !db.people.some(x => x.id === p.id)} />
         </div>
         <footer><button className="primary">Lưu</button></footer>
       </form>

@@ -7,7 +7,7 @@ import { findClient, retitle } from '../customers';
 import { asStage, HELPERS, hasPart, isOver, joinTypes, roleName, setStage, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
 import type { Milestone, OwnField, Product, Project } from '../types';
 import { blend } from '../changes';
-import { Clash, DateInput, dmy, dropRow, Field, Modal, NOT_BLANK, tabKeys, unlessClash } from '../ui';
+import { addRow, Clash, DateInput, dmy, dropRow, Field, Modal, NOT_BLANK, tabKeys, unlessClash } from '../ui';
 import { keepTrips } from '../trips';
 import { canOf, leadsIn, leadsOf, unitRows } from '../units';
 import { Rights } from './Rights';
@@ -42,6 +42,8 @@ function OwnInput({ field, value, off, onChange }: { field: OwnField; value: str
 type Tab = 'chung' | 'moc' | 'khach' | 'xem';
 /** Các ô về khách hàng, lấy sẵn từ dự án trước của họ. */
 const CONTACT = ['industry', 'address', 'contact', 'phone'] as const;
+/** Các ô thuộc quyền sửa thông tin dự án. */
+const INFO = ['type', 'status', 'phase', 'waiting', 'waitingSince', 'extra', 'note', 'data'] as const;
 
 /** Người không sửa được thì xem trang tóm tắt, không phải biểu mẫu bị khoá. */
 export function ProjectForm(props: { initial: Project; onSaved?: (id: string) => void; onClose: () => void }) {
@@ -58,7 +60,7 @@ function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: 
   /** Tên khách hàng đang thêm, null là không mở biểu mẫu. */
   const [adding, setAdding] = useState<string | null>(null);
   const [past, setPast] = useState(false);
-  const [groups, setGroups] = useState(false);
+  const [groups, setGroups] = useState(false), [added, setAdded] = useState('');
   const [clash, setClash] = useState(false);
   /** Đã bấm Lưu mà chưa chọn khách hàng. */
   const [asked, setAsked] = useState(false);
@@ -103,7 +105,9 @@ function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: 
   };
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const next = { ...p, company: access.edit ? p.company.trim() : p.company, milestones: p.milestones.map(L.cleanStep), helpers: canHelp ? p.helpers.filter(x => !leadsOf(p).includes(x)) : p.helpers };
+    // Quyền có thể vừa bị rút lúc đang gõ: phần đó về như cũ, kẻo máy chủ từ chối cả lần lưu.
+    const back = p.id ? [...(canContact ? [] : CONTACT), ...(canInfo ? [] : INFO)] : [];
+    const next = { ...p, ...Object.fromEntries(back.map(k => [k, initial[k]])), company: access.edit ? p.company.trim() : p.company, milestones: p.milestones.map(L.cleanStep), helpers: canHelp ? p.helpers.filter(x => !leadsOf(p).includes(x)) : p.helpers };
     if (!next.company) { setTab('chung'); return setAsked(true); }
     if (lateDue) return setTab('chung');
     if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(m => L.badRange(m) || L.tooLong(m, initial.milestones.find(x => x.key === m.key)))) return showWrong(e.currentTarget);
@@ -134,14 +138,14 @@ function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: 
           {list.map(m => (
             <li key={m.key}>
               <input type="checkbox" className="tick" disabled={!canDone} checked={!!m.done} aria-label={`Đã xong ${m.name}`} title={m.done ? `Xong ngày ${dmy(m.done)}` : 'Đánh dấu đã xong'} onChange={e => setStep(m, { ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />
-              <Field label="Tên mốc"><input required {...NOT_BLANK} value={m.name} disabled={!canDate} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
+              <Field label="Tên mốc"><input required data-name {...NOT_BLANK} value={m.name} disabled={!canDate} onChange={e => setStep(m, { ...m, name: e.target.value })} /></Field>
               <StepColor value={m} off={!canDate} onChange={v => setStep(m, v)} />
               <StepDates value={m} off={!canDate} tick={canDone} onChange={v => setStep(m, v)} />
               {canDate && <button type="button" className="danger" aria-label={`Xoá mốc ${m.name}`} title="Xoá mốc" onClick={() => dropRow(() => set('milestones', p.milestones.filter(x => x !== m)))}>✕</button>}
             </li>
           ))}
         </ul>
-        {canDate && <div className="add-steps"><button type="button" data-add className="add-step" onClick={add}>Thêm mốc</button>
+        {canDate && <div className="add-steps"><button type="button" data-add className="add-step" onClick={e => addRow(e.currentTarget.parentElement?.previousElementSibling, add)}>Thêm mốc</button>
           {types.length + past.length > 0 && <select aria-label="Thêm mốc có sẵn" value="" onChange={e => {
             const own = newId('m'), { key, ...m } = pickStep(e.target.value, s, past, own);
             if (m.name) set('milestones', [...p.milestones, openStep({ key: product && key !== own ? `${key}@${product}` : key, ...m, ...(product ? { product } : {}) }, s)]);
@@ -239,16 +243,19 @@ function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: 
                 <div className="field"><span id="nhom">Thêm cả nhóm</span><div className="group-row">
                   <select aria-labelledby="nhom" value="" onChange={e => {
                     const g = db.groups.find(x => x.id === e.target.value);
-                    if (g) set('viewers', [...new Set([...p.viewers, ...g.members])]);
+                    if (!g) return;
+                    const sees = (id: string) => p.viewers.includes(id) || p.helpers.includes(id) || leadsOf(p).includes(id);
+                    setAdded(g.members.every(sees) ? g.members.length ? `Mọi người trong nhóm ${g.name} đã xem được.` : `Nhóm ${g.name} chưa có ai.` : '');
+                    set('viewers', [...new Set([...p.viewers, ...g.members])]);
                   }}><option value="">Chọn nhóm</option>{db.groups.map(g => <option key={g.id} value={g.id}>{g.name} ({g.members.length})</option>)}</select>
                   <button type="button" onClick={() => setGroups(true)}>Sửa nhóm</button>
-                </div></div>
+                </div>{added && <p role="status">{added}</p>}</div>
               </>}
               <h3 className="wide">Quyền sửa</h3>
               <label className="check wide"><input type="checkbox" checked={own} onChange={e => set('rights', e.target.checked ? Object.fromEntries(holders.map(k => [k, canOf(s, null, k)])) : {})} />Quyền riêng cho dự án này</label>
               <div className="wide"><Rights rows={holders.map(key => ({ key, name: roleName(s, key), can: canOf(s, p, key) }))} off={!own} onChange={(key, can) => set('rights', { ...p.rights, [key]: can })} /></div>
           </div>}
-          <footer><Clash on={clash} /><button className="primary">Lưu</button></footer>
+          <footer><Clash on={clash} gone={!!p.id && !db.projects.some(x => x.id === p.id)} /><button className="primary">Lưu</button></footer>
         </form>
       </Modal>
       {adding !== null && <CustomerForm initial={{ id: '', name: adding, short: '', projects: [] }} onSaved={choose} onClose={() => setAdding(null)} />}

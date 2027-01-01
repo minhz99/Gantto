@@ -6,7 +6,7 @@ import { newId, update, useAccess, useStore } from '../store';
 import { dayJobs, holidaysOf, settingsOf, skipped, workName } from '../settings';
 import { blankTrip, visitsOf } from '../trips';
 import type { Assignment } from '../types';
-import { openTrip } from './TripForm';
+import { openTrip, tripFor } from './TripForm';
 import { DateInput, DeleteButton, dm, dropRow, Field, Modal, wd } from '../ui';
 
 /** Một người và một ngày thì mở lịch của người đó, còn lại là phân công nhóm. */
@@ -23,7 +23,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const s = settingsOf(db), jobs = dayJobs(s);
   const [picked, setPicked] = useState(() => (jobs.find(j => j.id === 'hientruong') ?? jobs[0])?.id ?? '');
   const job = jobs.find(j => j.id === picked) ?? jobs[0];
-  const [project, setProject] = useState(draft.project ?? '');
+  const [chosen, setProject] = useState(draft.project ?? ''), project = db.projects.some(p => p.id === chosen) ? chosen : ''; // dự án có thể vừa bị xoá ở nơi khác
   const [rest, setRest] = useState(false);
   /** Đã bấm Phân công mà còn thiếu. */
   const [asked, setAsked] = useState(false);
@@ -99,7 +99,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
           {clashes.length > 0 && <p className="warn wide" role="alert">Trùng lịch: {clashes.slice(0, 6).map(c =>
             `${db.people.find(p => p.id === c.person)?.short} ${dm(c.date)}`).join(', ')}{clashes.length > 6 && ` và ${clashes.length - 6} lượt khác`}</p>}
         </div>
-        <footer>{from && <button type="button" onClick={() => { onClose(); openTrip({ ...blankTrip(from, people), to: to >= from ? to : from }); }}>Thêm chuyến</button>}<button className="primary" disabled={!job}>{clashes.length ? 'Vẫn phân công' : 'Phân công'}{ready && ` ${added.length} lượt`}</button></footer>
+        <footer>{from && <button type="button" onClick={() => { onClose(); openTrip({ ...tripFor(db, linkable ? project : '', blankTrip(from, people)), to: to >= from ? to : from }); }}>Thêm chuyến</button>}<button className="primary" disabled={!job}>{clashes.length ? 'Vẫn phân công' : 'Phân công'}{ready && ` ${added.length} lượt`}</button></footer>
       </form>}
     </Modal>
   );

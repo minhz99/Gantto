@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { carry, same } from './changes';
 import { refusedHeard } from './store';
+import { holidaysOf } from './settings';
 import type { Settings } from './types';
 
 /** `base` là cài đặt đang chạy lúc sửa, để biết đã sửa những chỗ nào khi nơi khác vừa lưu bản mới. */
@@ -14,7 +15,9 @@ let returned = 0;
 const listeners = new Set<() => void>();
 const put = (next: Draft | null) => { if (next === draft) return; draft = next; for (const f of listeners) f(); };
 
-export const draftFor = (user: string, now: Settings) => (draft?.user === user ? carry(now, draft.base, draft.value) : { value: now, clash: false });
+/** Công ty còn dùng ngày lễ mặc định thì bản gốc chưa ghi danh sách nào. Hai nơi cùng sửa thì cả hai đều sửa từ danh sách mặc định đó. */
+const listed = (base: Settings, ...both: Settings[]): Settings => (!base.rules.holidays && both.every(x => x.rules.holidays) ? { ...base, rules: { ...base.rules, holidays: holidaysOf(base) } } : base);
+export const draftFor = (user: string, now: Settings) => (draft?.user === user ? carry(now, listed(draft.base, now, draft.value), draft.value) : { value: now, clash: false });
 export const keepDraft = (next: Draft | null) => put(next);
 export function sendDraft(next: Draft, as: Settings) { sent = { ...next, as }; put(null); }
 refusedHeard.add(batch => {

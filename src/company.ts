@@ -181,7 +181,9 @@ function tidy(v: Settings): Rules {
   };
 }
 /** Bản sẽ lưu: bỏ khoảng trắng thừa và những mục trùng mặc định. */
-export const ready = (v: Settings): Settings => ({ ...v, rules: tidy(v), types: v.types.map(x => ({ ...x, name: x.name.replace(/\s+/g, ' ').trim() })), marks: v.marks.map(x => ({ ...x, name: x.name.trim(), short: x.short.trim() })), jobs: v.jobs.map(x => ({ ...x, name: x.name.trim() })), tech: v.tech.trim(), sales: v.sales.trim(), works: v.works.map(x => ({ ...x, name: x.name.trim() })), fields: v.fields.map(x => ({ ...x, name: x.name.trim(), ...(x.options ? { options: x.options } : {}) })), steps: v.steps.map(x => ({ ...x, name: x.name.trim() })) });
+/** Dòng cài đặt như khi đã lưu: mục ghi `undefined` coi như không có, nếu không thì đổi rồi đổi lại vẫn bị coi là khác. */
+export const ready = (v: Settings): Settings => JSON.parse(JSON.stringify(neat(v))) as Settings;
+const neat = (v: Settings): Settings => ({ ...v, rules: tidy(v), types: v.types.map(x => ({ ...x, name: x.name.replace(/\s+/g, ' ').trim() })), marks: v.marks.map(x => ({ ...x, name: x.name.trim(), short: x.short.trim() })), jobs: v.jobs.map(x => ({ ...x, name: x.name.trim() })), tech: v.tech.trim(), sales: v.sales.trim(), works: v.works.map(x => ({ ...x, name: x.name.trim() })), fields: v.fields.map(x => ({ ...x, name: x.name.trim(), ...(x.options ? { options: x.options } : {}) })), steps: v.steps.map(x => ({ ...x, name: x.name.trim() })) });
 
 /** Hai mục cùng tên trong một danh sách thì không phân biệt được khi chọn. Tên trùng có từ trước thì vẫn cho lưu. */
 function twice(s: Settings, before: Settings): string {

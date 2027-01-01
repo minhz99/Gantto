@@ -83,7 +83,7 @@ function unclaimed(db: Db, p: Project, trip: string): Milestone[] {
 export function freeSteps(db: Db, project: string, trip: string, now?: Trip, at?: Trip): { key: string; name: string; open: boolean }[] {
   const s = settingsOf(db), p = db.projects.find(x => x.id === project), own = p && now?.project === project ? L.stepOf(p, now) : undefined;
   const all = p ? unclaimed(db, p, trip) : [], hit = (m: Milestone) => m === own || (!!at && (!own || L.boundKey(own) !== L.boundKey(m)) && m === pickStep(all, L.boundKey(m), at));
-  const list = all.filter(m => markOfStep(s, m)).sort((a, b) => Number(b === own) - Number(a === own) || Number(hit(b)) - Number(hit(a)))
+  const list = all.filter(m => markOfStep(s, m)).sort((a, b) => Number(b === own) - Number(a === own) || Number(hit(b)) - Number(hit(a)) || Number(!b.plan && !b.done) - Number(!a.plan && !a.done))
     .map(m => ({ key: L.boundKey(m), name: [m.name, p?.products.find(x => x.id === m.product)?.name].filter(Boolean).join(', '), open: !m.plan && !m.done }));
   return list.filter((x, i) => list.findIndex(y => y.key === x.key) === i);
 }
@@ -166,6 +166,8 @@ export function moveTrip(db: Db, v: Visit, from: string, swap: [string, string] 
   const people = !change ? v.people : swap[0] ? v.people.map(c => (c.person === swap[0] ? { ...c, person: swap[1] } : c)) : [...v.people, { person: swap[1], role: '' }];
   return saveTrip(db, v, { ...v, from, to, month: '', people }, id);
 }
+/** Chuyến đúng như lúc này, vì trong lúc đang kéo thì máy khác có thể vừa sửa hoặc xoá nó. */
+export const freshVisit = (db: Db, others: Site[], v: Visit) => visitsOf(db, others).find(x => x.id === v.id);
 /** Mốc bị xoá, bỏ ngày hay đổi khoá thì chuyến gắn với nó giữ những ngày đang hiện, không quay về ngày cũ đã ghi lúc thêm chuyến.
     Dự án có nhiều mốc khảo sát thì chuyến đi theo đúng mốc của nó, không nhảy sang mốc khác. */
 export function keepTrips(trips: Trip[], before: Project, after: Project): Trip[] {
