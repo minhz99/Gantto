@@ -7,7 +7,7 @@ import type { Span } from '../period';
 import { holidayOn, hueOf, inUnit, isOff, jobsOf, markOfStep, recentOf, settingsOf, stepLook, worksOf } from '../settings';
 import { newId, update, updateSaying, useAccess, useStore } from '../store';
 import { lanes } from '../timeline';
-import { blankTrip, busyWith, gearText, landing, moveTrip, saveTrip, stateOf, toneOf, visitsOf, workNames, type State, type Visit } from '../trips';
+import { blankTrip, busyWith, freshVisit, gearText, landing, moveTrip, saveTrip, stateOf, toneOf, visitsOf, workNames, type State, type Visit } from '../trips';
 import { briefName, dm } from '../ui';
 import { leadsOf } from '../units';
 import { openTrip, whenOf } from './TripForm';
@@ -64,9 +64,9 @@ export function Legend({ others }: { others?: boolean }) {
 export const NoTrip = () => <p className="empty-note">Không có chuyến nào khớp trong khoảng này</p>;
 export function TripCalendar({ span: { start, end }, find, unit }: { span: Span; find: string; unit?: string }) {
   const access = useAccess();
-  const { db, shown, bad, names, none } = useVisits(find, unit);
+  const { db, shown, bad, names, none } = useVisits(find, unit), { others } = useStore();
   const s = settingsOf(db), now = L.today();
-  const { live, grab, dragged } = useDrag<Visit>((v, from, to) => update(d => moveTrip(d, v, v.from && from ? L.addDays(v.from, L.diffDays(from.day, to.day)) : to.day, null, () => newId('c'))));
+  const { live, grab, dragged } = useDrag<Visit>((v, from, to) => update(d => { const now = freshVisit(d, others, v); return now ? moveTrip(d, now, v.from && from ? L.addDays(v.from, L.diffDays(from.day, to.day)) : to.day, null, () => newId('c')) : d; }));
   const target = live?.to && { from: live.item.from && live.from ? L.addDays(live.item.from, L.diffDays(live.from.day, live.to.day)) : live.to.day, days: live.item.from ? L.diffDays(live.item.from, live.item.to) : 0 };
   const over = (d: string) => !!target && d >= target.from && d <= L.addDays(target.from, target.days);
   const undated = shown.filter(v => !v.from).sort((a, b) => a.month.localeCompare(b.month));
@@ -118,8 +118,8 @@ export function TripList({ find, unit }: { find: string; unit?: string }) {
   const { live, grab, dragged } = useDrag<Visit>((v, _, { day }) => {
     const at = landing(v, day as State, now);
     if (!at) return;
-    if (!v.from) return openTrip(v);
-    updateSaying(`${v.title}: ${GROUPS.find(g => g[0] === at)![1]}`, d => saveTrip(d, v, { ...v, firm: at !== 'plan' }, () => newId('c')));
+    if (!v.from) return openTrip(v, { firm: at !== 'plan' });
+    updateSaying(`${v.title}: ${GROUPS.find(g => g[0] === at)![1]}`, d => { const now = freshVisit(d, others, v); return now ? saveTrip(d, now, { ...now, firm: at !== 'plan' }, () => newId('c')) : d; });
   });
   const target = live?.to && landing(live.item, live.to.day as State, now);
   const groups = GROUPS.map(([k, name]) => {
