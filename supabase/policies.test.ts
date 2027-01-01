@@ -1105,6 +1105,7 @@ test('chuyển lịch sử về máy lưu hồ sơ: chỉ phần cũ, khớp m�
   assert.deepEqual((await pull('admin')).rows, rows);
   assert.deepEqual(await rpc('nhanvien', 'notices'), bell);
   assert.isTrue((await pull('admin', top - 1)).whole, 'máy lâu không mở thì tải lại toàn bộ');
+  await pg.exec('delete from private.viewer_changed where true'); // quản trị vừa bị đổi quyền ở các bài trên đúng vào số này
   assert.isFalse((await pull('admin', top)).whole);
 
   // Dòng mới nhất luôn còn dù đã cũ, nếu không số phiên bản sẽ tụt.
@@ -1444,6 +1445,26 @@ test('tình trạng chạy nền: chỉ quản trị xem được, báo trễ đ
   assert.isTrue((await health()).push.late);
   await work();
   assert.isFalse((await health()).push.late);
+});
+
+test('dọn dữ liệu tạm: một bước hỏng thì các bước khác vẫn chạy, ghi lại lý do, lần sau dọn được thì hết báo', async () => {
+  const old = async () => {
+    await pg.exec("delete from private.pairings where true");
+    await pg.query("insert into private.pairings (code, account, at) select 'dọn', id, now() - interval '2 days' from public.accounts where role = 'admin' and active");
+  };
+  const left = async () => (await pg.query("select from private.pairings where at < now() - interval '1 day'")).rows.length;
+  // Sổ của pg_cron đổi kiểu cột thì bước cuối hỏng.
+  await pg.exec("create schema if not exists cron; create table cron.job_run_details (end_time text, start_time text); insert into cron.job_run_details values ('x', 'x')");
+  try {
+    await old();
+    await pg.exec('select private.nightly()');
+    const bad = await health();
+    assert.equal(await left(), 0);
+    assert.match(bad.tidy.note, /^sổ chạy nền: /);
+    assert.equal(bad.backup.note, '', 'sao lưu không liên quan');
+  } finally { await pg.exec('drop table cron.job_run_details'); }
+  await pg.exec('select private.nightly()');
+  assert.equal((await health()).tidy.note, '');
 });
 
 // ---------- Dung lượng và băng thông ----------
