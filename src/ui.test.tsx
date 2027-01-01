@@ -4,7 +4,7 @@ import { afterEach, assert, test, vi } from 'vitest';
 import { useToday } from './day';
 import { askFirst, dropMenu, MenuHost } from './menu';
 import { button, buttons, click, clickAgain, field, focused, press, show, type } from './testui';
-import { ColorPick, Copy, DateInput, DeleteButton, dropRow, Field, Modal, tabKeys } from './ui';
+import { ColorPick, Copy, DateInput, DeleteButton, dropRow, Field, Modal, tabKeys, useNowShown } from './ui';
 
 afterEach(() => { vi.useRealTimers(); });
 
@@ -324,4 +324,24 @@ test('menu: bấm đúp nút quay lại thì chỉ quay lại, cú sau không ch
     click(button(name));
     assert.lengthOf(run.mock.calls, times);
   }
+});
+
+test('bảng cuộn tới hôm nay thì dừng ở mép một cột, cột cạnh cột tên không bị che một phần', () => {
+  /** Khung rộng 430, cột tên 100, mỗi cột sau 60, bảng nằm cách mép 21. */
+  function Grid({ days, now }: { days: number; now: number }) {
+    const box = useNowShown(`${days}`);
+    return <div ref={box}><table><thead><tr><th className="name">Tên</th>{Array.from({ length: days }, (_, i) => <th key={i} className={i === now ? 'now' : ''}>{i}</th>)}</tr></thead></table></div>;
+  }
+  const col = (x: HTMLElement) => (x.tagName === 'TH' ? [...x.parentElement!.children].indexOf(x) : -1), total = (x: HTMLElement) => 100 + 60 * (x.querySelectorAll('th').length - 1);
+  const put = (name: string, get: (x: HTMLElement) => number) => vi.spyOn(HTMLElement.prototype, name as 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) { return get(this); });
+  put('offsetLeft', x => (col(x) < 0 ? 21 : col(x) ? 21 + 100 + 60 * (col(x) - 1) : 21));
+  put('offsetWidth', x => (col(x) ? 60 : 100));
+  put('clientWidth', () => 430);
+  put('scrollWidth', total);
+  for (const [days, now, want] of [[31, 10, 420], [6, 3, 0], [6, 5, 30], [31, 30, 1530]]) {
+    const draw = show(<Grid days={days} now={now} />);
+    assert.equal(document.querySelector('table')!.parentElement!.scrollLeft, want, `${days} cột, hôm nay là cột ${now}`);
+    draw(null);
+  }
+  vi.restoreAllMocks();
 });

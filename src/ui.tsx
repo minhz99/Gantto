@@ -259,7 +259,14 @@ export function useNowShown(key: string) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current, at = el?.querySelector<HTMLElement>('thead .now'), name = el?.querySelector<HTMLElement>('thead .name');
-    if (el) el.scrollLeft = at && name ? at.offsetLeft - name.offsetWidth - (el.clientWidth - name.offsetWidth - at.offsetWidth) / 2 : 0;
+    if (!el) return;
+    if (!at || !name) { el.scrollLeft = 0; return; }
+    /** Cuộn tới đâu thì cột này nằm sát cột tên. Trừ lề của bảng so với khung ngoài. */
+    const edge = (x: HTMLElement) => x.offsetLeft - (x.closest('table')?.offsetLeft ?? 0) - name.offsetWidth;
+    const want = Math.min(el.scrollWidth - el.clientWidth, edge(at) - (el.clientWidth - name.offsetWidth - at.offsetWidth) / 2);
+    // Dừng ở mép một cột, kẻo cột cạnh cột tên bị che mất một phần, như 25 đọc thành 5. Hôm nay nằm sát mép phải thì vẫn phải thấy đủ.
+    const to = Math.max(0, ...[...el.querySelectorAll<HTMLElement>('thead th:not(.name)')].map(edge).filter(x => x <= want));
+    el.scrollLeft = edge(at) + name.offsetWidth + at.offsetWidth > to + el.clientWidth ? want : to;
   }, [key]);
   return box;
 }

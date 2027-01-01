@@ -50,7 +50,7 @@ export function ticks(v: View, width: number): { major: Tick[]; minor: Tick[] } 
     const next = addMonths(m, every - past);
     if (first && (num(`${next}-01`) - v.at) * day < 100) continue;
     major.push({ n: num(`${m}-01`), x: Math.max(0, x(`${m}-01`)), label: every >= 12 ? m.slice(0, 4)
-      : month >= 84 ? `Tháng ${n}/${m.slice(0, 4)}` : n === 1 || (!major.length && month * every >= 44) ? `${n}/${m.slice(month * every >= 52 ? 0 : 2, 4)}` : `T${n}` });
+      : month >= 108 ? `Tháng ${n}/${m.slice(0, 4)}` : n === 1 || (!major.length && month * every >= 44) ? `${n}/${m.slice(month * every >= 52 ? 0 : 2, 4)}` : `T${n}` });
   }
   const step = day >= 20 ? 1 : day >= 3.6 ? 7 : 0;
   // 2000-01-03 là thứ 2.
