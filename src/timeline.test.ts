@@ -28,6 +28,10 @@ test('vạch chia theo độ rộng', () => {
   }
 });
 
+test('xem cả năm: tên tháng ngắn hơn cột, không đè lên nhau', () => {
+  for (const width of [900, 1090, 1250]) assert.deepEqual(ticks({ at: num('2027-01-01'), days: 365 }, width).major.slice(0, 3).map(t => t.label), ['1/2027', 'T2', 'T3']);
+});
+
 test('nhãn chồng nhau thì xuống làn dưới', () => {
   assert.deepEqual(lanes([{ left: 0, right: 50 }, { left: 40, right: 90 }, { left: 60, right: 80 }, { left: 95, right: 99 }]), [0, 1, 0, 0]);
 });

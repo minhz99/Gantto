@@ -80,3 +80,10 @@ test('ô dự án trên điện thoại thắng luật giữ một dòng của b
   assert.deepEqual(specificity(phone[1]), [0, 3, 1]);
   assert.match(web, /^\.phone\.phone \.projects \.meter \{ white-space: nowrap \} \.phone\.phone \.projects td\.name \+ td \.tag \{ display: inline-block; white-space: normal \}/m, 'chữ 130%: số tiến độ không gãy đôi, tên giai đoạn dài thì xuống dòng');
 });
+
+test('Cài đặt công ty: cửa sổ hẹp thì ô Tên vẫn đủ chỗ, bảng màu không ra ngoài, con trỏ không nằm dưới thanh lưu', () => {
+  assert.match(css, /max-width: 960px\) \{\s+\.own-steps\.types > li \{ grid-template-columns: 24px 1fr 1fr 40px/);
+  assert.match(css, /max-width: 860px\) \{\s+\.own-steps\.marks > li \{ grid-template-columns: 24px 1fr 1fr 40px/);
+  assert.match(css, /min-width: 961px\) \{ \.own-steps\.types \.palette \{ right: auto; left: 0 \}/);
+  assert.match(css, /:root:has\(\.save-row\) \{ scroll-padding-bottom: 90px \}/);
+});

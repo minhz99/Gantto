@@ -492,19 +492,37 @@ dialog .palette { scroll-margin-bottom: 104px } .body:has(.step-name .palette) {
 .rights label { display: grid; place-items: center; min-height: 44px } .rights input { width: 18px; height: 18px }
 .save-row { position: sticky; bottom: 14px; z-index: 5; justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-md) }
 .save-row .warn { margin: 0; padding: 7px 10px }
-@media (max-width: 620px) {
-  .settings .grid { grid-template-columns: 1fr }
-  .own-steps > li { position: relative }
-  .own-steps:is(.marks, .types, .works, .roles) > li { grid-template-columns: 24px 1fr 1fr 40px; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
-  .own-steps:is(.marks, .types, .works, .roles) > li > :is(input, select, .pick, .color-pick, .check, .more) { grid-column: span 1 }
-  .own-steps:is(.marks, .types, .works, .roles) > li > [data-name] { grid-area: 1/2/2/4 }
-  .own-steps:is(.marks, .types, .works, .roles) > li > .danger { grid-area: 1/4 }
-  .own-steps:is(.marks, .types, .works, .roles) > li > :nth-child(odd):not(.grip, .danger, .details, span) { grid-column: 2 }
+:root:has(.save-row) { scroll-padding-bottom: 90px }
+@media (min-width: 961px) { .own-steps.types .palette { right: auto; left: 0 } }
+/* Không đủ chỗ cho ô Tên thì mỗi dòng xếp thành nhiều hàng. Loại mốc nhiều cột hơn nên xếp sớm hơn. */
+@media (max-width: 960px) {
+  .own-steps.types > li { grid-template-columns: 24px 1fr 1fr 40px; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
+  .own-steps.types > li > :is(input, select, .pick, .more) { grid-column: span 1 }
+  .own-steps.types > li > [data-name] { grid-area: 1/2/2/4 }
+  .own-steps.types > li > .danger { grid-area: 1/4 }
   .own-steps.types > li > .color-pick { grid-area: 2/4 }
   .own-steps.types > li > :is(:nth-child(4), :nth-child(6)) { grid-column: 2 }
   .own-steps.types > li > :is(:nth-child(5), :nth-child(7)):not(.danger, .details) { grid-column: 3 }
+  .own-steps.types > li.heads { display: none }
+}
+@media (max-width: 860px) {
+  .own-steps.marks > li { grid-template-columns: 24px 1fr 1fr 40px; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
+  .own-steps.marks > li > :is(input, select, .pick, .check, .more) { grid-column: span 1 }
+  .own-steps.marks > li > [data-name] { grid-area: 1/2/2/4 }
+  .own-steps.marks > li > .danger { grid-area: 1/4 }
+  .own-steps.marks > li > :nth-child(odd):not(.grip, .danger, .details, span) { grid-column: 2 }
   .own-steps.holidays > li { grid-template-columns: 1fr 1fr 40px; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
   .own-steps.holidays > li > :is([data-name], select) { grid-column: 1/3 } .own-steps.holidays > li > .danger { grid-area: 1/3 }
+  .own-steps:is(.marks, .holidays) > li.heads { display: none }
+}
+@media (max-width: 620px) {
+  .settings .grid { grid-template-columns: 1fr }
+  .own-steps > li { position: relative }
+  .own-steps:is(.works, .roles) > li { grid-template-columns: 24px 1fr 1fr 40px; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
+  .own-steps:is(.works, .roles) > li > :is(input, select, .pick, .color-pick, .check, .more) { grid-column: span 1 }
+  .own-steps:is(.works, .roles) > li > [data-name] { grid-area: 1/2/2/4 }
+  .own-steps:is(.works, .roles) > li > .danger { grid-area: 1/4 }
+  .own-steps:is(.works, .roles) > li > :nth-child(odd):not(.grip, .danger, .details, span) { grid-column: 2 }
   .own-steps.roles .blank { display: none } .own-steps.roles .narrow { display: inline }
   .settings-part .seg { flex-wrap: wrap }
   .own-steps > li.heads { display: none }

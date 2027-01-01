@@ -13,7 +13,7 @@
 /* TV không ai cuộn ngang được, nên cả hai tuần phải nằm vừa màn hình. */
 @media (min-width: 900px) {
   .tv .plan { table-layout: fixed }
-  .tv .plan .name { width: 145px }
+  .tv .plan .name { width: 145px; white-space: normal }
   .tv .plan td, .tv .plan thead th:not(.name) { min-width: 0 }
 }
 .tv .ghead { position: sticky; top: 0; z-index: 5; background: var(--card) }
