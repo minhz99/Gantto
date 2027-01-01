@@ -4,6 +4,7 @@ import { nameKey } from '../settings';
 import type { Group } from '../types';
 import { blendList } from '../changes';
 import { Clash, dropRow, Field, Modal, NOT_BLANK, unlessClash } from '../ui';
+import { stillHere } from '../units';
 import { PeoplePicker } from './PeoplePicker';
 
 /** Đặt sẵn các nhóm người. `picked` là những người đang chọn, để lưu nhanh thành nhóm mới. */
@@ -19,7 +20,7 @@ export function GroupsForm({ picked, onClose }: { picked: string[]; onClose: () 
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (twin) return;
-    const groups = unlessClash(() => blendList(db.groups, was, list.map(g => ({ ...g, name: g.name.trim() })).filter(g => g.name)));
+    const groups = unlessClash(() => blendList(db.groups, was, list.map(g => ({ ...g, name: g.name.trim(), members: stillHere(db.people, was.find(x => x.id === g.id)?.members ?? [], g.members) })).filter(g => g.name)));
     if (!groups) return setClash(true);
     update(d => ({ ...d, groups }));
     onClose();

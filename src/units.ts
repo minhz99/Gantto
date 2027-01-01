@@ -71,6 +71,8 @@ export function withUnits(s: Settings, p: Project, rows: Unit[]): Project {
   });
   return { ...p, tech: first.KT, sales: first.KD, units, helpers: p.helpers.filter(h => !seen.has(h)) };
 }
+/** Bỏ người vừa chọn mà nơi khác đã xoá: màn hình không còn hiện họ. Người có sẵn từ trước (`was`) thì giữ. */
+export const stillHere = (people: Person[], was: readonly string[], ids: string[]) => ids.filter(id => was.includes(id) || people.some(p => p.id === id));
 /** Đổi người phụ trách đầu tiên của kỹ thuật hoặc kinh doanh. */
 export const setLead = (p: Project, k: 'tech' | 'sales', id: string): Project =>
   ({ ...p, ...(id && p[k === 'tech' ? 'sales' : 'tech'] === id ? { tech: '', sales: '' } : {}), [k]: id, units: p.units.map(u => ({ ...u, people: u.people.filter(x => x !== id) })), helpers: p.helpers.filter(h => h !== id) });
