@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { today } from '../logic';
 import type { Span } from '../period';
 import { useKept } from '../kept';
@@ -10,10 +10,13 @@ import { dm, dmy } from '../ui';
 /** Bề rộng thật của một phần tử, cập nhật khi cửa sổ đổi cỡ. */
 export function useWidth(ref: RefObject<HTMLElement | null>, fallback: number) {
   const [width, setWidth] = useState(fallback);
-  useEffect(() => {
+  // Đo trước lần vẽ đầu tiên, để biểu đồ không vẽ theo bề rộng tạm rồi mới giãn ra.
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const o = new ResizeObserver(() => { if (el.clientWidth) setWidth(el.clientWidth); });
+    const fit = () => { if (el.clientWidth) setWidth(el.clientWidth); };
+    fit();
+    const o = new ResizeObserver(fit);
     o.observe(el);
     return () => o.disconnect();
   }, [ref]);
@@ -118,6 +121,9 @@ export function TimeBar({ all, view, home, onChange, children }: { all: View; vi
   useEffect(() => { now.current = { view, strip, onChange }; });
   /** `grab` là khoảng cách từ con trỏ tới mép trái khung lúc bắt đầu nắm. */
   const drag = useRef<{ x: number; px: number; grab: number; view: View; strip: View; part: 'move' | 'left' | 'right' | 'strip'; moved: boolean } | null>(null);
+  /** Các ngón đang chạm, và khoảng cách lúc bắt đầu chụm hai ngón để co giãn. */
+  const touches = useRef(new Map<number, number>()), pinch = useRef<{ gap: number; view: View } | null>(null);
+  const gapNow = () => { const [a, b] = touches.current.values(); return Math.max(20, Math.abs(a - b)); };
   const [on, setOn] = useState(false);
   const pct = (n: number) => `${(n / strip.days) * 100}%`;
   const today0 = num(today());
@@ -157,6 +163,14 @@ export function TimeBar({ all, view, home, onChange, children }: { all: View; vi
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
+    if (e.isPrimary) { touches.current.clear(); pinch.current = null; }
+    touches.current.set(e.pointerId, e.clientX);
+    if (touches.current.size > 1) {
+      drag.current = null;
+      setOn(false);
+      if (touches.current.size === 2) { pinch.current = { gap: gapNow(), view }; e.currentTarget.setPointerCapture(e.pointerId); }
+      return;
+    }
     const part = ((e.target as HTMLElement).dataset.part ?? 'strip') as 'move' | 'left' | 'right' | 'strip';
     const box = e.currentTarget.getBoundingClientRect();
     drag.current = { x: e.clientX, px: e.clientX, grab: e.clientX - box.left - ((view.at - strip.at) / strip.days) * box.width, view, strip, part, moved: false };
@@ -164,6 +178,8 @@ export function TimeBar({ all, view, home, onChange, children }: { all: View; vi
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
+    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, e.clientX);
+    if (pinch.current) return onChange(zoom(pinch.current.view, pinch.current.gap / gapNow(), 0.5));
     const d = drag.current;
     if (!d) return;
     d.px = e.clientX;
@@ -179,7 +195,9 @@ export function TimeBar({ all, view, home, onChange, children }: { all: View; vi
       onChange(fit({ at: at + days - wide, days: wide }));
     }
   };
+  const lift = (e: PointerEvent<HTMLDivElement>) => { touches.current.delete(e.pointerId); if (touches.current.size < 2) pinch.current = null; };
   const up = (e: PointerEvent<HTMLDivElement>) => {
+    lift(e);
     const d = drag.current;
     if (d?.moved && d.part === 'move') place();
     drag.current = null;
@@ -203,7 +221,7 @@ export function TimeBar({ all, view, home, onChange, children }: { all: View; vi
   return (
     <div className="tl">
       <strong>{label}</strong>
-      <div className={on ? 'tl-bar on' : 'tl-bar'} ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setOn(false); }}>
+      <div className={on ? 'tl-bar on' : 'tl-bar'} ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={e => { lift(e); drag.current = null; setOn(false); }}>
         {ticks(strip, width).major.map(t => <span key={t.n} style={{ left: `${t.x}%` }}>{t.label}</span>)}
         {today0 >= strip.at && today0 <= strip.at + strip.days && <i className="tl-now" style={{ left: pct(today0 + 0.5 - strip.at) }} />}
         <div className="tl-view" data-part="move" role="slider" tabIndex={0} aria-label="Khoảng thời gian đang xem" aria-valuetext={label}

@@ -227,7 +227,7 @@ function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: 
                     <AfterSigned signed={p.signed} off={!canDue} value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} />
                     {canDate && droppable(x) && access.may(initial, L.removeProduct(p, x.id)) && <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>}
                   </div>
-                  <details open={p.products.length <= 3 || !x.name}><summary>Các mốc</summary>{steps(x.id)}</details>
+                  <details open={p.products.length <= 3 || !x.name}><summary>Các mốc</summary><div className="product-list">{steps(x.id)}</div></details>
                   {canDate && x.deadline && <div><button type="button" onClick={() => setP(L.repeatProduct(p, x.id, newId('s')))}>Thêm bản năm sau</button></div>}
                 </section>
               ))}

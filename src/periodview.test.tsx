@@ -37,3 +37,17 @@ test('bấm đúp một đơn vị lúc chưa chọn khoảng nào: cú thứ ha
   click(button('Tiến'));
   assert.equal(label(), 'Quý 1/2027', 'cú bấm riêng thì vẫn ăn');
 });
+
+test('trang đang cuộn mà bấm Tiến: giữ chiều cao tới chỗ đang xem, sang trang khác thì thôi', () => {
+  show(<main><Tool compact={false} /></main>);
+  const main = document.querySelector('main')!;
+  click(button('Tiến'));
+  assert.equal(main.style.minHeight, '', 'chưa cuộn thì không cần giữ');
+  vi.stubGlobal('scrollY', 50);
+  vi.spyOn(main, 'getBoundingClientRect').mockReturnValue({ top: -20 } as DOMRect);
+  click(button('Tiến'));
+  vi.unstubAllGlobals();
+  assert.deepEqual([main.style.minHeight, main.style.alignContent], [`${innerHeight + 20}px`, 'start']);
+  dispatchEvent(new Event('hashchange'));
+  assert.deepEqual([main.style.minHeight, main.style.alignContent], ['', '']);
+});

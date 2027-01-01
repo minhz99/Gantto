@@ -93,3 +93,7 @@ test('khoảng cách giữa các phần lấy từ một thang chung', () => {
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.css'))) for (const [all, value] of fs.readFileSync(new URL(f, dir), 'utf8').matchAll(/[ ;{](?:row-|column-)?gap: ([^;}]+)/g))
     for (const [, n] of value.matchAll(/\b(\d+)px/g)) assert.include(scale, Number(n), `${f}: ${all}`);
 });
+
+test('bảng Dự án cuộn ngang: chỗ chừa cho cột Công ty không bị quy tắc chung ghi đè', () => {
+  assert.match(css, /^\.scroll\.scroll:has\(> \.projects\) \{ scroll-padding-left: 250px \}/m);
+});
