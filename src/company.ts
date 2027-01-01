@@ -102,6 +102,21 @@ export function setAuto(v: Settings, how: 'plan' | 'open', k: AutoCase, mark: st
 /** Dòng bị xoá trên biểu mẫu mà lúc này đã có nơi dùng tới thì chỉ ngừng dùng, để công, lịch và dự án đang trỏ vào đó còn đúng. Bộ phận đã có người thì giữ lại.
     Danh sách đã đủ số dòng tối đa thì thôi, kẻo cả trang không lưu được. */
 export function keepUsed(v: Settings, now: Settings, u: Usage): Settings {
+  const next = keepRows(v, now, u);
+  if (next === v) return v;
+  // Bộ phận được giữ thì vai trò của nó cũng trở lại như đang lưu, vai trò được giữ thì gắn lại vào các mốc.
+  const before = unitsOf(v), units = unitsOf(next).filter(x => !before.some(y => y.key === x.key)).map(x => x.key);
+  const ours = allRoles(now).filter(x => x.key !== HELPERS && units.includes(roleUnit(now, x.key))), list = allRoles(next);
+  const roles = [...list.map(x => (x.off ? ours.find(y => y.key === x.key) ?? x : x)), ...ours.filter(x => !list.some(y => y.key === x.key))];
+  const whole = ours.length && roles.length <= 50 ? withRoles(next, roles) : next;
+  const back = allRoles(whole).map(x => x.key).filter(k => !allRoles(v).some(y => y.key === k));
+  const join = (list: string[] | undefined, was: string[] | undefined) => { const more = (was ?? []).filter(k => back.includes(k) && !list?.includes(k)); return more.length ? [...list ?? [], ...more] : list; };
+  return !back.length ? whole : { ...whole, steps: whole.steps.map(x => {
+    const was = now.steps.find(y => y.key === x.key), who = join(x.who, was?.who), units = join(x.units, was?.units);
+    return who === x.who && units === x.units ? x : { ...x, ...(who ? { who } : {}), ...(units ? { units } : {}) };
+  }) };
+}
+function keepRows(v: Settings, now: Settings, u: Usage): Settings {
   const lost = <T extends { key: string }>(was: T[], list: { key: string }[], max: number, used: (x: T) => boolean) => {
     const back = was.filter(x => !list.some(y => y.key === x.key) && used(x));
     return list.length + back.length > max ? [] : back;

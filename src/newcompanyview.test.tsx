@@ -5,9 +5,9 @@ import { assert, test, vi } from 'vitest';
 import { button, click, field, show, type } from './testui';
 import { NewCompany } from './views/NewCompany';
 
-const has = vi.hoisted(() => ({ projects: [] as { ref: string; name: string; status: string }[], orgs: [] as { slug: string; name: string }[], targets: [] as { name: string; tried: { current: unknown } }[] }));
+const has = vi.hoisted(() => ({ fail: 0, projects: [] as { ref: string; name: string; status: string }[], orgs: [] as { slug: string; name: string }[], targets: [] as { name: string; tried: { current: unknown } }[] }));
 vi.mock('./external', async load => ({ ...await load<typeof import('./external')>(), caller: async () => async () => ({}) }));
-vi.mock('./install', async load => ({ ...await load<typeof import('./install')>(), projects: async () => has.projects, organizations: async () => has.orgs, sources: async () => ({}), setUp: async (plan: { target: { name: string; tried: { current: unknown } } }) => { has.targets.push(plan.target); throw new Error('Dự án này đang chứa dữ liệu khác.'); } }));
+vi.mock('./install', async load => ({ ...await load<typeof import('./install')>(), projects: async () => has.projects, organizations: async () => has.orgs, sources: async () => ({}), setUp: async (plan: { target: { name: string; tried: { current: unknown } } }) => { has.targets.push(plan.target); if (has.fail) throw new (await import('./install')).InstallError(has.fail, 'Mã hết hạn.'); throw new Error('Dự án này đang chứa dữ liệu khác.'); } }));
 
 const ADMIN: [string, string][] = [['Họ tên', 'Lan'], ['Email', 'lan@vi-du.vn'], ['Mật khẩu, ít nhất', 'matkhau123'], ['Nhập lại mật khẩu', 'matkhau123']];
 const next = () => act(async () => { document.querySelector('form')!.requestSubmit(); });
@@ -78,4 +78,21 @@ test('các lần bấm Cài đặt nhớ chung lần tạo dự án chưa rõ k�
   type(field('Dán mã vào đây'), 'sbp_hai');
   await next();
   assert.isNull(tried.current);
+});
+
+test('mã hết hạn lúc đang cài: về trang có ô dán mã, kèm câu báo, những gì đã điền còn nguyên', async () => {
+  has.projects = [];
+  has.orgs = [{ slug: 'mot', name: 'Một' }];
+  show(<NewCompany onBack={() => {}} onDone={() => {}} />);
+  click(button('Tôi đã có tài khoản, tiếp tục'));
+  type(field('Dán mã vào đây'), 'sbp_mot');
+  await next();
+  fill([['Tên công ty', 'A'], ...ADMIN]);
+  has.fail = 401;
+  await next();
+  has.fail = 0;
+  assert.deepEqual([field('Dán mã vào đây').value, document.querySelector('[role=alert]')!.textContent], ['', 'Mã hết hạn.']);
+  type(field('Dán mã vào đây'), 'sbp_hai');
+  await next();
+  assert.deepEqual([field('Tên công ty').value, field('Email').value], ['A', 'lan@vi-du.vn']);
 });

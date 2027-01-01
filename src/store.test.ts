@@ -632,3 +632,15 @@ test('hỏi được mình là ai mà tải dữ liệu cứ hỏng: thử lại
   assert.equal(tries, done + 2, 'hỏng lần mới thì thử lại sau 3 giây');
   vi.restoreAllMocks();
 });
+
+test('máy báo không có mạng lúc mở phần mềm: báo mất kết nối ngay, không chờ hỏi máy chủ. Có mạng lại thì nối được', async () => {
+  const s = await shared();
+  vi.stubGlobal('navigator', { onLine: false });
+  s.hold(); // máy chủ không trả lời
+  await s.store.enter();
+  assert.equal(s.state().phase, 'unreachable');
+  vi.stubGlobal('navigator', { onLine: true });
+  s.hold()();
+  await s.store.connect();
+  assert.equal(s.state().phase, 'ready');
+});

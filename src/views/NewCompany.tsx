@@ -107,7 +107,14 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
       if (!__PREVIEW__) saveLink(done);
       setToken('');
       setLink(done);
-    } catch (e) { setStep(null); throw e; }
+    } catch (e) {
+      setStep(null);
+      if (!(e instanceof I.InstallError && e.status === 401)) throw e;
+      // Mã hết hạn giữa chừng thì về đúng trang có ô dán mã. Dự án vừa tạo vẫn được chọn sẵn.
+      setToken('');
+      setPage(1);
+      look.setError(e.message);
+    }
   });
   // Cài hỏng thì biểu mẫu hiện lại từ đầu trang, câu báo nằm ở cuối.
   const broke = !!run.error && !installing;

@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { watchInstall } from './addtohome';
 import { watchBack } from './back';
+import { watchBlank } from './blank';
 import { CLOUD, DESKTOP } from './backend';
 import { startDesktop } from './desktop';
 import { startWorker } from './notify';
@@ -19,6 +20,7 @@ import './styles.css';
 
 watchErrors();
 watchBack();
+watchBlank();
 if (__WEB__) { watchInstall(); startWorker(); }
 if (__EDITION__ === 'admin') document.documentElement.classList.add('admin');
 look(personal());

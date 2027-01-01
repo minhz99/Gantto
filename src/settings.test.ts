@@ -5,7 +5,8 @@ import { diff } from './changes';
 import { addProduct, blankProject, newProject, validate } from './logic';
 import { migrate } from './migrate';
 import { makeSeed } from './seed';
-import { DEFAULTS, EARLIER, isOver, jobName, jobShort, markAt, markOfJob, markOfStep, marksOf, newSteps, openMarks, settingsError, settingsOf, settle, setTask, setUse, tasksOf, typesFrom, hueOf, paint, TINTS, useOf, usesOf, dropTask, canDrop, worksOf } from './settings';
+import { allRoles, DEFAULTS, EARLIER, isOver, jobName, jobShort, markAt, markOfJob, markOfStep, marksOf, newSteps, openMarks, settingsError, settingsOf, settle, setTask, setUse, tasksOf, typesFrom, hueOf, paint, TINTS, useOf, usesOf, dropTask, canDrop, worksOf } from './settings';
+import { dropRole, dropUnit, keepUsed, usageOf } from './company';
 import type { AutoDuty, Duty, Project, Settings } from './types';
 
 const seed = makeSeed('2026-12-24');
@@ -155,4 +156,20 @@ test('tự động chấm công: kiểm tra khi lưu, đổi mã loại chấm c
   for (const bad of [null, {}, { from: 'x' }, { from: '2026-12-29', plan: { le: 'VP' } }, { from: '2026-12-29', open: { thuong: 1 } }]) assert.notEqual(settingsError(at(bad)), '', JSON.stringify(bad));
   const s: Settings = { ...at({ from: '2026-12-29', plan: { thuong: 'l1', di: '*' } }), marks: [...DEFAULTS.marks, { ...DEFAULTS.marks[0], key: 'l1', name: 'VP1' }] };
   assert.deepEqual(settle(s, DEFAULTS, new Set(['VP1'])).rules.auto, { from: '2026-12-29', plan: { thuong: 'VP1', di: '*' } });
+});
+
+test('bộ phận, vai trò được giữ vì nơi khác vừa dùng: phần gắn kèm cũng trở lại', () => {
+  const now = settingsOf(makeSeed('2026-12-30')), step = now.steps[0].key;
+  const before: Settings = { ...now, rules: { ...now.rules, roles: [...allRoles(now), { key: 'x', name: 'Giám sát', n: 1, unit: 'KT' }] }, steps: now.steps.map(s => (s.key === step ? { ...s, who: ['x'], units: ['x'] } : s)) };
+  const seed = makeSeed('2026-12-30'), used = (people: typeof seed.people, projects: typeof seed.projects) => usageOf(before, { projects, people, places: [], works: [] });
+  // Vai trò: bỏ rồi, nơi khác vừa giao một dự án cho vai trò đó.
+  const role = keepUsed(dropRole(before, { key: 'x', name: 'Giám sát', n: 1, unit: 'KT' }), before, used([], [{ ...seed.projects[0], units: [{ key: 'x', n: 1, people: ['a'] }] }]));
+  assert.isTrue(allRoles(role).find(r => r.key === 'x')?.off);
+  assert.deepEqual([role.steps[0].who, role.steps[0].units], [['x'], ['x']]);
+  // Bộ phận Kinh doanh: lúc bỏ chưa có ai, nơi khác vừa xếp một người vào.
+  const cut = dropUnit(before, 'KD', new Set()), back = keepUsed(cut, before, used([{ ...seed.people[0], dept: 'KD', team: undefined }], []));
+  assert.isFalse(allRoles(cut).some(r => r.key === 'KD'));
+  assert.deepEqual([allRoles(back).find(r => r.key === 'KD')?.off ?? false, back.rules.hide?.includes('banhang') ?? false], [false, before.rules.hide?.includes('banhang') ?? false]);
+  // Không ai dùng thì vẫn bỏ hẳn.
+  assert.isFalse(allRoles(keepUsed(cut, before, used([], []))).some(r => r.key === 'KD'));
 });
