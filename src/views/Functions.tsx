@@ -1,4 +1,4 @@
-// Phần Hàm trên Supabase trong trang Bản web của Gantto Admin: ba hàm đang chạy bản nào, cập nhật bằng một nút, và tự cập nhật bằng mã quyền hẹp giữ trên máy.
+// Phần Hàm trên Supabase trong trang Bản web của Gantto Admin: ba hàm đang chạy bản nào, cập nhật bằng một nút, và tự cập nhật bằng mã giữ trên máy. Lưu mã toàn quyền thì ở Keys.tsx.
 import { useEffect, useState } from 'react';
 import { DESKTOP } from '../backend';
 import { browse, TOKENS } from '../external';
@@ -15,9 +15,11 @@ export function useFunctions() {
   const first = useSubmit(async () => { await load(); });
   /** Vừa cập nhật hàm xong mà hỏi được thì lỗi của lần hỏi đầu không còn đúng nữa. */
   const reload = async () => { const next = await load(); first.setError(''); return next; };
+  /** Supabase cần vài giây mới chạy bản vừa đưa lên. */
+  const settle = async () => { for (let i = 0; i < 10; i++) { if (!(await reload().catch(() => null))?.some(isOld)) return; await new Promise(r => setTimeout(r, 3000)); } };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void first.submit(); }, []);
-  return { rows, reload, first };
+  return { rows, reload, first, settle };
 }
 
 /** Nhãn theo mã nguồn mở của trang Supabase tháng 12/2026, xem AccessTokens/Scoped trong supabase/supabase. */
@@ -33,42 +35,35 @@ const Guide = () => (
 
 const stateOf = (r: Row) => (r.fn === 'push' && !r.ready ? 'Chưa bật' : isOld(r) ? (r.fn === 'mcp' && !r.have ? 'Chưa cài' : 'Còn bản cũ') : 'Bản mới nhất');
 
-export function Functions({ rows, reload, first }: ReturnType<typeof useFunctions>) {
+export function Functions({ rows, first, settle }: Omit<ReturnType<typeof useFunctions>, 'reload'>) {
   const keeping = useKeeping(), failed = useFunctionsError();
   const [asking, setAsking] = useState(false), [token, setToken] = useState(''), [said, setSaid] = useState('');
   const old = rows?.filter(isOld) ?? [];
-  /** Supabase cần vài giây mới chạy bản vừa đưa lên. */
-  const settle = async () => { for (let i = 0; i < 10; i++) { if (!(await reload().catch(() => null))?.some(isOld)) return; await new Promise(r => setTimeout(r, 3000)); } };
   const now = useSubmit(async () => { await refresh(); await settle(); });
   const send = useSubmit(async () => {
     const kept = await applyToken(token);
     now.setError('');
     setToken('');
     setAsking(false);
-    setSaid(kept ? '' : DESKTOP ? 'Đã cập nhật. Mã này có nhiều quyền hơn mức cần nên Gantto không giữ lại, lần sau phải dán mã khác.' : 'Đã cập nhật.');
+    setSaid(kept ? '' : DESKTOP ? 'Đã cập nhật. Mã này nhiều quyền hơn mức cần nên không được giữ. Muốn giữ thì lưu ở phần Tự động cập nhật.' : 'Đã cập nhật.');
     await settle();
   });
+  const start = () => { setSaid(''); send.setError(''); setAsking(true); };
   const busy = send.busy || now.busy;
   return (
     <section className="panel site">
       <div className="panel-head"><h2>Hàm trên Supabase</h2>{!first.error && <span className={rows && !old.length ? 'tag on' : 'tag near'}>{busy ? 'Đang cập nhật' : !rows ? 'Đang kiểm tra' : old.length ? 'Có bản mới' : 'Bản mới nhất'}</span>}</div>
       <LoadError load={first} />
       {rows && <table><tbody>{rows.map(r => <tr key={r.fn}><td>{FNS[r.fn]}</td><td>{stateOf(r)}</td></tr>)}</tbody></table>}
-      {keeping ? <>
-        <p>Tự cập nhật đang bật. Mã nằm trên máy này, Windows giữ kín theo tài khoản đang dùng.</p>
-        <div className="row">
+      {keeping ? (keeping === 'narrow' || old.length > 0) && <div className="row">
           {old.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => void now.submit()}>Cập nhật ngay</button>}
-          {!asking && <button type="button" disabled={busy} onClick={() => { setSaid(''); setAsking(true); }}>Đổi mã</button>}
-          <DeleteButton label="Ngừng tự cập nhật" sure="Xoá mã khỏi máy này" onDelete={() => { forgetToken(); setSaid('Đã xoá mã khỏi máy này. Xoá cả mã đó trên trang Supabase để không ai dùng được nữa.'); }} />
-        </div>
-      </> : !asking && <>
-        <p>Dán mã một lần, từ đó Gantto Admin tự cập nhật các hàm này. Chưa cập nhật thì bản cũ vẫn chạy.</p>
-        <div className="row"><button type="button" className="primary" onClick={() => { setSaid(''); setAsking(true); }}>Bật tự cập nhật</button></div>
-      </>}
+          {keeping === 'narrow' && !asking && <button type="button" disabled={busy} onClick={start}>Đổi mã</button>}
+          {keeping === 'narrow' && <DeleteButton label="Ngừng tự cập nhật" sure="Xoá mã khỏi máy này" onDelete={() => { forgetToken(); setSaid('Đã xoá mã khỏi máy này. Xoá cả mã đó trên trang Supabase để vô hiệu hẳn.'); }} />}
+        </div> : !asking && <div className="row"><button type="button" onClick={start}>Dùng mã quyền hẹp</button></div>}
       {asking && <form data-unsaved={!!token || undefined} onSubmit={send.submit}>
         <Guide />
         <TokenField value={token} onChange={setToken} />
-        <p className="hint">Mã này chỉ sửa được hàm của một dự án, nhưng hàm đọc được dữ liệu của công ty, nên đừng gửi mã cho ai.</p>
+        <p className="hint">Ai có mã này thì đọc được dữ liệu của công ty. Đừng gửi cho ai.</p>
         {send.error}
         <div className="row"><button className="primary" disabled={busy}>{busy ? 'Đang cập nhật' : 'Bật'}</button><button type="button" disabled={busy} onClick={() => { setToken(''); send.setError(''); setAsking(false); }}>Huỷ</button></div>
       </form>}

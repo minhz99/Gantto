@@ -115,10 +115,10 @@ export function unlessClash<T>(make: () => T): T | null {
 }
 
 /** Nút xoá hỏi lại ngay tại chỗ. */
-export function DeleteButton({ label, sure, busy, onDelete }: { label: string; sure: string; /** Đang xoá. */ busy?: boolean; onDelete: () => void }) {
+export function DeleteButton({ label, name, sure, busy, onDelete }: { label: string; /** Tên đầy đủ cho trình đọc màn hình khi nhãn ngắn. */ name?: string; sure: string; /** Đang xoá. */ busy?: boolean; onDelete: () => void }) {
   /** null là chưa hỏi lần nào. Giữ lại thì con trỏ về nút xoá. */
   const [ask, setAsk] = useState<boolean | null>(null);
-  if (!ask) return <button type="button" className="danger" autoFocus={ask === false} disabled={busy} onClick={() => setAsk(true)}>{label}</button>;
+  if (!ask) return <button type="button" className="danger" aria-label={name} autoFocus={ask === false} disabled={busy} onClick={() => setAsk(true)}>{label}</button>;
   return <div className="row"><button type="button" className="danger solid" disabled={busy} onClick={e => { if (!secondClick(e)) onDelete(); }}>{sure}</button><button type="button" autoFocus disabled={busy} onClick={() => setAsk(false)}>Giữ lại</button></div>;
 }
 

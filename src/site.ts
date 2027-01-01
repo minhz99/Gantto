@@ -1,6 +1,6 @@
 // Bản web của công ty, phần nằm trên máy quản trị: nhớ trang ở đâu, giữ khoá Cloudflare và tự đưa bản mới lên sau khi Gantto Admin cập nhật.
 import { CLOUD, DESKTOP } from './backend';
-import { cloudflare, CloudflareError, domainOf, pickScript, publish, takeDown, type Cf, type Place, type WebFile } from './cloudflare';
+import { accountsOf, cloudflare, CloudflareError, domainOf, pickScript, publish, takeDown, type Cf, type Place, type WebFile } from './cloudflare';
 import { refOf, type Link } from './connection';
 import { backend } from './store';
 import { store, stored, useStored } from './personal';
@@ -35,10 +35,22 @@ async function save(s: Site | null) {
 
 // ---------- Khoá Cloudflare ----------
 
-const keep = async (key: string) => { if (DESKTOP) store(KEY, await seal(key)); };
+const keep = async (key: string) => { if (DESKTOP) store(KEY, await seal(key)); else if (__DEMO__) store(KEY, 'mau'); };
+export const useKeyKept = () => !!useStored(KEY);
+/** Rỗng là chưa có, hoặc Windows không mở được. */
+export const keptKey = async () => (__DEMO__ ? stored(KEY) ?? '' : unseal(stored(KEY)));
+export const forgetKey = () => store(KEY, null);
+/** Lưu khoá mà chưa đưa gì lên. Đã có bản web thì khoá phải vào được đúng tài khoản đang đặt trang. */
+export const saveKey = (key: string) => once(async () => {
+  const cf = await connect(key), list = await accountsOf(cf), s = __DEMO__ ? null : site();
+  if (s && !list.some(a => a.id === s.account)) throw new Error('Khoá này thuộc tài khoản Cloudflare khác với nơi đang đặt bản web. Muốn chuyển sang tài khoản đó thì bấm Đổi khoá Cloudflare ở phần Bản web của công ty.');
+  await cf('GET', `/accounts/${s?.account ?? list[0].id}/workers/scripts`);
+  await keep(key);
+  store(FAILED, null);
+});
 async function saved(): Promise<Cf> {
   if (__DEMO__) return sample;
-  const key = await unseal(stored(KEY));
+  const key = await keptKey();
   if (!key) throw new CloudflareError(401, 'Máy này chưa có khoá Cloudflare. Hãy dán khoá.', true);
   return connect(key);
 }
