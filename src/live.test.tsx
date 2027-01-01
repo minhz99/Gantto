@@ -19,6 +19,7 @@ import { DataList } from './views/DataList';
 import { PersonForm } from './views/People';
 import { ProjectForm } from './views/ProjectForm';
 import { StepDates, StepForm } from './views/StepForm';
+import { openTrip } from './views/TripForm';
 import { TripCalendar, TripList } from './views/TripViews';
 
 const NOW = '2026-12-30';
@@ -201,4 +202,19 @@ test('khách hàng: sửa tên xong thì dòng đang mở vẫn mở', () => {
   click(button('Dự án của Khách chưa có dòng riêng'));
   other(d => ({ projects: d.projects.map(x => (x.id === 'rieng' ? { ...x, company: 'Tên mới' } : x)), customers: [...d.customers, { id: 'moi', name: 'Tên mới', short: '' }] as Db['customers'] }));
   assert.equal(button('Dự án của Tên mới').getAttribute('aria-expanded'), 'true');
+});
+
+test('phân công: người đã tick bị nơi khác xoá thì không gửi việc cho người đó', () => {
+  show(<AssignForm draft={{ people: ['kt1', 'kt2'], from: '2027-01-05', to: '2027-01-05', project: db.projects.find(L.isOpen)!.id }} onClose={() => {}} />);
+  other(d => ({ people: d.people.filter(x => x.id !== 'kt1'), assignments: [], trips: [] }));
+  submit();
+  assert.deepEqual(db.assignments.map(a => a.person), ['kt2']);
+});
+
+test('thêm chuyến: dự án và người đang chọn bị nơi khác xoá thì lưu đúng những gì màn hình đang ghi', () => {
+  const p = db.projects.find(L.isOpen)!;
+  act(() => openTrip({ ...blankTrip('2027-01-05', ['kt1', 'kt2']), title: 'Chuyến thử', project: p.id, survey: true }));
+  other(d => ({ projects: d.projects.filter(x => x.id !== p.id), people: d.people.filter(x => x.id !== 'kt1'), trips: [], assignments: [] }));
+  submit();
+  assert.deepEqual(db.trips.map(t => [t.title, t.project, t.survey, t.people.map(c => c.person)]), [['Chuyến thử', '', false, ['kt2']]]);
 });

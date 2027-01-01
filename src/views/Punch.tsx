@@ -20,7 +20,7 @@ export function Punch() {
   const boss = user?.role === 'dieuphoi';
   const [picked, setPerson] = useState('');
   const [unit, setUnit] = useUnit('cham-cong/khoi');
-  const person = picked || user?.person || '';
+  const person = (db.people.some(p => p.id === picked) && picked) || user?.person || ''; // người đang chọn có thể vừa bị xoá
   if (!user || (!user.person && !boss)) return <p className="empty-note">Tài khoản này chưa gắn với ai trong Nhân sự nên chưa chấm công được. Báo người quản lý dự án.</p>;
   const now = L.today(), pending = waitingShifts(), s = settingsOf(db), from = boss ? '' : dutyOpen(s, now);
   const days = boss || staffMay(s, 'cong') ? A.phoneDays(now).filter(d => d >= from) : [];
