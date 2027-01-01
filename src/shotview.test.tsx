@@ -1,8 +1,12 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
-import { assert, test } from 'vitest';
+import { assert, test, vi } from 'vitest';
 import { button, click, focused, press, show } from './testui';
 import { ShotButton } from './views/Shot';
+
+const at = vi.hoisted(() => ({ pick: (_: boolean) => {}, tries: 0 }));
+vi.mock('./shot', async load => ({ ...await load<typeof import('./shot')>(), shoot: async () => new Blob(['x']) }));
+vi.mock('./pictures', () => ({ shotsDir: async () => 'E:/Anh', saveShot: async () => { if (!at.tries++) throw new Error('hỏng'); return 'D:/Anh/a.png'; }, pickShots: () => new Promise<boolean>(r => { at.pick = r; }) }));
 
 test('chụp ảnh: Tab đi quanh hai nút của lớp chụp, không ra các nút bị che, Escape trả con trỏ về nút Chụp', () => {
   document.elementsFromPoint ??= () => [];
@@ -13,4 +17,21 @@ test('chụp ảnh: Tab đi quanh hai nút của lớp chụp, không ra các n�
   assert.deepEqual([tab(), tab(), tab(true)], ['Huỷ', 'Cả trang', 'Huỷ']);
   press('Escape');
   assert.equal(focused(), 'Chụp');
+});
+
+test('đang chọn thư mục khác thì thẻ báo ảnh chụp không tự tắt', async () => {
+  vi.useFakeTimers();
+  URL.createObjectURL ??= () => 'blob:x';
+  URL.revokeObjectURL ??= () => {};
+  show(<main><ShotButton label="Dự án" /></main>);
+  click(button('Chụp'));
+  await act(async () => { button('Cả trang').click(); await vi.advanceTimersByTimeAsync(0); });
+  await act(async () => { button('Lưu file').click(); await vi.advanceTimersByTimeAsync(0); });
+  await act(async () => { button('Chọn thư mục khác').click(); await vi.advanceTimersByTimeAsync(30_000); });
+  assert.include(document.body.textContent, 'Không lưu được vào E:/Anh');
+  await act(async () => { at.pick(true); await vi.advanceTimersByTimeAsync(0); });
+  assert.include(document.body.textContent, 'Đã lưu vào thư mục');
+  await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+  assert.isNull(document.querySelector('.shot-done'));
+  vi.useRealTimers();
 });

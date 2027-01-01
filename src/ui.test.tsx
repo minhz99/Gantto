@@ -4,7 +4,7 @@ import { afterEach, assert, test, vi } from 'vitest';
 import { useToday } from './day';
 import { askFirst, dropMenu, MenuHost } from './menu';
 import { button, buttons, click, clickAgain, field, focused, press, show, type } from './testui';
-import { ColorPick, Copy, DateInput, DeleteButton, dropRow, Field, Modal, tabKeys, useNowShown } from './ui';
+import { ColorPick, Copy, DateInput, DeleteButton, dropRow, Field, Modal, tabKeys, Toast, useNowShown } from './ui';
 
 afterEach(() => { vi.useRealTimers(); });
 
@@ -344,4 +344,11 @@ test('bảng cuộn tới hôm nay thì dừng ở mép một cột, cột cạn
     draw(null);
   }
   vi.restoreAllMocks();
+});
+
+test('thẻ báo nằm trong hộp thoại trên cùng, hộp đóng thì về lại trang', () => {
+  const Page = ({ n }: { n: number }) => <><Toast role="alert">Máy chủ từ chối</Toast>{n > 0 && <Modal title="Một" onClose={() => {}}>a</Modal>}{n > 1 && <Modal title="Hai" onClose={() => {}}>b</Modal>}</>;
+  const draw = show(<Page n={0} />), at = () => document.querySelector('.toast')!.closest('dialog')?.querySelector('h2')?.textContent;
+  assert.isUndefined(at());
+  for (const [n, name] of [[1, 'Một'], [2, 'Hai'], [1, 'Một'], [0, undefined]] as const) { draw(<Page n={n} />); assert.equal(at(), name); }
 });

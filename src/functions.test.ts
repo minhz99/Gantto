@@ -42,7 +42,8 @@ test('chỉ giữ mã quyền hẹp', async () => {
   const keep = (token: string, status: number, open = '') => mayKeep(api(p => (open && p.endsWith(open) ? 200 : status)).call, REF, token);
   assert.isTrue(await keep(' sbp_fc123', 403));
   for (const open of ['/config/auth', '/api-keys', '/secrets', '/database/query']) assert.isFalse(await keep('sbp_fc123', 403, open), `mã có thêm quyền ở ${open}`);
-  assert.isFalse(await keep('sbp_fc123', 500), 'chưa chắc thì không giữ');
+  for (const status of [0, 500]) assert.isNull(await keep('sbp_fc123', status), 'mất mạng hay máy chủ bận thì chưa kết luận được');
+  assert.isFalse(await keep('sbp_fc123', 500, '/secrets'), 'đã thấy thừa quyền thì không cần hỏi thêm');
   assert.isFalse(await keep('sbp_123', 403), 'mã toàn quyền kiểu cũ');
   const old = api(() => 200);
   await mayKeep(old.call, REF, 'sbp_123');
