@@ -47,7 +47,7 @@
 @media (max-width: 960px) { .cols.follow { grid-template-columns: minmax(0, 1fr) } }
 /* Hai cột mà cửa sổ còn hẹp thì tên khách hàng xuống dưới loại việc, đứng cạnh thì chỉ còn vài chữ. */
 @media (min-width: 961px) and (max-width: 1200px) {
-  .team-job { display: grid; gap: 1px; justify-items: start; padding-block: 3px } .team-job > span:last-child { max-width: 100%; white-space: normal }
+  .team-job { display: grid; gap: 1px; justify-items: start; padding-block: 3px } .team-job .tag { max-width: 100%; padding-inline: 6px; white-space: normal } .team-job > span:last-child { max-width: 100%; white-space: normal }
 }
 @media (max-width: 520px) {
   .work li { grid-template-columns: 24px minmax(0, 1fr) auto; row-gap: 0; padding-block: 7px }
@@ -55,7 +55,7 @@
   .work-of:empty { display: none }
   .team thead th:first-child { width: 32% } .team .n { width: 52px }
   .team th, .team td { padding-inline: 4px }
-  .team-job { display: grid; gap: 1px; justify-items: start; padding-block: 3px } .team-job > span:last-child { max-width: 100% }
+  .team-job { display: grid; gap: 1px; justify-items: start; padding-block: 3px } .team-job .tag { max-width: 100%; padding-inline: 6px; white-space: normal } .team-job > span:last-child { max-width: 100% }
 }
 
 /* Bảng dự án */

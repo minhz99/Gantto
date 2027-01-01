@@ -4,7 +4,7 @@
 .tv { height: 100dvh; display: flex; flex-direction: column; overflow: hidden }
 .tv .bar, .tv main { max-width: none; width: 100% }
 .tv .clock { font-size: var(--fs-xl) }
-.tv .actions { opacity: .35 }
+.tv .actions { opacity: .8 }
 .tv .actions:focus-within, .tv .actions:hover { opacity: 1 }
 .tv main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding-block: 14px; zoom: 1.15 }
 .tv main .tools, .tv main .tl, .tv main .pg-tools select { display: none }

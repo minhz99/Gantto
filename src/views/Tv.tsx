@@ -28,7 +28,7 @@ export function Tv() {
   useEffect(() => {
     const t = setInterval(() => {
       const el = body.current?.querySelector('.scroll');
-      if (el && el.scrollTop + el.clientHeight < el.scrollHeight - 8) el.scrollBy({ top: el.clientHeight * 0.8, behavior: 'smooth' });
+      if (el && el.scrollTop + el.clientHeight < el.scrollHeight - 8) el.scrollBy({ top: el.clientHeight * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       else setView(v => (v === 'gantt' ? 'week' : 'gantt'));
     }, PAGE_MS);
     // Giữ màn hình sáng. Trình duyệt tự bỏ khi trang bị ẩn nên phải xin lại; không cho thì thôi.
@@ -44,7 +44,7 @@ export function Tv() {
     <div className="viewer tv">
       <div className="top"><div className="bar">
         <h1>{view === 'gantt' ? 'Tiến độ dự án' : 'Lịch hai tuần'}</h1>
-        <p className="clock" role="status">{online ? '' : 'Mất kết nối, đang hiện bản cũ. '}{wd(now)} {dm(now)}, <b>{clock.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</b></p>
+        <p className="clock"><span role="status">{online ? '' : 'Mất kết nối, đang hiện bản cũ. '}</span>{wd(now)} {dm(now)}, <b>{clock.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</b></p>
         <div className="actions"><button type="button" onClick={leave}>Thoát chiếu</button></div>
       </div></div>
       <main ref={body}>

@@ -109,6 +109,7 @@
 /* Mốc chật chỗ không có nhãn: rê chuột, chọn bằng phím hoặc đang kéo thì hiện tên và ngày. Nhãn không chặn chuột tới mốc bên cạnh. */
 .pg-step:is(:hover, :focus-visible, .on) span:empty::before { content: attr(data-full); position: absolute; top: 2px; left: calc(100% - 2px); padding: 0 6px; border-radius: var(--r-sm); background: var(--ink); color: var(--card); line-height: 20px; pointer-events: none }
 .pg-step.flip:is(:hover, :focus-visible, .on) span:empty::before { left: auto; right: calc(100% - 2px) }
+.pg-step:focus-visible, .pg-due:focus-visible { outline-offset: -2px }
 .pg-step:disabled, .pg-due:disabled { opacity: 1 }
 
 .gantt .ghead .gtrack { overflow: hidden }
