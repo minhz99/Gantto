@@ -62,7 +62,7 @@ export function Functions({ rows, first, settle, rest }: Omit<ReturnType<typeof 
           {keeping === 'narrow' && !asking && <button type="button" disabled={busy} onClick={start}>Đổi mã</button>}
           {keeping === 'narrow' && <DeleteButton label="Ngừng tự cập nhật" sure="Xoá mã khỏi máy này" busy={busy} onDelete={() => { forgetToken(); setSaid('Đã xoá mã khỏi máy này. Xoá cả mã đó trên trang Supabase để vô hiệu hẳn.'); }} />}
         </div> : !asking && <div className="row"><button type="button" onClick={start}>Dùng mã quyền hẹp</button></div>}
-      {asking && <form data-unsaved={!!token || undefined} onSubmit={send.submit}>
+      {asking && <form onSubmit={send.submit}>
         <Guide />
         <TokenField value={token} onChange={setToken} />
         <p className="hint">Ai có mã này thì đọc được dữ liệu của công ty. Đừng gửi cho ai.</p>
