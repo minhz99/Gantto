@@ -64,8 +64,8 @@ export const knownPush = (endpoint: string) => {
 
 /** Máy chủ thông báo không trả lời trong chừng này thì coi là hỏng, lượt sau gửi lại. */
 const WAIT = 10_000;
-type Sent = 'ok' | 'gone' | 'fail';
-/** Gửi một thông báo. `gone` là trình duyệt đã huỷ đăng ký, nên xoá đi. */
+type Sent = 'ok' | 'gone' | 'refused' | 'fail';
+/** Gửi một thông báo. `gone` là trình duyệt đã huỷ đăng ký, nên xoá đi. `refused` là máy chủ từ chối hẳn, gửi lại cũng vậy. `fail` là hỏng nhất thời. */
 export async function push(t: Target, payload: object, v: Vapid, sub: string, send: typeof fetch = fetch): Promise<Sent> {
   if (!knownPush(t.endpoint)) return 'gone';
   const r = await send(t.endpoint, {
@@ -76,5 +76,5 @@ export async function push(t: Target, payload: object, v: Vapid, sub: string, se
   }).catch(() => null);
   if (!r) return 'fail';
   await r.body?.cancel().catch(() => {});
-  return r.ok ? 'ok' : r.status === 404 || r.status === 410 ? 'gone' : 'fail';
+  return r.ok ? 'ok' : r.status === 404 || r.status === 410 ? 'gone' : r.status >= 400 && r.status < 500 && ![408, 425, 429].includes(r.status) ? 'refused' : 'fail';
 }
