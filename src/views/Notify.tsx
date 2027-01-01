@@ -41,9 +41,11 @@ function Body() {
   });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void first.submit(); }, []);
-  const save = useSubmit(async () => { setSaid(''); await turnOn(key ?? '', prefs); setOn(true); setSaid('Đã lưu.'); });
-  const stop = useSubmit(async () => { setSaid(''); await turnOff(); setOn(false); });
-  const test = useSubmit(async () => { setSaid(''); await (await backend).pushTest(); setSaid('Đã gửi thử. Thông báo sẽ hiện sau vài giây.'); });
+  /** Câu báo của lần bấm trước không còn đúng khi đã bấm việc khác. */
+  const fresh = () => { setSaid(''); for (const x of [save, stop, test]) x.setError(''); };
+  const save = useSubmit(async () => { fresh(); await turnOn(key ?? '', prefs); setOn(true); setSaid('Đã lưu.'); });
+  const stop = useSubmit(async () => { fresh(); await turnOff(); setOn(false); });
+  const test = useSubmit(async () => { fresh(); await (await backend).pushTest(); setSaid('Đã gửi thử. Thông báo sẽ hiện sau vài giây.'); });
   const busy = save.busy || stop.busy || test.busy;
   return (
     <div className="body notify">
@@ -53,9 +55,9 @@ function Body() {
         : !key ? <p className="warn">Người quản trị chưa bật thông báo đẩy. Báo họ mở Gantto Admin, trang Bản web.</p>
         : <form onSubmit={save.submit}>
           <label>Báo mốc cần lo lúc
-            <select value={prefs.morning} onChange={e => setPrefs({ ...prefs, morning: Number(e.target.value) })}>{HOURS.map(h => <option key={h} value={h}>{h} giờ sáng</option>)}</select>
+            <select value={prefs.morning} onChange={e => { setSaid(''); setPrefs({ ...prefs, morning: Number(e.target.value) }); }}>{HOURS.map(h => <option key={h} value={h}>{h} giờ sáng</option>)}</select>
           </label>
-          {tabOn(s, 'cham-cong') && staffMay(s, 'cong') && <label className="check"><input type="checkbox" checked={prefs.remind} onChange={e => setPrefs({ ...prefs, remind: e.target.checked })} />Nhắc lúc 17 giờ 30 nếu hôm nay chưa chấm công</label>}
+          {tabOn(s, 'cham-cong') && staffMay(s, 'cong') && <label className="check"><input type="checkbox" checked={prefs.remind} onChange={e => { setSaid(''); setPrefs({ ...prefs, remind: e.target.checked }); }} />Nhắc lúc 17 giờ 30 nếu hôm nay chưa chấm công</label>}
           {save.error}{stop.error}{test.error}
           {said && <p role="status">{said}</p>}
           <div className="row">

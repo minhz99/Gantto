@@ -29,7 +29,7 @@ export function PushSetup({ site, row, lost, reload }: { site: boolean; row?: Ro
         <TokenGuide />
         <TokenField value={token} onChange={setToken} />
         {send.error}
-        <div className="row"><button className="primary" disabled={send.busy}>{send.busy ? 'Đang bật' : 'Bật'}</button><button type="button" disabled={send.busy} onClick={() => setAsking(false)}>Huỷ</button></div>
+        <div className="row"><button className="primary" disabled={send.busy}>{send.busy ? 'Đang bật' : 'Bật'}</button><button type="button" disabled={send.busy} onClick={() => { setToken(''); send.setError(''); setAsking(false); }}>Huỷ</button></div>
       </form>}
     </section>
   );

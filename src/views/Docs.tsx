@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useRef, useState } from 'react';
 import '../docs.css';
 import { bytes } from '../disk';
 import { becomeHub, docs, hubHere, pick, reveal, useDocs } from '../docs';
@@ -142,7 +142,13 @@ export function DocList({ list, company }: { list: Doc[]; company: string }) {
   const [lost, setLost] = useState<string[]>([]);
   const access = useAccess(), here = useHere(), { jobs } = useDocs();
   const drop = useSubmit(async () => {});
-  const remove = (id: string) => void docs()?.drop(id).catch(e => drop.setError((e as Error).message));
+  const going = useRef(new Set<string>());
+  const remove = (id: string) => {
+    if (going.current.has(id)) return;
+    going.current.add(id);
+    drop.setError('');
+    void docs()?.drop(id).catch(e => drop.setError((e as Error).message)).finally(() => going.current.delete(id));
+  };
   return (
     <>
       <ul className="docs">

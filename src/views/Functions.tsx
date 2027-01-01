@@ -39,14 +39,15 @@ export function Functions({ rows, reload, first }: ReturnType<typeof useFunction
   const old = rows?.filter(isOld) ?? [];
   /** Supabase cần vài giây mới chạy bản vừa đưa lên. */
   const settle = async () => { for (let i = 0; i < 10; i++) { if (!(await reload().catch(() => null))?.some(isOld)) return; await new Promise(r => setTimeout(r, 3000)); } };
+  const now = useSubmit(async () => { await refresh(); await settle(); });
   const send = useSubmit(async () => {
     const kept = await applyToken(token);
+    now.setError('');
     setToken('');
     setAsking(false);
     setSaid(kept ? '' : DESKTOP ? 'Đã cập nhật. Mã này có nhiều quyền hơn mức cần nên Gantto không giữ lại, lần sau phải dán mã khác.' : 'Đã cập nhật.');
     await settle();
   });
-  const now = useSubmit(async () => { await refresh(); await settle(); });
   const busy = send.busy || now.busy;
   return (
     <section className="panel site">
@@ -69,7 +70,7 @@ export function Functions({ rows, reload, first }: ReturnType<typeof useFunction
         <TokenField value={token} onChange={setToken} />
         <p className="hint">Mã này chỉ sửa được hàm của một dự án, nhưng hàm đọc được dữ liệu của công ty, nên đừng gửi mã cho ai.</p>
         {send.error}
-        <div className="row"><button className="primary" disabled={busy}>{busy ? 'Đang cập nhật' : 'Bật'}</button><button type="button" disabled={busy} onClick={() => { setToken(''); setAsking(false); }}>Huỷ</button></div>
+        <div className="row"><button className="primary" disabled={busy}>{busy ? 'Đang cập nhật' : 'Bật'}</button><button type="button" disabled={busy} onClick={() => { setToken(''); send.setError(''); setAsking(false); }}>Huỷ</button></div>
       </form>}
       {said && <p role="status">{said}</p>}
       {now.error || (!asking && failed && <p className="warn" role="alert">{failed}</p>)}

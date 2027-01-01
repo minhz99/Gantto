@@ -6,13 +6,13 @@ import { makeSeed } from './seed';
 import { button, buttons, click, field, show, type } from './testui';
 import { Backup } from './views/Backup';
 
-const wait = vi.hoisted(() => ({ done: () => {}, old: null as unknown, put: [] as unknown[], key: null as unknown }));
+const wait = vi.hoisted(() => ({ done: () => {}, old: null as unknown, put: [] as unknown[], lost: false, key: null as unknown }));
 vi.mock('./backend', async load => ({ ...await load<typeof import('./backend')>(), CLOUD: { url: 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co', key: 'sb_publishable_thu' } }));
 vi.mock('./store', async load => ({
   ...await load<typeof import('./store')>(),
   replaceAll: (db: unknown) => { wait.put.push(db); },
   backend: Promise.resolve({
-    snapshots: async () => [{ id: 7, at: '2026-12-29T03:00:00Z', kind: 'manual', projects: 1 }],
+    snapshots: async () => { if (wait.lost) throw new Error('Mất mạng.'); return [{ id: 7, at: '2026-12-29T03:00:00Z', kind: 'manual', projects: 1 }]; },
     readSnapshot: async () => wait.old,
     takeSnapshot: () => new Promise<void>(done => { wait.done = done; }),
     backupKey: async () => wait.key,
@@ -50,4 +50,16 @@ test('đặt khoá khôi phục mà mất câu trả lời: đóng hộp khoá t
   await act(async () => { [...document.querySelectorAll<HTMLButtonElement>('dialog')].at(-1)!.querySelector<HTMLButtonElement>('header button')!.click(); });
   if (buttons().includes('Bỏ thay đổi')) await act(async () => { button('Bỏ thay đổi').click(); });
   await vi.waitFor(() => assert.include(buttons(), 'Đổi khoá'));
+});
+
+test('đã sao lưu xong mà tải lại danh sách hỏng thì vẫn nói là đã sao lưu, kèm nút thử lại danh sách', async () => {
+  await act(async () => { show(<Backup onClose={() => {}} />); });
+  await act(async () => { button('Sao lưu ngay').click(); });
+  wait.lost = true;
+  await act(async () => { wait.done(); });
+  assert.include(document.body.textContent, 'Đã sao lưu.');
+  assert.include(document.body.textContent, 'Mất mạng.');
+  wait.lost = false;
+  await act(async () => { button('Thử lại').click(); });
+  assert.notInclude(document.body.textContent, 'Mất mạng.');
 });

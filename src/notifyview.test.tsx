@@ -51,3 +51,16 @@ test('bật thông báo khi mạng quá chậm: chờ có hạn', async () => {
   assert.include(errors()[0], 'Kiểm tra mạng rồi thử lại.');
   assert.isFalse(button('Bật thông báo').disabled);
 });
+
+test('bấm việc khác thì câu báo của lần trước mất, đổi giờ thì chữ Đã lưu mất', async () => {
+  browser({ register: async () => reg, ready: Promise.resolve(reg), getRegistration: async () => reg });
+  await open();
+  await press('Bật thông báo');
+  assert.include(document.body.textContent, 'Đã lưu.');
+  act(() => { const el = document.querySelector('select')!; el.value = '9'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+  assert.notInclude(document.body.textContent, 'Đã lưu.');
+  await press('Gửi thử');
+  assert.lengthOf(errors(), 1);
+  await press('Lưu');
+  assert.lengthOf(errors(), 0);
+});

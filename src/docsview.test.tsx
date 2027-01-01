@@ -10,7 +10,7 @@ import type { Shown } from './transfer';
 import { Docs } from './views/Docs';
 
 const at = vi.hoisted(() => ({ now: null as unknown, got: [] as string[] }));
-vi.mock('./docs', async load => ({ ...await load<typeof import('./docs')>(), useDocs: () => at.now, reveal: async () => { throw new Error('không có file'); }, docs: () => ({ fetchDoc: async (x: { id: string }) => { at.got.push(x.id); } }) }));
+vi.mock('./docs', async load => ({ ...await load<typeof import('./docs')>(), useDocs: () => at.now, reveal: async () => { throw new Error('không có file'); }, docs: () => ({ fetchDoc: async (x: { id: string }) => { at.got.push(x.id); }, drop: (id: string) => { at.got.push(`go ${id}`); return at.got.length > 1 ? Promise.reject(new Error('Bạn không gỡ được file này')) : new Promise<void>(() => {}); } }) }));
 vi.mock('./store', async load => {
   const real = await load<typeof import('./store')>();
   return { ...real, useAccess: () => ({ ...real.useAccess(), admin: false, can: () => true }) };
@@ -73,4 +73,15 @@ test('file đã tải về mà bị dời hoặc xoá: bấm Mở thư mục th�
   assert.include(box.textContent, 'Không thấy D:/Tai/a.pdf');
   await act(async () => { named('Tải về')[0].click(); });
   assert.deepEqual(at.got, ['f1']);
+});
+
+test('mạng chậm, bấm Gỡ hai lần thì chỉ gửi một lần', () => {
+  const db = makeSeed('2026-12-30'), p = db.projects[0];
+  at.got.length = 0;
+  at.now = { docs: { hub: { name: 'Máy', on: true, device: '' }, list: [{ id: 'f1', project: p.id, name: 'a.pdf', kind: 'file', size: 1, who: 'A', at: '2026-12-30T01:00:00Z', ready: true, path: '' }] }, error: '', hubError: '', lost: false, live: {}, jobs: [] } as unknown as Shown;
+  act(() => replaceAll(db));
+  show(<Docs />);
+  const box = document.querySelector(`[data-project="${p.id}"]`)!, press = (x: string) => { const b = [...box.querySelectorAll('button')].find(y => y.textContent === x); if (b) click(b); };
+  for (let i = 0; i < 2; i++) { press('Gỡ'); press('Gỡ khỏi dự án'); }
+  assert.deepEqual(at.got, ['go f1']);
 });

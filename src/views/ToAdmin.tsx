@@ -20,7 +20,9 @@ function useAdminApp(itself: boolean, ready: boolean) {
   const [part, setPart] = useState<number | null>(null);
   const [error, setError] = useState('');
   const busy = useRef(false);
-  const look = useCallback(() => hasAdmin().then(setHave, () => setHave(false)), []);
+  // Máy vừa có Gantto Admin thì câu báo cài hỏng không còn đúng.
+  const had = useRef(false), seen = useCallback((now: boolean) => { if (now && !had.current) setError(''); had.current = now; setHave(now); }, []);
+  const look = useCallback(() => hasAdmin().then(seen, () => seen(false)), [seen]);
   useEffect(() => { void look(); const t = setInterval(() => void look(), LOOK_MS); return () => clearInterval(t); }, [look]);
   const install = useCallback(async () => {
     if (busy.current) return;
