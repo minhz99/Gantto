@@ -5,6 +5,9 @@ export interface Release { version: string; date: string; schema: string; /** Da
 
 /** Tách ghi chú trong latest.json, vì file đó chỉ chứa được một chuỗi, xem scripts/release.mjs. */
 export const lines = (text?: string) => (text ?? '').split('\n').map(x => x.trim()).filter(Boolean);
+/** Ghi chú mở đầu bằng "Sửa lỗi:" nằm ở mục riêng. Chữ này ở ngay trong dòng, vì máy chạy bản cũ chỉ hiện được từng dòng. */
+const FIX = /^Sửa lỗi:\s*/;
+export const sorted = (list: string[]) => ({ news: list.filter(x => !FIX.test(x)), fixes: list.filter(x => FIX.test(x)).map(x => x.replace(FIX, '')) });
 
 /** Nhân viên chỉ thấy bản mới khi database đã đủ cho bản đó, nếu không cài xong sẽ phải chờ quản trị nâng cấp.
     Quản trị thì thấy ngay, vì phải cài trước mới nâng cấp được. */
