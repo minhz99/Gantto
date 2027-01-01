@@ -1,11 +1,11 @@
 {
-  "version": "1.9.2",
+  "version": "1.9.3",
   "notes": [
-    "Bị đăng xuất từ nơi khác lúc đang gõ: đăng nhập lại đúng tài khoản thì phần đang gõ còn nguyên.",
-    "Máy chủ không trả lời lúc mở phần mềm thì báo mất kết nối sau tối đa 10 giây.",
-    "Tổng quan: người có việc Di chuyển được tính là đi công tác. Bấm vào ngày thì thấy họ trong danh sách.",
-    "Hoàn tác Thêm người: người đã được xếp vào chuyến, lịch hay nhóm thì không bị xoá, có báo vì sao.",
-    "Xoá một người thì tài khoản của họ được gỡ ra, người đó được khôi phục thì nối lại.",
-    "Giờ báo hằng ngày luôn hiện theo 24 giờ. Nút vừa bấm biến mất thì con trỏ bàn phím ở lại đúng chỗ."
+    "Mạng treo giữa chừng: phần mềm tự bỏ lượt đó rồi gửi lại, thay đổi chưa lưu vẫn còn.",
+    "Nhân viên nhận thay đổi về chuyến công tác nhanh hơn.",
+    "Nộp hồ sơ lúc mạng chập chờn: bấm Thử lại thì không còn hai dòng trong danh sách.",
+    "Bản web: đăng xuất ở một thẻ thì dữ liệu giữ trên máy được xoá ở mọi thẻ.",
+    "Tạo tài khoản bị lỗi giữa chừng thì tạo lại được bằng đúng email đó. Supabase bận thì báo rõ.",
+    "Lưu trữ: việc dọn dữ liệu tạm bị hỏng thì có báo."
   ]
 }

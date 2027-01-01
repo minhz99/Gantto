@@ -46,8 +46,8 @@ Lần sau: code đã đổi từ `47d999a` và nơi gọi tới nó, rồi M13, 
 | A-04 | Vừa | "Điền ngày trống theo lịch" chấm cả những ngày trước khi người đó được thêm vào Nhân sự: thêm ngày 21/12 mà được 18 công tính từ 1/12. Trước đây là Q-01, chủ dự án duyệt sửa ngày 30/12/2026 | `src/attendance.ts:106` | `src/attendance.test.ts`, "không điền những ngày trước khi"; `src/forms.test.tsx`, "người vừa thêm" | [#123](https://github.com/minhz99/Gantto/pull/123), đã gộp |
 | A-05 | Vừa | Công cụ ký bộ cài được tải riêng ở bước có khoá ký, không đối chiếu mã băm. Nay nằm trong `package-lock.json`. Trước đây là Q-04, chủ dự án duyệt ngày 30/12/2026 | `.github/workflows/exe.yml`, `scripts/local-release.mjs` | `src-tauri/config.test.ts`, "công cụ thấy khoá ký" | [#124](https://github.com/minhz99/Gantto/pull/124), đã gộp |
 | A-06 | Thấp | Máy lưu hồ sơ không dọn file nhận dở của lần nộp đã huỷ, nên nằm lại mãi. Nay mỗi ngày xoá file `.part` do Gantto đặt tên, quá 30 ngày và danh sách hồ sơ không còn nhắc tới. Trước đây là Q-02, chủ dự án duyệt ngày 30/12/2026 | `src/transfer.ts`, hàm `sweep` | `src/transfer.hub.test.ts`, "dọn file nhận dở" | PR riêng, chờ gộp |
-| O-05 | Thấp | Máy chủ thông báo từ chối hẳn một điện thoại thì mỗi lượt trong giờ gửi lại đọc cả dữ liệu và thử lại | `src/push/webpush.ts`, `src/push/server.ts` | `src/push/plan.test.ts`, "từ chối hẳn" | [#285](https://github.com/minhz99/Gantto/pull/285), chờ gộp |
-| S-01 | Vừa | Lời gọi Supabase từ ứng dụng không đặt giờ chờ | `src/limit.ts` | `src/limit.test.ts` | [#286](https://github.com/minhz99/Gantto/pull/286), chờ gộp |
+| O-05 | Thấp | Máy chủ thông báo từ chối hẳn một điện thoại thì mỗi lượt trong giờ gửi lại đọc cả dữ liệu và thử lại | `src/push/webpush.ts`, `src/push/server.ts` | `src/push/plan.test.ts`, "từ chối hẳn" | [#285](https://github.com/minhz99/Gantto/pull/285), đã gộp |
+| S-01 | Vừa | Lời gọi Supabase từ ứng dụng không đặt giờ chờ | `src/limit.ts` | `src/limit.test.ts` | [#286](https://github.com/minhz99/Gantto/pull/286), đã gộp |
 
 A-01 đến A-04 ra cùng bản 1.8.21. A-06 chờ bản sau. A-01 và A-03 nằm trong hàm trên Supabase, nên còn phải chờ Gantto Admin đưa hàm bản mới lên.
 
