@@ -66,7 +66,11 @@ test('cài mới từ đầu đến cuối, chạy lại không làm gì thêm',
   assert.deepEqual(s.auth, { disable_signup: true, mailer_autoconfirm: false, password_min_length: 6 });
   assert.isFalse(s.calls.some(c => /reveal/.test(c)));
   assert.deepEqual(s.deployed, ['accounts', 'mcp'], 'cài luôn hàm kết nối Claude');
-  await setUp({ target: { ref: REF }, admin: { ...admin, email: 'khac@vi-du.vn' } }, tools, () => {});
+  await setUp({ target: { ref: REF }, admin }, tools, () => {});
+  const before = s.calls.length, other = (who: object, send = s.send) => setUp({ target: { ref: REF }, admin: { ...admin, ...who } }, { ...tools, send }, () => {}).then(() => '', (e: Error) => e.message);
+  assert.match(await other({ email: 'khac@vi-du.vn' }), /đã có công ty với quản trị khác/, 'không báo cài xong với một tài khoản không được tạo');
+  assert.match(await other({ password: 'mat-khau-khac' }, (async (u: string, i: RequestInit) => (u.includes('/token?') ? json(400, {}) : s.send(u, i))) as typeof fetch), /mật khẩu khác/);
+  assert.isFalse(s.calls.slice(before).some(c => /^(PATCH|PUT)|deploy/.test(c)), 'chưa đụng tới công ty đang chạy');
   assert.lengthOf(await s.rows('select 1 from public.accounts'), 1, 'đã có quản trị thì không tạo thêm');
   await s.pg.close();
 }, 60_000);

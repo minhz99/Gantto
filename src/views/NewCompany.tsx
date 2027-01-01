@@ -45,7 +45,7 @@ function Invites({ list, code, redo }: { list: Invited[]; code: string; redo: Re
   const good = list.filter(x => x.password);
   return (
     <>
-      <div className="scroll"><table>
+      <div className="scroll"><table className="invites">
         <thead><tr><th>Họ tên</th><th>Email</th><th>Mật khẩu tạm</th><th /></tr></thead>
         <tbody>{list.map(({ staff: s, password, error }) => (
           <tr key={s.username}><td className="name">{s.name}</td><td>{s.username}</td><td>{password || <span className="red">{error}</span>}</td><td>{password && <Copy label="Chép" text={invite(s, password, code)} />}</td></tr>
@@ -108,6 +108,9 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
       setLink(done);
     } catch (e) { setStep(null); throw e; }
   });
+  // Cài hỏng thì biểu mẫu hiện lại từ đầu trang, câu báo nằm ở cuối.
+  const broke = !!run.error && !installing;
+  useEffect(() => { if (broke) document.querySelector('.setup form [role=alert]')?.scrollIntoView({ block: 'center' }); }, [broke]);
   /** Người đã có mật khẩu tạm thì giữ nguyên, vì có thể đã gửi lời mời cho họ. */
   const redo = useSubmit(async () => {
     const got = await inviteAgain(link!, admin, invited.filter(x => !x.password).map(x => x.staff), (...a) => fetch(...a));

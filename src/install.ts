@@ -222,6 +222,15 @@ export async function setUp(plan: Plan, { call, sources, send, on, wait = ms => 
     await wait(5000);
   }
 
+  // Dự án của một công ty đang chạy: không tạo thêm quản trị, nên phải đúng là người quản trị đó.
+  if ('ref' in plan.target && await hasAdmin(call, ref)) {
+    const email = plan.admin.email.trim().toLowerCase(), { url, key } = await publicLink(call, ref);
+    const [{ same }] = await query(call, ref, `select exists (select 1 from public.accounts where role = 'admin' and active and username = ${quote(email)}) as same`);
+    if (!same) throw new InstallError(409, 'Dự án này đã có công ty với quản trị khác. Chọn dự án khác, hoặc vào công ty đó bằng lời mời.');
+    const r = await send(`${url}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: plan.admin.password }) }).catch(() => null);
+    if (r?.status === 400) throw new InstallError(422, 'Email này đã có tài khoản với mật khẩu khác. Nhập đúng mật khẩu đó, hoặc dùng email khác.');
+  }
+
   on('tables');
   await migrate(call, ref, sources.migrations);
   on('accounts');

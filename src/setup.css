@@ -38,3 +38,6 @@
   .how > li > .shot { grid-column: 2 }
   .setup-steps span { font-size: var(--fs-xs) }
 }
+.invites td { overflow-wrap: anywhere } .invites td.name { min-width: 90px } .invites td:last-child { overflow-wrap: normal; white-space: nowrap; padding-left: 0 }
+@media (max-width: 700px) { .invites :is(th, td) { padding-inline: 6px } .invites td.name { min-width: 60px } .invites thead th { white-space: normal } }
+@media (min-width: 701px) { .invites td:nth-child(3) { white-space: nowrap } }
