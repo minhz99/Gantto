@@ -3,6 +3,8 @@
 // Nằm trong IndexedDB vì dữ liệu nhiều năm vượt quá chỗ của localStorage, nơi còn phải chứa hàng chờ chưa gửi (outbox.ts) và phiên đăng nhập.
 import type { User } from './access';
 import { TABLES } from './changes';
+import { CLOUD } from './backend';
+import { sessionStore } from './personal';
 import type { Db, Site } from './types';
 
 /** Chỗ của các bản web trước đây, và là chỗ dự phòng khi trình duyệt chặn IndexedDB. Ghi được vào IndexedDB là xoá, nên còn bản nào ở đây thì bản đó mới nhất. */
@@ -49,7 +51,8 @@ const soon = <T>(p: Promise<T>) => new Promise<T>((ok, no) => {
   p.then(ok, no).finally(() => clearTimeout(t));
 });
 
-export function keeper(raw: Disk) {
+/** `may` hỏi người đó còn đăng nhập không: thẻ khác của trình duyệt có thể vừa đăng xuất mà thẻ này chưa biết. */
+export function keeper(raw: Disk, may: (user: string) => boolean = () => true) {
   const disk: Disk = { get: () => soon(raw.get()), put: v => soon(raw.put(v)), drop: () => soon(raw.drop()) };
   // Mọi lượt ghi và xoá nối đuôi nhau, nên lượt xoá luôn đến sau những lượt ghi bắt đầu trước nó.
   let line: Promise<unknown> = Promise.resolve(), next: Last | null = null, turn = 0;
@@ -60,9 +63,10 @@ export function keeper(raw: Disk) {
       const mine = turn;
       next = v;
       return add(async () => {
-        if (next !== v) return; // có bản mới hơn đang chờ, hoặc đã đăng xuất
+        if (next !== v || !may(v.user.id)) return; // có bản mới hơn đang chờ, hoặc đã đăng xuất
         const saved = await disk.put(v).then(() => true, () => false);
         if (mine !== turn) return;
+        if (!may(v.user.id)) { if (saved) await disk.drop(); return; } // đăng xuất ở thẻ khác đúng lúc đang ghi
         if (saved) quiet(() => { localStorage.removeItem(OLD); localStorage.removeItem(GONE); });
         else quiet(() => { localStorage.setItem(OLD, JSON.stringify(v)); localStorage.removeItem(GONE); });
       });
@@ -85,4 +89,12 @@ export function keeper(raw: Disk) {
     },
   };
 }
-export const { remember, recall, forget } = keeper(browser);
+/** Tên do thư viện Supabase đặt, mọi thẻ của trình duyệt dùng chung. Không đọc được phiên thì coi là còn. */
+const TOKEN = CLOUD?.url ? `sb-${new URL(CLOUD.url).hostname.split('.')[0]}-auth-token` : '';
+const signedIn = (user: string) => {
+  const raw = TOKEN && quiet(() => sessionStore.getItem(TOKEN));
+  if (!raw) return !TOKEN;
+  const id = quiet(() => (JSON.parse(raw) as { user?: { id?: string } }).user?.id);
+  return !id || id === user;
+};
+export const { remember, recall, forget } = keeper(browser, signedIn);

@@ -3,10 +3,12 @@ import { fakeIndexedDB } from '../sim/idb';
 import { forget, keeper, recall, remember, type Disk } from './offline';
 import { makeSeed } from './seed';
 
-const mem = new Map<string, string>(), OLD = 'quan-ly-du-an/ban-gan-nhat';
+vi.hoisted(() => { (globalThis as { __CLOUD__?: unknown }).__CLOUD__ = { target: 'web', url: 'https://abcdefghijklmnopqrst.supabase.co', key: 'thu', fixed: true }; });
+const mem = new Map<string, string>(), OLD = 'quan-ly-du-an/ban-gan-nhat', TOKEN = 'sb-abcdefghijklmnopqrst-auth-token';
 beforeEach(() => {
   mem.clear();
-  (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+  const box = (m: Map<string, string>) => ({ getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
+  Object.assign(globalThis, { localStorage: box(mem), sessionStorage: box(new Map()) });
 });
 const user = { id: 'u1', username: 'a@b.vn', name: 'A', role: 'nhanvien' as const, person: 'kt1', mustChange: false }, db = makeSeed('2026-12-27');
 const last = (seq: number) => ({ user, seq, db, others: [], version: '1.0.0', full: 1 });
@@ -45,6 +47,28 @@ test('đăng xuất lúc đang ghi thì không để lại gì, đóng trang tr�
   assert.equal((await keeper(disk).recall())?.seq, 4, 'dấu đã xoá không ở lại');
 });
 
+test('hai thẻ: đăng xuất ở một thẻ thì thẻ kia chưa biết cũng không ghi lại dữ liệu', async () => {
+  for (const blocked of [false, true]) for (const at of ['trước khi ghi', 'đang ghi'] as const) {
+    mem.clear();
+    const { d, disk } = slow();
+    let who = 'u1';
+    const signedIn = (id: string) => id === who, a = keeper(disk, signedIn), b = keeper(disk, signedIn);
+    await b.remember(last(1));
+    d.broken = blocked;
+    const logout = () => { who = ''; return a.forget(); };
+    if (at === 'đang ghi') { const writing = b.remember(last(2)); await Promise.all([logout(), writing]); } else { await logout(); await b.remember(last(2)); }
+    d.broken = false;
+    assert.isNull(await keeper(disk).recall(), `${at}, ${blocked ? 'IndexedDB bị chặn' : ''}`);
+    assert.isFalse(mem.has(OLD));
+    if (!blocked) assert.isUndefined(d.now);
+    // Người khác đăng nhập ở thẻ kia, thẻ này vẫn còn giữ người cũ.
+    who = 'u2';
+    await a.remember({ ...last(3), user: { ...user, id: 'u2' } });
+    await b.remember(last(4));
+    assert.equal((await keeper(disk).recall())?.user.id, 'u2', at);
+  }
+});
+
 test('ghi dồn dập thì chỉ ghi bản cuối', async () => {
   const { d, disk } = slow(), k = keeper(disk);
   await Promise.all([1, 2, 3, 4].map(n => k.remember(last(n))));
@@ -79,12 +103,15 @@ test('trình duyệt chặn IndexedDB thì giữ ở localStorage như trước,
 test('đường ghi thật qua IndexedDB', async () => {
   assert.isUndefined((globalThis as { indexedDB?: unknown }).indexedDB);
   await remember(last(1));
+  assert.isFalse(mem.has(OLD), 'chưa đăng nhập thì không giữ gì');
+  mem.set(TOKEN, JSON.stringify({ user: { id: 'u1' } }));
+  await remember(last(1));
   assert.isTrue(mem.has(OLD), 'không có IndexedDB');
   (globalThis as { indexedDB?: unknown }).indexedDB = fakeIndexedDB();
   await remember(last(2));
-  assert.deepEqual([mem.size, await recall()], [0, last(2)]);
+  assert.deepEqual([[...mem.keys()], await recall()], [[TOKEN], last(2)]);
   await forget();
-  assert.deepEqual([mem.size, await recall()], [0, null]);
+  assert.deepEqual([[...mem.keys()], await recall()], [[TOKEN], null]);
 });
 
 test('IndexedDB treo mãi: dữ liệu vẫn giữ ở chỗ dự phòng, đăng xuất vẫn xong và không đọc lại được', async () => {
