@@ -385,6 +385,7 @@ Lần sau: làm tiếp vòng 5, trước hết là các màn hình bị ảnh h�
 | G-94 | Thấp | Dựng công ty mới: tải lại trang giữa lúc cài rồi cài lại thì ra hai dự án cùng tên | `views/NewCompany.tsx` | `newcompanyview.test.tsx` | [#272](https://github.com/minhz99/Gantto/pull/272) |
 | G-273 | Thấp | Tổng quan, 5 tuần tới: số người đi công tác không kể người có việc Di chuyển, còn Nhân sự thì có kể | `views/Ahead.tsx`, `views/Work.tsx` | `figures.test.tsx` | [#275](https://github.com/minhz99/Gantto/pull/275) |
 | G-193 | Trung bình | Hoàn tác "Thêm người" sau khi đã cấp tài khoản thì tài khoản còn mã người không tồn tại. Phần chuyến, lịch, nhóm sửa ở #272 | `20270101020000_go_nguoi_khoi_tai_khoan.sql` | `policies.test.ts` | [#276](https://github.com/minhz99/Gantto/pull/276) |
+| G-147 | Thấp | Bị đăng xuất từ nơi khác lúc đang gõ thì mất phần đang gõ. Phần nói rõ vì sao sửa ở #272 | `store.ts`, `views/Gate.tsx`, `App.tsx` | `cover.test.tsx`, `store.test.ts` | [#277](https://github.com/minhz99/Gantto/pull/277) |
 
 G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. G-174, G-217 đến G-221 ra cùng bản 1.8.28. G-141, G-192, G-222, G-224, G-225, G-236 ra cùng bản 1.8.29. G-237 đến G-240 ra cùng bản 1.8.30. G-69, G-100, G-137, G-185 đến G-187, G-223, G-252, G-257 đến G-259, G-266, G-267, G-274, G-279 ra cùng bản 1.8.31. G-67, G-75, G-78, G-79, G-82, G-130 đến G-132, G-268 ra cùng bản 1.8.32, chưa có ảnh trước và sau. G-64, G-65, G-68, G-71, G-72, G-73, G-74, G-76, G-83, G-84, G-85, G-86, G-88, G-89, G-90, G-142, G-143, G-188, G-189, G-190, G-191, G-226 ra cùng bản 1.8.32. G-70, G-77, G-81, G-87, G-184, G-194, G-282 đến G-286, 58 lỗi Thấp ở PR #253 đến #256 và 40 lỗi Thấp ở PR #259, #260 ra cùng bản 1.9.0. 30 lỗi Thấp ở PR #264, #265, #268, #269 ra cùng bản 1.9.1. Ảnh trước và sau nằm trong [`anh/`](anh).
 
@@ -392,7 +393,6 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 
 | Mã | Mức | Lỗi | Chỗ | Tái hiện |
 |---|---|---|---|---|
-| G-147 | Thấp | Bị đăng xuất từ nơi khác lúc đang gõ thì mất phần đang gõ. Màn hình Đăng nhập không nói vì sao thì đã sửa ở #272 | `store.ts`, `views/Gate.tsx` | Đang sửa dự án, đăng xuất từ máy khác |
 
 Bổ sung: G-172 bị cả ở cửa sổ 1360 với tên khách 108 ký tự. G-82: bỏ tích "Được phép đăng nhập" rồi cấp mật khẩu tạm mới thì việc khoá tài khoản cũng mất. G-68: email 56 ký tự thì cột "Mật khẩu tạm" cũng nằm ngoài khung, kể cả ở 1440. G-163 bị cả ở chuyến. G-20 bị cả ở thẻ chuyến của Lịch trên điện thoại.
 
@@ -632,3 +632,4 @@ Rà giao diện theo skill `unslop-dashboard`, ở `8845658`: mười màn hình
 - 01/01/2027: 1.9.1 đã phát hành. Sửa G-08, G-13, G-93, G-94, một phần G-147, G-193 ở PR #272, #273, 782/782 test, lint đạt. Chưa thử trên ứng dụng Windows, Supabase thật.
 - 01/01/2027: PR #272 đến #274 đã gộp, chưa phát hành. Sửa G-273 theo D-07, 783/783 test, lint đạt. Còn mở: G-147, G-193.
 - 01/01/2027: PR #275 đã gộp. Chủ dự án duyệt đổi database cho G-193, làm ở PR #276, 784/784 test trên PGlite. Cách gỡ liên kết đơn thuần làm mất liên kết khi khôi phục bản sao lưu hai lần, nên có thêm phần nhớ và nối lại. Còn mở: G-147.
+- 01/01/2027: PR #276 đã gộp. Sửa G-147 ở PR #277, 788/788 test, lint đạt, đã thử trên Edge với máy chủ giả. Không còn lỗi nào đã tái hiện mà chưa sửa.
