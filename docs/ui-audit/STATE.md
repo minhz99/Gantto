@@ -251,86 +251,109 @@ Lần sau: làm tiếp vòng 5, trước hết là các màn hình bị ảnh h�
 | G-284 | Thấp | Gantto Admin: dải cảnh báo có nút chính thứ hai cạnh nút chính của trang | `views/AutoBackup.tsx`, `views/Storage.tsx` | Xem ảnh, chưa có test | [#249](https://github.com/minhz99/Gantto/pull/249) |
 | G-285 | Thấp | Lưu trữ: các khung chỉ chiếm nửa trái màn hình | `storage.css` | Xem ảnh, chưa có test | [#249](https://github.com/minhz99/Gantto/pull/249) |
 | G-286 | Thấp | Tên người dùng dính nút Chụp, tiêu đề hai khung cạnh nhau ở Tổng quan lệch hàng | `account.css`, `track.css` | Xem ảnh, chưa có test | [#249](https://github.com/minhz99/Gantto/pull/249) |
+| G-46 | Thấp | Nhóm người xem: đặt được hai nhóm cùng tên, danh sách chọn hiện hai dòng khó phân biệt | `views/GroupsForm.tsx` | `figures.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-95 | Thấp | Theo dự án: hai dự án cùng khách hiện giống hệt nhau, nút Thành viên cùng tên | `views/ByProject.tsx` | `figures.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-96 | Thấp | Tải công việc: ngày lễ bị ghi là "cuối tuần" | `views/Load.tsx` | Chưa có test | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-97 | Thấp | Theo dự án: tìm không ra hoặc công ty chưa có dự án đều báo "Không có dự án nào trong khoảng này" | `views/ByProject.tsx` | `figures.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-101 | Thấp | "Báo trước (ngày)" báo sai nhưng vẫn lưu số gõ dở: gõ 91 thì thành 9 | `views/Reminder.tsx` | `figures.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-105 | Thấp | Loại chấm công: số công 11 qua được ô, lưu mới báo chung chung là không hợp lệ | `views/Settings.tsx`, `settings.ts` | `settingsview.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-106 | Thấp | Thông tin thêm kiểu Danh sách chọn, không có lựa chọn nào mà vẫn lưu được, thành ô gõ chữ | `views/Settings.tsx` | `settingsview.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-117 | Thấp | Ngày phát hành của bản cập nhật sai một ngày với bản ra từ 0 đến 7 giờ sáng | `views/Update.tsx` | Chưa có test | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-165 | Thấp | Phân công không ghi "Đã có việc" cho người bận khảo sát theo mốc | `views/AssignForm.tsx` | `figures.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-166 | Thấp | Tick rồi bỏ tick "Chưa có ngày" thì mất ngày và "Kế hoạch chính thức" | `views/TripForm.tsx` | `figures.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-167 | Thấp | "Khoảng trống công tác" bị tính là bận ở dòng Còn trống | `views/ByPerson.tsx` | `figures.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-169 | Thấp | Người đã nghỉ việc còn dự án mà không tìm ra | `find.ts` | `figures.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-204 | Thấp | Tổng quan "Cơ cấu lịch" và Sửa dự án "Số ngày trong lịch" bỏ sót khảo sát theo mốc | `views/Overview.tsx`, `views/ProjectForm.tsx`: chưa cộng `surveyWork` | `figures.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-227 | Thấp | Ngày đang báo sai mà bấm "Đã xong ngày…" thì vẫn lưu và đóng, mất ngày vừa gõ | `views/StepForm.tsx`: nút gọi thẳng `save` | `figures.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-228 | Thấp | Mốc đã xong mà chưa có ngày dự kiến: điền ngày dự kiến thì ngày xong đổi ngầm. Sót của G-154 | `views/StepForm.tsx`: `was` | `figures.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-231 | Thấp | Quét chuột chọn nhiều hàng ở Chấm công thì chấm luôn cho người đã nghỉ việc. Cùng loại G-139 | `views/Attendance.tsx`: `useSweep` | Chưa có test | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-244 | Thấp | Ngày lễ cuối tháng 12 chọn "Hằng năm, âm lịch" thì nhảy về tháng 1 cùng năm, chọn lại "Một lần" vẫn giữ ngày sai | `settings.ts`: `holidayIn` lấy kỳ đầu tiên khi một năm có hai kỳ | `figures.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-271 | Thấp | Tổng quan, Cơ cấu lịch: chuyến Sự kiện bị đếm vào Hiện trường, trong khi bảng Hôm nay ghi đúng. Nên sửa chung với G-204 | `views/Overview.tsx`: `kindCounts` | `figures.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-276 | Thấp | Số liệu cần xin nhận tên chỉ có dấu cách. Sót của G-18 | `views/DataList.tsx`: thiếu `NOT_BLANK` | `figures.test.tsx` | [#253](https://github.com/minhz99/Gantto/pull/253) |
+| G-34 | Thấp | Bật thông báo đẩy: dán mã rồi bấm Huỷ, mở lại thì mã vẫn còn trong ô. Phần Hàm trên Supabase ngay phía trên thì xoá | `views/PushSetup.tsx` | `retry.test.tsx` | [#254](https://github.com/minhz99/Gantto/pull/254) |
+| G-42 | Thấp | Thông báo đẩy: Gửi thử hỏng rồi bấm Tắt thì câu báo cũ vẫn còn, kể cả khi đã tắt được. Hỏng cả hai thì hiện hai câu giống nhau | `views/Notify.tsx`: `Body` | `notifyview.test.tsx` | [#254](https://github.com/minhz99/Gantto/pull/254) |
+| G-111 | Thấp | Sao lưu: câu báo của lần trước còn lại cạnh câu mới | `views/Backup.tsx` | `backupview.test.tsx` | [#254](https://github.com/minhz99/Gantto/pull/254) |
+| G-113 | Thấp | Gỡ bản web hỏng thì hiện lỗi của lần đưa lên trước đó | `views/WebSite.tsx` | Chưa có test | [#254](https://github.com/minhz99/Gantto/pull/254) |
+| G-114 | Thấp | Hàm trên Supabase, Thông báo đẩy: mã sai, bấm Huỷ rồi mở lại thì câu lỗi cũ vẫn còn | `views/Functions.tsx`, `views/PushSetup.tsx` | `retry.test.tsx` | [#254](https://github.com/minhz99/Gantto/pull/254) |
+| G-149 | Thấp | Đăng nhập: lỗi cũ của lời mời hiện lại trong lúc đang gửi | `views/Gate.tsx` | Chưa có test | [#254](https://github.com/minhz99/Gantto/pull/254) |
+| G-202 | Thấp | Khôi phục: chọn file khác mà câu lỗi của file trước vẫn còn. Cùng loại G-111 | `views/Backup.tsx` | Chưa có test | [#254](https://github.com/minhz99/Gantto/pull/254) |
+| G-211 | Thấp | Thông báo đẩy: đổi giờ mà chưa bấm Lưu, chữ "Đã lưu." vẫn còn đó | `views/Notify.tsx` | `notifyview.test.tsx` | [#254](https://github.com/minhz99/Gantto/pull/254) |
+| G-233 | Thấp | Điện thoại: mất mạng, bấm "Cho vào" rồi "Không phải tôi" thì hiện hai câu lỗi giống nhau. Cùng loại G-42 | `views/Phones.tsx`: `refuse` | `phones.test.tsx` | [#254](https://github.com/minhz99/Gantto/pull/254) |
+| G-234 | Thấp | Hồ sơ: mạng chậm, bấm Gỡ hai lần thì gỡ được rồi vẫn báo "Bạn không gỡ được file này", câu lỗi cũ không mất | `views/Docs.tsx`: `DocList.remove` | `docsview.test.tsx` | [#254](https://github.com/minhz99/Gantto/pull/254) |
+| G-245 | Thấp | "Sao lưu ngay" đã tạo xong bản sao mà lần tải lại danh sách hỏng thì báo mất mạng. Cùng kiểu G-198 | `views/Backup.tsx` | `backupview.test.tsx` | [#254](https://github.com/minhz99/Gantto/pull/254) |
+| G-254 | Thấp | Hàm trên Supabase: "Cập nhật ngay" hỏng vì mã hết hạn, dán mã mới chạy được rồi mà câu lỗi cũ vẫn còn. Cùng loại G-114 | `views/Functions.tsx`: `now.error` | Chưa có test | [#254](https://github.com/minhz99/Gantto/pull/254) |
+| G-255 | Thấp | Chuyển sang Gantto Admin: cài hỏng rồi máy có Gantto Admin thì nút đổi thành "Mở Gantto Admin" mà câu "Không cài được" vẫn còn | `views/ToAdmin.tsx` | Chưa có test | [#254](https://github.com/minhz99/Gantto/pull/254) |
+| G-07 | Thấp | Tìm người không ra thì danh sách trống trơn, không nói gì | `views/PeoplePicker.tsx`: `Picker` | `small.test.tsx` | [#255](https://github.com/minhz99/Gantto/pull/255) |
+| G-21 | Thấp | Lẫn hai cách đặt dấu: "khóa" 13 chỗ, "khoá" 177 chỗ. Màn hình khoá ghi "Mở khóa", trang Tài khoản ghi "Đã khoá" | `views/Lock.tsx`, `views/Personal.tsx`, `personal.ts` | `lockview.test.tsx` | [#255](https://github.com/minhz99/Gantto/pull/255) |
+| G-102 | Thấp | Đổi mật khẩu xong mà câu lỗi mạng cũ của "Đăng xuất khỏi các máy khác" vẫn còn | `views/Personal.tsx` | Chưa có test | [#255](https://github.com/minhz99/Gantto/pull/255) |
+| G-103 | Thấp | Khoá màn hình lúc đang ở lớp chụp ảnh thì phím Tab không đi được | `views/Shot.tsx` | Chưa có test | [#255](https://github.com/minhz99/Gantto/pull/255) |
+| G-112 | Thấp | Tạo khoá khôi phục: dán 4 ký tự cuối có dấu cách hay gạch nối, hoặc gõ chữ O thay số 0, thì bị báo sai | `views/RecoveryKey.tsx` | Chưa có test | [#255](https://github.com/minhz99/Gantto/pull/255) |
+| G-150 | Thấp | Chỉ gõ vào ô tìm người, chưa chọn ai, rồi Đóng thì vẫn hỏi "Chưa lưu thay đổi" | `ui.tsx`: `Modal`, `onInput` | `small.test.tsx` | [#255](https://github.com/minhz99/Gantto/pull/255) |
+| G-152 | Thấp | Mã công ty dính dấu chấm, phẩy, ngoặc kép hoặc `*` thì báo không thấy mã | `connection.ts` | `small.test.tsx` | [#255](https://github.com/minhz99/Gantto/pull/255) |
+| G-157 | Thấp | Mở lại danh sách chọn người thì chữ tìm cũ còn nguyên | `views/PeoplePicker.tsx`, `CustomerPicker.tsx` | `small.test.tsx` | [#255](https://github.com/minhz99/Gantto/pull/255) |
+| G-213 | Thấp | Bấm Ctrl+K lúc lớp chụp ảnh đang mở thì hộp Tìm hiện chồng lên, Tab không đi được | `views/Finder.tsx` | `small.test.tsx` | [#255](https://github.com/minhz99/Gantto/pull/255) |
+| G-235 | Thấp | Tìm nhanh: bôi đen chữ mà thả chuột ngoài hộp thì hộp đóng | `views/Finder.tsx`: `onClick` của `dialog` | `small.test.tsx` | [#255](https://github.com/minhz99/Gantto/pull/255) |
+| G-249 | Thấp | Mở quyền xem hàng loạt: đã tick nhiều dự án mà bấm Escape thì mất hết phần chọn, không hỏi lại | `views/OpenUp.tsx`: `Modal` chưa có `guard` | `small.test.tsx` | [#255](https://github.com/minhz99/Gantto/pull/255) |
+| G-250 | Thấp | Chụp ảnh: bấm đúp nút "Chụp" thì chụp luôn cả trang, không kịp chọn vùng. Cùng loại G-11 | `views/Shot.tsx` | `shotview.test.tsx` | [#255](https://github.com/minhz99/Gantto/pull/255) |
+| G-251 | Thấp | Chụp ảnh: bấm đúp một khung thì cú thứ hai trúng trang bên dưới, mở Thêm chuyến hoặc Sửa chuyến. Cùng loại G-11 | `views/Shot.tsx`: `Picker` chưa gọi `swallowSecond` | Chưa có test | [#255](https://github.com/minhz99/Gantto/pull/255) |
+| G-260 | Thấp | Cửa sổ từ 560px trở xuống: bấm đúp một thẻ trong Cài đặt cá nhân thì cú thứ hai đổi luôn một cài đặt hoặc đóng hộp. Cùng loại G-11 | `views/Personal.tsx`: gọi `swallowSecond` khi đổi thẻ | Chưa có test | [#255](https://github.com/minhz99/Gantto/pull/255) |
+| G-23 | Thấp | Ô gõ số nối điện thoại định rộng 6 chữ nhưng kéo hết bề ngang, vì `styles.css` nạp sau đè `width` | `account.css`, `.pair-type input` | Chưa đo lại, chưa có test | [#256](https://github.com/minhz99/Gantto/pull/256) |
+| G-45 | Thấp | Chiếu TV: nút "Thoát chiếu" mờ 35% khi chưa rê chuột, không đạt tương phản chữ. Rê chuột hoặc Tab tới thì rõ | `tv.css`: `.tv .actions` | Chưa đo lại, chưa có test | [#256](https://github.com/minhz99/Gantto/pull/256) |
+| G-56 | Thấp | Cửa sổ rộng khoảng 521 đến 560px: chữ "Thông báo" và "Hoàn tác" trên thanh trên cùng gãy thành hai dòng | `styles.css`, `.actions` | Đo trên trình duyệt, chưa có test | [#256](https://github.com/minhz99/Gantto/pull/256) |
+| G-91 | Thấp | Câu báo có địa chỉ dài tràn khỏi khung, ở 420 cả trang cuộn ngang | `styles.css`: `.warn` | Đo trên trình duyệt, chưa có test | [#256](https://github.com/minhz99/Gantto/pull/256) |
+| G-99 | Thấp | Danh sách chuyến ở cửa sổ 660 đến 700: ngày gãy giữa số năm | `trips.css` | Đo trên trình duyệt, chưa có test | [#256](https://github.com/minhz99/Gantto/pull/256) |
+| G-160 | Thấp | Tiến độ: viền con trỏ ở mốc bị khung dòng cắt mất một cạnh | `gantt.css`: `.pg-step`, `.pg-due` | Đo trên trình duyệt, chưa có test | [#256](https://github.com/minhz99/Gantto/pull/256) |
+| G-172 | Thấp | Hộp thoại tên dài ở cửa sổ hẹp: nút "Đóng" bị bóp, chữ cách mép 1px | `styles.css`: `dialog header` | Đo trên trình duyệt, chưa có test | [#256](https://github.com/minhz99/Gantto/pull/256) |
+| G-261 | Thấp | Khách hàng: dự án đã có file hồ sơ thì ở cửa sổ hẹp cột Hồ sơ còn 119px, mỗi dòng cao khoảng 260px | `customers.css`: `.history` | Đo trên trình duyệt, chưa có test | [#256](https://github.com/minhz99/Gantto/pull/256) |
+| G-272 | Thấp | Tổng quan, Hôm nay: chuyến có hai loại việc thì nhãn vượt cột 28 đến 75px ở bề rộng tới 420, tên khách ngắn thì chạm cả số dự án | `track.css`: `.team-job`. `styles.css`: `.tag` | Đo trên trình duyệt, chưa có test | [#256](https://github.com/minhz99/Gantto/pull/256) |
+| G-281 | Thấp | Bản web, Dự án: chữ trên bốn nút góc nhìn đè nhau khi tăng cỡ chữ, tới 26px ở bề rộng 320, 12px ở 360. Cỡ 100 không bị | Khối `.seg` trên điện thoại | Đo trên trình duyệt, chưa có test | [#256](https://github.com/minhz99/Gantto/pull/256) |
 
-G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. G-174, G-217 đến G-221 ra cùng bản 1.8.28. G-141, G-192, G-222, G-224, G-225, G-236 ra cùng bản 1.8.29. G-237 đến G-240 ra cùng bản 1.8.30. G-69, G-100, G-137, G-185 đến G-187, G-223, G-252, G-257 đến G-259, G-266, G-267, G-274, G-279 ra cùng bản 1.8.31. G-67, G-75, G-78, G-79, G-82, G-130 đến G-132, G-268 ra cùng bản 1.8.32, chưa có ảnh trước và sau. G-64, G-65, G-68, G-71, G-72, G-73, G-74, G-76, G-83, G-84, G-85, G-86, G-88, G-89, G-90, G-142, G-143, G-188, G-189, G-190, G-191, G-226 ra cùng bản 1.8.32. G-70, G-77, G-81, G-87, G-184, G-194, G-282 đến G-286 đang chờ gộp. Ảnh trước và sau nằm trong [`anh/`](anh).
+G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. G-174, G-217 đến G-221 ra cùng bản 1.8.28. G-141, G-192, G-222, G-224, G-225, G-236 ra cùng bản 1.8.29. G-237 đến G-240 ra cùng bản 1.8.30. G-69, G-100, G-137, G-185 đến G-187, G-223, G-252, G-257 đến G-259, G-266, G-267, G-274, G-279 ra cùng bản 1.8.31. G-67, G-75, G-78, G-79, G-82, G-130 đến G-132, G-268 ra cùng bản 1.8.32, chưa có ảnh trước và sau. G-64, G-65, G-68, G-71, G-72, G-73, G-74, G-76, G-83, G-84, G-85, G-86, G-88, G-89, G-90, G-142, G-143, G-188, G-189, G-190, G-191, G-226 ra cùng bản 1.8.32. G-70, G-77, G-81, G-87, G-184, G-194, G-282 đến G-286 đã gộp, chưa phát hành. 56 lỗi Thấp ở PR #253 đến #256 đang chờ gộp. Ảnh trước và sau nằm trong [`anh/`](anh).
 
 ## Còn mở, đã tái hiện, chưa sửa
 
 | Mã | Mức | Lỗi | Chỗ | Tái hiện |
 |---|---|---|---|---|
 | G-193 | Trung bình | Hoàn tác "Thêm người" sau khi đã cấp tài khoản, thêm vào chuyến hay nhóm thì các chỗ đó còn mã người không tồn tại | `supabase/schema.sql`: `check_refs`, cần file SQL mới | Thêm người, tạo tài khoản cho người đó, bấm Hoàn tác |
-| G-07 | Thấp | Tìm người không ra thì danh sách trống trơn, không nói gì | `views/PeoplePicker.tsx`: `Picker` | Sửa dự án, Người hỗ trợ, gõ "zzzz" |
 | G-08 | Thấp | Nút vừa bấm biến mất thì `document.activeElement` là `body`, trình đọc màn hình mất chỗ. Ở lần 6 đã thử: nút biến mất tại chỗ thì bấm Tab vẫn đi tiếp từ đó, chỉ khi hộp thoại đóng luôn mới về đầu trang. Các chỗ: "Chấm cả ngày" trên điện thoại, xoá xong một chuyến, tạo xong tài khoản, gỡ điện thoại, "Tải về" và gỡ hồ sơ, "Xoá lọc" ở Nhân sự, "Đổi mật khẩu" và "Về mặc định" trong Cài đặt, "Lưu cài đặt" và "Bỏ thay đổi" ở Cài đặt công ty, các bước ở Bản web, "Cập nhật ngay", các bước dựng công ty và quên mật khẩu, xoá và gộp khách hàng, "Ngắt mọi kết nối MCP", "Lưu file" và "Đóng" sau khi chụp ảnh, "Tắt" thông báo đẩy, mở quyền xem cho mọi dự án, "Thoát chiếu", "Thử lại" ở Kết nối MCP và Thông báo đẩy, xoá ngày lễ cuối cùng | `views/Punch`, `TripForm`, `Accounts`, `Phones`, `Docs`, `People`, `Personal`, `NewCompany`, `Recover`, `Customers`, `Claude`, `Shot`, `Notify`, `OpenUp`, `Tv` | Bấm nút, xem `document.activeElement` |
 | G-09 | Thấp | Biểu đồ Tiến độ vẽ lần đầu theo bề rộng 900 rồi mới giãn ra, thấy nháy một nhịp lúc mở. CLS 0,68 ở cửa sổ 1360 | `views/TimeBar.tsx`: `useWidth` | Mở thẳng trang Dự án, đo `layout-shift` |
 | G-10 | Thấp | Thẻ Mốc ở cửa sổ rộng 420: bảng màu của dòng cuối bị hàng nút che. Nên chuyển sang `Drop` như lịch | `ui.tsx`: `ColorPick` | Sửa dự án, thẻ Mốc, bấm ô màu dòng thứ tư |
 | G-13 | Thấp | Ô bắt buộc bỏ trống thì câu báo theo ngôn ngữ của Windows, máy tiếng Anh hiện "Please fill out this field.". Ô "Giờ báo hằng ngày" cũng vậy, hiện "08:00 AM" | Mọi ô `required`, `views/Reminder.tsx` | Thêm mốc, bỏ trống tên, bấm Lưu |
 | G-20 | Thấp | Tên dài không có dấu cách: ở cửa sổ 768 cột Hồ sơ co còn một chữ mỗi dòng, tên máy đè lên nút Gỡ, tên ở Từng người, Theo dự án, Mở quyền xem tràn sang bên cạnh. Tên 80 chữ viết liền làm Tổng quan tràn ngang ở mọi bề rộng | `docs.css`, `views/Phones.tsx` | Tên công ty 80 chữ viết liền, mở Hồ sơ |
-| G-21 | Thấp | Lẫn hai cách đặt dấu: "khóa" 13 chỗ, "khoá" 177 chỗ. Màn hình khoá ghi "Mở khóa", trang Tài khoản ghi "Đã khoá" | `views/Lock.tsx`, `views/Personal.tsx`, `personal.ts` | Tìm "khóa" trong `src` |
-| G-23 | Thấp | Ô gõ số nối điện thoại định rộng 6 chữ nhưng kéo hết bề ngang, vì `styles.css` nạp sau đè `width` | `account.css`, `.pair-type input` | Nối điện thoại, tới bước gõ số |
 | G-27 | Thấp | Cài đặt công ty ở cửa sổ từ 620px trở xuống: ẩn tên cột mà các ô không có tên riêng, chỉ thấy "X", "1", "0,5" | `styles.css`, `.own-steps > li.heads` | Kéo cửa sổ về 420, mở Lịch và chấm công, Loại chấm công |
 | G-28 | Thấp | Cửa sổ nhỏ nhất với cỡ chữ Lớn: ô ngày lễ mất chữ số cuối của năm, 14/14 ô. Ở Lưu trữ, chữ của ô "Tự chuyển lịch sử" rơi xuống dưới ô đánh dấu | `styles.css`, `storage.css` | Bề rộng 365 |
 | G-33 | Thấp | Chờ quản trị nâng cấp: bấm Thử lại không thấy gì thay đổi trong lúc hỏi lại, nút cũng không khoá. Mất mạng cũng không báo, nên không phân biệt được với chưa nâng cấp | `views/Start.tsx`: `Waiting` | Bản theo vai với `me` trả `upgrade`, làm chậm 700ms, bấm Thử lại |
-| G-34 | Thấp | Bật thông báo đẩy: dán mã rồi bấm Huỷ, mở lại thì mã vẫn còn trong ô. Phần Hàm trên Supabase ngay phía trên thì xoá | `views/PushSetup.tsx` | Bản web, Bật thông báo đẩy, dán mã, Huỷ, mở lại |
 | G-35 | Thấp | Dự án, Khách hàng: mọi nút "Sửa tên" đọc lên giống hệt nhau, trình đọc màn hình không biết của khách nào. Nút "Xoá" ở Nhóm người xem cũng vậy | `views/Customers.tsx`, `views/GroupsForm.tsx` | Mở danh sách khách hàng, xem tên nút |
 | G-36 | Thấp | Nâng cấp cơ sở dữ liệu: lần đầu mất mạng, sau đó dán mã sai thì hiện hai câu báo lỗi cùng lúc, câu mất mạng đã cũ | `views/Start.tsx` | Gantto Admin mất mạng lúc nâng cấp, có mạng lại, dán mã sai |
-| G-42 | Thấp | Thông báo đẩy: Gửi thử hỏng rồi bấm Tắt thì câu báo cũ vẫn còn, kể cả khi đã tắt được. Hỏng cả hai thì hiện hai câu giống nhau | `views/Notify.tsx`: `Body` | Bản web với máy chủ giả, làm hỏng Gửi thử rồi Tắt |
 | G-44 | Thấp, trước là N-02 | Chiếu TV: vẫn cuộn mượt khi máy đặt giảm chuyển động. Đồng hồ nằm trong vùng `role="status"` nên mỗi phút đổi chữ một lần, trình đọc màn hình có thể đọc lại | `views/Tv.tsx` | Bật giảm chuyển động, đo `scrollTop` khi TV tự cuộn |
-| G-45 | Thấp | Chiếu TV: nút "Thoát chiếu" mờ 35% khi chưa rê chuột, không đạt tương phản chữ. Rê chuột hoặc Tab tới thì rõ | `tv.css`: `.tv .actions` | Mở `#tv`, chạy axe |
-| G-46 | Thấp | Nhóm người xem: đặt được hai nhóm cùng tên, danh sách chọn hiện hai dòng khó phân biệt | `views/GroupsForm.tsx` | Sửa dự án, Quyền, Sửa nhóm, đặt hai nhóm "Kỹ thuật" và "kỹ thuật" |
 | G-50 | Thấp | Dự án, Bảng: bảng đang cuộn ngang mà đi lùi bằng Shift+Tab thì nút xếp thứ tự "Giai đoạn" nằm dưới cột Công ty. `scroll-padding` không ăn với nút nằm trong dòng tiêu đề dính | `track.css`, `.projects` | Cửa sổ 1360, Tab tới cột cuối rồi Shift+Tab về |
-| G-56 | Thấp | Cửa sổ rộng khoảng 521 đến 560px: chữ "Thông báo" và "Hoàn tác" trên thanh trên cùng gãy thành hai dòng | `styles.css`, `.actions` | Kéo cửa sổ về 540 |
-| G-91 | Thấp | Câu báo có địa chỉ dài tràn khỏi khung, ở 420 cả trang cuộn ngang | `styles.css`: `.warn` | Tải Gantto Admin lúc mất mạng |
 | G-92 | Thấp | Dựng công ty mới: mã hết hạn ở bước 3 thì câu báo bảo dán lại nhưng không có ô dán | `install.ts` | Trả 401 lúc đang cài |
 | G-93 | Thấp | Mở phần mềm lúc mất mạng thì đứng ở "Đang mở…" 7 đến 25 giây. Nhân viên cũng thấy nút "Mở trang Supabase" | `views/Gate.tsx` | Có phiên đăng nhập, ngắt mạng, mở lại |
 | G-94 | Thấp | Dựng công ty mới: tải lại trang giữa lúc cài rồi cài lại thì ra hai dự án cùng tên | `views/NewCompany.tsx` | Tải lại ở bước Đang cài đặt |
-| G-95 | Thấp | Theo dự án: hai dự án cùng khách hiện giống hệt nhau, nút Thành viên cùng tên | `views/ByProject.tsx` | Tìm "binh minh", xem năm 2024 |
-| G-96 | Thấp | Tải công việc: ngày lễ bị ghi là "cuối tuần" | `views/Load.tsx` | Tuần có 01/01 |
-| G-97 | Thấp | Theo dự án: tìm không ra hoặc công ty chưa có dự án đều báo "Không có dự án nào trong khoảng này" | `views/ByProject.tsx` | Tìm "zzz" |
 | G-98 | Thấp | Khách hàng: đổi tên xong thì dòng đang mở tự đóng, con trỏ về đầu trang | `views/Customers.tsx` | Mở một khách, Sửa tên, Lưu |
-| G-99 | Thấp | Danh sách chuyến ở cửa sổ 660 đến 700: ngày gãy giữa số năm | `trips.css` | Cửa sổ 680 |
-| G-101 | Thấp | "Báo trước (ngày)" báo sai nhưng vẫn lưu số gõ dở: gõ 91 thì thành 9 | `views/Reminder.tsx` | Cài đặt, Thông báo, gõ 91, đóng, mở lại |
-| G-102 | Thấp | Đổi mật khẩu xong mà câu lỗi mạng cũ của "Đăng xuất khỏi các máy khác" vẫn còn | `views/Personal.tsx` | Mất mạng, bấm đăng xuất máy khác, có mạng lại, đổi mật khẩu |
-| G-103 | Thấp | Khoá màn hình lúc đang ở lớp chụp ảnh thì phím Tab không đi được | `views/Shot.tsx` | Tự khoá 5 phút, bấm Chụp, đợi |
 | G-104 | Thấp | Loại hình dự án thêm lại đúng tên đã ngừng dùng: câu báo không nói tên đang nằm trong "Dùng lại" | `settings.ts`, `company.ts`: `twice` | Ngừng dùng "Tư vấn" rồi thêm lại |
-| G-105 | Thấp | Loại chấm công: số công 11 qua được ô, lưu mới báo chung chung là không hợp lệ | `views/Settings.tsx`, `settings.ts` | Gõ 11 ở Công một ngày |
-| G-106 | Thấp | Thông tin thêm kiểu Danh sách chọn, không có lựa chọn nào mà vẫn lưu được, thành ô gõ chữ | `views/Settings.tsx` | Gõ " , " ở ô các lựa chọn |
 | G-107 | Thấp | Vai trò mới: đổi Bộ phận bằng phím mũi tên thì mất con trỏ, phím sau không ăn | `company.ts`: đổi `key` khi đang gõ | Thêm vai trò, đổi Bộ phận bằng bàn phím |
 | G-108 | Thấp | Kéo xếp thứ tự nhanh quá đầu hoặc cuối danh sách thì dừng sai chỗ | `views/Rows.tsx` | Kéo mốc cuối lên nhanh quá dòng đầu |
-| G-109 | Thấp | Hai loại công cùng ký hiệu, hai ngày lễ cùng tên vẫn lưu được | `company.ts`: `twice` | Đặt hai loại công ký hiệu "X" |
+| G-109 | Thấp | Hai ngày lễ cùng tên vẫn lưu được. Phần hai loại công cùng ký hiệu đã sửa ở #253 | `company.ts`: `twice` | Đặt hai loại công ký hiệu "X" |
 | G-110 | Thấp | Thêm, sửa tài khoản, chuyển quyền: con trỏ đứng ở nút Đóng. Cùng loại G-55 | `views/Accounts.tsx` | Mở Thêm tài khoản |
-| G-111 | Thấp | Sao lưu: câu báo của lần trước còn lại cạnh câu mới | `views/Backup.tsx` | Sao lưu được rồi mất mạng, bấm lần nữa |
-| G-112 | Thấp | Tạo khoá khôi phục: dán 4 ký tự cuối có dấu cách hay gạch nối, hoặc gõ chữ O thay số 0, thì bị báo sai | `views/RecoveryKey.tsx` | Dán "-D6AR" |
-| G-113 | Thấp | Gỡ bản web hỏng thì hiện lỗi của lần đưa lên trước đó | `views/WebSite.tsx` | Làm hỏng Đưa lên lại rồi Gỡ |
-| G-114 | Thấp | Hàm trên Supabase, Thông báo đẩy: mã sai, bấm Huỷ rồi mở lại thì câu lỗi cũ vẫn còn | `views/Functions.tsx`, `views/PushSetup.tsx` | Dán mã sai, Huỷ, mở lại |
 | G-115 | Thấp | Bản điện thoại: cho phép thông báo trong cài đặt rồi quay lại thì hộp vẫn ghi đã chặn | `views/Notify.tsx` | Chặn, cho phép lại, quay về trang |
 | G-116 | Thấp | Bản điện thoại: không đọc được lựa chọn cũ thì coi như chưa bật, bấm Bật là ghi đè giờ đã chọn | `views/Notify.tsx` | Làm hỏng `pushMine`, mở hộp Thông báo |
-| G-117 | Thấp | Ngày phát hành của bản cập nhật sai một ngày với bản ra từ 0 đến 7 giờ sáng | `views/Update.tsx` | Bản ra lúc 01:30 giờ Việt Nam |
 | G-118 | Thấp | Lưu trữ: chọn gói Pro thì ô về "Miễn phí" cho tới khi lưu xong, không báo đang lưu | `views/Storage.tsx` | Máy chủ chậm 1,5 giây, đổi gói |
 | G-119 | Thấp | Cửa sổ nhỏ nhất với cỡ chữ Lớn: bảng "Việc chạy nền" và bảng của hộp Khôi phục rộng hơn khung. Cùng điều kiện với G-28 | `storage.css`, `views/Backup.tsx` | Bề rộng 323 |
 | G-145 | Thấp | Menu đang mở mà lùi trang thì trang phía sau đổi luôn | `menu.tsx`: chưa dùng `keepPage` | Mở menu tên, bấm Back |
 | G-147 | Thấp | Bị đăng xuất từ nơi khác lúc đang gõ thì mất phần đang gõ, màn hình Đăng nhập không nói vì sao | `store.ts` | Đang sửa dự án, đăng xuất từ máy khác |
-| G-149 | Thấp | Đăng nhập: lỗi cũ của lời mời hiện lại trong lúc đang gửi | `views/Gate.tsx` | Dán lời mời hỏng rồi đăng nhập tay |
-| G-150 | Thấp | Chỉ gõ vào ô tìm người, chưa chọn ai, rồi Đóng thì vẫn hỏi "Chưa lưu thay đổi" | `ui.tsx`: `Modal`, `onInput` | Sửa dự án, gõ ô tìm Người hỗ trợ, Đóng |
 | G-151 | Thấp | Bấm lại nút tên thì menu mở lại chứ không tắt. Nút không có `aria-expanded` | `menu.tsx` | Bấm nút tên hai lần rời nhau |
-| G-152 | Thấp | Mã công ty dính dấu chấm, phẩy, ngoặc kép hoặc `*` thì báo không thấy mã | `connection.ts` | Dán mã kèm dấu chấm cuối câu |
 | G-153 | Thấp | Đang hỏi "Đổi công ty" mà biết ra Supabase tạm dừng thì câu hỏi tự mất | `views/Gate.tsx` | Mất kết nối, bấm Đổi công ty, đợi |
 | G-156 | Thấp | Thêm mốc, Thêm sản phẩm, Thêm số liệu xong thì con trỏ ở lại nút, gõ tiếp là thêm dòng trống | `views/ProjectForm.tsx`, `views/DataList.tsx` | Enter ở Thêm mốc rồi gõ tên có dấu cách |
-| G-157 | Thấp | Mở lại danh sách chọn người thì chữ tìm cũ còn nguyên | `views/PeoplePicker.tsx`, `CustomerPicker.tsx` | Tìm "khoa", đóng, mở lại |
 | G-158 | Thấp | Thẻ Mốc: nút "Thêm mốc" trong sản phẩm dính sát dòng cuối | `views/ProjectForm.tsx` | Dự án có từ hai sản phẩm |
 | G-159 | Thấp | Xem dự án: Thời hạn và mốc không ghi năm, dự án ký 2023 ghi "15/01". Gần N-07 | `views/ProjectFacts.tsx` | Mở dự án năm trước |
-| G-160 | Thấp | Tiến độ: viền con trỏ ở mốc bị khung dòng cắt mất một cạnh | `gantt.css`: `.pg-step`, `.pg-due` | Tab tới mốc |
 | G-161 | Thấp | Tiến độ: kéo hạn về trước ngày ký thì thả ra nhảy về chỗ khác, không nói vì sao | `actions.tsx`: `shiftStep` | Kéo Hạn sang trái quá ngày ký |
 | G-162 | Thấp | Tiến độ trên màn cảm ứng rộng: vuốt dọc bắt đầu trên mốc thì trang không cuộn mà mốc đổi ngày | `gantt.css`: `touch-action` | Cảm ứng giả |
 | G-163 | Thấp | Dự án bị người khác xoá lúc hộp đang mở: câu báo vẫn bảo đóng rồi mở lại | `ui.tsx`: `Clash` | Xoá từ máy khác rồi Lưu |
 | G-164 | Thấp | Mở ô của dự án rồi bấm "Thêm chuyến" thì mất dự án | `views/AssignForm.tsx` | Theo dự án, bấm ô, Thêm chuyến |
-| G-165 | Thấp | Phân công không ghi "Đã có việc" cho người bận khảo sát theo mốc | `views/AssignForm.tsx` | Phân công nhóm vào ngày có mốc Khảo sát |
-| G-166 | Thấp | Tick rồi bỏ tick "Chưa có ngày" thì mất ngày và "Kế hoạch chính thức" | `views/TripForm.tsx` | Mở một chuyến, tick, bỏ tick |
-| G-167 | Thấp | "Khoảng trống công tác" bị tính là bận ở dòng Còn trống | `views/ByPerson.tsx` | Xếp Khoảng trống công tác cho một người |
 | G-168 | Thấp | Tìm lại đúng người vừa mở thì không có gì xảy ra | `views/Finder.tsx` | Tìm "phuc", Enter, đổi bộ lọc, tìm lại |
-| G-169 | Thấp | Người đã nghỉ việc còn dự án mà không tìm ra | `find.ts` | Cho nghỉ việc, tìm tên |
 | G-170 | Thấp | Thẻ nhắc giữ danh sách cũ sau khi đã đánh dấu xong | `views/Bell.tsx` | Đánh dấu xong mốc trễ lúc thẻ nhắc đang hiện |
 | G-171 | Thấp | Số trên chuông sai khi thông báo về lúc hộp đang mở | `views/Bell.tsx` | Mở Thông báo, có mục mới, đóng |
-| G-172 | Thấp | Hộp thoại tên dài ở cửa sổ hẹp: nút "Đóng" bị bóp, chữ cách mép 1px | `styles.css`: `dialog header` | Cửa sổ 360, hộp Hồ sơ tên dài |
 | G-195 | Thấp | Dán nhầm chữ tiếng Việt vào ô mã truy cập thì báo mất mạng | `external.ts`, `install.ts` | Dán "Mật khẩu tạm: Xyz" |
 | G-196 | Thấp | Xoá mã lúc đang "Đổi mã" thì mã mới vẫn được lưu | `views/Functions.tsx` | Mạng chậm, Đổi mã, bấm Xoá mã |
 | G-197 | Thấp | Cài hàm hỏng ở hàm thứ hai thì bảng vẫn ghi hàm thứ nhất "Còn bản cũ" | `views/Functions.tsx` | Làm hỏng hàm thứ hai |
@@ -338,62 +361,39 @@ G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16
 | G-199 | Thấp | Lùi trang lúc đang khoá thì hộp Sao lưu nằm phía sau bị đóng | `back.ts`, `App.tsx`: thứ tự của `Lock` | Mở Sao lưu, để khoá, lùi trang, mở khoá |
 | G-200 | Thấp | Đăng xuất lúc đang nâng cấp bằng mã thì chữ đang gõ ở Đăng nhập bị xoá | `views/Start.tsx` | Bấm Nâng cấp, Đăng xuất, gõ email |
 | G-201 | Thấp | Mất câu trả lời khi tạo tài khoản, bấm lại thì báo email đã có tài khoản | `views/Accounts.tsx` | Máy chủ tạo xong nhưng trả lời bị mất |
-| G-202 | Thấp | Khôi phục: chọn file khác mà câu lỗi của file trước vẫn còn. Cùng loại G-111 | `views/Backup.tsx` | Mở một file ảnh, rồi mở file sao lưu |
 | G-203 | Thấp | File sao lưu bị ghi đè sau khi chọn thì báo bằng tiếng Anh | `views/Backup.tsx` | Chọn file, ghi đè file đó, bấm Mở |
-| G-204 | Thấp | Tổng quan "Cơ cấu lịch" và Sửa dự án "Số ngày trong lịch" bỏ sót khảo sát theo mốc | `views/Overview.tsx`, `views/ProjectForm.tsx`: chưa cộng `surveyWork` | Đặt mốc Khảo sát trong tuần này |
 | G-205 | Thấp | Thả chuyến chỉ có tháng vào "Kế hoạch chính thức" thì lưu xong vẫn ở "Dự kiến" | `views/TripViews.tsx` | Danh sách, kéo một chuyến chưa có ngày |
 | G-206 | Thấp | Chụm hai ngón trên thanh thời gian thì khung nhảy vài tháng, không co giãn | `views/TimeBar.tsx` | Cảm ứng giả |
 | G-207 | Thấp | Thẻ rê chuột giữ nội dung cũ khi chuyến vừa được máy khác sửa | `views/Peek.tsx` | Để chuột yên trên một chuyến, sửa từ máy khác |
 | G-208 | Thấp | Bấm "Đưa cài đặt về mặc định" lần thứ hai thì nút hỏi lại vẫn đứng đó | `views/Personal.tsx` | Bấm hai lượt liền |
 | G-209 | Thấp | "Về mặc định" tắt "Mở cùng Windows", trong khi Gantto tự bật mục này ở lần đầu | `views/Personal.tsx`, `desktop.ts` | Tauri giả |
 | G-210 | Thấp | "Thêm cả nhóm" thêm người xem mà không cho thấy, nhóm rỗng cũng không có phản hồi | `views/ProjectForm.tsx` | Nhóm gồm hai người phụ trách của chính dự án |
-| G-211 | Thấp | Thông báo đẩy: đổi giờ mà chưa bấm Lưu, chữ "Đã lưu." vẫn còn đó | `views/Notify.tsx` | Lưu, đổi giờ, đóng hộp |
 | G-212 | Thấp | Trình duyệt không đăng ký được thông báo thì hiện câu tiếng Anh | `notify.ts` | Lỗi đăng ký giả |
-| G-213 | Thấp | Bấm Ctrl+K lúc lớp chụp ảnh đang mở thì hộp Tìm hiện chồng lên, Tab không đi được | `views/Finder.tsx` | Bấm Chụp rồi Ctrl+K |
 | G-214 | Thấp | Nút "Chép lại" vẫn hỏng thì không có phản hồi, bấm rồi Đóng ngay thì thẻ hiện lại | `views/Shot.tsx` | Làm hỏng bộ nhớ tạm |
 | G-215 | Thấp | Thêm được người trùng tên y hệt, dễ gắn nhầm tài khoản, không nhắc | `views/People.tsx` | Thêm "Lê Hữu Phúc" lần nữa |
 | G-216 | Thấp | Sửa họ tên thì "Tên gọi trên lịch" do phần mềm tự đặt vẫn là tên cũ | `views/People.tsx` | "Nguyen Van Tuan" sửa thành "Nguyễn Văn Tuấn" |
-| G-227 | Thấp | Ngày đang báo sai mà bấm "Đã xong ngày…" thì vẫn lưu và đóng, mất ngày vừa gõ | `views/StepForm.tsx`: nút gọi thẳng `save` | Gõ Đến ngày 31/02/2027, bấm Đã xong ngày |
-| G-228 | Thấp | Mốc đã xong mà chưa có ngày dự kiến: điền ngày dự kiến thì ngày xong đổi ngầm. Sót của G-154 | `views/StepForm.tsx`: `was` | Mốc xong 23/10, điền 19 đến 21/10 |
 | G-229 | Thấp | Mốc một ngày: sửa "Đến ngày" để kéo dài thì "Từ ngày" cũng đổi theo | `views/StepForm.tsx`: mốc một ngày không lưu `from` | Gửi BC 09/01, gõ Đến ngày 20/01 |
 | G-230 | Thấp | Ngày khảo sát bị điền "Chấm công" thay vì "Công tác" khi ngày đó có chuyến khảo sát gắn với mốc khác | `logic.ts`: `surveyWork`, biến `have` | Khảo sát 28 đến 30/12, chuyến gắn Gửi BC ngày 29/12, Điền ngày trống |
-| G-231 | Thấp | Quét chuột chọn nhiều hàng ở Chấm công thì chấm luôn cho người đã nghỉ việc. Cùng loại G-139 | `views/Attendance.tsx`: `useSweep` | Cho một người nghỉ việc, quét bốn hàng |
 | G-232 | Thấp | Công ty tắt quyền tự chấm công thì trang Chấm công trên điện thoại chỉ còn bảng tháng, không nói vì sao | `views/Punch.tsx` | Tắt quyền tự chấm công, mở bằng nhân viên |
-| G-233 | Thấp | Điện thoại: mất mạng, bấm "Cho vào" rồi "Không phải tôi" thì hiện hai câu lỗi giống nhau. Cùng loại G-42 | `views/Phones.tsx`: `refuse` | Ngắt mạng lúc xác nhận |
-| G-234 | Thấp | Hồ sơ: mạng chậm, bấm Gỡ hai lần thì gỡ được rồi vẫn báo "Bạn không gỡ được file này", câu lỗi cũ không mất | `views/Docs.tsx`: `DocList.remove` | Làm chậm `dropFile`, bấm hai lần |
-| G-235 | Thấp | Tìm nhanh: bôi đen chữ mà thả chuột ngoài hộp thì hộp đóng | `views/Finder.tsx`: `onClick` của `dialog` | Kéo chọn chữ từ trong ô ra ngoài |
 | G-241 | Thấp | Cài đặt công ty: lưu hai lần liền lúc mạng chậm, lần đầu bị từ chối thì phần của lần đầu mất. Cùng gốc G-240 | `draft.ts`: `sent` chỉ nhớ lần lưu cuối | Lưu ở thẻ Dự án rồi lưu ở thẻ Chung, nơi khác sửa trước khi lần đầu tới máy chủ |
 | G-242 | Thấp | Cài đặt công ty: đang gõ mà bấm Ctrl+S, hoặc nơi khác vừa lưu, thì con trỏ rời ô và chữ gõ tiếp bị mất. Gần G-08 | `views/Settings.tsx`: `key` của `Form` theo nội dung cài đặt | Gõ " A", Ctrl+S, gõ " B": chỉ còn " A" |
 | G-243 | Thấp | Cài đặt công ty: câu "Nơi khác vừa lưu cài đặt…" mất khi nơi khác lưu thêm lần nữa, dù chưa ai xem lại | `views/Settings.tsx`: `error` lấy từ `start.clash` | Hai lần sửa liên tiếp từ nơi khác lúc đang có bản nháp |
-| G-244 | Thấp | Ngày lễ cuối tháng 12 chọn "Hằng năm, âm lịch" thì nhảy về tháng 1 cùng năm, chọn lại "Một lần" vẫn giữ ngày sai | `settings.ts`: `holidayIn` lấy kỳ đầu tiên khi một năm có hai kỳ | Thêm lễ 29/12/2026, chọn âm lịch: ra 09/01/2026 |
-| G-245 | Thấp | "Sao lưu ngay" đã tạo xong bản sao mà lần tải lại danh sách hỏng thì báo mất mạng. Cùng kiểu G-198 | `views/Backup.tsx` | Làm hỏng `snapshots`, bấm Sao lưu ngay |
 | G-246 | Thấp | Công ty còn dùng ngày lễ mặc định, hai nơi cùng thêm ngày lễ thì mất ngày lễ của nơi lưu sau. Có câu báo xem lại | `changes.ts`: `carry`, gốc là `undefined` nên không ghép theo mã | Hai nơi cùng mở Ngày lễ, mỗi nơi thêm một ngày |
 | G-247 | Thấp | Thêm chuyến: dự án có hai mốc Khảo sát, mốc đứng trước đã có ngày thì không tự gắn mốc còn trống. Có từ trước #196 | `trips.ts`: `freeSteps` gộp mốc trùng khoá trước khi xét `open` | Hai sản phẩm, mốc của sản phẩm đầu đã có ngày, Thêm chuyến |
 | G-248 | Thấp | Chiếu TV, Lịch hai tuần ở 1366: thẻ hai dòng lộ nét của dòng thứ ba ở mép dưới | `schedule.css`: `.runs .chip` | Mở `#tv` ở 1366 |
-| G-249 | Thấp | Mở quyền xem hàng loạt: đã tick nhiều dự án mà bấm Escape thì mất hết phần chọn, không hỏi lại | `views/OpenUp.tsx`: `Modal` chưa có `guard` | Tick hai dự án, Escape, mở lại |
-| G-250 | Thấp | Chụp ảnh: bấm đúp nút "Chụp" thì chụp luôn cả trang, không kịp chọn vùng. Cùng loại G-11 | `views/Shot.tsx` | Điều phối, bấm đúp Chụp |
-| G-251 | Thấp | Chụp ảnh: bấm đúp một khung thì cú thứ hai trúng trang bên dưới, mở Thêm chuyến hoặc Sửa chuyến. Cùng loại G-11 | `views/Shot.tsx`: `Picker` chưa gọi `swallowSecond` | Lịch ở 1360, bấm Chụp, bấm đúp vào khung lịch |
 | G-253 | Thấp | Cửa sổ hẹp, chụp "Cả trang" ở Lịch thì cuối ảnh thừa một dải trống | `shot.ts`: `whole` đo chiều cao lúc trang còn hẹp | Cửa sổ 420, chụp cả trang |
-| G-254 | Thấp | Hàm trên Supabase: "Cập nhật ngay" hỏng vì mã hết hạn, dán mã mới chạy được rồi mà câu lỗi cũ vẫn còn. Cùng loại G-114 | `views/Functions.tsx`: `now.error` | Trả 401 cho mã đang giữ, Bật tự cập nhật bằng mã đúng |
-| G-255 | Thấp | Chuyển sang Gantto Admin: cài hỏng rồi máy có Gantto Admin thì nút đổi thành "Mở Gantto Admin" mà câu "Không cài được" vẫn còn | `views/ToAdmin.tsx` | Tauri giả, làm hỏng bước cài, sau đó báo đã có |
 | G-256 | Thấp | "Bắt đầu trống" không được nhớ: mở lại phần mềm khi chưa có người hay dự án thì hỏi lại từ đầu | `views/Gate.tsx`: `started` chỉ nằm trong bộ nhớ | Chọn Bắt đầu trống, tải lại trang |
-| G-260 | Thấp | Cửa sổ từ 560px trở xuống: bấm đúp một thẻ trong Cài đặt cá nhân thì cú thứ hai đổi luôn một cài đặt hoặc đóng hộp. Cùng loại G-11 | `views/Personal.tsx`: gọi `swallowSecond` khi đổi thẻ | Cửa sổ 420 x 700, bấm đúp thẻ Đăng nhập |
-| G-261 | Thấp | Khách hàng: dự án đã có file hồ sơ thì ở cửa sổ hẹp cột Hồ sơ còn 119px, mỗi dòng cao khoảng 260px | `customers.css`: `.history` | Cửa sổ 768, mở khách có file |
 | G-262 | Thấp, trước là N-42 | Dự án bị xoá lúc hộp Sửa mốc đang mở thì các ô bị khoá, nút Lưu biến mất, không nói vì sao | `views/StepForm.tsx`: không còn dự án thì chưa hiện `Clash` | Mở Sửa mốc, máy khác xoá dự án |
 | G-263 | Thấp, trước là N-41 | Theo dự án: "Chép sang", "Chép cả nhóm sang" ngày đã có đúng việc đó thì không thêm gì và không báo | `actions.tsx`: `addWork` | Chép cả nhóm sang 01/01 hai lượt |
 | G-264 | Thấp | Điện thoại: trang đang cuộn mà bấm Tiến liên tiếp tới kỳ ít dự án thì trang ngắn lại, cả cụm Lùi, Tiến dịch khỏi ngón tay. Ở Bảng cú kế tiếp trúng Hiện tại, ở Tiến độ trúng thẻ Khách hàng. Sót của G-258 | `web.css`, `gantt.css`: cụm nằm trên danh sách, danh sách ngắn lại thì trình duyệt kéo trang về đầu | 390x844, Bảng, mở Lọc, chọn Tháng, cuộn 50px, chạm Tiến 5 lần |
 | G-265 | Thấp | Hộp xem khách hàng đang mở mà máy khác đổi tên khách đó thì ghi "Chưa có dự án" tới khi mở lại | `views/Customers.tsx`: hộp xem vẫn tìm theo tên cũ | Mở hộp xem khách chỉ có tên trong dự án, máy khác đổi tên |
 | G-269 | Thấp | Đang kéo một chuyến mà máy khác sửa chuyến đó thì lúc thả, bản cũ ghi đè, phần người kia vừa sửa mất, không báo. Bị cả ba nơi: Danh sách, Lịch, Theo người | `views/TripViews.tsx`, `views/ByPerson.tsx`: dùng bản chụp lúc nhấc lên | Giữ chuột ở một chuyến, máy khác đổi nơi đến, rồi thả |
 | G-270 | Thấp | Phân công: dự án đang chọn bị xoá lúc hộp đang mở thì ô ghi "Chọn dự án" nhưng vẫn bấm được, máy chủ từ chối và phần vừa chọn mất. Cùng loại G-163, G-262 | `views/AssignForm.tsx`: `noProject` | Chọn dự án và hai người, máy khác xoá dự án, bấm Phân công |
-| G-271 | Thấp | Tổng quan, Cơ cấu lịch: chuyến Sự kiện bị đếm vào Hiện trường, trong khi bảng Hôm nay ghi đúng. Nên sửa chung với G-204 | `views/Overview.tsx`: `kindCounts` | Thêm chuyến chỉ có việc Sự kiện cho tuần này |
-| G-272 | Thấp | Tổng quan, Hôm nay: chuyến có hai loại việc thì nhãn vượt cột 28 đến 75px ở bề rộng tới 420, tên khách ngắn thì chạm cả số dự án | `track.css`: `.team-job`. `styles.css`: `.tag` | Web 360, chuyến hôm nay gồm Khảo sát và Hiện trường |
 | G-273 | Thấp | Tổng quan, 5 tuần tới: số người đi công tác không kể người có việc Di chuyển, còn Nhân sự thì có kể. Cần chủ dự án chọn cách hiểu, xem D-07 | `views/Ahead.tsx`: `away` | Dữ liệu mẫu, ngày 28/12 ghi 5, tính cả Di chuyển là 7 |
 | G-275 | Thấp | Chọn một khách trong Thêm, Sửa dự án, trước khi Lưu thì nơi khác đổi tên khách đó: dự án mang tên cũ, sinh thêm một khách tên cũ, không báo. Cùng họ G-192, G-259 | `views/ProjectForm.tsx`: `save`. Khách chưa có dòng riêng thì phải nhớ thêm các dự án của khách lúc chọn | Thêm dự án, chọn khách, máy khác đổi tên khách, Lưu |
-| G-276 | Thấp | Số liệu cần xin nhận tên chỉ có dấu cách. Sót của G-18 | `views/DataList.tsx`: thiếu `NOT_BLANK` | Thêm số liệu, gõ ba dấu cách, Lưu |
 | G-277 | Thấp | Nhân viên đang gõ Người liên hệ mà bị rút quyền sửa ô đó thì cả lần lưu bị từ chối, hộp đã đóng, mất luôn phần Ghi chú vẫn được phép sửa | `views/ProjectForm.tsx`: `save` chỉ lọc tên khách và người hỗ trợ theo quyền | Gõ hai ô, quản trị bỏ quyền Liên hệ khách hàng, Lưu |
 | G-278 | Thấp | Cài đặt công ty: dòng được giữ lại vì nơi khác vừa dùng thì mất phần gắn kèm. Vai trò được giữ thì mốc giao riêng cho vai trò đó không gắn lại. Bộ phận được giữ thì vai trò của nó vẫn mất, với Kinh doanh thì phần Kinh doanh phụ trách cũng tắt. Có từ trước G-187 | `company.ts`: `dropRole`, `dropUnit` gỡ liên kết lúc bấm ✕, `keepUsed` chỉ thêm lại dòng | Xoá bộ phận Kinh doanh khi chưa có người, nơi khác xếp một người vào, Lưu: bộ phận còn, vai trò Kinh doanh mất |
 | G-280 | Thấp | Cài đặt công ty: đổi kiểu một mục rồi đổi lại, hoặc ngừng dùng một mốc rồi Dùng lại, thì báo "Đã lưu cài đặt" nhưng thanh lưu còn mãi | `views/Settings.tsx`: biểu mẫu ghi `options` hoặc `off` là `undefined`, `same()` coi là khác | Mục thông tin kiểu Chữ, đổi sang Số rồi đổi lại Chữ, Lưu hai lần |
-| G-281 | Thấp | Bản web, Dự án: chữ trên bốn nút góc nhìn đè nhau khi tăng cỡ chữ, tới 26px ở bề rộng 320, 12px ở 360. Cỡ 100 không bị | Khối `.seg` trên điện thoại | Cài đặt cá nhân, cỡ chữ 130%, web 320 đến 360 |
 
 Bổ sung: G-172 bị cả ở cửa sổ 1360 với tên khách 108 ký tự. G-82: bỏ tích "Được phép đăng nhập" rồi cấp mật khẩu tạm mới thì việc khoá tài khoản cũng mất. G-68: email 56 ký tự thì cột "Mật khẩu tạm" cũng nằm ngoài khung, kể cả ở 1440. G-163 bị cả ở chuyến. G-20 bị cả ở thẻ chuyến của Lịch trên điện thoại.
 
@@ -624,3 +624,4 @@ Rà giao diện theo skill `unslop-dashboard`, ở `8845658`: mười màn hình
 - 01/01/2027: chủ dự án duyệt gộp PR #237 đến #241 và cho sửa tiếp nhóm Trung bình. Sửa G-71, G-74, G-83 đến G-86, G-191 ở PR #242, G-64, G-65, G-68 ở #243, G-89, G-90, G-188, G-189 ở #244, G-72, G-73, G-76, G-142, G-143 ở #245, G-88, G-190, G-226 ở #246. Không kiểm thêm màn hình nào.
 - 01/01/2027: chủ dự án duyệt gộp PR #242 đến #247 và cho ra bản 1.8.32.
 - 01/01/2027: chủ dự án cho rà giao diện theo skill `unslop-dashboard` rồi sửa tiếp. Ghi và sửa G-282 đến G-286 ở PR #249, sửa G-70, G-77, G-81 ở #250, G-87, G-184, G-194 ở #251.
+- 01/01/2027: chủ dự án duyệt gộp PR #249 đến #252 và cho sửa tiếp các lỗi Thấp. Sửa 56 lỗi ở PR #253 đến #256. Chủ dự án yêu cầu thêm lọc theo bộ phận ở mọi bộ lọc, kể cả Chấm công, làm ở #257. Gộp thử năm nhánh không xung đột, 703/703 test, lint, bốn bản dựng đạt. Chưa thử trên ứng dụng Windows, Supabase thật.
