@@ -606,3 +606,29 @@ test('bản web mở từ bản giữ trên máy khi mất mạng rồi có mạ
   assert.ok(sent[0].includes('d-off'));
   vi.doUnmock('./offline');
 });
+
+test('hỏi được mình là ai mà tải dữ liệu cứ hỏng: thử lại thưa dần, tải được rồi mới về nhịp nhanh', async () => {
+  vi.useFakeTimers({ now: new Date('2026-12-28T02:00:00Z') });
+  vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  vi.stubGlobal('__CLOUD__', { target: 'app', url: 'https://thu.invalid', key: 'thu', fixed: true });
+  vi.stubGlobal('addEventListener', () => {});
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+  let tries = 0, broken = true;
+  vi.doMock('./cloud', () => ({ cloud: {
+    me: async () => ({ user: { id: 'u1', name: 'A', username: 'a', role: 'dieuphoi', person: '' }, upgrade: false }),
+    load: async (_: number, base: Db) => { tries++; if (broken) throw new Error('quá tải'); return { seq: 1, db: base }; },
+    surveys: async () => [], listen: () => () => {}, asleep: async () => false,
+  } }));
+  const store = await import('./store');
+  await vi.advanceTimersByTimeAsync(600_000);
+  assert.ok(tries > 18 && tries < 26, `10 phút thử ${tries} lần`);
+  broken = false;
+  await vi.advanceTimersByTimeAsync(31_000);
+  const done = tries;
+  broken = true;
+  await store.connect();
+  await vi.advanceTimersByTimeAsync(3_100);
+  assert.equal(tries, done + 2, 'hỏng lần mới thì thử lại sau 3 giây');
+  vi.restoreAllMocks();
+});
