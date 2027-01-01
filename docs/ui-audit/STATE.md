@@ -6,9 +6,9 @@ Liên quan: [`AUDIT.md`](../../AUDIT.md) là đợt kiểm giao diện một l�
 
 ## Vòng 6
 
-Lần kiểm màn hình gần nhất: 01/01/2027, lần 22, trên commit `a0b3a77` (bản 1.9.3).
+Lần kiểm màn hình gần nhất: 01/01/2027, lần 23, trên commit `fd61474` (bản 1.9.3).
 
-**Vòng 6 đã kiểm 38 trên 62 màn hình, 61%**: M01, M02, M05, M13 đến M27, M30, M33 đến M41, M43, M46, M48, M51, M54 đến M57, M59, M60. Các dòng khác là của vòng 5. Vòng 1 xong ở lần 5, vòng 2 ở lần 8, vòng 3 ở lần 11, vòng 4 ở lần 14, vòng 5 ở lần 18. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. Phần không thử được ghi ở cột cuối.
+**Vòng 6 đã kiểm đủ 62 trên 62 màn hình, 100%**, xong ở lần 23. Vòng 1 xong ở lần 5, vòng 2 ở lần 8, vòng 3 ở lần 11, vòng 4 ở lần 14, vòng 5 ở lần 18. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. Phần không thử được ghi ở cột cuối.
 
 Từ 31/12/2026, chủ dự án giao: chạy nối các lần kiểm, tự chọn phương án, CI xanh thì tự gộp PR và tự phát hành. Từ lần 13, chủ dự án yêu cầu lại: chỉ mở PR, không tự gộp, không phát hành. Từ 01/01/2027, chủ dự án cho tự gộp PR khi CI xanh. Phát hành vẫn chờ chủ dự án.
 
@@ -20,16 +20,16 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 |---|---|---|---|---|
 | M01 | Đăng nhập | `Gate` | A | 01/01/2027, `a1e735e`. Mạng giả: sai mật khẩu, thử quá nhiều lần, lỗi 500, mất mạng, bấm đúp. Chưa thử trên ứng dụng Windows thật |
 | M02 | Đặt mật khẩu mới lần đầu | `Gate` | A | 01/01/2027, `2978e34`. Mạng giả: mật khẩu ngắn, nhập lại không khớp, mật khẩu hiện tại sai, xem ở 420. Chưa thử Supabase thật |
-| M03 | Đang mở, mất mạng, Supabase tạm dừng | `Gate`, `Web` | B | 01/01/2027, `da7e9d4`. Máy chủ không trả lời, xem ở 420. Chưa thử "Đổi công ty" vì chỉ có trên Windows, chưa xem màn hình tạm dừng, bản web |
-| M04 | Nối điện thoại: hướng dẫn, số ghép, mã hết hạn | `Pair` | A | 01/01/2027, `b0e9eda`. Mạng giả: số ghép, mất mạng giữa chừng, mã hết hạn, máy không có máy ảnh, 360 sáng và tối. Chưa thử máy ảnh thật, iPhone |
+| M03 | Đang mở, mất mạng, Supabase tạm dừng | `Gate`, `Web` | B | 01/01/2027, `fd61474`. Mất mạng, máy chủ không trả lời, 420. Chưa thử Đổi công ty trên Windows |
+| M04 | Nối điện thoại: hướng dẫn, số ghép, mã hết hạn | `Pair` | A | 01/01/2027, `fd61474`. Số ghép, mã hết hạn, không mở được máy ảnh, 360 sáng và tối. Chưa thử máy ảnh thật, iPhone |
 | M05 | Vào công ty bằng lời mời | `Start` | A | 01/01/2027, `a1e735e`. Mã sai, mất mạng. Chưa thử vào một công ty thật |
-| M06 | Dựng công ty mới | `Start`, `NewCompany` | B | 31/12/2026, `cd4f2e4`. Đã dựng lại từ file ở ba bề rộng, mất câu trả lời và bấm đúp ở từng bước, tài khoản có hai nhóm. Còn G-68. Supabase giả. Chưa thử bàn phím, cài lên dự án có sẵn |
-| M07 | Nâng cấp cơ sở dữ liệu, chờ nâng cấp | `Start` | B | 01/01/2027, `b0e9eda`. Nâng cấp bị từ chối, bàn phím, màn chờ của nhân viên, xem ở 420. Chưa thử nâng cấp bằng mã tới khi xong trên trình duyệt, có test ở `upgradeview.test.tsx` |
-| M08 | Chuyển sang Gantto Admin, sai phần mềm, máy khác đang giữ | `ToAdmin`, `Gate` | B | 01/01/2027, `b0e9eda`. Máy khác đang giữ, bấm đúp lúc máy chủ lỗi, sai phần mềm cả hai chiều, xem ở 420. Chưa thử cài Gantto Admin thật |
-| M09 | Quản trị quên mật khẩu | `Recover` | B | 01/01/2027, `b0e9eda`. Đi hết bằng bàn phím, mã sai, xem ở 420. Mạng giả |
-| M10 | Chọn dữ liệu ban đầu | `Gate` | C | 01/01/2027, `b0e9eda`. Xem ở 420, quản trị và nhân viên. Lần này không bấm chọn |
-| M11 | Đăng nhập cho kết nối MCP | `ClaudeLogin` | B | 01/01/2027, `b0e9eda`. Sai mật khẩu, bấm đúp, hết hạn, bản cũ, lỗi 500, xem ở 360 sáng và tối. Chưa nối Claude hay ChatGPT thật |
-| M12 | Màn hình khoá | `Lock` | B | 01/01/2027, `b0e9eda`. Escape hai lần, sai mật khẩu, bấm đúp, đăng xuất từ màn khoá, xem ở 420 tối. Chưa thử máy ngủ dậy thật |
+| M06 | Dựng công ty mới | `Start`, `NewCompany` | B | 01/01/2027, `fd61474`. Đi hết bằng bàn phím tới Đã cài xong ở 420, 768 tối, 1440, mã sai, hai mật khẩu không khớp. Supabase giả. Lần này không dựng lại từ file |
+| M07 | Nâng cấp cơ sở dữ liệu, chờ nâng cấp | `Start` | B | 01/01/2027, `fd61474`. Trang dán mã, lỗi máy chủ, màn chờ của nhân viên. Lần này không nâng cấp tới khi xong |
+| M08 | Chuyển sang Gantto Admin, sai phần mềm, máy khác đang giữ | `ToAdmin`, `Gate` | B | 01/01/2027, `fd61474`. Máy khác đang giữ, máy chủ lỗi, sai phần mềm cả hai chiều. Chưa thử cài Gantto Admin thật |
+| M09 | Quản trị quên mật khẩu | `Recover` | B | 01/01/2027, `fd61474`. Tab hết trang, máy chủ báo lỗi. Mạng giả |
+| M10 | Chọn dữ liệu ban đầu | `Gate` | C | 01/01/2027, `fd61474`. Xem quản trị và nhân viên. Lần này không bấm chọn |
+| M11 | Đăng nhập cho kết nối MCP | `ClaudeLogin` | B | 01/01/2027, `fd61474`. Sai mật khẩu, hết hạn, bản cũ, lỗi 500. Chưa nối Claude hay ChatGPT thật |
+| M12 | Màn hình khoá | `Lock` | B | 01/01/2027, `fd61474`. Escape, sai mật khẩu, đăng xuất từ màn khoá. Chưa thử máy ngủ dậy thật |
 
 ### Các trang
 
@@ -50,11 +50,11 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M25 | Chấm công trên điện thoại | `Punch` | A | 01/01/2027, `a1e735e`. Người đang chọn bị xoá từ máy khác, 360. Chưa thử điện thoại thật |
 | M26 | Hồ sơ | `Docs` | A | 01/01/2027, `4c9cd49`. Vai quản trị ở 1440, Tab 14 bước. File và máy lưu hồ sơ là giả. Chưa nộp file bằng bàn phím |
 | M27 | Nhân sự | `People` | B | 01/01/2027, `a0b3a77`. 300 người thêm, tìm không dấu. Chưa thử máy yếu |
-| M28 | Tài khoản | `Accounts` | B | 01/01/2027, `b0e9eda`. Mất mạng lúc mở rồi Thử lại. Chưa thử nhiều quản trị, lời mời hết hạn |
-| M29 | Lưu trữ | `Storage` | B | 01/01/2027, `b0e9eda`. Xem cả trang ở 1440. Chưa thử dải báo ở các trang khác |
+| M28 | Tài khoản | `Accounts` | B | 01/01/2027, `fd61474`. Chuyển quyền tới khi có lời mời với máy chủ giả, 420. Chưa thử lời mời hết hạn |
+| M29 | Lưu trữ | `Storage` | B | 01/01/2027, `fd61474`. Mất mạng lúc mở rồi Thử lại, 420. Chưa bật tự chuyển lịch sử |
 | M30 | Bản web | `WebSite` | B | 01/01/2027, `4c9cd49`. Câu xác nhận gỡ ở 420 và 1440. Cloudflare là giả. Chưa thử gửi file theo nhóm |
-| M31 | Cài đặt công ty, 4 thẻ | `Settings`, `Rows`, `Rights` | B | 01/01/2027, `da7e9d4`. Xem đủ 4 thẻ, kéo thả bằng chuột ở 1440, axe sáng và tối. Lần 18 kéo lại ở 420: được cả bảy danh sách, lần trước là lỗi kịch bản |
-| M32 | Chiếu TV | `Tv` | C | 01/01/2027, `b0e9eda`. Xem 1280 và 1920. Chưa thử TV thật |
+| M31 | Cài đặt công ty, 4 thẻ | `Settings`, `Rows`, `Rights` | B | 01/01/2027, `fd61474`. Thêm dòng chưa lưu, sang trang khác rồi về thì còn nguyên. Xem ba thẻ có danh sách |
+| M32 | Chiếu TV | `Tv` | C | 01/01/2027, `fd61474`. Bản web ở 1280, máy khác đổi tên dự án thì tự đổi theo. Chưa thử TV thật |
 
 ### Hộp thoại
 
@@ -69,18 +69,18 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M39 | Thêm, sửa, xem khách hàng | `Customers` | B | 01/01/2027, `a0b3a77`. Khách có thêm dự án hoặc bị xoá từ máy khác lúc đang mở, gộp lúc mất mạng rồi có mạng lại, vai nhân viên không có nút sửa. Chưa thử Supabase thật |
 | M40 | Sửa người | `People` | B | 01/01/2027, `a0b3a77`. Tab hết biểu mẫu, xem ở 1440 |
 | M41 | Nhóm người xem | `GroupsForm` | C | 01/01/2027, `2978e34`. Thành viên bị xoá từ máy khác, chỉ bằng test. Lần này không xem ảnh |
-| M42 | Mở quyền xem hàng loạt | `OpenUp` | C | 01/01/2027, `b0e9eda`. Dự án bị xoá lúc đang tick. Chưa thử danh sách rất dài |
+| M42 | Mở quyền xem hàng loạt | `OpenUp` | C | 01/01/2027, `fd61474`. Lưu lúc mất mạng, có mạng thì tự gửi, 420 tối. Chưa thử danh sách rất dài |
 | M43 | Thông báo trong phần mềm, thẻ nhắc | `Bell`, `Reminder` | A | 01/01/2027, `a1e735e`. Mở, Escape trả con trỏ về nút, 420. Chưa thử thông báo của Windows |
-| M44 | Thông báo đẩy trên điện thoại | `Notify` | B | 01/01/2027, `b0e9eda`. Xem ở 360, bị chặn quyền. Chưa thử nút Lưu lúc đang bật, điện thoại thật |
-| M45 | Tạo ứng dụng | `AddToHome` | B | 01/01/2027, `b0e9eda`. Xem ở 360. Chưa thử điện thoại thật |
+| M44 | Thông báo đẩy trên điện thoại | `Notify` | B | 01/01/2027, `fd61474`. Bị chặn quyền, 360 tối. Chưa bật được vì trình duyệt thử chặn thông báo, chưa thử điện thoại thật |
+| M45 | Tạo ứng dụng | `AddToHome` | B | 01/01/2027, `fd61474`. Xem hướng dẫn của Chrome Android, 360. Chưa thử điện thoại thật |
 | M46 | Điện thoại: mã QR, danh sách máy | `Phones` | A | 01/01/2027, `2978e34`. Tạo mã lúc máy chủ chậm, 420. Chưa quét bằng điện thoại thật |
-| M47 | Kết nối MCP | `Claude` | C | 01/01/2027, `b0e9eda`. Đổi ứng dụng, ngắt kết nối bằng bấm đúp, 420 tối. Hàm mcp là giả |
+| M47 | Kết nối MCP | `Claude` | C | 01/01/2027, `fd61474`. Đổi ứng dụng, ngắt kết nối, 420. Hàm mcp là giả |
 | M48 | Cài đặt cá nhân | `Personal` | B | 01/01/2027, `2978e34`. Đủ 7 thẻ ở 420 không tràn, chọn nền tối rồi tải lại vẫn tối. Chưa thử trên Windows thật |
-| M49 | Chụp ảnh | `Shot`, `Shots` | C | 01/01/2027, `b0e9eda`. Chụp cả trang ở 420 tối và 1440, Escape. Chưa thử kéo vùng, lưu vào thư mục Windows |
-| M50 | Cập nhật phần mềm | `Update` | B | 31/12/2026, `1800b13`. Đã thử tự cài, cài hỏng, chờ quản trị nâng cấp với Tauri giả. Chưa thử bộ cài và chữ ký thật |
+| M49 | Chụp ảnh | `Shot`, `Shots` | C | 01/01/2027, `fd61474`. Chụp ở 420 và 1440. Chưa thử kéo vùng, lưu vào thư mục Windows |
+| M50 | Cập nhật phần mềm | `Update` | B | 01/01/2027, `fd61474`. Bộ cập nhật giả: tự cài, sai chữ ký thì không cài và vẫn vào được, cài hỏng thì báo kèm nút Tải bộ cài, 420 và 768 tối. Chưa thử bộ cài và chữ ký thật |
 | M51 | Thêm, sửa tài khoản, lời mời, chuyển quyền quản trị | `Accounts` | B | 01/01/2027, `a1e735e`. Người đang gắn bị xoá từ máy khác. Chưa chuyển quyền thật |
-| M52 | Sao lưu, khôi phục, khoá khôi phục | `Backup`, `AutoBackup`, `RecoveryKey` | B | 01/01/2027, `b0e9eda`. Sao lưu bằng bấm đúp, tạo khoá, gõ sai bốn ký tự. Lần này không thử khôi phục, không chạy SQL thật |
-| M53 | Cài hàm Supabase, MCP, thông báo đẩy | `Functions`, `ClaudeSetup`, `PushSetup` | C | 01/01/2027, `b0e9eda`. Dùng mã quyền hẹp, mã toàn quyền, dán mã rồi bỏ đó. Supabase là giả. Chưa thử Đổi mã, Cài lại thông báo đẩy |
+| M52 | Sao lưu, khôi phục, khoá khôi phục | `Backup`, `AutoBackup`, `RecoveryKey` | B | 01/01/2027, `fd61474`. Sao lưu lúc mất mạng rồi có mạng lại, khôi phục, mất mạng đúng lúc thay thì không thay gì. Lần này không khôi phục từ file |
+| M53 | Cài hàm Supabase, MCP, thông báo đẩy | `Functions`, `ClaudeSetup`, `PushSetup` | C | 01/01/2027, `fd61474`. Cập nhật hàm, đổi mã, mở phần Thông báo đẩy. Supabase là giả |
 
 ### Dùng chung
 
@@ -90,13 +90,13 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M55 | Hộp thoại, nút xoá hỏi lại | `ui`: `Modal`, `DeleteButton` | A | 01/01/2027, `2978e34`. Mở bằng phím, Tab 30 bước không ra khỏi hộp, Escape trả con trỏ về nút, 768, vai quản trị, hai hộp. Chưa thử hộp Chuyển lịch sử |
 | M56 | Ô ngày và lịch | `ui`: `DateInput` | A | 01/01/2027, `2978e34`. Gõ tám kiểu ngày, ngày không có thật thì báo. Chưa thử bàn phím điện thoại thật |
 | M57 | Danh sách chọn người, khách hàng | `views/PeoplePicker`, `views/CustomerPicker` | A | 01/01/2027, `2978e34`. 400 khách hàng: tìm không dấu ra đúng, chọn bằng phím. Chưa thử bộ gõ tiếng Việt thật |
-| M58 | Bảng màu | `ui`: `ColorPick` | C | 01/01/2027, `b0e9eda`. Mở, đổi bằng phím, xem ở 420 |
+| M58 | Bảng màu | `ui`: `ColorPick` | C | 01/01/2027, `fd61474`. Mở, đổi bằng phím ở 420 |
 | M59 | Menu | `menu` | A | 01/01/2027, `2978e34`. Mũi tên, Home, End, Escape. Menu chuột phải nằm trọn trong cửa sổ ở 420, 768, 1440. Chưa giữ lâu bằng ngón tay thật |
 | M60 | Thanh thời gian, chọn khoảng thời gian | `views/TimeBar`, `views/PeriodPicker` | B | 01/01/2027, `2978e34`. Lùi, Tiến qua năm mới ở Tháng, Quý, Năm. Lần này không kéo thanh thời gian. Chưa thử điện thoại thật |
-| M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | 01/01/2027, `b0e9eda`. Kéo và phím mũi tên ở bảy danh sách, 420 và 1440. Chưa thử danh sách dài phải cuộn khi kéo |
-| M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 01/01/2027, `b0e9eda`. Xem ở 420 và phóng 200%, bản tối |
+| M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | 01/01/2027, `fd61474`. Danh sách 17 dòng phải cuộn khi kéo, 420 và 1440, cuộn bằng chuột. Chưa thử kéo bằng ngón tay thật |
+| M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 01/01/2027, `fd61474`. Thẻ của chuyến trong Theo người nằm trọn trong cửa sổ cao 600, Escape tắt được |
 
-Lần sau: làm tiếp vòng 6: M06, M50 (kiểm lâu nhất), M04 (mức A), M61 với danh sách dài, rồi M03, M07 đến M12, M28, M29, M31, M32, M42, M44, M45, M47, M49, M52, M53, M58, M62.
+Lần sau: mở vòng 7 từ luồng chính (mức A), ưu tiên màn hình có code mới đổi và phần "Chưa thử" ở cột cuối.
 
 ## Đã sửa
 
@@ -614,6 +614,8 @@ Lần 21, ở `2978e34`: lint, `tsc`, bốn bản dựng đạt, 810/810 test. H
 
 Lần 22, ở `a0b3a77`: lint, `tsc`, bốn bản dựng đạt, 811/811 test. Test mới hỏng trên mã cũ, mỗi lỗi tái hiện hai lần trên mã cũ và chạy lại hai lần trên mã mới. Câu báo trong một test có sẵn ở `forms.test.tsx` được tách theo từng trường hợp. Giả mất mạng thì hàm phải ném `ApiError(0)`, ném lỗi khác thì phần mềm coi là bị từ chối. `npm run test:sim` do CI chạy. Chưa thử trên ứng dụng Windows, điện thoại, Supabase thật.
 
+Lần 23, ở `fd61474`: lint, `tsc`, bốn bản dựng đạt, 811/811 test. Không có vấn đề mới, không sửa mã. `npm run test:sim` do CI chạy. Chưa thử trên ứng dụng Windows, điện thoại, Supabase thật.
+
 ## Nhật ký
 
 - 30/12/2026: lần đầu. Lập danh sách 62 màn hình, kiểm 29 màn hình thuộc luồng chính. Sửa G-01 đến G-05, ghi G-06 đến G-13.
@@ -667,3 +669,4 @@ Lần 22, ở `a0b3a77`: lint, `tsc`, bốn bản dựng đạt, 811/811 test. T
 - 01/01/2027, lần 20: PR #290 đã gộp. Kiểm thêm 9 màn hình của vòng 6. Sửa G-294 (gồm N-36) ở PR #291. Chưa phát hành.
 - 01/01/2027, lần 21: PR #291 đã gộp. Kiểm thêm 11 màn hình của vòng 6. Sửa G-295 ở PR #292, sửa lại mô tả G-294. Chưa phát hành.
 - 01/01/2027, lần 22: PR #292 đã gộp. Kiểm thêm 7 màn hình của vòng 6. Sửa G-296, G-297 ở PR #293. Chưa phát hành.
+- 01/01/2027, lần 23: PR #293 đã gộp. Kiểm nốt 24 màn hình, xong vòng 6. Không có vấn đề mới. Chưa phát hành.
