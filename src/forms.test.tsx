@@ -428,7 +428,7 @@ test('sửa khách hàng: máy khác vừa đổi ô kia thì giữ cả hai, c�
     other(list);
     click(button('Lưu'));
     assert.deepEqual([now(), close.mock.calls.length, field('Tên gọi').value], [list.map(c => [c.name, c.short]), 1, 'AP']);
-    assert.match(document.querySelector('dialog [role=alert]')!.textContent!, /Người khác vừa sửa/);
+    assert.match(document.querySelector('dialog [role=alert]')!.textContent!, list.length ? /Người khác vừa sửa đúng phần này/ : /Người khác vừa xoá mục này/);
   }
 });
 
