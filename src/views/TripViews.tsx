@@ -111,8 +111,8 @@ export function TripList({ find }: { find: string }) {
   const leads = useMemo(() => new Map([...db.projects, ...others].map(p => [p.id, leadsOf(p)])), [db.projects, others]);
   const s = settingsOf(db), now = L.today();
   /** Chuyến đã đi chỉ hiện gần đây, bấm để xem xa hơn. */
-  const [older, setOlder] = useState(0);
-  const since = L.addDays(now, -recentOf(s) - older);
+  const [older, setOlder] = useState('');
+  const first = L.addDays(now, -recentOf(s)), since = older && older < first ? older : first;
   /** Kéo một chuyến sang nhóm khác là đổi giữa dự kiến và chính thức. Chưa có ngày thì mở chuyến để điền. */
   const { live, grab, dragged } = useDrag<Visit>((v, _, { day }) => {
     const at = landing(v, day as State, now);
@@ -124,12 +124,14 @@ export function TripList({ find }: { find: string }) {
   const groups = GROUPS.map(([k, name]) => {
     const list = shown.filter(v => stateOf(v, now) === k).sort((a, b) => (a.from || `${a.month}-99`).localeCompare(b.from || `${b.month}-99`));
     const recent = k === 'done' && !find.trim() ? list.filter(v => v.to >= since) : list;
-    return { k, name, list: recent, more: list.length - recent.length };
+    // Lần bấm kế tiếp lùi 180 ngày tính từ chuyến cũ gần nhất, để lần nào bấm cũng có thêm chuyến.
+    const last = list.filter(v => !recent.includes(v)).map(v => v.to).sort().at(-1);
+    return { k, name, list: recent, more: list.length - recent.length, next: last ? L.addDays(last, -180) : '' };
   }).filter(g => access.edit || g.list.length || g.more);
   if (!groups.some(g => g.list.length || g.more)) return <p className="empty-note">{find.trim() ? 'Không có chuyến nào khớp' : 'Chưa có chuyến nào'}</p>;
   return <div className={`trip-lists${live ? ' dragging' : ''}`}>{groups.map(g => (
     <section key={g.k} data-day={g.k} className={`panel trip-list${target === g.k ? ' over' : ''}`}>
-      <div className="panel-head"><h2 className={`t-${g.k}`}>{g.name}</h2><span className="count-pill">{g.list.length}</span>{g.more > 0 && <button type="button" onClick={() => setOlder(older + 180)}>Xem cũ hơn</button>}</div>
+      <div className="panel-head"><h2 className={`t-${g.k}`}>{g.name}</h2><span className="count-pill">{g.list.length}</span>{g.more > 0 && <button type="button" onClick={() => setOlder(g.next)}>Xem cũ hơn</button>}</div>
       {g.list.length > 0 && <table className="trips"><thead><tr><th>Ngày</th><th>Khách hàng</th><th>Nơi đến</th><th>Người đi</th><th>Loại việc</th></tr></thead>
         <tbody>{g.list.map(v => (
           <tr key={v.id} data-trip={v.id} className={`${isMine(v, access.me) ? 'mine' : ''}${access.edit ? ' movable' : ''}${live?.item.id === v.id ? ' held' : ''}`} onPointerDown={e => { if (access.edit) grab(e, v); }}>

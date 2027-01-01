@@ -57,6 +57,8 @@ export function Overview() {
   const called = (a: Assignment) => briefName((db.projects.find(p => p.id === a.project) ?? others.find(p => p.id === a.project))?.company
     || (L.isTrip(a) && db.trips.find(t => t.id === L.tripId(a))?.title) || workName(set, a));
 
+  /** Phần cuối của liên kết sang trang Dự án, để danh sách mở ra cùng khoảng thời gian với biểu đồ. */
+  const within = period ? `/${period.unit}.${period.at}` : '';
   const inPeriod = span ? db.projects.filter(p => during(db, p, span, now)) : db.projects;
   const load = db.people.filter(p => p.dept === 'KT' && p.active && sees(p.id))
     .map(p => ({ ...p, n: span ? inPeriod.filter(x => leadsIn(set, x, 'KT').includes(p.id)).length : L.openCount(db, p.id) })).sort((a, b) => b.n - a.n);
@@ -168,7 +170,7 @@ export function Overview() {
               const over = isOver(s, p.n);
               return (
                 <li key={p.id} data-person={p.id} className={over ? 'over' : ''}>
-                  <a className="load-name" title={p.name} href={`#du-an/${span ? 'open' : 'lam-bao-cao'}/${p.id}`}>{p.name}</a>
+                  <a className="load-name" title={p.name} href={`#du-an/${period ? 'da-phu-trach' : 'lam-bao-cao'}/${p.id}${within}`}>{p.name}</a>
                   <span className="track" role="img" aria-label={`${p.name}: ${p.n}${s.max ? ` trên tối đa ${s.max}` : ''} dự án${over ? ', vượt mức' : ''}`}>
                     {ticks.map(t => t > 0 && t < max && (
                       <span key={t} className="grid-tick" style={{ left: `${(t / max) * 100}%` }} />
@@ -194,7 +196,7 @@ export function Overview() {
           <ul className="load stages">
             {stageCounts.map(x => (
               <li key={x.stage}>
-                <a className="load-name" href={`#du-an/${x.stage}`}>{x.label}</a>
+                <a className="load-name" href={`#du-an/${x.stage}${period ? '/' : ''}${within}`}>{x.label}</a>
                 <span className="track" role="img" aria-label={`${x.label}: ${x.count} trên ${totalProjects} dự án`}><i style={{ width: `${(x.count / mostStage) * 100}%`, background: STAGE_COLOR[stageTone(x.stage)] }} /></span>
                 <span className="load-val"><small>{Math.round((x.count / totalProjects) * 100)}%</small><b>{x.count}</b></span>
               </li>

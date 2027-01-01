@@ -22,8 +22,9 @@ export function People() {
   const words = useDeferredValue(q);
   const list = db.people.map(p => ({
     p, unit: unitOf(s, p), unitName: unitName(s, p),
-    open: db.projects.filter(x => L.isOpen(x) && leadsOf(x).includes(p.id)).length,
-    away: new Set(trips.filter(a => a.person === p.id).map(a => a.date)).size,
+    // Nhân viên chỉ tải về dự án và lịch của mình, số của người khác đếm ra sẽ thiếu nên để trống.
+    open: access.sees(p.id) ? db.projects.filter(x => L.isOpen(x) && leadsOf(x).includes(p.id)).length : 0,
+    away: access.sees(p.id) ? new Set(trips.filter(a => a.person === p.id).map(a => a.date)).size : 0,
   }));
   const units = [...new Map(list.map(r => [r.unit, r.unitName]))];
   // Bộ phận đang lọc có thể vừa bị xoá hoặc hết người.
@@ -52,8 +53,8 @@ export function People() {
               <tr key={p.id} data-person={p.id} className={p.active ? undefined : 'gone'}>
                 <td className="name">{access.admin ? <button type="button" className="link" onClick={() => setEdit(p)}>{p.name}</button> : p.name}</td>
                 <td>{unitName(s, p)}</td>
-                {access.projects && <><td className={p.dept === 'KT' && isOver(s, L.openCount(db, p.id)) ? 'n red' : 'n'}>{n ? <a href={`#du-an/phu-trach/${p.id}`}>{n}</a> : n}</td>
-                <td className="n">{p.dept === 'KT' || away ? away : ''}</td></>}
+                {access.projects && (access.sees(p.id) ? <><td className={p.dept === 'KT' && isOver(s, L.openCount(db, p.id)) ? 'n red' : 'n'}>{n ? <a href={`#du-an/phu-trach/${p.id}`}>{n}</a> : n}</td>
+                <td className="n">{p.dept === 'KT' || away ? away : ''}</td></> : <><td className="n" /><td className="n" /></>)}
                 <td>{p.active ? 'Đang làm' : 'Đã nghỉ việc'}</td>
               </tr>
             );

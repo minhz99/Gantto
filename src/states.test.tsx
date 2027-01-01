@@ -16,6 +16,7 @@ import { Customers } from './views/Customers';
 import { Docs } from './views/Docs';
 import { Finder } from './views/Finder';
 import { Load } from './views/Load';
+import { Overview } from './views/Overview';
 import { People } from './views/People';
 import { Projects } from './views/Projects';
 import { Storage } from './views/Storage';
@@ -167,4 +168,42 @@ test('lịch tô đỏ người đã chấm nghỉ ở chuyến đã nhập, kh�
   fill({ ...bare, trips: [{ ...trip, id: 't' }] });
   draw(<TripCalendar key="2" span={SPAN} find="" />);
   assert.deepEqual(red(), [seed.people.find(x => x.id === p.tech)!.short]);
+});
+
+test('Tổng quan, biểu đồ theo quý: bấm một con số thì danh sách mở ra đúng chừng ấy dự án', () => {
+  fill(makeSeed(NOW));
+  location.hash = '';
+  for (const unit of ['Hiện tại', 'Tháng', 'Quý', 'Năm']) {
+    const draw = show(<Overview />);
+    click([...document.querySelectorAll<HTMLButtonElement>('.charts-head .seg button')].find(b => b.textContent === unit)!);
+    const all = [...document.querySelectorAll<HTMLAnchorElement>('.charts a.load-name')].map(a => ({ href: a.getAttribute('href')!, n: Number(a.closest('li')!.querySelector('.load-val b')!.textContent) }));
+    draw(null);
+    assert.ok(all.length > 8);
+    for (const { href, n } of all) {
+      location.hash = href;
+      const close = show(<Projects key={href} />), said = document.querySelector<HTMLSelectElement>('[aria-label="Giai đoạn"]')!.selectedOptions[0].textContent!;
+      close(null);
+      assert.ok(said.endsWith(`(${n})`), `${unit}, ${href}: ${n}, mở ra ${said}`);
+    }
+  }
+  location.hash = '';
+});
+
+test('Từng người: lọc dự án đã hoàn thành thì thấy các dự án đó, không ra trang trắng', () => {
+  fill(makeSeed(NOW));
+  localStorage.setItem('quan-ly-du-an/goc-nhin', 'board');
+  location.hash = '#du-an/xong';
+  show(<Projects />);
+  assert.ok(document.querySelectorAll('.board .card').length > 0);
+  location.hash = '';
+});
+
+test('Danh sách chuyến: lần nào bấm Xem cũ hơn cũng có thêm chuyến, tới khi hết', () => {
+  const db = makeSeed(NOW), trip = db.trips.find(t => t.from && t.to)!;
+  fill({ ...db, trips: [...db.trips, ...['2020-03-02', '2022-08-01', '2024-05-06'].map((d, i) => ({ ...trip, id: `cu${i}`, project: '', step: '', from: d, to: d }))] as Db['trips'] });
+  show(<TripList find="" />);
+  const count = () => document.querySelectorAll('[data-day=done] tbody tr').length, more = () => [...document.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === 'Xem cũ hơn');
+  let n = count(), times = 0;
+  while (more()) { click(more()!); assert.ok(count() > n, `lần ${++times}`); n = count(); }
+  assert.ok(n >= 3 && times >= 0);
 });
