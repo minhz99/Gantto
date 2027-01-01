@@ -15,6 +15,8 @@ const pick = (name: string, value: string) => act(() => { const el = field(name)
 const fill = (list: [string, string][]) => { for (const [name, value] of list) type(field(name), value); };
 const labels = () => [...document.querySelectorAll('label')].map(l => l.firstChild!.textContent);
 
+const seen = vi.fn();
+Element.prototype.scrollIntoView = seen;
 test('đổi mã Supabase: dự án đã chọn không còn thì về Tạo mới, nhóm còn thì giữ, câu báo cũ không ở lại', async () => {
   has.projects = [{ ref: 'a', name: 'Cũ', status: '' }];
   has.orgs = [{ slug: 'mot', name: 'Một' }, { slug: 'hai', name: 'Hai' }];
@@ -28,6 +30,7 @@ test('đổi mã Supabase: dự án đã chọn không còn thì về Tạo mớ
   fill(ADMIN);
   await next();
   assert.include(document.querySelector('[role=alert]')!.textContent, 'dữ liệu khác');
+  assert.deepEqual(seen.mock.contexts.map(x => (x as Element).getAttribute('role')), ['alert'], 'câu báo nằm cuối biểu mẫu nên phải kéo tới');
   click(button('Quay lại'));
   has.projects = [];
   await next();
