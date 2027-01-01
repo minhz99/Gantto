@@ -11,6 +11,8 @@ export function GroupsForm({ picked, onClose }: { picked: string[]; onClose: () 
   const blank = (members: string[]): Group => ({ id: newId('g'), name: '', members });
   const [was] = useState(db.groups), [clash, setClash] = useState(false);
   const [list, setList] = useState<Group[]>(() => (picked.length || !db.groups.length ? [...db.groups, blank(picked)] : db.groups)), [first] = useState(list);
+  /** Nhóm trống tự thêm sẵn: đã sửa chỗ khác mà không dùng tới nó thì không bắt đặt tên. */
+  const spare = list !== first && first.length > db.groups.length ? first.at(-1) : undefined;
   const set = (id: string, v: Partial<Group>) => setList(list.map(g => (g.id === id ? { ...g, ...v } : g)));
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -25,7 +27,7 @@ export function GroupsForm({ picked, onClose }: { picked: string[]; onClose: () 
         <div className="body">
           <ul className="ms">{list.map(g => (
             <li key={g.id}>
-              <Field label="Tên nhóm"><input required {...NOT_BLANK} value={g.name} onChange={e => set(g.id, { name: e.target.value })} /></Field>
+              <Field label="Tên nhóm"><input required={g !== spare} {...NOT_BLANK} value={g.name} onChange={e => set(g.id, { name: e.target.value })} /></Field>
               <PeoplePicker label="Thành viên" people={db.people.filter(p => p.active || g.members.includes(p.id))} value={g.members} onChange={members => set(g.id, { members })} />
               <button type="button" className="danger" onClick={() => dropRow(() => setList(list.filter(x => x !== g)))}>Xoá</button>
             </li>

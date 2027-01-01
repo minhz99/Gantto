@@ -11,7 +11,7 @@ import { AUTO_CASES, AUTO_HOW, BASES, BY_WORK, canDrop, COLORS, dropTask, FIELD_
 import { canOf, stepUnits, usualUnits } from '../units';
 import { STAGE, today } from '../logic';
 import type { AutoCase, Base, DutyLock, Holiday, Mark, OwnField, OwnTab, Part as ProjectPart, ProjectType, Role, Rules, Settings as Values, Stage, StaffJob, Use, Wait, Work } from '../types';
-import { ColorPick, DateInput, dropRow, Field } from '../ui';
+import { ColorPick, DateInput, dropRow, Field, swallowSecond } from '../ui';
 import { Picker } from './PeoplePicker';
 import { AddRow, Drop, Grip, List } from './Rows';
 import { Rights } from './Rights';
@@ -104,6 +104,7 @@ function Form({ now, who, fresh, usage, part, setPart, years, setYears, onReset 
     setV(form);
     if (wrong || same(last, now)) return setError(wrong);
     const row = sealed(last, now, places, today());
+    swallowSecond(); // thanh lưu sắp đóng, cú thứ hai của bấm đúp trúng dòng nằm dưới
     sendDraft({ user: who, base: now, value: form }, row);
     updateSaying('Đã lưu cài đặt', d => ({ ...d, settings: [row], projects: retype(d.projects, now, last) }));
   };
