@@ -1,12 +1,12 @@
 {
-  "version": "1.8.31",
+  "version": "1.8.32",
   "notes": [
-    "Bấm Tiến, Lùi liên tiếp không còn bị đưa về kỳ hiện tại, bấm đúp Tháng, Quý, Năm không nhảy sang kỳ khác.",
-    "Đổi quyền một tài khoản thì máy đang mở thấy đúng phần dữ liệu theo quyền mới.",
-    "Xoá mục trong Cài đặt công ty mà nơi khác vừa dùng tới thì mục đó chỉ ngừng dùng, không làm hỏng dữ liệu cũ.",
-    "Hai người cùng đổi tên một khách hàng thì có báo, không đè tên của nhau.",
-    "Bản web mở nhanh hơn và tốn ít dữ liệu mạng hơn. Thẻ dự án trên điện thoại không còn đè chữ.",
-    "Xếp chuyến: người đã chấm Nghỉ không còn ghi Rảnh.",
-    "Dựng lại công ty từ file: người chưa tạo được tài khoản thì thử lại được."
+    "Tổng quan: bấm một con số thì danh sách mở ra đúng chừng ấy dự án, kể cả khi xem theo tháng, quý, năm.",
+    "Để máy mở qua đêm thì Chấm công, Điều phối và Lịch tự sang ngày mới.",
+    "Chấm công: cột Công tháng không còn bị cột tên che mất chữ số.",
+    "Cài đặt công ty: cửa sổ hẹp vẫn thấy đủ tên, bấm đúp Lưu cài đặt không xoá nhầm dòng bên dưới.",
+    "Cấp mật khẩu tạm không còn làm mất phần đang sửa của tài khoản.",
+    "Đăng nhập và vào công ty: báo đúng lý do khi máy chủ bận hoặc lời mời của công ty khác.",
+    "Bản web: đổi tài khoản Cloudflare không còn lẫn địa chỉ, đưa web lên bị lỗi thì luôn có báo."
   ]
 }
