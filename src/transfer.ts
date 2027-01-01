@@ -105,8 +105,10 @@ export function transfers({ api, disk, places, memory, hub, watching = () => tru
     const again = missed || (opened && got !== told); // vừa mở trang mà lượt đang chờ lại hỏng thì tải lại, một lần thôi
     missed = opened = false;
     if (again) return void keepUp();
-    due = setTimeout(() => void keepUp(), restAfter(Date.now() - from));
+    rest(restAfter(Date.now() - from));
   }
+  /** Tới giờ mà không ai xem và không có việc chờ thì chỉ ghi nhận là bản đang có đã cũ, mở ra sẽ tải, xem watch(). */
+  function rest(ms: number) { due = setTimeout(() => { if (eager()) void keepUp(); else { told++; rest(ms); } }, ms); }
 
   // ---------- Gửi và tải ----------
 

@@ -329,6 +329,41 @@ test('tin ho-so khi không mở danh sách, không có việc chờ và không p
   } finally { vi.useRealTimers(); }
 });
 
+test('để máy đó không ai xem hồ sơ: thôi hỏi mỗi phút, mở ra thì tải ngay, có việc chờ thì vẫn hỏi', async () => {
+  vi.useFakeTimers();
+  try {
+    let open = false, asked = 0, raw: string | null = null;
+    const list: Doc[] = [];
+    const make = () => transfers({
+      api: { docs: async () => { asked++; return { hub: { name: 'x', on: false, device: 'd' }, list: [...list] }; } } as unknown as DocsApi,
+      disk: memory().disk, places: { outbox: 'cho', downloads: 'tai' }, memory: { get: () => raw, set() {}, all: () => [] }, hub: () => null, watching: () => open,
+    });
+    const t = make();
+    await vi.advanceTimersByTimeAsync(8 * 60 * 60_000);
+    assert.equal(asked, 1, 'chỉ lượt hỏi lúc mở phần mềm');
+    // Kênh báo bị đứt nên không nghe được tin nào, mở ra vẫn phải thấy file mới.
+    list.push({ id: 'f1' } as Doc);
+    open = true;
+    t.watch();
+    await vi.advanceTimersByTimeAsync(100);
+    assert.deepEqual([asked, t.get().docs!.list.length], [2, 1]);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    assert.approximately(asked, 12, 1, 'đang xem thì vẫn mỗi phút một lượt');
+    open = false;
+    const closed = asked;
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    assert.equal(asked, closed);
+    t.stop();
+    // File đang chờ máy lưu hồ sơ bật lại.
+    asked = 0;
+    raw = JSON.stringify([{ id: 'f1', op: 'gui', project: 'p', company: 'A', name: 'a.pdf', size: 1, local: 'cho/a.gui', saved: '' }]);
+    const busy = make();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    busy.stop();
+    assert.approximately(asked, 10, 1);
+  } finally { vi.useRealTimers(); }
+});
+
 test('tin ho-so khi không mở danh sách nhưng có việc đang chờ hoặc là máy lưu hồ sơ: vẫn tải ngay', async () => {
   vi.useFakeTimers();
   try {
