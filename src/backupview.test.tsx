@@ -3,10 +3,10 @@
 import { act } from 'react';
 import { assert, test, vi } from 'vitest';
 import { makeSeed } from './seed';
-import { button, click, field, show } from './testui';
+import { button, buttons, click, field, show, type } from './testui';
 import { Backup } from './views/Backup';
 
-const wait = vi.hoisted(() => ({ done: () => {}, old: null as unknown, put: [] as unknown[] }));
+const wait = vi.hoisted(() => ({ done: () => {}, old: null as unknown, put: [] as unknown[], key: null as unknown }));
 vi.mock('./backend', async load => ({ ...await load<typeof import('./backend')>(), CLOUD: { url: 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co', key: 'sb_publishable_thu' } }));
 vi.mock('./store', async load => ({
   ...await load<typeof import('./store')>(),
@@ -15,7 +15,8 @@ vi.mock('./store', async load => ({
     snapshots: async () => [{ id: 7, at: '2026-12-29T03:00:00Z', kind: 'manual', projects: 1 }],
     readSnapshot: async () => wait.old,
     takeSnapshot: () => new Promise<void>(done => { wait.done = done; }),
-    backupKey: async () => null,
+    backupKey: async () => wait.key,
+    setBackupKey: async (k: unknown) => { wait.key = k; throw new Error('Mất kết nối.'); },
   }),
 }));
 
@@ -37,4 +38,16 @@ test('bấm Huỷ lúc đang thay dữ liệu thì dữ liệu hiện tại còn
   await start();
   await act(async () => { wait.done(); });
   assert.equal(wait.put.length, 1);
+});
+
+test('đặt khoá khôi phục mà mất câu trả lời: đóng hộp khoá thì hỏi lại, thấy khoá máy chủ đã nhận', async () => {
+  await act(async () => { show(<Backup onClose={() => {}} />); });
+  click(button('Tạo khoá khôi phục'));
+  await vi.waitFor(() => assert.ok(document.querySelector('.issued.key')));
+  type(field('Gõ lại 4 ký tự'), document.querySelector('.issued.key')!.textContent!.slice(-4));
+  await act(async () => { button('Tôi đã cất khoá').click(); });
+  await vi.waitFor(() => assert.include(document.body.textContent, 'Mất kết nối.'));
+  await act(async () => { [...document.querySelectorAll<HTMLButtonElement>('dialog')].at(-1)!.querySelector<HTMLButtonElement>('header button')!.click(); });
+  if (buttons().includes('Bỏ thay đổi')) await act(async () => { button('Bỏ thay đổi').click(); });
+  await vi.waitFor(() => assert.include(buttons(), 'Đổi khoá'));
 });
