@@ -8,6 +8,7 @@ import { Gate, PasswordForm } from './views/Gate';
 import { Join } from './views/Start';
 
 const at = vi.hoisted(() => ({ asleep: false, reload: 0, phase: 'unreachable', user: null as object | null, fail: (_: string) => {} }));
+vi.mock('./docs', async load => ({ ...await load<typeof import('./docs')>(), startDocs: () => () => {} }));
 vi.mock('@tauri-apps/plugin-updater', () => ({ check: async () => null }));
 vi.mock('./backend', async load => ({ ...await load<typeof import('./backend')>(), DESKTOP: true, CLOUD: { url: 'https://abcdefghijklmnopqrst.supabase.co', key: 'k', target: 'app' } }));
 vi.mock('./store', async load => {
@@ -109,4 +110,18 @@ test.each([[429, 'Máy chủ đang bận. Đợi vài phút rồi thử lại.']
   await act(async () => { document.querySelector('form')!.requestSubmit(); });
   assert.equal(document.querySelector('[role=alert]')!.textContent, said);
   vi.unstubAllGlobals();
+});
+
+test('Bắt đầu trống: mở lại phần mềm thì không hỏi lại, công ty khác thì vẫn hỏi', () => {
+  Object.assign(at, { phase: 'ready', user: { id: 'u', username: 'a@vi-du.test', name: 'A', role: 'admin', person: '', mustChange: false } });
+  act(() => replaceAll({ version: 2, people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [], customers: [] }));
+  const draw = show(<Gate />), asks = () => buttons().includes('Bắt đầu trống');
+  assert.isTrue(asks());
+  click(button('Bắt đầu trống'));
+  assert.isFalse(asks());
+  draw(<Gate key="mo-lai" />);
+  assert.isFalse(asks());
+  localStorage.setItem('quan-ly-du-an/bat-dau-trong', 'https://cong-ty-khac.supabase.co');
+  draw(<Gate key="cong-ty-khac" />);
+  assert.isTrue(asks());
 });

@@ -7,7 +7,7 @@ import { APP, CLOUD, DESKTOP, WRONG_PASSWORD } from '../backend';
 import { forgetLink, inviteIn, linkOf, takeInvite } from '../connection';
 import { MIN_PASSWORD } from '../install';
 import { browse, projectPage, RELEASES } from '../external';
-import { forgetSession, touch } from '../personal';
+import { forgetSession, store, touch, useStored } from '../personal';
 import { hold } from '../quiet';
 import { backend, enter, logout, readLocal, REMOTE, replaceAll, useStore } from '../store';
 import type { Db } from '../types';
@@ -21,10 +21,12 @@ import { UpdateButton } from './Update';
 /** Vào bằng lời mời thì không phải gõ lại mật khẩu tạm lúc đặt mật khẩu mới. Chỉ nằm trong bộ nhớ. */
 let temporary = '';
 
+/** Công ty đã chọn Bắt đầu trống trên máy này. */
+const STARTED = 'quan-ly-du-an/bat-dau-trong';
 /** Quyết định hiện gì trước khi vào phần mềm: chọn công ty, đăng nhập, đổi mật khẩu, chọn dữ liệu ban đầu. */
 export function Gate() {
   const { phase, user, db, unsaved, asleep } = useStore();
-  const [started, setStarted] = useState(false);
+  const started = useStored(STARTED) === (CLOUD?.url ?? '-');
   useEffect(() => { if (user && !user.mustChange) temporary = ''; }, [user]);
   if (!REMOTE) return __PREVIEW__ ? <Preview /> : <App />;
   if (!CLOUD?.url) return __EDITION__ === 'staff' ? <Join><NewCompanyInAdmin /></Join> : <Start />;
@@ -54,7 +56,7 @@ export function Gate() {
   if (phase === 'login' || !user) return <Login unsaved={unsaved} />;
   if (user.mustChange) return <FirstPassword title={user.heir ? 'Nhận quyền quản trị' : 'Đặt mật khẩu mới'} />;
   if (!started && user.role !== 'dieuphoi' && !db.people.length && !db.projects.length) {
-    return __EDITION__ !== 'staff' && user.role === 'admin' ? <FirstData onStart={() => setStarted(true)} />
+    return __EDITION__ !== 'staff' && user.role === 'admin' ? <FirstData onStart={() => store(STARTED, CLOUD?.url ?? '-')} />
       : <Panel title="Chưa có dữ liệu"><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>;
   }
   return <App />;

@@ -118,7 +118,7 @@ function Outside({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
 export function OpenFile({ settings, label = 'Mở file', onOpen }: { settings: Db['settings']; label?: string; onOpen: (r: Restored, name: string) => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [secret, setSecret] = useState('');
-  const { submit, busy, error, setError } = useSubmit(async () => { if (file) onOpen(await openBackup(await file.arrayBuffer(), secret, settings), file.name); });
+  const { submit, busy, error, setError } = useSubmit(async () => { if (file) onOpen(await openBackup(await file.arrayBuffer().catch(() => { throw new Error('Không đọc được file này, có thể nó vừa bị sửa hoặc dời đi. Chọn lại file.'); }), secret, settings), file.name); });
   return (
     <form className="row" onSubmit={submit}>
       <Field label="File sao lưu"><input required type="file" accept={FILE_TYPES} onChange={e => { setError(''); setFile(e.target.files?.[0] ?? null); }} /></Field>

@@ -58,14 +58,19 @@ export function Bell({ user, onSettings }: { user: User; onSettings: () => void 
 
   const list = entries(notices.list), due = dueNow();
   const count = list.filter(e => e.seq > notices.seen).length + (remindedOn === now ? 0 : due.length);
-  const open = () => {
-    setPopup([]);
-    setOpened(notices.seen);
+  const key = (d: Due) => `${d.project.id} ${d.step.key}`, still = popup.length ? popup.filter(d => due.some(x => key(x) === key(d))) : popup; // mốc vừa đánh dấu xong thì rời thẻ nhắc
+  /** Mọi mục đang hiện coi như đã xem. */
+  const read = () => {
     const latest = Math.max(notices.seen, ...notices.list.map(n => n.seq));
     if (latest > notices.seen) {
       setNotices({ ...notices, seen: latest });
       void backend.then(b => b.seen(latest)).catch(() => {});
     }
+  };
+  const open = () => {
+    setPopup([]);
+    setOpened(notices.seen);
+    read();
     try { localStorage.setItem(dayKey, now); } catch { /* chỉ là nhắc lại lần nữa */ }
     setRemindedOn(now);
   };
@@ -76,10 +81,10 @@ export function Bell({ user, onSettings }: { user: User; onSettings: () => void 
       <button type="button" className="bell" onClick={open} aria-label={count ? `Thông báo, ${count} mục mới` : 'Thông báo'}>
         Thông báo{count > 0 && <b>{count > 99 ? '99+' : count}</b>}
       </button>
-      {popup.length > 0 && !project && <DuePopup due={popup} onOpen={openProject} onAll={open} onClose={() => setPopup([])} />}
-      {opened !== null && !project && <Modal title="Thông báo" onClose={() => setOpened(null)}>
+      {still.length > 0 && !project && <DuePopup due={still} onOpen={openProject} onAll={open} onClose={() => setPopup([])} />}
+      {opened !== null && !project && <Modal title="Thông báo" onClose={() => { read(); setOpened(null); }}>
         <div className="body notices">
-          <button type="button" className="set" onClick={() => { setOpened(null); onSettings(); }}>Cài đặt thông báo</button>
+          <button type="button" className="set" onClick={() => { read(); setOpened(null); onSettings(); }}>Cài đặt thông báo</button>
           {due.length > 0 && <section>
             <h3>Trễ hoặc sắp đến hạn</h3>
             <ul>{due.map(d => <DueItem key={d.project.id + d.step.key} due={d} now={now} onOpen={openProject} />)}</ul>

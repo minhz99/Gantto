@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { afterEach, assert, beforeEach, test, vi } from 'vitest';
 import { ApiError } from './backend';
-import { button, buttons, click, show } from './testui';
+import { button, buttons, click, show, type } from './testui';
 import { Upgrade } from './views/Start';
 
 const LOST = 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
@@ -38,4 +38,15 @@ test('nâng cấp xong mà máy chủ mãi chưa thấy bảng mới: hiện ô 
   show(<Upgrade />);
   await wait(20_000);
   assert.include(buttons(), 'Nâng cấp');
+});
+
+test('lần đầu mất mạng, sau đó dán mã hỏng: chỉ còn một câu báo của lần vừa bấm', async () => {
+  at.lose = 'nâng cấp';
+  show(<Upgrade />);
+  await wait(50);
+  assert.equal(told(), LOST);
+  type(document.querySelector('input')!, 'Mật khẩu tạm: Xyz');
+  act(() => { document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  await wait(50);
+  assert.deepEqual([...document.querySelectorAll('[role=alert]')].map(x => /chưa phải mã/.test(x.textContent!)), [true]);
 });

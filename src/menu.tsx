@@ -19,7 +19,9 @@ export interface Action {
 export type Entry = Action | '-' | false | null | undefined | '';
 
 /** `top` là mép trên của chỗ vừa bấm: bên dưới không đủ chỗ thì menu nằm phía trên nó. `within` là hộp thoại chứa chỗ đó: hộp thoại che và khoá mọi thứ ở ngoài, nên menu phải nằm trong nó. */
-interface Shown { x: number; y: number; top?: number; within?: Element | null; title: string; items: Entry[]; closed?: () => void }
+interface Shown { x: number; y: number; top?: number; within?: Element | null; title: string; items: Entry[]; closed?: () => void; /** Nút đã mở danh sách này. */ from?: HTMLElement }
+/** Nút vừa được bấm lại lúc danh sách của nó đang mở: cú bấm đó là để đóng. */
+let shut: { from: HTMLElement; at: number } | null = null;
 let show: (m: Shown | null) => void = () => {};
 let showDialog: (d: ((close: () => void) => ReactNode) | null) => void = () => {};
 
@@ -36,9 +38,13 @@ export function openMenu(e: Click, title: string, items: Entry[]) {
 }
 /** Mở danh sách ngay dưới nút vừa bấm. `closed` chạy khi danh sách đóng lại. */
 export function dropMenu(e: { currentTarget: HTMLElement; preventDefault: () => void }, title: string, items: Entry[], closed?: () => void) {
-  const b = e.currentTarget.getBoundingClientRect();
+  const from = e.currentTarget, b = from.getBoundingClientRect(), again = shut?.from === from && performance.now() - shut.at < 700;
   e.preventDefault();
-  if (tidy(items).length) show({ x: b.left, y: b.bottom + 4, top: b.top - 4, within: e.currentTarget.closest('dialog'), title, items, closed });
+  shut = null;
+  if (again) return closed?.();
+  if (!tidy(items).length) return;
+  from.setAttribute('aria-expanded', 'true');
+  show({ x: b.left, y: b.bottom + 4, top: b.top - 4, within: from.closest('dialog'), title, items, from, closed: () => { from.setAttribute('aria-expanded', 'false'); closed?.(); } });
 }
 export const openDialog = (render: (close: () => void) => ReactNode) => showDialog(render);
 
@@ -64,10 +70,10 @@ export function MenuHost() {
   );
 }
 
-function Menu({ x, y, top, title, items, onClose }: Shown & { onClose: () => void }) {
+function Menu({ x, y, top, title, items, from, onClose }: Shown & { onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null), phone = usePhone();
   /** Chỗ đang đứng trước khi mở, đóng menu thì quay về đó. */
-  const opener = useRef(document.activeElement as HTMLElement | null);
+  const opener = useRef(document.activeElement as HTMLElement | null), button = useRef(from);
   const [path, setPath] = useState<{ title: string; items: Entry[] }[]>([{ title, items }]);
   const [pos, setPos] = useState({ left: x, top: y });
   const page = path[path.length - 1], list = tidy(page.items);
@@ -87,7 +93,10 @@ function Menu({ x, y, top, title, items, onClose }: Shown & { onClose: () => voi
   useEffect(() => {
     const before = opener.current;
     // Tấm nền trên điện thoại tự đóng menu khi nhấc ngón tay. Đóng sớm hơn thì cú chạm lọt xuống trang.
-    const away = (e: Event) => { if (!(e.target instanceof Element && (ref.current?.contains(e.target) || e.target.matches('.menu-shade')))) close.current(); };
+    const away = (e: Event) => {
+      if (button.current && e.type === 'pointerdown' && e.target instanceof Node && button.current.contains(e.target)) shut = { from: button.current, at: performance.now() };
+      if (!(e.target instanceof Element && (ref.current?.contains(e.target) || e.target.matches('.menu-shade')))) close.current();
+    };
     const gone = () => close.current();
     document.addEventListener('pointerdown', away, true);
     document.addEventListener('scroll', away, true);

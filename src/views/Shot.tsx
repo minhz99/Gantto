@@ -19,7 +19,7 @@ const seen = (el: HTMLElement): Box => {
 };
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 
-interface Done { url: string; blob: Blob; name: string; copied: boolean; /** Đường dẫn đã lưu, rỗng là trình duyệt tự tải về. */ saved?: string; /** Thư mục không lưu được. */ failed?: string }
+interface Done { url: string; blob: Blob; name: string; copied: boolean; /** Đã bấm Chép lại. */ again?: boolean; /** Đường dẫn đã lưu, rỗng là trình duyệt tự tải về. */ saved?: string; /** Thư mục không lưu được. */ failed?: string }
 type Take = (el: HTMLElement, shot: Shot) => void;
 
 export function ShotButton({ label }: { label: string }) {
@@ -56,11 +56,11 @@ export function ShotButton({ label }: { label: string }) {
       {on && <Picker onTake={take} onClose={() => setOn(false)} />}
       {done && <div className="shot-done" role="status">
         {typeof done === 'object' && <img src={done.url} alt="" />}
-        <b>{done === 'busy' ? 'Đang chụp' : done === 'bad' ? 'Không chụp được' : done.copied ? 'Đã chép ảnh vào clipboard' : 'Chưa chép được ảnh vào clipboard'}</b>
+        <b>{done === 'busy' ? 'Đang chụp' : done === 'bad' ? 'Không chụp được' : done.copied ? 'Đã chép ảnh vào clipboard' : done.again ? 'Vẫn chưa chép được, bấm Lưu file' : 'Chưa chép được ảnh vào clipboard'}</b>
         {typeof done === 'object' && done.saved !== undefined && <p className="shot-path">{done.saved ? <>Đã lưu vào thư mục <b title={done.saved}>{done.saved.replace(/[\\/][^\\/]*$/, '')}</b></> : 'Đã lưu vào thư mục tải xuống của trình duyệt'}</p>}
         {typeof done === 'object' && done.failed && <p className="shot-path warn" role="alert">Không lưu được vào {done.failed}</p>}
         {done !== 'busy' && <div className="row">
-          {typeof done === 'object' && !done.copied && <button type="button" onClick={() => void copy(Promise.resolve(done.blob)).then(copied => setDone({ ...done, copied }))}>Chép lại</button>}
+          {typeof done === 'object' && !done.copied && <button type="button" onClick={() => void copy(Promise.resolve(done.blob)).then(copied => setDone(now => (now && typeof now === 'object' && now.url === done.url ? { ...now, copied, again: true } : now)))}>Chép lại</button>}
           {typeof done === 'object' && (done.failed ? <button type="button" disabled={saving} onClick={() => void save(done, true)}>Chọn thư mục khác</button>
             : done.saved === undefined ? <button type="button" disabled={saving} onClick={() => void save(done)}>Lưu file</button>
               : DESKTOP && <button type="button" onClick={() => void reveal(done.saved!).catch(() => {})}>Mở thư mục</button>)}

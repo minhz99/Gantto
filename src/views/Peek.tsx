@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import '../project.css';
 import { pageZoom } from '../personal';
+import { useStore } from '../store';
 
 /** Thẻ thông tin hiện khi rê chuột dừng lại trên một ô. Màn cảm ứng không có, bấm vào ô đã mở đủ thông tin. */
 export function usePeek() {
   const [card, setCard] = useState<{ left: number; top: number; up: boolean; body: ReactNode } | null>(null);
   const wait = useRef(0), over = useRef<Element | null>(null);
   const hide = () => { clearTimeout(wait.current); over.current = null; setCard(null); };
+  // Dữ liệu vừa đổi thì thẻ đang hiện là bản cũ.
+  const { db } = useStore();
+  useEffect(() => hide, [db]);
   useEffect(() => {
     addEventListener('scroll', hide, true);
     addEventListener('pointerdown', hide, true);

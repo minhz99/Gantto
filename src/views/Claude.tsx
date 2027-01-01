@@ -24,7 +24,7 @@ export function ClaudeHelp({ onClose }: { onClose: () => void }) {
   const [apps, setApps] = useState<string[] | null>(null), [app, setApp] = useState<string>('claude'), [count, setCount] = useState<number | null>(null);
   const load = async () => setCount(await (await backend).claudeCount());
   const first = useSubmit(async () => setApps(await appsOf())), open = useSubmit(load);
-  const drop = useSubmit(async () => { await (await backend).dropClaude(); await load(); });
+  const drop = useSubmit(async () => { await (await backend).dropClaude(); open.setError(''); setCount(0); });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void first.submit(); void open.submit(); }, []);
   return (

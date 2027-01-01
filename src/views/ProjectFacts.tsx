@@ -42,12 +42,12 @@ export function ProjectFacts({ initial, onClose }: { initial: Project; onClose: 
           {facts([...unitRows(s, p).filter(u => u.people.length || baseOf(s, u.key) === 'KT').map((u): [string, string] => [roleName(s, u.key), u.people.map(name).join(', ') || 'Chưa phân công']), [roleName(s, 'helpers'), p.helpers.map(name).filter(Boolean).join(', ')], ['Ngày ký hợp đồng', dmy(p.signed)]])}
           {steps.length > 0 && <section><h3>Các mốc</h3>
             <ul className="facts-steps">{steps.map(x => {
-              const { from, to } = L.extent(x);
+              const { from, to } = L.extent(x), day = (d: string) => (d.slice(0, 4) === now.slice(0, 4) ? dm(d) : dmy(d));
               return (
                 <li key={x.key}>
                   <i className={`mark c-${hue(x)} ${x.state}`} />
                   <span>{L.kindOf(x) === 'han' && !x.product ? 'Thời hạn' : x.name}</span>
-                  <time>{!to ? 'Chưa có ngày' : from !== to ? `${dm(from)} – ${dm(to)}` : dm(to)}</time>
+                  <time>{!to ? 'Chưa có ngày' : from !== to ? `${day(from)} – ${day(to)}` : day(to)}</time>
                   {x.state === 'done' ? <span className="tag">Đã xong</span> : open && x.plan ? <span className={`tag ${urgency(x.plan, now)}`}>{leftText(x.plan, now)}</span> : <span />}
                 </li>
               );

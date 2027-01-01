@@ -32,10 +32,12 @@ function Body() {
   const { db, user } = useStore(), s = settingsOf(db);
   const [key, setKey] = useState<string | null>(null), [on, setOn] = useState(false), [prefs, setPrefs] = useState<PushPrefs>({ morning: 7, remind: false });
   const [said, setSaid] = useState('');
-  const can = canPush();
+  // Cho phép lại trong cài đặt trình duyệt rồi quay về thì xem lại.
+  const [, look] = useState(0), can = canPush();
+  useEffect(() => { const f = () => look(n => n + 1); addEventListener('focus', f); document.addEventListener('visibilitychange', f); return () => { removeEventListener('focus', f); document.removeEventListener('visibilitychange', f); }; }, []);
   // Hỏi hỏng, như lúc mất mạng, thì chưa biết quản trị đã bật hay chưa.
   const first = useSubmit(async () => {
-    const b = await backend, [k, mine] = await Promise.all([b.pushKey(), b.pushMine().catch(() => null)]);
+    const b = await backend, k = await b.pushKey(), mine = k ? await b.pushMine() : null; // không đọc được lựa chọn cũ thì chưa cho bật, kẻo ghi đè
     setKey(k);
     if (mine) { setOn(true); setPrefs({ morning: mine.morning, remind: mine.remind }); }
   });
