@@ -6,12 +6,12 @@ import type { Pairing, Phone } from './backend';
 import { button, clickAgain, field, show, type } from './testui';
 import { Phones } from './views/Phones';
 
-const server = vi.hoisted(() => ({ pair: null as Pairing | null, phones: [] as Phone[], sent: [] as unknown[], onAllow: async () => {} }));
+const server = vi.hoisted(() => ({ pair: null as Pairing | null, phones: [] as Phone[], sent: [] as unknown[], deny: false, onAllow: async () => {} }));
 vi.mock('./store', async load => ({
   ...await load<typeof import('./store')>(),
   backend: Promise.resolve({
     phones: async () => server.phones, pairStart: async () => 'ma', pairState: async () => server.pair,
-    pairAnswer: async (_: string, number: string, allow: boolean) => { server.sent.push([number, allow]); if (allow) await server.onAllow(); },
+    pairAnswer: async (_: string, number: string, allow: boolean) => { server.sent.push([number, allow]); if (allow) await server.onAllow(); else if (server.deny) throw new Error('Mất mạng.'); },
   }),
 }));
 const old = { id: 'cu', device: 'iPad', at: '2026-12-01T00:00:00Z' }, fresh = { id: 'moi', device: 'iPhone', at: '2026-12-30T00:00:00Z' };
@@ -83,4 +83,16 @@ test('bấm Cho vào rồi đóng hộp ngay thì điện thoại không bị t�
   await act(async () => { draw(<></>); });
   await wait(0);
   assert.deepEqual(server.sent, [['482', true]]);
+});
+
+test('gõ sai số rồi bấm Không phải tôi: câu báo sai số không ở lại cạnh câu báo mới', async () => {
+  server.onAllow = async () => { throw new Error('Số chưa đúng.'); };
+  await open();
+  await enter();
+  assert.include(document.body.textContent, 'Số chưa đúng.');
+  server.deny = true;
+  await act(async () => { button('Không phải tôi').click(); });
+  assert.notInclude(document.body.textContent, 'Số chưa đúng.');
+  assert.include(document.body.textContent, 'Mất mạng.');
+  server.deny = false;
 });

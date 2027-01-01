@@ -24,9 +24,10 @@ export function Backup({ onClose }: { onClose: () => void }) {
   const first = useSubmit(load);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void first.submit(); }, []);
-  const take = useSubmit(async () => { await (await backend).takeSnapshot(false); await load(); setMsg('Đã sao lưu.'); });
+  const take = useSubmit(async () => { setMsg(''); await (await backend).takeSnapshot(false); setMsg('Đã sao lưu.'); await first.submit(); });
   const [picked, setPicked] = useState(0);
   const open = useSubmit(async () => {
+    setMsg('');
     const s = list?.find(x => x.id === picked);
     if (s) setReady({ db: checked(await (await backend).readSnapshot(s.id), db.settings), from: `Bản sao lưu ${when(s.at)}` });
   });
@@ -117,10 +118,10 @@ function Outside({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
 export function OpenFile({ settings, label = 'Mở file', onOpen }: { settings: Db['settings']; label?: string; onOpen: (r: Restored, name: string) => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [secret, setSecret] = useState('');
-  const { submit, busy, error } = useSubmit(async () => { if (file) onOpen(await openBackup(await file.arrayBuffer(), secret, settings), file.name); });
+  const { submit, busy, error, setError } = useSubmit(async () => { if (file) onOpen(await openBackup(await file.arrayBuffer(), secret, settings), file.name); });
   return (
     <form className="row" onSubmit={submit}>
-      <Field label="File sao lưu"><input required type="file" accept={FILE_TYPES} onChange={e => setFile(e.target.files?.[0] ?? null)} /></Field>
+      <Field label="File sao lưu"><input required type="file" accept={FILE_TYPES} onChange={e => { setError(''); setFile(e.target.files?.[0] ?? null); }} /></Field>
       <Field label="Khoá khôi phục, hoặc mật khẩu của file cũ"><input type="password" autoComplete="off" value={secret} onChange={e => setSecret(e.target.value)} /></Field>
       <button disabled={busy || !file}>{busy ? 'Đang mở' : label}</button>
       {error}

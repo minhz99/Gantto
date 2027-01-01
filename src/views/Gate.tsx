@@ -181,7 +181,7 @@ function Login({ unsaved }: { unsaved: number }) {
       }}>
         <Field label="Email"><input required autoFocus type="email" autoComplete="username" autoCapitalize="none" value={username} onChange={e => setUsername(e.target.value)} /></Field>
         <Field label="Mật khẩu"><input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>
-        {error || first.error}
+        {error || (!busy && first.error)}
         <button className="primary" disabled={busy || first.busy}>Đăng nhập</button>
       </form>
       {__EDITION__ !== 'staff' && CLOUD?.target === 'app' && <button type="button" className="link" onClick={() => setLost(true)}>Quản trị quên mật khẩu</button>}

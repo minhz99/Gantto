@@ -94,7 +94,7 @@ function SetUp({ old, onDone }: { old: Site | null; onDone: () => void }) {
 
 function Live({ site, onKey }: { site: Site; onKey: () => void }) {
   const failed = useSiteError(), url = siteUrl(site), fresh = site.version === __VERSION__;
-  const again = useUpload(refresh), drop = useSubmit(close), busy = again.busy || drop.busy;
+  const again = useUpload(async () => { drop.setError(''); await refresh(); }), drop = useSubmit(async () => { again.setError(''); await close(); }), busy = again.busy || drop.busy;
   // Vừa gắn tên miền trên Cloudflare rồi quay lại đây thì địa chỉ đổi theo.
   useEffect(() => {
     const ask = () => { if (!document.hidden) void lookDomain().catch(() => {}); };

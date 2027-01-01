@@ -86,6 +86,7 @@ export function Phones({ site, onClose }: { site: string; onClose: () => void })
   const refuse = async () => {
     if (!pair) return;
     setError('');
+    setRefused('');
     try { await (await backend).pairAnswer(pair.id, '', false); setRound(round + 1); } catch (e) { setError((e as Error).message); }
   };
   const drop = async (id: string) => { setError(''); try { await (await backend).dropPhone(id); await load(); } catch (e) { setError((e as Error).message); } };
