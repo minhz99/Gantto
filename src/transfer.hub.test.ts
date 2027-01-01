@@ -157,6 +157,54 @@ test('gắn hồ sơ có sẵn mà database không nhận: hiện thành một d
   assert.deepEqual([linked, s.files.has('goc.pdf')], [['goc.pdf'], true]);
 });
 
+test('database đã ghi tên file nhưng câu trả lời bị rớt: thử lại thì dùng đúng dòng đó, không thêm dòng thứ hai', async () => {
+  // Dòng cùng tên đã có từ trước là của lần nộp khác, không được nhận nhầm.
+  const before = { id: 'cu', project: 'p', kind: 'nop', name: 'goc.pdf', size: 3, ready: false, mine: true, path: '' } as Doc;
+  for (const reached of [true, false]) {
+    let tries = 0;
+    const s = start([], { offerFile: async (project, name, size) => {
+      const id = `f${++tries}`;
+      if (reached || tries > 1) s.list.push({ ...before, id, project, name, size });
+      if (tries === 1) throw new Error('rớt mạng');
+      return id;
+    } });
+    s.list.push(before);
+    await s.t.refresh();
+    s.files.set('goc.pdf', new Uint8Array(3));
+    await s.t.submit('p', 'A', 'goc.pdf', false);
+    s.t.now(s.t.get().jobs[0]);
+    await vi.waitFor(() => assert.equal(s.t.get().jobs[0].id, reached ? 'f1' : 'f2'));
+    s.t.stop();
+    assert.deepEqual(s.list.map(d => d.id), ['cu', reached ? 'f1' : 'f2']);
+  }
+});
+
+test('hai file giống hệt nhau cùng rớt câu trả lời: mỗi việc nhận một dòng', async () => {
+  let down = true, n = 0;
+  const s = start([], { offerFile: async (project, name, size) => { const id = `f${++n}`; s.list.push({ id, project, kind: 'nop', name, size, ready: false, mine: true, path: '' } as Doc); if (down) throw new Error('rớt mạng'); return id; } });
+  await s.t.refresh();
+  s.files.set('goc.pdf', new Uint8Array(3));
+  await s.t.submit('p', 'A', 'goc.pdf', false);
+  await s.t.submit('p', 'A', 'goc.pdf', false);
+  down = false;
+  for (const j of s.t.get().jobs) s.t.now(j);
+  await vi.waitFor(() => assert.sameMembers(s.t.get().jobs.map(j => j.id), ['f1', 'f2']));
+  s.t.stop();
+  assert.lengthOf(s.list, 2);
+});
+
+test('gắn hồ sơ có sẵn mà câu trả lời bị rớt: thử lại không gắn lần thứ hai', async () => {
+  let tries = 0;
+  const s = start([], { linkFile: async (_d, project, name, size, path) => { s.list.push({ id: `c${++tries}`, project, kind: 'cu', name, size, ready: true, mine: true, path } as Doc); if (tries === 1) throw new Error('rớt mạng'); } });
+  await s.t.refresh();
+  s.files.set('goc.pdf', new Uint8Array(3));
+  await s.t.attach('p', 'A', 'goc.pdf', false);
+  s.t.now(s.t.get().jobs[0]);
+  await vi.waitFor(() => assert.lengthOf(s.t.get().jobs, 0));
+  s.t.stop();
+  assert.lengthOf(s.list, 1);
+});
+
 test('mở phần mềm chỉ dọn file nén dở, không đụng file chờ gửi của tài khoản khác trên cùng máy', async () => {
   const files = new Set(['cho/cua-A.gui', 'cho/cua-B.gui', 'cho/nen-do.gui']);
   const disk = { sep: '/', list: async () => [...files].map(f => ({ name: f.slice(4), dir: false })), remove: async (p: string) => { files.delete(p); } } as unknown as Disk;

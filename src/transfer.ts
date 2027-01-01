@@ -202,6 +202,21 @@ export function transfers({ api, disk, places, memory, hub, watching = () => tru
     }
   }
 
+  /** Những dòng đã nhận lại sau khi câu trả lời bị rớt, để hai việc giống hệt nhau không nhận cùng một dòng. */
+  const claimed = new Set<string>();
+  /** Ghi tên lên database. Từ lần thứ hai thì xem lại danh sách trước: lần trước có thể đã ghi xong mà câu trả lời không về tới nơi. */
+  function writer() {
+    let known: Set<string> | null = null;
+    return async (same: (d: Doc) => boolean, write: () => Promise<string | void>): Promise<string | void> => {
+      if (known) {
+        const before = known, { list } = await api.docs(), made = list.find(d => !before.has(d.id) && !claimed.has(d.id) && !shown.jobs.some(j => j.id === d.id) && same(d));
+        if (made) { claimed.add(made.id); return made.id; }
+      }
+      known ??= shown.docs && new Set(shown.docs.list.map(d => d.id));
+      return write();
+    };
+  }
+
   /** Nén hỏng thì bỏ phần đã ghi, vì lần sau ghi nối vào cuối file. */
   const pack = async (from: string, to: string, key: string) => {
     try { await zipFolder(disk, from, baseName(from), to, (done, total) => { check(key); live(key, { done, total }); }); } catch (e) { await disk.remove(to).catch(() => {}); throw e; }
@@ -212,6 +227,7 @@ export function transfers({ api, disk, places, memory, hub, watching = () => tru
     const key = `moi-${++preparing}`, name = baseName(from) + (folder ? '.zip' : ''), local = at(places.outbox, `${crypto.randomUUID()}.gui`);
     const temp: Job = { id: key, op: 'gui', project, company, name, size: 0, local, saved: '' };
     let packed = false;
+    const record = writer();
     set({ jobs: [...shown.jobs, temp] });
     live(key, { state: 'nen' });
     await prepare(temp, 'nộp', async () => {
@@ -222,11 +238,12 @@ export function transfers({ api, disk, places, memory, hub, watching = () => tru
         packed = true;
       }
       check(key);
-      const size = (await disk.stat(local))?.size ?? 0, id = await api.offerFile(project, safeName(name), size);
+      const size = (await disk.stat(local))?.size ?? 0, named = safeName(name);
+      const id = await record(d => d.mine && !d.ready && d.kind === 'nop' && d.project === project && d.name === named && d.size === size, () => api.offerFile(project, named, size)) as string;
       // Bấm huỷ lúc đang chờ database trả lời: gỡ dòng vừa tạo rồi dọn như huỷ lúc nén. Gỡ không được thì cũng không gửi.
       if (dropped.has(key)) await api.dropFile(id).catch(() => {});
       check(key);
-      jobs(shown.jobs.map(j => (j.id === key ? { ...temp, id, name: safeName(name), size } : j)));
+      jobs(shown.jobs.map(j => (j.id === key ? { ...temp, id, name: named, size } : j)));
       live(id, { state: 'cho', total: size });
       await refresh();
       void run();
@@ -354,6 +371,7 @@ export function transfers({ api, disk, places, memory, hub, watching = () => tru
     const key = `moi-${++preparing}`, home = at(h.dir, safeName(company)), parts = at(h.dir, PARTS), part = at(parts, `${crypto.randomUUID()}.part`), name = safeName(`${baseName(from)}${folder ? '.zip' : ''}`);
     const temp: Job = { id: key, op: 'gui', project, company, name, size: 0, local: part, saved: '' };
     let path = folder ? '' : from;
+    const record = writer();
     if (folder) { set({ jobs: [...shown.jobs, temp] }); live(key, { state: 'nen' }); }
     await prepare(temp, 'gắn', async () => {
       if (!path) {
@@ -365,7 +383,7 @@ export function transfers({ api, disk, places, memory, hub, watching = () => tru
       }
       const s = await disk.stat(path);
       if (!s) throw new Error('Không đọc được file này.');
-      await api.linkFile(h.device, project, safeName(baseName(path)), s.size, path);
+      await record(d => d.kind === 'cu' && d.project === project && d.path === path, () => api.linkFile(h.device, project, safeName(baseName(path)), s.size, path));
       set({ jobs: shown.jobs.filter(j => j.id !== key) });
       await refresh();
     });
