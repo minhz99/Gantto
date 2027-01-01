@@ -210,7 +210,8 @@ const signedOut = (other = '', own = false) => {
   stop?.();
   stop = null;
   void forget();
-  set({ phase: 'login', user: null, other, ended: !own && !!state.user });
+  // Bị đăng xuất từ nơi khác thì nhớ là ai, để phần họ đang gõ còn nằm dưới màn hình Đăng nhập. Xem Gate.
+  set({ phase: 'login', user: own || __WEB__ ? null : state.user, other, ended: !own && !!state.user });
   if (!other) void backend.then(b => { const by = b.takenBy?.(); if (by && state.phase === 'login') set({ other: by }); });
 };
 
@@ -346,7 +347,7 @@ export async function connect() {
     if (upgrade) return set({ phase: 'upgrade', user });
     if (!user) return signedOut(other);
     if (other) { stop?.(); stop = null; return set({ phase: 'busy', user, other }); }
-    if (owner && owner !== user.id) { mine = ++turn; queue = []; landed = []; goal = null; base = EMPTY; seq = -1; set({ db: EMPTY, others: [], history: [], unsaved: 0 }); }
+    if (owner && owner !== user.id) { mine = ++turn; queue = []; landed = []; goal = null; base = EMPTY; seq = -1; set({ user: null, db: EMPTY, others: [], history: [], unsaved: 0 }); }
     const first = owner !== user.id;
     owner = user.id;
     const now = sightOf(user);
