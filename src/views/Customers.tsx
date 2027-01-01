@@ -27,7 +27,7 @@ export function Customers({ words }: { words: string }) {
   const few = !!words && list.length <= 5;
   return (
     <ul className="clients">{list.map(c => {
-      const key = c.id || c.name, shown = few || open.includes(key), last = c.projects[0];
+      const key = c.projects.at(-1)?.id ?? (c.id || c.name), shown = few || open.includes(key), last = c.projects[0];
       const types = [...new Set(c.projects.flatMap(p => L.partsOf(p.type)))];
       return (
         <li key={key} className="panel">

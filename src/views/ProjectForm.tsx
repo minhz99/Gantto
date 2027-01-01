@@ -3,7 +3,7 @@ import '../project.css';
 import { CLOUD } from '../backend';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
-import { findClient, retitle } from '../customers';
+import { calledOf, clientOf, clientsOf, findClient, retitle, type Client } from '../customers';
 import { asStage, HELPERS, hasPart, isOver, joinTypes, roleName, setStage, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
 import type { Milestone, OwnField, Product, Project } from '../types';
 import { blend } from '../changes';
@@ -76,7 +76,9 @@ function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: 
   const fields = s.fields.filter(f => !f.off || first.extra[f.key]);
   const kinds = typesOf(s, p.type), client = findClient(db, p.company);
   /** Dự án mới của khách cũ thì lấy sẵn thông tin liên hệ của dự án gần nhất. Chọn lại khách khác thì thay thông tin của khách trước, chỉ giữ phần tự gõ. */
+  const [picked, setPicked] = useState<Client | null>(null);
   const choose = (company: string) => {
+    setPicked(findClient(db, company) ?? null);
     const last = findClient(db, company)?.projects[0], before = client?.projects ?? [];
     const kept = p.id ? [] : CONTACT.filter(k => !p[k] || before.some(x => x[k] === p[k]));
     setP({ ...p, company, ...Object.fromEntries(kept.map(k => [k, last?.[k] ?? ''])) });
@@ -103,11 +105,17 @@ function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: 
       warn?.scrollIntoView({ block: 'nearest' });
     });
   };
+  /** Khách vừa chọn có thể được nơi khác đổi tên trong lúc biểu mẫu đang mở. */
+  const calledNow = () => {
+    if (!picked || findClient(db, p.company)) return p.company.trim();
+    const now = picked.id ? clientsOf(db).find(c => c.id === picked.id) : picked.projects.map(x => clientOf(db, x.id)).find(c => !!c);
+    return now ? calledOf(now) : p.company.trim();
+  };
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     // Quyền có thể vừa bị rút lúc đang gõ: phần đó về như cũ, kẻo máy chủ từ chối cả lần lưu.
     const back = p.id ? [...(canContact ? [] : CONTACT), ...(canInfo ? [] : INFO)] : [];
-    const next = { ...p, ...Object.fromEntries(back.map(k => [k, initial[k]])), company: access.edit ? p.company.trim() : p.company, milestones: p.milestones.map(L.cleanStep), helpers: canHelp ? p.helpers.filter(x => !leadsOf(p).includes(x)) : p.helpers };
+    const next = { ...p, ...Object.fromEntries(back.map(k => [k, initial[k]])), company: access.edit ? calledNow() : p.company, milestones: p.milestones.map(L.cleanStep), helpers: canHelp ? p.helpers.filter(x => !leadsOf(p).includes(x)) : p.helpers };
     if (!next.company) { setTab('chung'); return setAsked(true); }
     if (lateDue) return setTab('chung');
     if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(m => L.badRange(m) || L.tooLong(m, initial.milestones.find(x => x.key === m.key)))) return showWrong(e.currentTarget);

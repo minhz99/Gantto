@@ -200,7 +200,18 @@ function twice(s: Settings, before: Settings): string {
   return '';
 }
 /** Câu báo lỗi, rỗng là lưu được. `next` là kết quả của ready. */
-export const wrongWith = (next: Settings, now: Settings) => settingsError(next) || twice(next, now);
+export const wrongWith = (next: Settings, now: Settings) => shelved(next) || settingsError(next) || twice(next, now) || sameDays(next, now);
+/** Loại hình mới trùng tên một loại đang ngừng dùng. */
+function shelved(s: Settings): string {
+  const name = s.types.find(x => !x.off && s.types.some(y => y.off && nameKey(y.name) === nameKey(x.name)))?.name;
+  return name?.trim() ? `Loại hình “${name}” đã có trong mục Dùng lại. Chọn ở đó thay vì thêm mới.` : '';
+}
+/** Cùng một ngày lễ nhập hai lần. Cùng tên mà khác ngày thì được, như hai đợt nghỉ bù. */
+function sameDays(s: Settings, before: Settings): string {
+  const keys = (x: Settings) => (x.rules.holidays ?? []).map(h => [nameKey(h.name), h.from, h.to, !!h.yearly, !!h.lunar].join('|')), all = keys(s), had = keys(before);
+  const at = all.findIndex((k, i) => all.indexOf(k) < i && had.filter(x => x === k).length < 2);
+  return at < 0 ? '' : `Ngày lễ “${s.rules.holidays![at].name}” đang bị nhập hai lần.`;
+}
 /** Dòng cài đặt để ghi. Đổi cách tự chấm thì chỉ áp dụng từ hôm nay, không điền lại những ngày trước. */
 export function sealed(next: Settings, now: Settings, places: Set<string>, today: string): Settings {
   const { auto } = next.rules;

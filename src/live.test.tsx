@@ -14,7 +14,7 @@ import { button, click, field, show, type } from './testui';
 import { blankTrip, freeSteps } from './trips';
 import type { Db, Milestone, Project, Settings, Trip } from './types';
 import { AssignForm } from './views/AssignForm';
-import { ClientDialog } from './views/Customers';
+import { ClientDialog, Customers } from './views/Customers';
 import { DataList } from './views/DataList';
 import { PersonForm } from './views/People';
 import { ProjectForm } from './views/ProjectForm';
@@ -184,3 +184,21 @@ test('đổi một mục cài đặt rồi đổi lại thì coi như chưa đ�
   assert.notProperty(ready(back).steps[0], 'off');
 });
 
+test('thêm dự án: khách vừa chọn bị nơi khác đổi tên thì dự án theo tên mới, không sinh thêm khách', () => {
+  other(d => ({ customers: [...d.customers, { id: 'kh', name: 'Khách Thử', short: '' }] as Db['customers'] }));
+  show(<ProjectForm initial={project({ id: '', company: '' })} onClose={() => {}} />);
+  click(document.querySelector<HTMLElement>('.client-row button')!);
+  const pick = [...document.querySelectorAll<HTMLElement>('.client-row button, .client-row [role=option], .client-row li')].find(x => x.textContent!.startsWith('Khách Thử'))!;
+  click(pick);
+  other(d => ({ customers: d.customers.map(c => (c.id === 'kh' ? { ...c, name: 'Khách Đổi Tên' } : c)) }));
+  submit();
+  assert.equal(db.projects.at(-1)!.company, 'Khách Đổi Tên');
+});
+
+test('khách hàng: sửa tên xong thì dòng đang mở vẫn mở', () => {
+  other(d => ({ projects: [...d.projects, project({ id: 'rieng', company: 'Khách chưa có dòng riêng' })] }));
+  show(<Customers words="" />);
+  click(button('Dự án của Khách chưa có dòng riêng'));
+  other(d => ({ projects: d.projects.map(x => (x.id === 'rieng' ? { ...x, company: 'Tên mới' } : x)), customers: [...d.customers, { id: 'moi', name: 'Tên mới', short: '' }] as Db['customers'] }));
+  assert.equal(button('Dự án của Tên mới').getAttribute('aria-expanded'), 'true');
+});
