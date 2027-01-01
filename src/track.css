@@ -1,7 +1,8 @@
 /* Trang Tổng quan: việc cần theo dõi và hôm nay ai làm gì. */
 .cols.follow { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) }
 .cols.solo { grid-template-columns: minmax(0, 1fr) }
-.work, .team { gap: 10px }
+.work, .team { gap: 12px }
+.follow .panel-head { min-height: 36px }
 .work .panel-head select { width: auto; max-width: 60%; min-height: 36px; padding-block: 4px; font-size: var(--fs-md) }
 .work-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 4px 8px; border: 0; background: var(--zone); font-size: var(--fs-md); font-weight: 600; text-align: left }
 .work-head i { width: 7px; height: 7px; margin: 0 3px 3px 2px; border: solid var(--mute); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s ease }
@@ -9,7 +10,7 @@
 .work-head b { margin-left: auto; font-variant-numeric: tabular-nums }
 .work-group.late .work-head { background: var(--redbg); color: var(--red) }
 .work-group.today .work-head { background: var(--amberbg) }
-.work li { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.5fr) 44px 98px; gap: 10px; align-items: center; min-height: 36px; padding: 3px 8px; border-top: 1px solid var(--line); font-size: var(--fs-md) }
+.work li { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.5fr) 44px 98px; gap: 8px; align-items: center; min-height: 36px; padding: 3px 8px; border-top: 1px solid var(--line); font-size: var(--fs-md) }
 .work li:first-child, .work li.again { border-top-color: transparent }
 .work li:hover { background: var(--zone-soft) }
 .work .link { min-height: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 1.35 }
@@ -65,7 +66,7 @@
 .projects :is(th, td):first-child { position: sticky; left: 0; box-shadow: inset -1px 0 0 var(--line) }
 .projects td:first-child { z-index: 1; background: var(--card) } .projects.projects thead th:first-child { z-index: 6 }
 .projects .link { min-height: 0 }
-.next-cell { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+.next-cell { display: flex; align-items: center; justify-content: space-between; gap: 8px }
 .meter { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--mute); font-variant-numeric: tabular-nums }
 .meter i { width: 64px; height: 7px; border-radius: var(--r-sm); background: light-dark(#d5dce2, #3a444f); overflow: hidden }
 .meter b { display: block; height: 100%; background: var(--green) }

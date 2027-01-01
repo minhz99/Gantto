@@ -21,7 +21,7 @@
   .web .to-notify span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 }
 .notify select { margin-left: 8px; width: auto }
-.notify form { display: grid; gap: 10px }
+.notify form { display: grid; gap: 12px }
 /* Tài khoản: tên trên máy tính, hình người trên điện thoại. */
 .web .me svg { display: none; width: 20px; height: 20px; fill: currentColor }
 @media (max-width: 720px) {
@@ -34,7 +34,7 @@
 
 /* Điện thoại, xem phone.ts: mọi góc nhìn vừa bề ngang, chỉ cuộn dọc. */
 .phone main > :is(.legend, .pg-tools, .heat-legend) { order: 1 } /* biểu đồ trước, chú giải sau */
-.phone .legend { flex-wrap: wrap; overflow: visible; white-space: normal; gap: 4px 14px; font-size: var(--fs-sm) }
+.phone .legend { flex-wrap: wrap; overflow: visible; white-space: normal; gap: 4px 12px; font-size: var(--fs-sm) }
 .phone .pg-tools .legend .cut::before { content: none } /* xuống dòng thì vạch ngăn nằm trơ ở đầu dòng */
 .phone main > :is(.tools, .plan-tools) > .seg { flex: 1 0 100%; flex-wrap: nowrap; gap: 2px }
 .phone main > :is(.tools, .plan-tools) > .seg button { flex: 1 1 auto; padding-inline: 4px; white-space: nowrap }
@@ -75,7 +75,7 @@ section > .tp-day { border-top: 1px solid var(--line); background: var(--zone-so
 .phone .runs :is(td, thead th:not(.name)) { min-width: 0 }
 .phone .runs .chip { padding-inline: 4px; font-size: var(--fs-xs) }
 .phone .runs .free .name { padding-block: 4px 0 }
-.phone .heat .name { display: flex; justify-content: space-between; align-items: baseline; gap: 10px }
+.phone .heat .name { display: flex; justify-content: space-between; align-items: baseline; gap: 8px }
 .phone .heat .name small { flex: none }
 .phone .heat :is(td, thead th:not(.name)) { padding: 1px; border-right: 0; font-size: var(--fs-xs); font-variant-numeric: tabular-nums }
 .phone .heat thead small { font-size: var(--fs-xs) }
@@ -104,7 +104,7 @@ section > .tp-day { border-top: 1px solid var(--line); background: var(--zone-so
 /* Bảng dự án: mỗi dự án một thẻ. */
 .sort-row { display: flex; gap: 8px } .sort-row select { flex: 1 } .sort-row button { flex: none }
 .phone .projects, .phone .projects tbody { display: block } .phone .projects thead { display: none }
-.phone .projects tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 14px; padding: 10px 12px; border-top: 1px solid var(--line) }
+.phone .projects tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; padding: 10px 12px; border-top: 1px solid var(--line) }
 .phone .projects tr:first-child { border-top: 0 }
 .phone.phone .projects td { position: static; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; white-space: normal; overflow-wrap: anywhere }
 .phone.phone .projects .meter { white-space: nowrap } .phone.phone .projects td.name + td .tag { display: inline-block; white-space: normal }
@@ -166,7 +166,7 @@ section > .tp-day { border-top: 1px solid var(--line); background: var(--zone-so
 @keyframes sheet { from { transform: translateY(40%); opacity: 0 } }
 .phone.phone dialog[open] { width: 100%; max-width: 640px; max-height: calc(100dvh - 40px - env(safe-area-inset-top)); margin: auto auto 0; border-width: 1px 0 0; border-radius: var(--r-sheet) var(--r-sheet) 0 0; overscroll-behavior: contain; animation: sheet .2s ease-out }
 .phone.phone dialog > header { padding-block: 8px }
-.phone.phone dialog > :last-child { padding-bottom: calc(20px + env(safe-area-inset-bottom)) }
+.phone.phone dialog > :is(:last-child:not(.toast), :has(+ .toast:last-child)) { padding-bottom: calc(20px + env(safe-area-inset-bottom)) }
 .phone.phone .facts .call { display: flex; min-height: 48px }
 html:has(.phone :is(dialog[open], .menu-shade)) { overflow: hidden }
 .menu-shade { position: fixed; inset: 0; z-index: var(--z-shade); background: rgba(15, 19, 23, .5); touch-action: none }

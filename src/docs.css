@@ -1,6 +1,6 @@
 /* Hồ sơ của dự án. */
 .docs { display: grid; gap: 8px }
-.docs li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px }
+.docs li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px }
 .docs li > div:first-child { flex: 1 1 220px; overflow-wrap: anywhere }
 .docs b { font-weight: 600 }
 .docs button { min-height: 36px; padding: 4px 12px; font-size: var(--fs-md) }
@@ -9,7 +9,7 @@
 .docs-table .name { min-width: 180px }
 .docs-add { flex-wrap: wrap }
 .docs-add button { white-space: nowrap }
-.machine { gap: 10px }
+.machine { gap: 12px }
 .machine-line { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: var(--fs-md); color: var(--mute) }
 .machine p { overflow-wrap: anywhere }
 .machine .row { align-items: center }

@@ -1,8 +1,8 @@
 .site { max-width: 860px }
-.site form { display: grid; gap: 14px; max-width: 520px }
+.site form { display: grid; gap: 16px; max-width: 520px }
 .address { display: flex; align-items: center; gap: 6px; white-space: nowrap }
 .address input { flex: 1 }
-.site-facts { display: grid; gap: 14px; justify-items: start }
+.site-facts { display: grid; gap: 16px; justify-items: start }
 .site-facts .row { flex-wrap: wrap }
 .site-url { font-size: var(--fs-lg); font-weight: 600; overflow-wrap: anywhere; user-select: all }
 @media (max-width: 620px) { .address { flex-wrap: wrap; white-space: normal } }

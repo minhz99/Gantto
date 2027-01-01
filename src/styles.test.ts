@@ -87,3 +87,9 @@ test('Cài đặt công ty: cửa sổ hẹp thì ô Tên vẫn đủ chỗ, b�
   assert.match(css, /min-width: 961px\) \{ \.own-steps\.types \.palette \{ right: auto; left: 0 \}/);
   assert.match(css, /:root:has\(\.save-row\) \{ scroll-padding-bottom: 90px \}/);
 });
+
+test('khoảng cách giữa các phần lấy từ một thang chung', () => {
+  const dir = new URL('./', import.meta.url), scale = [1, 2, 3, 4, 6, 8, 12, 16, 20, 24, 32];
+  for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.css'))) for (const [all, value] of fs.readFileSync(new URL(f, dir), 'utf8').matchAll(/[ ;{](?:row-|column-)?gap: ([^;}]+)/g))
+    for (const [, n] of value.matchAll(/\b(\d+)px/g)) assert.include(scale, Number(n), `${f}: ${all}`);
+});

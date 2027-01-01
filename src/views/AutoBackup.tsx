@@ -36,7 +36,7 @@ export function AutoBackup({ open = false, onOpen }: { open?: boolean; onOpen?: 
   return (
     <div className="warn no-manager" role="alert">
       <span>{missing ? 'Chưa có khoá khôi phục nên chưa lưu được dữ liệu ra ngoài Supabase.' : `Không tự lưu được bản sao vào thư mục trên máy: ${why}`}</span>
-      {access.admin && onOpen && <button type="button" className="primary" onClick={onOpen}>{missing ? 'Tạo khoá khôi phục' : 'Mở phần sao lưu'}</button>}
+      {access.admin && onOpen && <button type="button" onClick={onOpen}>{missing ? 'Tạo khoá khôi phục' : 'Mở phần sao lưu'}</button>}
     </div>
   );
 }

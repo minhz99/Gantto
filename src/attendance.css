@@ -22,12 +22,12 @@
 .att .sum { min-width: 58px; padding: 4px; font-variant-numeric: tabular-nums; white-space: normal; line-height: 1.2 }
 .att tr > :last-child { border-right: 0 }
 @media (min-width: 1501px) { .att .sum { padding-inline: 8px } }
-.att-key { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); color: var(--mute) }
+.att-key { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); color: var(--mute) }
 .att-key li { display: flex; align-items: center; gap: 6px }
 .att-key i { min-width: 32px; text-align: center }
 @media (max-width: 700px) { .att .name { min-width: 104px; max-width: 104px; white-space: normal; font-size: var(--fs-sm) } }
 
-.switch { display: inline-flex; align-items: center; gap: 9px }
+.switch { display: inline-flex; align-items: center; gap: 8px }
 .switch i { width: 34px; height: 20px; border-radius: var(--r-lg); background: light-dark(#a3adb7, #5c6874); position: relative; transition: background-color .15s ease }
 .switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s ease }
 .switch[aria-checked='true'] { border-color: light-dark(#c98a00, #d99a10); background: light-dark(#fff1cc, #4a3a0c); font-weight: 600 }
@@ -47,7 +47,7 @@
 .places td.off { background: var(--zone-soft) }
 .places td > b { display: block; margin-bottom: 4px; font-size: var(--fs-sm); font-weight: 500; color: var(--mute) }
 .places ul { display: flex; flex-wrap: wrap; gap: 4px; min-width: 104px; max-width: 190px }
-.places li { display: flex; align-items: baseline; gap: 5px; padding: 2px 8px; border-radius: var(--r-sm); background: var(--b); font-weight: 500 }
+.places li { display: flex; align-items: baseline; gap: 4px; padding: 2px 8px; border-radius: var(--r-sm); background: var(--b); font-weight: 500 }
 .places li.mine { box-shadow: inset 0 0 0 1.5px var(--link) }
 .places li small { font-size: var(--fs-xs); color: var(--ink) }
 .at-lam0 { --b: light-dark(#dfe5ea, #323c46); --c: light-dark(#76828e, #929eaa) }
@@ -58,6 +58,6 @@
 .at-nghi { --b: var(--amberbg); --c: var(--amber) }
 .at-none { --b: var(--redbg); --c: var(--red) }
 @media (min-width: 961px) and (max-width: 1500px) {
-  .att-tools { gap: 6px } .att-tools select { padding-inline: 8px } .att-tools .stepper { gap: 5px } .att-tools .stepper strong { min-width: 112px }
+  .att-tools { gap: 6px } .att-tools select { padding-inline: 8px } .att-tools .stepper { gap: 4px } .att-tools .stepper strong { min-width: 112px }
   .att-tools .switch { padding-inline: 9px }
 }
