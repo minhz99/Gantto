@@ -331,7 +331,7 @@ td.name { min-width: 230px }
 .steps { display: grid; gap: 6px }
 .steps > li { display: grid; grid-template-columns: 24px minmax(0, 1.8fr) 44px minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 6px; align-items: end }
 .step-color { width: 44px } .step-color .color-pick > button { padding: 0; min-height: var(--ctl) }
-.step-name { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: end } .step-name > .step-color:first-child .palette { right: auto; left: 0 }
+.step-name { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: end }
 .steps .tick { width: 20px; height: 20px; min-height: 0; margin: 0 0 8px; padding: 0; accent-color: var(--green) }
 .steps > li > .warn { grid-column: 1/-1 }
 .steps input, .steps select { padding-inline: 8px; min-height: var(--ctl); font-size: var(--fs-md) }
@@ -479,9 +479,8 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 .own-steps button { padding: 0 }
 .color-pick { position: relative; display: block }
 .color-pick > button { display: grid; place-items: center; width: 100% } .color-pick > button .dot { width: 22px; height: 22px; border-radius: var(--r-sm) }
-.palette { position: absolute; z-index: 7; top: calc(100% + 4px); right: 0; display: grid; gap: 4px; width: 366px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-md) }
+.palette { gap: 4px; width: min(366px, calc(100vw - 16px)); padding: 10px }
 .palette > div { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px } .palette > div:first-child { margin-bottom: 6px }
-dialog .palette { scroll-margin-bottom: 104px } .body:has(.step-name .palette) { padding-bottom: 250px }
 .palette button { min-width: 0; min-height: 28px; padding: 0; border: 0; border-radius: var(--r-sm); background: var(--s, var(--c)) }
 .palette button:hover { transform: scale(1.12) }
 .palette [aria-pressed=true] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink) }
@@ -497,7 +496,6 @@ dialog .palette { scroll-margin-bottom: 104px } .body:has(.step-name .palette) {
 .save-row { position: sticky; bottom: 14px; z-index: 5; justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-md) }
 .save-row .warn { margin: 0; padding: 7px 10px }
 :root:has(.save-row) { scroll-padding-bottom: 90px }
-@media (min-width: 961px) { .own-steps.types .palette { right: auto; left: 0 } }
 /* Không đủ chỗ cho ô Tên thì mỗi dòng xếp thành nhiều hàng. Loại mốc nhiều cột hơn nên xếp sớm hơn. */
 @media (max-width: 960px) {
   .own-steps.types > li { grid-template-columns: 24px 1fr 1fr 40px; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
@@ -530,8 +528,7 @@ dialog .palette { scroll-margin-bottom: 104px } .body:has(.step-name .palette) {
   .own-steps.roles .blank { display: none } .own-steps.roles .narrow { display: inline }
   .settings-part .seg { flex-wrap: wrap }
   .own-steps > li.heads { display: none }
-  .steps > li, .step-name { position: relative } .color-pick { position: static } .palette { top: 100%; left: 0; width: auto } .palette button { min-height: 34px }
-  .step-name > .step-color:first-child .palette { right: 0 }
+  .steps > li, .step-name { position: relative } .palette button { min-height: 34px }
 }
 
 /* Menu chuột phải */

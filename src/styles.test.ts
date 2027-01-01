@@ -84,7 +84,7 @@ test('ô dự án trên điện thoại thắng luật giữ một dòng của b
 test('Cài đặt công ty: cửa sổ hẹp thì ô Tên vẫn đủ chỗ, bảng màu không ra ngoài, con trỏ không nằm dưới thanh lưu', () => {
   assert.match(css, /max-width: 960px\) \{\s+\.own-steps\.types > li \{ grid-template-columns: 24px 1fr 1fr 40px/);
   assert.match(css, /max-width: 860px\) \{\s+\.own-steps\.marks > li \{ grid-template-columns: 24px 1fr 1fr 40px/);
-  assert.match(css, /min-width: 961px\) \{ \.own-steps\.types \.palette \{ right: auto; left: 0 \}/);
+  assert.match(css, /^\.palette \{[^}]*width: min\(366px, calc\(100vw - 16px\)\)/m);
   assert.match(css, /:root:has\(\.save-row\) \{ scroll-padding-bottom: 90px \}/);
 });
 

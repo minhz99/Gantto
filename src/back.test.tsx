@@ -3,6 +3,7 @@ import { act } from 'react';
 import { afterEach, assert, beforeEach, test, vi } from 'vitest';
 import { watchBack } from './back';
 import { button, click, field, show, type } from './testui';
+import { dropMenu, MenuHost } from './menu';
 import { Modal } from './ui';
 
 /** Lịch sử duyệt web giả: trang giả của bộ kiểm thử không lùi trang được. */
@@ -48,4 +49,22 @@ test('tiến trang lúc mở hộp thoại cũng ở lại, còn bấm sang tran
   assert.deepEqual([now, turned.mock.calls.length, close.mock.calls.length], [stay, 0, 1]);
   visit();
   assert.deepEqual([now, turned.mock.calls.length, close.mock.calls.length], [stay + 1, 1, 1]);
+});
+
+test('menu đang mở mà lùi trang thì chỉ đóng menu, lùi lần nữa mới sang trang trước', async () => {
+  const stay = now;
+  show(<><MenuHost /><button type="button" onClick={e => dropMenu(e, 'Tài khoản', [{ label: 'Một', run: () => {} }])}>Tên</button></>);
+  click(button('Tên'));
+  assert.ok(document.querySelector('[role=menu]'));
+  await back();
+  assert.deepEqual([now, turned.mock.calls.length, document.querySelector('[role=menu]')], [stay, 0, null]);
+  await back();
+  assert.deepEqual([now, turned.mock.calls.length], [stay - 1, 1]);
+});
+
+test('đang khoá mà lùi trang: hộp thoại nằm dưới màn hình khoá còn nguyên', async () => {
+  const close = vi.fn(), stay = now;
+  show(<><dialog open className="lock" aria-label="Đã khoá" onCancel={e => e.preventDefault()} /><Modal title="Sao lưu" onClose={close}><p>Nội dung</p></Modal></>);
+  await back();
+  assert.deepEqual([now, close.mock.calls.length, title()], [stay, 0, 'Sao lưu']);
 });

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { assert, test, vi } from 'vitest';
+import { ApiError } from './backend';
 import { makeSeed } from './seed';
 import { replaceAll } from './store';
 import { button, click, clickAgain, field, focused, show, type } from './testui';
@@ -9,6 +10,7 @@ import { Accounts } from './views/Accounts';
 /** Những lần cấp lại mật khẩu máy chủ đã nhận. */
 const resets = vi.hoisted(() => [] as string[]);
 /** Các lần tạo tài khoản đang chờ máy chủ, gọi thì xong. */
+const lose = vi.hoisted(() => ({ now: false }));
 const made = vi.hoisted(() => [] as (() => void)[]);
 vi.mock('./store', async load => ({
   ...await load<typeof import('./store')>(),
@@ -16,7 +18,7 @@ vi.mock('./store', async load => ({
     openSignup: async () => false,
     users: async () => [{ id: 'tk', username: 'phuc@vi-du.vn', name: 'Lê Hữu Phúc', role: 'nhanvien', person: 'kt2', active: true, mustChange: false }],
     resetPassword: async (id: string) => { resets.push(id); return 'Abcdefgh123456'; },
-    createUser: () => new Promise<string>(done => { made.push(() => done('Matkhau123456')); }),
+    createUser: () => (lose.now ? Promise.reject(new ApiError(0, 'Mất mạng.')) : new Promise<string>(done => { made.push(() => done('Matkhau123456')); })),
   }),
 }));
 
@@ -90,4 +92,15 @@ test('mở hộp thêm tài khoản thì con trỏ ở ô Họ tên, không ở 
   show(<Accounts />);
   click(button('Thêm tài khoản'));
   assert.strictEqual(document.activeElement, field('Họ tên'));
+});
+
+test('máy chủ tạo xong mà câu trả lời bị mất: nói là đã tạo, chỉ cách lấy mật khẩu', async () => {
+  show(<Accounts />);
+  click(button('Thêm tài khoản'));
+  type(field('Họ tên'), 'Lê Hữu Phúc');
+  type(field('Email'), 'Phuc@vi-du.vn'); // máy chủ giả đã có email này
+  lose.now = true;
+  await act(async () => { document.querySelector('dialog form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  lose.now = false;
+  assert.match(document.querySelector('dialog [role=alert]')!.textContent!, /Tài khoản đã được tạo/);
 });

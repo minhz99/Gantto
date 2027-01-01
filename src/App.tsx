@@ -25,7 +25,7 @@ import { People } from './views/People';
 import { PersonalSettings, type Group } from './views/Personal';
 import { Phones, useSite } from './views/Phones';
 import { ClaudeHelp } from './views/Claude';
-import { Finder } from './views/Finder';
+import { AGAIN, Finder } from './views/Finder';
 import { Projects } from './views/Projects';
 import { Schedule } from './views/Schedule';
 import { Settings } from './views/Settings';
@@ -66,7 +66,7 @@ export function App() {
     document.documentElement.classList.add('admin');
     return () => document.documentElement.classList.remove('admin');
   }, [admin]);
-  const [tab, setTab] = useState(current), [hash, setHash] = useState(location.hash);
+  const [tab, setTab] = useState(current), [hash, setHash] = useState(location.hash), [round, setRound] = useState(0);
   const site = useSite(), main = useRef<HTMLElement>(null);
   const [backup, setBackup] = useState(false);
   /** Nhóm đang mở trong cài đặt cá nhân. */
@@ -84,8 +84,10 @@ export function App() {
   useEffect(() => (user && HAS_DOCS ? startDocs(user) : undefined), [who]);
   useEffect(() => {
     const f = () => { setTab(current()); setHash(location.hash); };
+    const g = () => setRound(n => n + 1);
     addEventListener('hashchange', f);
-    return () => removeEventListener('hashchange', f);
+    addEventListener(AGAIN, g);
+    return () => { removeEventListener('hashchange', f); removeEventListener(AGAIN, g); };
   }, []);
   // Màn hình hẹp thì hàng thẻ cuộn ngang, thẻ đang mở phải luôn nhìn thấy.
   useEffect(() => { document.querySelector('nav [aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [tab]);
@@ -177,7 +179,7 @@ export function App() {
         {__EDITION__ !== 'staff' && access.admin && DESKTOP && <HubWork />}
         {__EDITION__ !== 'staff' && access.admin && DESKTOP && <><SiteWork at={shown[0]} /><FunctionsWork at={shown[0]} /></>}
         {/* Bộ lọc của trang Dự án nằm trong địa chỉ, đổi địa chỉ thì phải đọc lại. */}
-        <View key={shown[0] === 'du-an' ? hash : shown[0]} />
+        <View key={`${shown[0] === 'du-an' ? hash : shown[0]} ${round}`} />
       </main>
       {notice && <Toast role="alert"><span>{notice}</span><button type="button" onClick={dismiss}>Đóng</button></Toast>}
       {!notice && said && said.batch === history.at(-1) && <Toast role="status"><span>{said.text}</span><button type="button" onClick={() => { hush(); undo(); }}>Hoàn tác</button></Toast>}

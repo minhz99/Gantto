@@ -104,6 +104,8 @@ function Menu({ x, y, top, title, items, from, onClose }: Shown & { onClose: () 
     addEventListener('resize', gone);
     addEventListener('blur', gone);
     addEventListener('hashchange', gone);
+    const el = ref.current;
+    el?.addEventListener('cancel', gone); // bấm lùi trang, xem back.ts
     return () => {
       document.removeEventListener('pointerdown', away, true);
       document.removeEventListener('scroll', away, true);
@@ -111,6 +113,7 @@ function Menu({ x, y, top, title, items, from, onClose }: Shown & { onClose: () 
       removeEventListener('resize', gone);
       removeEventListener('blur', gone);
       removeEventListener('hashchange', gone);
+      el?.removeEventListener('cancel', gone);
       if (before?.isConnected && document.activeElement === document.body) before.focus({ preventScroll: true });
     };
   }, []);

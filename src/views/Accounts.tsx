@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useDocs } from '../docs';
 import { ROLES, type Role } from '../access';
-import { CLOUD, type Account } from '../backend';
+import { ApiError, CLOUD, type Account } from '../backend';
 import { backend, useStore } from '../store';
 import { codeOf } from '../connection';
 import { invite, inviteAdmin } from '../invite';
@@ -112,7 +112,11 @@ function AccountForm({ initial, only, onClose }: { initial: Account; /** Quản 
   const [u, setU] = useState(initial);
   const [issued, setIssued] = useState('');
   const save = useSubmit(async () => {
-    if (u.id) { await (await backend).updateUser(u); onClose(); } else setIssued(await (await backend).createUser(u));
+    if (u.id) { await (await backend).updateUser(u); onClose(); } else setIssued(await (await backend).createUser(u).catch(async e => {
+      // Mất mạng giữa chừng thì máy chủ có thể đã tạo xong rồi, chỉ là câu trả lời không về tới.
+      const email = u.username.trim().toLowerCase(), made = e instanceof ApiError && e.status === 0 && await (await backend).users().then(l => l.some(x => x.username === email), () => false);
+      throw made ? new Error('Tài khoản đã được tạo nhưng chưa nhận được mật khẩu tạm. Đóng hộp này, mở tài khoản đó rồi bấm Cấp mật khẩu tạm mới.') : e;
+    }));
   });
   const reset = useSubmit(async () => { setIssued(await (await backend).resetPassword(u.id)); });
   const busy = save.busy || reset.busy;

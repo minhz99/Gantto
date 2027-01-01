@@ -50,3 +50,12 @@ test('lần đầu mất mạng, sau đó dán mã hỏng: chỉ còn một câu
   await wait(50);
   assert.deepEqual([...document.querySelectorAll('[role=alert]')].map(x => /chưa phải mã/.test(x.textContent!)), [true]);
 });
+
+test('đăng xuất trong lúc đang nâng cấp: xong việc thì không mở lại phần mềm', async () => {
+  at.stale = true;
+  const draw = show(<Upgrade />);
+  await wait(2000);
+  draw(null);
+  await wait(20_000);
+  assert.deepEqual([at.runs, at.opened], [1, 0]);
+});
