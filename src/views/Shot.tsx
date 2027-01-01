@@ -6,7 +6,7 @@ import { reveal } from '../docs';
 import { pageZoom } from '../personal';
 import { pickShots, saveShot, shotsDir } from '../pictures';
 import { between, scrolls, shoot, whole, type Corner, type Shot } from '../shot';
-import { useReturn } from '../ui';
+import { swallowSecond, useReturn } from '../ui';
 
 /** Những khung chụp riêng được. Ngoài các khung này thì tính là cả trang. */
 const BLOCKS = '.scroll, .trip-scroll, .trip-tray, .panel, .board, .stats, .legend';
@@ -52,7 +52,7 @@ export function ShotButton({ label }: { label: string }) {
   };
   return (
     <>
-      <button type="button" className="shot-open" onClick={() => { setDone(null); setOn(true); }}><svg viewBox="0 0 18 16" aria-hidden="true"><path d="M1.5 4.5h3.2L6 2.5h6l1.3 2h3.2v9h-15z" /><circle cx="9" cy="8.8" r="2.7" /></svg>Chụp</button>
+      <button type="button" className="shot-open" onClick={() => { swallowSecond(); setDone(null); setOn(true); }}><svg viewBox="0 0 18 16" aria-hidden="true"><path d="M1.5 4.5h3.2L6 2.5h6l1.3 2h3.2v9h-15z" /><circle cx="9" cy="8.8" r="2.7" /></svg>Chụp</button>
       {on && <Picker onTake={take} onClose={() => setOn(false)} />}
       {done && <div className="shot-done" role="status">
         {typeof done === 'object' && <img src={done.url} alt="" />}
@@ -79,7 +79,8 @@ async function copy(picture: Promise<Blob>) {
 function Picker({ onTake, onClose }: { onTake: Take; onClose: () => void }) {
   const cover = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box | null>(null);
-  const [dragging, setDragging] = useState(false);
+  const [dragging, setDragging] = useState(false), since = useRef(0);
+  useEffect(() => { since.current = performance.now(); }, []);
   const live = useRef<{ x: number; y: number; from: { x: number; y: number; el: HTMLElement; frame: HTMLElement; corner: Corner; on: boolean } | null }>({ x: -1, y: -1, from: null });
 
   const under = (x: number, y: number): HTMLElement => {
@@ -122,7 +123,7 @@ function Picker({ onTake, onClose }: { onTake: Take; onClose: () => void }) {
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); now.current.onClose(); }
-      if (e.key !== 'Tab') return;
+      if (e.key !== 'Tab' || document.querySelector('dialog[open]')) return; // màn hình khoá hiện lên trên thì phím là của nó
       // Các nút của trang đang nằm dưới lớp này, nên Tab chỉ đi quanh các nút ở đây.
       e.preventDefault();
       const all = [...el.querySelectorAll('button')], at = all.findIndex(b => b === document.activeElement);
@@ -152,7 +153,8 @@ function Picker({ onTake, onClose }: { onTake: Take; onClose: () => void }) {
   }, []);
 
   const down = (e: PointerEvent) => {
-    if (e.button !== 0 || (e.target as Element).closest('.shot-bar')) return;
+    // Cú thứ hai của bấm đúp nút Chụp.
+    if (e.button !== 0 || (e.target as Element).closest('.shot-bar') || performance.now() - since.current < 350) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const el = under(e.clientX, e.clientY), frame = scrolls(el) ? el : page();
     live.current = { x: e.clientX, y: e.clientY, from: { x: e.clientX, y: e.clientY, el, frame, corner: corner(frame, e.clientX, e.clientY), on: false } };
@@ -167,6 +169,7 @@ function Picker({ onTake, onClose }: { onTake: Take; onClose: () => void }) {
     const { from } = live.current;
     live.current.from = null;
     if (!from) return;
+    swallowSecond();
     if (!from.on) return onTake(from.el, whole(from.el));
     const s = between(from.corner, corner(from.frame, e.clientX, e.clientY));
     if (s.area.w < 8 || s.area.h < 8) { setDragging(false); return draw(); }

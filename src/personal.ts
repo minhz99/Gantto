@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 export const THEMES = [['auto', 'Theo Windows'], ['light', 'Sáng'], ['dark', 'Tối']] as const;
 export const SIZES = [[90, 'Nhỏ'], [100, 'Vừa'], [115, 'Lớn'], [130, 'Rất lớn']] as const;
 export const SPANS = [[30, '1 tháng'], [60, '2 tháng'], [120, '4 tháng'], [365, '1 năm']] as const;
-export const LOCKS = [[0, 'Không tự khóa'], [5, '5 phút'], [15, '15 phút'], [30, '30 phút'], [60, '1 giờ']] as const;
+export const LOCKS = [[0, 'Không tự khoá'], [5, '5 phút'], [15, '15 phút'], [30, '30 phút'], [60, '1 giờ']] as const;
 
 interface Personal {
   theme: (typeof THEMES)[number][0];
@@ -16,7 +16,7 @@ interface Personal {
   span: (typeof SPANS)[number][0];
   /** Lần mở sau khỏi đăng nhập lại. */
   keep: boolean;
-  /** Không dùng bấy nhiêu phút thì hỏi lại mật khẩu. 0 là không khóa. */
+  /** Không dùng bấy nhiêu phút thì hỏi lại mật khẩu. 0 là không khoá. */
   lock: (typeof LOCKS)[number][0];
   /** Có bản mới thì tự tải, tự cài: ngay khi mở phần mềm, hoặc chờ lúc không ai dùng. */
   download: boolean;
@@ -96,10 +96,10 @@ export function forgetSession() {
   for (const store of [localStorage, sessionStorage]) for (const k of Object.keys(store)) if (/^sb-.+-auth-token/.test(k)) store.removeItem(k);
 }
 
-// ---------- Tự khóa ----------
+// ---------- Tự khoá ----------
 
 const LAST = 'quan-ly-du-an/dung-cuoi';
 export const idle = (minutes: number, last: number, now: number) => minutes > 0 && last > 0 && now - last >= minutes * 60_000;
 export const isIdle = () => idle(personal().lock, Number(stored(LAST)), Date.now());
-/** Ghi lại lúc còn người dùng. Lưu trên máy để tắt mở lại phần mềm không qua mặt được khóa. */
+/** Ghi lại lúc còn người dùng. Lưu trên máy để tắt mở lại phần mềm không qua mặt được khoá. */
 export const touch = () => localStorage.setItem(LAST, String(Date.now()));

@@ -22,7 +22,7 @@ export const forgetLink = () => localStorage.removeItem(SAVED);
 export const codeOf = ({ url, key }: Link) => `${PREFIX}${refOf(url)}.${key.slice('sb_publishable_'.length)}`;
 /** Nhận mã trần, hoặc cả tin nhắn mời có mã ở trong. */
 export function linkOf(code: string): Link | null {
-  const m = /(?:^|\s)QLDA-([a-z0-9]{20})\.([\w-]+)(?=\s|$)/.exec(code);
+  const m = /(?:^|[\s"'“‘(*:])QLDA-([a-z0-9]{20})\.([\w-]+)(?=[.,;:!?"'”’)*]*(?:\s|$))/.exec(code);
   const link = m && { url: `https://${m[1]}.supabase.co`, key: `sb_publishable_${m[2]}` };
   return good(link) ? link : null;
 }

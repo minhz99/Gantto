@@ -34,7 +34,7 @@ test('không giữ đăng nhập thì phiên không nằm lại trên máy', () 
   assert.isNull(sessionStore.getItem(k)); assert.isTrue(personal().keep);
 });
 
-test('tự khóa đúng số phút, tắt thì không bao giờ khóa', () => {
+test('tự khoá đúng số phút, tắt thì không bao giờ khoá', () => {
   assert.isFalse(idle(5, 1000, 1000 + 299_999)); assert.isTrue(idle(5, 1000, 301_000));
   assert.isFalse(idle(0, 1000, 9e12)); assert.isFalse(idle(5, 0, 9e12));
 });

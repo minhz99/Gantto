@@ -21,7 +21,7 @@ export function Picker({ label, options, value, onChange, disabled, none, find }
       if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault(); // không gửi cả biểu mẫu
     }}>
       <span>{label}</span>
-      <button type="button" className="pick-open" disabled={disabled} aria-expanded={open} aria-label={`${label}: ${names.join(', ') || none.toLowerCase()}`} title={names.join(', ')} onClick={() => setOpen(!open)}>
+      <button type="button" className="pick-open" disabled={disabled} aria-expanded={open} aria-label={`${label}: ${names.join(', ') || none.toLowerCase()}`} title={names.join(', ')} onClick={() => { setQ(''); setOpen(!open); }}>
         <span>{names.join(', ') || none}</span>{names.length > 1 && <b>{names.length}</b>}
       </button>
       {open && <Drop className="pick-list" label={label} wide>
@@ -29,7 +29,7 @@ export function Picker({ label, options, value, onChange, disabled, none, find }
         <div>{found.map(p => (
           <label key={p.id} className="check"><input type="checkbox" checked={value.includes(p.id)}
             onChange={e => onChange(e.target.checked ? [...value, p.id] : value.filter(v => v !== p.id))} />{p.name}</label>
-        ))}</div>
+        ))}{!found.length && <p className="empty-note">Không tìm thấy</p>}</div>
       </Drop>}
     </div>
   );

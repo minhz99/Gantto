@@ -92,7 +92,7 @@ export function Modal({ title, onClose, children, guard, dirty, busy }: { title:
     if (b && e.target === ref.current && (e.clientY < b.top || e.clientX < b.left || e.clientX > b.right)) leave();
   };
   return (
-    <dialog ref={ref} aria-labelledby={id} onClose={onClose} onInput={() => setTouched(true)} onClick={phone ? outside : undefined}
+    <dialog ref={ref} aria-labelledby={id} onClose={onClose} onInput={e => { if ((e.target as HTMLInputElement).type !== 'search') setTouched(true); }} onClick={phone ? outside : undefined}
       onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); escape(); } }}
       onCancel={e => { if (e.target === ref.current) { e.preventDefault(); escape(); } }}>
       {asking ? <header className="asking" role="alertdialog" aria-label="Chưa lưu thay đổi">
