@@ -3,7 +3,9 @@ import { act } from 'react';
 import { assert, beforeEach, test, vi } from 'vitest';
 import { saveLink, savedLink } from './connection';
 import { button, buttons, click, clickAgain, field, focused, show, type } from './testui';
-import { Gate } from './views/Gate';
+import { replaceAll } from './store';
+import { Gate, PasswordForm } from './views/Gate';
+import { Join } from './views/Start';
 
 const at = vi.hoisted(() => ({ asleep: false, reload: 0, phase: 'unreachable', user: null as object | null, fail: (_: string) => {} }));
 vi.mock('@tauri-apps/plugin-updater', () => ({ check: async () => null }));
@@ -65,4 +67,46 @@ test('đặt mật khẩu lần đầu: đang đổi thì chưa đăng xuất đ
   assert.isTrue(button('Đăng xuất').disabled);
   await act(async () => at.fail('Mật khẩu hiện tại không đúng.'));
   assert.deepEqual([button('Đăng xuất').disabled, document.querySelector('[role=alert]')!.textContent], [false, 'Mật khẩu hiện tại không đúng.']);
+});
+
+test('công ty chưa có dữ liệu: nhân viên vẫn đăng xuất được', () => {
+  Object.assign(at, { phase: 'ready', user: { id: 'u', username: 'a@vi-du.test', name: 'A', role: 'nhanvien', person: '', mustChange: false } });
+  act(() => replaceAll({ version: 2, people: [], projects: [], assignments: [], duties: [], trips: [], groups: [], settings: [], customers: [] }));
+  show(<Gate />);
+  assert.equal(document.querySelector('h1')!.textContent, 'Chưa có dữ liệu');
+  assert.isFalse(button('Đăng xuất').disabled);
+});
+
+const paste = (text: string) => act(() => {
+  const e = new Event('paste', { bubbles: true, cancelable: true });
+  Object.assign(e, { clipboardData: { getData: () => text } });
+  field('Email').dispatchEvent(e);
+});
+const invite = (ref: string) => `Email moi@vi-du.test, mật khẩu tạm Abcdefgh123456\nQLDA-${ref}.abcdefghijkl`;
+test('đăng nhập: dán lời mời của công ty khác thì nói ra và không điền, đúng công ty thì điền', () => {
+  at.phase = 'login';
+  show(<Gate />);
+  paste(invite('zzzzzzzzzzzzzzzzzzzz'));
+  assert.deepEqual([field('Email').value, document.querySelector('[role=alert]')!.textContent], ['', 'Lời mời này của công ty khác.']);
+  paste(invite('abcdefghijklmnopqrst'));
+  assert.deepEqual([field('Email').value, field('Mật khẩu').value, document.querySelector('[role=alert]')], ['moi@vi-du.test', 'Abcdefgh123456', null]);
+});
+
+test('mật khẩu tạm đang nhớ vừa bị cấp lại: hiện ô Mật khẩu hiện tại để gõ cái mới, lỗi khác thì không', async () => {
+  show(<PasswordForm known="tam-cu" onDone={() => {}} />);
+  const send = async (why: string) => { await act(async () => { document.querySelector('form')!.requestSubmit(); }); await act(async () => at.fail(why)); };
+  for (const name of ['Mật khẩu mới', 'Nhập lại']) type(field(name), 'moi-67890');
+  await send('Mật khẩu mới quá yếu.');
+  assert.equal(document.querySelectorAll('input').length, 2);
+  await send('Mật khẩu hiện tại không đúng.');
+  assert.deepEqual([field('Mật khẩu hiện tại').value, field('Mật khẩu mới').value], ['', 'moi-67890']);
+});
+
+test.each([[429, 'Máy chủ đang bận. Đợi vài phút rồi thử lại.'], [503, 'Máy chủ đang bận. Đợi vài phút rồi thử lại.'], [540, 'Supabase đang tạm dừng.'], [401, 'Mã công ty không còn dùng được.']])('vào công ty, máy chủ trả %i: %s', async (status, said) => {
+  vi.stubGlobal('fetch', async () => new Response('{}', { status }));
+  show(<Join />);
+  type(field('Dán lời mời'), invite('abcdefghijklmnopqrst'));
+  await act(async () => { document.querySelector('form')!.requestSubmit(); });
+  assert.equal(document.querySelector('[role=alert]')!.textContent, said);
+  vi.unstubAllGlobals();
 });

@@ -3,8 +3,8 @@ import '../account.css';
 import { App } from '../App';
 import { today } from '../logic';
 import { makeSeed } from '../seed';
-import { APP, CLOUD, DESKTOP } from '../backend';
-import { forgetLink, inviteIn, takeInvite } from '../connection';
+import { APP, CLOUD, DESKTOP, WRONG_PASSWORD } from '../backend';
+import { forgetLink, inviteIn, linkOf, takeInvite } from '../connection';
 import { MIN_PASSWORD } from '../install';
 import { browse, projectPage, RELEASES } from '../external';
 import { forgetSession, touch } from '../personal';
@@ -55,7 +55,7 @@ export function Gate() {
   if (user.mustChange) return <FirstPassword title={user.heir ? 'Nhận quyền quản trị' : 'Đặt mật khẩu mới'} />;
   if (!started && user.role !== 'dieuphoi' && !db.people.length && !db.projects.length) {
     return __EDITION__ !== 'staff' && user.role === 'admin' ? <FirstData onStart={() => setStarted(true)} />
-      : <Panel title="Chưa có dữ liệu" />;
+      : <Panel title="Chưa có dữ liệu"><button type="button" className="link" onClick={() => void logout()}>Đăng xuất</button></Panel>;
   }
   return <App />;
 }
@@ -154,7 +154,7 @@ function Login({ unsaved }: { unsaved: number }) {
     touch();
     await enter();
   };
-  const { submit, busy, error } = useSubmit(() => signIn(username, password));
+  const { submit, busy, error, setError } = useSubmit(() => signIn(username, password));
   const [invited] = useState(takeInvite);
   const first = useSubmit(async () => {
     if (!invited) return;
@@ -173,6 +173,9 @@ function Login({ unsaved }: { unsaved: number }) {
         const found = inviteIn(e.clipboardData.getData('text'));
         if (!found) return;
         e.preventDefault();
+        const to = linkOf(e.clipboardData.getData('text'));
+        if (to && to.url !== CLOUD?.url) return setError('Lời mời này của công ty khác.');
+        setError('');
         setUsername(found.email);
         setPassword(found.password);
       }}>
@@ -188,18 +191,22 @@ function Login({ unsaved }: { unsaved: number }) {
 }
 
 export function PasswordForm({ known = '', onDone, onBusy }: { known?: string; onDone: () => void; onBusy?: (busy: boolean) => void }) {
-  const [current, setCurrent] = useState(known);
+  const [current, setCurrent] = useState(known), [ask, setAsk] = useState(!known);
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
   const { submit, busy, error } = useSubmit(async () => {
     if (next !== again) throw new Error('Hai lần nhập mật khẩu mới không giống nhau.');
     onBusy?.(true);
-    try { await (await backend).password(current, next); } finally { onBusy?.(false); }
+    try { await (await backend).password(current, next); } catch (e) {
+      // Mật khẩu tạm vừa được cấp lại: cái đang nhớ không còn đúng, hiện ô để gõ cái mới.
+      if (!ask && e instanceof Error && e.message === WRONG_PASSWORD) { setAsk(true); setCurrent(''); }
+      throw e;
+    } finally { onBusy?.(false); }
     onDone();
   });
   return (
     <form onSubmit={submit}>
-      {!known && <Field label="Mật khẩu hiện tại"><input required autoFocus type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} /></Field>}
+      {ask && <Field label="Mật khẩu hiện tại"><input required autoFocus type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} /></Field>}
       <Field label={`Mật khẩu mới, ít nhất ${MIN_PASSWORD} ký tự`}><input required autoFocus={!!known} type="password" minLength={MIN_PASSWORD} autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} /></Field>
       <Field label="Nhập lại mật khẩu mới"><input required type="password" autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} /></Field>
       {error}
