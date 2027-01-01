@@ -40,7 +40,7 @@ function TripForm({ initial, also, onClose }: { initial: Visit; also?: Partial<V
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!ready) { setAsked(true); if (!v.title.trim()) title.current?.focus(); return; }
-    const now = all.find(x => x.id === initial.id), mine = v.from ? v : { ...v, firm: false }, next = isNew ? mine : unlessClash(() => blend(now, initial, mine));
+    const now = all.find(x => x.id === initial.id), mine = { ...v, ...(v.from ? {} : { firm: false }), people: v.people.filter(c => name(c.person)), ...(!v.project || db.projects.some(p => p.id === v.project) ? {} : { project: '', ...bind('') }) }, next = isNew ? mine : unlessClash(() => blend(now, initial, mine));
     if (!next || next.from > next.to) return setClash(true);
     update(d => saveTrip(d, isNew ? null : now!, next, () => newId('c')));
     onClose();

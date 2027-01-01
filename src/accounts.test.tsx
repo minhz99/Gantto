@@ -12,13 +12,14 @@ const resets = vi.hoisted(() => [] as string[]);
 /** Các lần tạo tài khoản đang chờ máy chủ, gọi thì xong. */
 const lose = vi.hoisted(() => ({ now: false }));
 const made = vi.hoisted(() => [] as (() => void)[]);
+const asked = vi.hoisted(() => [] as { person: string }[]);
 vi.mock('./store', async load => ({
   ...await load<typeof import('./store')>(),
   backend: Promise.resolve({
     openSignup: async () => false,
     users: async () => [{ id: 'tk', username: 'phuc@vi-du.vn', name: 'Lê Hữu Phúc', role: 'nhanvien', person: 'kt2', active: true, mustChange: false }],
     resetPassword: async (id: string) => { resets.push(id); return 'Abcdefgh123456'; },
-    createUser: () => (lose.now ? Promise.reject(new ApiError(0, 'Mất mạng.')) : new Promise<string>(done => { made.push(() => done('Matkhau123456')); })),
+    createUser: (u: { person: string }) => (asked.push(u), lose.now ? Promise.reject(new ApiError(0, 'Mất mạng.')) : new Promise<string>(done => { made.push(() => done('Matkhau123456')); })),
   }),
 }));
 
@@ -103,4 +104,14 @@ test('máy chủ tạo xong mà câu trả lời bị mất: nói là đã tạo
   await act(async () => { document.querySelector('dialog form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   lose.now = false;
   assert.match(document.querySelector('dialog [role=alert]')!.textContent!, /Tài khoản đã được tạo/);
+});
+
+test('người đang gắn bị nơi khác xoá: ô ghi không gắn với ai thì cũng gửi như vậy', async () => {
+  act(() => replaceAll(makeSeed('2026-12-30')));
+  show(<Accounts />);
+  click(button('Thêm tài khoản'));
+  pick('Trần Gia Bảo');
+  act(() => replaceAll({ ...makeSeed('2026-12-30'), people: makeSeed('2026-12-30').people.filter(p => p.name !== 'Trần Gia Bảo') }));
+  await act(async () => { document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  assert.equal(asked.at(-1)?.person, '');
 });

@@ -8,10 +8,11 @@ import { click, show } from './testui';
 import type { Db } from './types';
 import { Punch } from './views/Punch';
 
+const as = vi.hoisted(() => ({ role: 'nhanvien' }));
 // Bản web lúc nào cũng có người đăng nhập, còn ở chế độ kiểm thử thì không có ai.
 vi.mock('./store', async load => {
-  const real = await load<typeof import('./store')>(), user = { id: 'u', username: 'a@vi-du.vn', name: 'Lê Hữu Phúc', role: 'nhanvien', person: 'kt2', mustChange: false };
-  return { ...real, useStore: () => ({ ...real.useStore(), user }) };
+  const real = await load<typeof import('./store')>(), user = { id: 'u', username: 'a@vi-du.vn', name: 'Lê Hữu Phúc', person: 'kt2', mustChange: false };
+  return { ...real, useStore: () => ({ ...real.useStore(), user: { ...user, role: as.role } }) };
 });
 
 let db: Db;
@@ -68,4 +69,15 @@ test('công ty tắt quyền tự chấm công thì trang nói ra, không chỉ 
   act(() => update(d => { const s = settingsOf(d); return { ...d, settings: [{ ...s, rules: { ...s.rules, deny: ['cong'] } }] }; }));
   show(<Punch />);
   assert.include(document.body.textContent, 'Công ty chưa cho nhân viên tự chấm công.');
+});
+
+test('quản lý chấm cho người khác mà người đó vừa bị nơi khác xoá: ô chọn ghi ai thì chấm cho người đó', () => {
+  as.role = 'dieuphoi';
+  show(<Punch />);
+  const who = () => document.querySelector<HTMLSelectElement>('.punch-who select')!;
+  act(() => { who().value = 'kt1'; who().dispatchEvent(new Event('change', { bubbles: true })); });
+  act(() => update(d => ({ ...d, people: d.people.filter(p => p.id !== 'kt1'), duties: [] })));
+  click(document.querySelector<HTMLElement>('.punch-all')!);
+  assert.deepEqual([who().value, ...new Set(db.duties.map(d => d.person))], ['kt2', 'kt2']);
+  as.role = 'nhanvien';
 });

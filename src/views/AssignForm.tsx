@@ -17,7 +17,7 @@ export function AssignForm({ draft, onClose }: { draft: Draft; onClose: () => vo
   const access = useAccess();
   /** Người đã nghỉ việc thì chỉ xem và xoá việc cũ, không nhận thêm. */
   const works = (id: string) => !!db.people.find(p => p.id === id)?.active;
-  const [people, setPeople] = useState(() => draft.people.filter(works));
+  const [chosenPeople, setPeople] = useState(draft.people), people = chosenPeople.filter(works); // người đã tick có thể vừa nghỉ việc hoặc bị xoá ở nơi khác
   const [from, setFrom] = useState(draft.from);
   const [to, setTo] = useState(draft.to);
   const s = settingsOf(db), jobs = dayJobs(s);

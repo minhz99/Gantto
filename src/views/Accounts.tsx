@@ -109,7 +109,7 @@ function HandOver({ heir, onClose }: { heir?: Account; onClose: () => void }) {
 
 function AccountForm({ initial, only, onClose }: { initial: Account; /** Quản trị duy nhất, chỉ đổi được bằng cách chuyển quyền. */ only: boolean; onClose: () => void }) {
   const { db, user } = useStore();
-  const [u, setU] = useState(initial);
+  const [draft, setU] = useState(initial), u = db.people.some(p => p.id === draft.person) ? draft : { ...draft, person: '' }; // người đang gắn có thể vừa bị xoá
   const [issued, setIssued] = useState('');
   const save = useSubmit(async () => {
     if (u.id) { await (await backend).updateUser(u); onClose(); } else setIssued(await (await backend).createUser(u).catch(async e => {
@@ -121,7 +121,7 @@ function AccountForm({ initial, only, onClose }: { initial: Account; /** Quản 
   const reset = useSubmit(async () => { setIssued(await (await backend).resetPassword(u.id)); });
   const busy = save.busy || reset.busy;
   /** Cấp mật khẩu lúc đang sửa dở: xem xong mật khẩu thì về lại phần đang sửa, chưa lưu. */
-  const back = () => (u.id && !same(u, initial) ? setIssued('') : onClose()), to = u.id ? initial : u;
+  const back = () => (u.id && !same(draft, initial) ? setIssued('') : onClose()), to = u.id ? initial : u;
   if (issued) return (
     <Modal title="Mật khẩu tạm" onClose={back}>
       <div className="body">
@@ -133,7 +133,7 @@ function AccountForm({ initial, only, onClose }: { initial: Account; /** Quản 
     </Modal>
   );
   return (
-    <Modal guard dirty={!same(u, initial)} title={u.id ? 'Sửa tài khoản' : 'Thêm tài khoản'} busy={busy} onClose={onClose}>
+    <Modal guard dirty={!same(draft, initial)} title={u.id ? 'Sửa tài khoản' : 'Thêm tài khoản'} busy={busy} onClose={onClose}>
       <form onSubmit={save.submit}>
         <div className="body grid">
           <Field label="Là ai trong Nhân sự" wide><select value={u.person} onChange={e => {
