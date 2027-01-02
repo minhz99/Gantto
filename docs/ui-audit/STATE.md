@@ -6,9 +6,9 @@ Liên quan: [`AUDIT.md`](../../AUDIT.md) là đợt kiểm giao diện một l�
 
 ## Vòng 8
 
-Lần kiểm màn hình gần nhất: 02/01/2027, lần 30, trên commit `679872e` (bản 1.9.5).
+Lần kiểm màn hình gần nhất: 02/01/2027, lần 31, trên commit `0b0e9e3` (bản 1.9.5).
 
-**Vòng 8 đã kiểm 28 trên 62 màn hình, 45%.** Màn hình đã kiểm ở vòng này ghi "lần 29" trở đi ở cột cuối, còn lại là kết quả của vòng 7. Vòng 1 xong ở lần 5, vòng 2 ở lần 8, vòng 3 ở lần 11, vòng 4 ở lần 14, vòng 5 ở lần 18, vòng 6 ở lần 23, vòng 7 ở lần 28. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. Phần không thử được ghi ở cột cuối.
+**Vòng 8 đã kiểm 42 trên 62 màn hình, 68%.** Màn hình đã kiểm ở vòng này ghi "lần 29" trở đi ở cột cuối, còn lại là kết quả của vòng 7. Vòng 1 xong ở lần 5, vòng 2 ở lần 8, vòng 3 ở lần 11, vòng 4 ở lần 14, vòng 5 ở lần 18, vòng 6 ở lần 23, vòng 7 ở lần 28. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. Phần không thử được ghi ở cột cuối.
 
 Từ 31/12/2026, chủ dự án giao: chạy nối các lần kiểm, tự chọn phương án, CI xanh thì tự gộp PR và tự phát hành. Từ lần 13, chủ dự án yêu cầu lại: chỉ mở PR, không tự gộp, không phát hành. Từ 01/01/2027, chủ dự án cho tự gộp PR khi CI xanh. Phát hành vẫn chờ chủ dự án.
 
@@ -49,12 +49,12 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M24 | Chấm công: Theo nơi | `Attendance` | B | 02/01/2027, lần 30, `679872e`. Tên công ty, người, mốc dài, ba vai, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối. Chỉ xem chữ bị cắt, bị đè |
 | M25 | Chấm công trên điện thoại | `Punch` | A | 02/01/2027, `1ccb5e4`. Đổi loại công lúc mất mạng, có mạng lại thì tự gửi, người đang chọn bị xoá, 360 tối. Chưa thử điện thoại thật |
 | M26 | Hồ sơ | `Docs` | A | 02/01/2027, lần 30, `679872e`. Nhân viên gỡ file nộp dở từ máy khác, tải về bị chặn, bằng test. Chưa thử Google Drive thật |
-| M27 | Nhân sự | `People` | B | 02/01/2027, `835a581`. Xếp theo cột, cho nghỉ việc rồi hoàn tác, 420, 1366. Công ty trống và tên 90 chữ liền ở 420, 768, 1366 không tràn. |
-| M28 | Tài khoản | `Accounts` | B | 02/01/2027, `835a581`. Tạo tài khoản, cấp mật khẩu tạm lúc đang sửa dở, khoá tài khoản, 420, 1366. Máy chủ giả. Chưa thử lời mời hết hạn |
-| M29 | Lưu trữ | `Storage` | B | 02/01/2027, `835a581`. Đổi gói lúc mất mạng thì về gói cũ, bật tự chuyển lịch sử, 420, 1366. Máy chủ giả |
-| M30 | Bản web | `WebSite` | B | 02/01/2027, `e7a4936`. Lưu mã Supabase, dán mã quyền hẹp, ngừng tự cập nhật, 420, 1366. Cloudflare và Supabase giả |
-| M31 | Cài đặt công ty, 4 thẻ | `Settings`, `Rows`, `Rights` | B | 02/01/2027, `835a581`. Sửa dở rồi sang trang khác, Ctrl+S, hoàn tác, thiếu tên, trùng tên, 420, 1366 |
-| M32 | Chiếu TV | `Tv` | C | 02/01/2027, `e7a4936`. 420, 1280, 1920, không còn dự án nào, máy khác đổi tên thì tự đổi theo. Chưa thử TV thật |
+| M27 | Nhân sự | `People` | B | 02/01/2027, lần 31, `0b0e9e3`. Quét ô nhập, nút bị cắt chữ ở 9 bề rộng từ 420 đến 1050, mở cả hộp thoại. Thêm người trùng tên, bấm đúp Lưu |
+| M28 | Tài khoản | `Accounts` | B | 02/01/2027, lần 31, `0b0e9e3`. Quét ô nhập, nút bị cắt chữ ở 9 bề rộng từ 420 đến 1050, mở cả hộp thoại. Chưa thử nhiều trăm tài khoản |
+| M29 | Lưu trữ | `Storage` | B | 02/01/2027, lần 31, `0b0e9e3`. Quét ô nhập, nút bị cắt chữ ở 9 bề rộng từ 420 đến 1050, mở cả hộp thoại. Chỉ xem, không chuyển lịch sử |
+| M30 | Bản web | `WebSite` | B | 02/01/2027, lần 31, `0b0e9e3`. Quét ô nhập, nút bị cắt chữ ở 9 bề rộng từ 420 đến 1050, mở cả hộp thoại. Chưa thử Supabase, Cloudflare thật |
+| M31 | Cài đặt công ty, 4 thẻ | `Settings`, `Rows`, `Rights` | B | 02/01/2027, lần 31, `0b0e9e3`. Quét ô nhập, nút bị cắt chữ ở 9 bề rộng từ 420 đến 1050, mở cả hộp thoại, cả 4 thẻ, mở phần Chi tiết. Xem N-61 |
+| M32 | Chiếu TV | `Tv` | C | 02/01/2027, lần 31, `0b0e9e3`. Xem ở 1366. Chưa thử TV thật, chưa chờ tự cuộn |
 
 ### Hộp thoại
 
@@ -67,7 +67,7 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M37 | Phân công | `AssignForm` | A | 02/01/2027, lần 30, `679872e`. Nội dung dài, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối |
 | M38 | Tìm nhanh | `Finder` | A | 02/01/2027, lần 29, `9de438d`. Máy khác xoá dự án đúng lúc đang chọn một dòng bằng mũi tên, 420, 1366. Chưa thử bộ gõ tiếng Việt thật |
 | M39 | Thêm, sửa, xem khách hàng | `Customers` | B | 02/01/2027, lần 30, `679872e`. Nội dung dài, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối |
-| M40 | Sửa người | `People` | B | 02/01/2027, `835a581`. Thêm người trùng tên thì nhắc, bỏ Đang làm việc rồi hoàn tác, 420, 1366 |
+| M40 | Sửa người | `People` | B | 02/01/2027, lần 31, `0b0e9e3`. Quét ô nhập, nút bị cắt chữ ở 9 bề rộng từ 420 đến 1050, mở cả hộp thoại. Thêm người lúc đang lọc bộ phận |
 | M41 | Nhóm người xem | `GroupsForm` | C | 02/01/2027, `e7a4936`. Trùng tên lúc nhiều nhóm ở 420 (sửa G-305), cuộn tới câu báo |
 | M42 | Mở quyền xem hàng loạt | `OpenUp` | C | 02/01/2027, `e7a4936`. 29 dự án, mỗi dự án 20 người xem, máy khác mở và xoá dự án lúc đang chọn, 420, 1366 |
 | M43 | Thông báo trong phần mềm, thẻ nhắc | `Bell`, `Reminder` | A | 02/01/2027, lần 29, `9de438d`. Thẻ nhắc việc với tên công ty dài, 768, 1366. Chưa thử thông báo của Windows |
@@ -75,11 +75,11 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M45 | Tạo ứng dụng | `AddToHome` | B | 02/01/2027, `e7a4936`. Hướng dẫn trên iPhone, trong Zalo, trên máy tính, 360 tối. Chưa thử điện thoại thật |
 | M46 | Điện thoại: mã QR, danh sách máy | `Phones` | A | 02/01/2027, `8d69b85`. Gõ sai số, mất mạng lúc cho vào và lúc gỡ rồi làm lại, 420 tối, 1440. Chưa quét bằng điện thoại thật |
 | M47 | Kết nối MCP | `Claude` | C | 02/01/2027, `e7a4936`. Mở hướng dẫn ở 420, không tràn. Hàm mcp là giả |
-| M48 | Cài đặt cá nhân | `Personal` | B | 02/01/2027, `835a581`. Thẻ Đăng nhập: hai lần gõ không khớp, mất mạng lúc đổi mật khẩu, 420, 1366. Chưa thử đổi được và trên Windows thật |
+| M48 | Cài đặt cá nhân | `Personal` | B | 02/01/2027, lần 31, `0b0e9e3`. Cả các thẻ ở 420×500 và 1100×500. Chưa thử phần chỉ có trên Windows |
 | M49 | Chụp ảnh | `Shot`, `Shots` | C | 02/01/2027, lần 29, `9de438d`. Chụp cả trang rồi Lưu file, đường dẫn thư mục dài, 1366. Chưa thử lưu vào thư mục Windows thật |
 | M50 | Cập nhật phần mềm | `Update` | B | 02/01/2027, `b17350c`. Hộp "Đã cập nhật lên bản 1.9.5" với mục Sửa lỗi riêng, 420 sáng, không tràn. Bộ cập nhật giả, lần này không đi tới bước cài. Chưa thử bộ cài và chữ ký thật |
-| M51 | Thêm, sửa tài khoản, lời mời, chuyển quyền quản trị | `Accounts` | B | 02/01/2027, `835a581`. Tạo, khoá, cấp lại mật khẩu, lời mời chuyển quyền, bấm đúp, 420, 1366. Chưa chuyển quyền thật |
-| M52 | Sao lưu, khôi phục, khoá khôi phục | `Backup`, `AutoBackup`, `RecoveryKey` | B | 02/01/2027, `835a581`. Tạo khoá khôi phục, gõ sai 4 ký tự, lưu file, tải bản đọc được, 420, 1366. Lần này không khôi phục |
+| M51 | Thêm, sửa tài khoản, lời mời, chuyển quyền quản trị | `Accounts` | B | 02/01/2027, lần 31, `0b0e9e3`. Tạo tài khoản, cấp mật khẩu tạm, chuyển quyền rồi huỷ: máy chủ chậm, mất mạng, bấm đúp, Escape giữa chừng. Máy chủ giả |
+| M52 | Sao lưu, khôi phục, khoá khôi phục | `Backup`, `AutoBackup`, `RecoveryKey` | B | 02/01/2027, lần 31, `0b0e9e3`. Sao lưu ngay, tạo khoá: máy chủ chậm, mất mạng, bấm đúp. Lần này không khôi phục |
 | M53 | Cài hàm Supabase, MCP, thông báo đẩy | `Functions`, `ClaudeSetup`, `PushSetup` | C | 02/01/2027, `e7a4936`. Dán mã quyền hẹp, xoá mã, 420, 1366. Supabase giả, chưa bật thông báo đẩy tới khi xong |
 
 ### Dùng chung
@@ -89,14 +89,14 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M54 | Khung trang: thanh trên, thẻ, dòng báo, phím tắt | `App`, `views/Web` | A | 02/01/2027, `8d69b85`. Mất mạng ở cả ba vai, đi hết các thẻ ở 360, 420, 768, 1024 không tràn, thẻ đang mở luôn nhìn thấy |
 | M55 | Hộp thoại, nút xoá hỏi lại | `ui`: `Modal`, `DeleteButton` | A | 02/01/2027, lần 30, `679872e`. Bấm đôi, ba cú liền để mở hộp, 768, 1440. Cuộn với nội dung dài |
 | M56 | Ô ngày và lịch | `ui`: `DateInput` | A | 02/01/2027, lần 30, `679872e`. Ô ngày trong hộp Sửa dự án, mốc, chuyến ở 16 bề rộng. Lần này không thử lại lịch và gõ tắt |
-| M57 | Danh sách chọn người, khách hàng | `views/PeoplePicker`, `views/CustomerPicker` | A | 02/01/2027, `8d69b85`. Tìm không dấu, chọn bằng phím, người đang chọn bị xoá từ máy khác, thêm khách hàng ngay trong ô chọn, 420 tối, 1366. Chưa thử bộ gõ tiếng Việt thật |
-| M58 | Bảng màu | `ui`: `ColorPick` | C | 02/01/2027, `e7a4936`. Ô đầu và ô cuối ở hai thẻ cài đặt, đổi bằng phím, bảng nằm trọn màn hình ở 420 tối, 1366 cao 640 |
+| M57 | Danh sách chọn người, khách hàng | `views/PeoplePicker`, `views/CustomerPicker` | A | 02/01/2027, lần 31, `0b0e9e3`. Danh sách mở trong cửa sổ cao 500, 420 và 1100 |
+| M58 | Bảng màu | `ui`: `ColorPick` | C | 02/01/2027, lần 31, `0b0e9e3`. Bảng màu mở trong cửa sổ cao 500, 420 và 1100 |
 | M59 | Menu | `menu` | A | 02/01/2027, lần 30, `679872e`. Nội dung dài, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối |
 | M60 | Thanh thời gian, chọn khoảng thời gian | `views/TimeBar`, `views/PeriodPicker` | B | 02/01/2027, `835a581`. Kéo khung, kéo mép, PageDown, Home, Toàn bộ, Hiện tại ở 1440. Ở 420 mới thử bằng phím. Chưa thử điện thoại thật |
-| M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | 02/01/2027, `835a581`. Đổi thứ tự bằng phím và kéo chuột, 420, 1366. Chưa thử kéo bằng ngón tay thật |
-| M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 02/01/2027, `e7a4936`. Theo người ở 1366x640, 1024x600 tối, thẻ nằm trọn màn hình, dữ liệu đổi thì thẻ tắt |
+| M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | 02/01/2027, lần 31, `0b0e9e3`. Quét ô nhập, nút bị cắt chữ ở 9 bề rộng từ 420 đến 1050, mở cả hộp thoại. Lần này không kéo xếp thứ tự |
+| M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 02/01/2027, lần 31, `0b0e9e3`. Theo người: thẻ không ra ngoài ở 420×500, 1100×500, 1366×768, cả tên dài |
 
-Lần sau: tiếp vòng 8: các màn hình mức A chưa kiểm ở vòng 8, rồi mức B.
+Lần sau: tiếp vòng 8: 20 màn hình chưa ghi "lần 29" trở đi, bắt đầu từ M02, M04, M05, M25, M34, M46, M54.
 
 ## Đã sửa
 
@@ -418,6 +418,9 @@ Lần sau: tiếp vòng 8: các màn hình mức A chưa kiểm ở vòng 8, r�
 | G-316 | Thấp, trước là N-17 | Hồ sơ: nhân viên không gỡ được file chính mình nộp dở từ máy khác, dù máy chủ cho phép | `views/Docs.tsx` | `docsview.test.tsx` | [#303](https://github.com/minhz99/Gantto/pull/303) |
 | G-317 | Thấp, trước là N-34 | Hồ sơ: tải về không được thì im lặng | `views/Docs.tsx` | `docsview.test.tsx` | [#303](https://github.com/minhz99/Gantto/pull/303) |
 | G-318 | Trung bình | Sửa dự án: cửa sổ hẹp, hoặc cỡ chữ Rất lớn ở cửa sổ 768, thì ô ngày mất phần năm, ô Sau ngày ký mất số | `styles.css` | `styles.test.ts` | [#303](https://github.com/minhz99/Gantto/pull/303) |
+| G-319 | Thấp, trước là N-18 | Sửa dự án: gõ nhầm năm của thời hạn thì trình duyệt báo lỗi ở ô Sau ngày ký, không phải ô gõ sai | `views/ProjectForm.tsx`, `views/StepForm.tsx` | `forms.test.tsx` | [#304](https://github.com/minhz99/Gantto/pull/304) |
+| G-320 | Thấp, trước là N-40 | Bấm đúp tên dự án trong Thông báo thì cú thứ hai mở một danh sách chọn của Sửa dự án | `ui.tsx` | `ui.test.tsx` | [#304](https://github.com/minhz99/Gantto/pull/304) |
+| G-321 | Thấp, trước là N-08 | Thẻ báo sau khi chụp ảnh tự tắt dù con trỏ đang ở nút của thẻ | `views/Shot.tsx` | `shotview.test.tsx` | [#304](https://github.com/minhz99/Gantto/pull/304) |
 
 G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. G-174, G-217 đến G-221 ra cùng bản 1.8.28. G-141, G-192, G-222, G-224, G-225, G-236 ra cùng bản 1.8.29. G-237 đến G-240 ra cùng bản 1.8.30. G-69, G-100, G-137, G-185 đến G-187, G-223, G-252, G-257 đến G-259, G-266, G-267, G-274, G-279 ra cùng bản 1.8.31. G-67, G-75, G-78, G-79, G-82, G-130 đến G-132, G-268 ra cùng bản 1.8.32, chưa có ảnh trước và sau. G-64, G-65, G-68, G-71, G-72, G-73, G-74, G-76, G-83, G-84, G-85, G-86, G-88, G-89, G-90, G-142, G-143, G-188, G-189, G-190, G-191, G-226 ra cùng bản 1.8.32. G-70, G-77, G-81, G-87, G-184, G-194, G-282 đến G-286, 58 lỗi Thấp ở PR #253 đến #256 và 40 lỗi Thấp ở PR #259, #260 ra cùng bản 1.9.0. 30 lỗi Thấp ở PR #264, #265, #268, #269 ra cùng bản 1.9.1. Ảnh trước và sau nằm trong [`anh/`](anh).
 
@@ -437,7 +440,7 @@ Bổ sung: G-172 bị cả ở cửa sổ 1360 với tên khách 108 ký tự. G
 - **N-05**: câu "Mã truy cập này bị giới hạn quyền" có thể hiện nhầm khi dán mã của tài khoản Supabase khác. Bộ giả trả 403, chưa biết Supabase thật trả 403 hay 404 (`install.ts`).
 - **N-06**: nâng cấp xong mà máy chủ vẫn báo cần nâng cấp thì về lại biểu mẫu, không nói gì. Mới thấy với máy chủ giả (`Start.tsx`).
 - **N-07**: nhãn khoảng thời gian và nhãn tuần không ghi năm, tiến lùi nhiều lần thì không biết đang ở năm nào (`PeriodPicker.tsx`, `Attendance.tsx`). Có thể là cố ý.
-- **N-08**: câu báo sau khi chụp ảnh tự tắt sau 20 giây dù con trỏ đang ở nút "Chép lại" (`Shot.tsx`). Chưa rõ có phạm WCAG 2.2.1 không, vì chụp lại được.
+- **N-08**: đã tái hiện, thành G-321.
 - **N-09**: tạo được hai tài khoản gắn cùng một người trong Nhân sự, không nhắc. Có thể là cố ý.
 - **N-10**: điện thoại đang bật thông báo, chặn rồi cho phép lại: nếu trình duyệt đã bỏ đăng ký thì hộp vẫn hiện như đang bật (`notify.ts`). Cần điện thoại thật.
 - **N-12**: đã tái hiện ở Cài đặt công ty với SQL thật, thành G-179. Các hộp thoại khác vẫn đóng trước khi máy chủ trả lời, chưa thấy dữ liệu thật nào bị từ chối.
@@ -446,7 +449,7 @@ Bổ sung: G-172 bị cả ở cửa sổ 1360 với tên khách 108 ký tự. G
 - **N-15**: nhân viên chấm công trước cho ngày chưa tới được và cộng công ngay (`Attendance.tsx`). Có thể cố ý để báo nghỉ trước.
 - **N-16**: tài khoản bị khoá lúc đang đặt mật khẩu thì báo "Bạn không có quyền sửa mục này". Mới thấy trên máy chủ giả.
 - **N-17**: đã tái hiện, thành G-316.
-- **N-18**: thời hạn gõ nhầm năm 2927 thì trình duyệt báo lỗi ở ô "Sau ngày ký", không báo ở ô ngày gõ sai (`StepForm.tsx`).
+- **N-18**: đã tái hiện, thành G-319.
 - **N-19**: đã hết: máy chủ không trả lời thì sau 10 giây báo không kết nối được, có Thử lại. Đo lại ở lần 29.
 - **N-20**: đã tái hiện, thành G-314.
 - **N-21**: cài lại thông báo đẩy hỏng giữa chừng thì thẻ vẫn ghi "Đang chạy" dù khoá và máy đăng ký đã bị xoá. Trạng thái đầu là giả.
@@ -468,7 +471,7 @@ Bổ sung: G-172 bị cả ở cửa sổ 1360 với tên khách 108 ký tự. G
 - **N-37**: dựng lại công ty từ file: mật khẩu tạm của mọi người chỉ hiện một lần, bấm Đăng nhập là tải lại trang, không hỏi. Mới đọc mã.
 - **N-38**: đã tái hiện, thành G-313.
 - **N-39**: đã gõ đủ ba ô đổi mật khẩu mà bấm Escape thì hộp đóng luôn, không hỏi. Có thể cố ý vì là mật khẩu.
-- **N-40**: bấm đúp tên dự án trong Thông báo thì cú thứ hai mở một danh sách chọn của Sửa dự án. Không đổi dữ liệu. `swallowSecond` chặn `click`, còn danh sách mở từ `mousedown`.
+- **N-40**: đã tái hiện, thành G-320.
 - **N-41**: đã tái hiện, thành G-263.
 - **N-42**: đã tái hiện, thành G-262.
 - **N-43**: đã sửa, thành G-315.
@@ -489,6 +492,7 @@ Bổ sung: G-172 bị cả ở cửa sổ 1360 với tên khách 108 ký tự. G
 - **N-58**: chủ dự án đã quyết, thành G-293.
 - **N-59**: đã tái hiện, thành G-311.
 - **N-60**: đã tái hiện cả với tên có dấu cách, thành G-310.
+- **N-61**: Cài đặt công ty ở cửa sổ rộng 621 đến khoảng 700, ô chọn Chấm công và Bộ phận mất một hai chữ cuối ("Chấm công" cần 84px, có 66px). Mở ra vẫn đọc đủ.
 
 ## Đề xuất, cần chủ dự án duyệt
 
@@ -523,6 +527,7 @@ Bổ sung: G-172 bị cả ở cửa sổ 1360 với tên khách 108 ký tự. G
 - Kịch bản tự động bấm hai lần rời nhau vẫn xoá được: đó là hai cú bấm riêng (`event.detail` bằng 1), người dùng thật bấm đúp thì cú sau bằng 2. Thử bấm đúp phải dùng chuột thật hoặc gửi `clickCount: 2`.
 - Ô ở mép bảng Theo dự án và Tải công việc: bộ dò phím báo viền bị cắt, đó là phần nằm ngoài vùng đang cuộn, viền vẫn thấy.
 - Tải công việc, ô "3/5": bộ đo báo gãy dòng vì ô có thêm một dòng ghi chú bên dưới.
+- Ô ngày ở Cài đặt công ty "mất năm" ở 900 đến 1050: bộ quét trừ lề hai lần vì `clientWidth` của ô nhập đã trừ sẵn lề. Đo bằng `offsetWidth` thì đủ chỗ.
 - File ảnh tải về tên "download": do Chromium của bộ kiểm với tên có dấu, phần mềm đặt đúng tên.
 - Cỡ chữ "Rất lớn" trong bản xem thử phóng bằng CSS `zoom` nên thẻ nhắc lệch. Trong ứng dụng Windows là phóng cả cửa sổ, đo ở bề rộng tương đương thì đúng.
 - "Giờ báo hằng ngày" không có viền khi Shift+Tab: con trỏ đang ở biểu tượng đồng hồ của trình duyệt, chỗ đó có viền riêng.
@@ -656,6 +661,8 @@ Lần 29, sửa trên `9de438d`: 827/827 test, lint, `tsc`, bốn bản dựng �
 
 Lần 30, sửa trên `679872e`: 829/829 test, lint, `tsc`, bốn bản dựng đạt. Test mới hỏng trên mã cũ. G-315 và G-318 đo trên trình duyệt. `npm run test:sim` do CI chạy. Chưa thử trên ứng dụng Windows, điện thoại, Supabase thật.
 
+Lần 31, sửa trên `0b0e9e3`: 830/830 test, lint, `tsc`, bốn bản dựng đạt. Test mới hỏng trên mã cũ. Cả ba lỗi đo trên trình duyệt. `npm run test:sim` do CI chạy. Chưa thử trên ứng dụng Windows, điện thoại, Supabase thật.
+
 ## Nhật ký
 
 - 30/12/2026: lần đầu. Lập danh sách 62 màn hình, kiểm 29 màn hình thuộc luồng chính. Sửa G-01 đến G-05, ghi G-06 đến G-13.
@@ -718,3 +725,4 @@ Lần 30, sửa trên `679872e`: 829/829 test, lint, `tsc`, bốn bản dựng �
 - 02/01/2027, lần 28: PR #300 đã gộp. Kiểm 19 màn hình, hết vòng 7, 62/62. Sửa G-308, G-309 ở PR #301. Chưa phát hành.
 - 02/01/2027, lần 29: PR #301 đã gộp. Mở vòng 8, tái hiện các nghi ngờ cũ. Sửa G-310 đến G-314 ở PR #302. N-19 đã hết. Chưa phát hành.
 - 02/01/2027, lần 30: PR #302 đã gộp. Quét chữ bị cắt, bị đè với nội dung dài ở mọi trang. Sửa G-315 đến G-318 ở PR #303. Chưa phát hành.
+- 02/01/2027, lần 31: PR #303 đã gộp. Quét cửa sổ rộng vừa và cửa sổ nhỏ nhất, thử trang quản trị lúc máy chủ chậm. Sửa G-319 đến G-321 ở PR #304, ghi N-61. Chưa phát hành.
