@@ -159,8 +159,8 @@ export function DocList({ list, company }: { list: Doc[]; company: string }) {
               <div><b>{x.name}</b><small>{x.ready ? KIND[x.kind] : 'Chưa gửi xong'}, {bytes(x.size)}, {x.who}, {dmy(today(new Date(x.at)))}</small></div>
               {here && x.ready ? <button type="button" onClick={() => void reveal(x.path).catch(() => drop.setError(`Không thấy ${x.path}`))}>Mở thư mục</button>
                 : x.ready && (!job || job.saved) && (job?.saved && !lost.includes(job.saved) ? <button type="button" onClick={() => void reveal(job.saved).catch(() => { setLost([...lost, job.saved]); drop.setError(`Không thấy ${job.saved}`); })}>Mở thư mục</button>
-                  : <button type="button" onClick={() => { drop.setError(''); void docs()?.fetchDoc(x, company); }}>Tải về</button>)}
-              {(access.edit || access.admin) && !job && <DeleteButton label="Gỡ" sure="Gỡ khỏi dự án" onDelete={() => remove(x.id)} />}
+                  : <button type="button" onClick={() => { drop.setError(''); void docs()?.fetchDoc(x, company).catch(e => drop.setError(`Chưa tải được: ${e instanceof Error ? e.message : String(e)}`)); }}>Tải về</button>)}
+              {(access.edit || access.admin || (x.mine && !x.ready)) && !job && <DeleteButton label="Gỡ" sure="Gỡ khỏi dự án" onDelete={() => remove(x.id)} />}
             </li>
           );
         })}

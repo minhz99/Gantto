@@ -103,3 +103,13 @@ test('khoảng cách giữa các phần lấy từ một thang chung', () => {
 test('bảng Dự án cuộn ngang: chỗ chừa cho cột Công ty không bị quy tắc chung ghi đè', () => {
   assert.match(css, /^\.scroll\.scroll:has\(> \.projects\) \{ scroll-padding-left: 250px \}/m);
 });
+
+test('hộp Sửa dự án: cửa sổ hẹp thì ô ngày vẫn đủ chỗ cho cả năm', () => {
+  // Ô ngày cần 132px: chữ 86px, lề 8px, nút lịch 34px, viền.
+  const at = (media: string) => css.split(`@media ${media} {`).slice(1).map(x => x[0] === '\n' ? x.slice(0, x.search(/^\}/m)) : x.split('\n')[0]).join('\n');
+  assert.match(css, /^\.due-pair \{[^}]*repeat\(auto-fit, minmax\(1[5-9]\dpx, 1fr\)\)/m, 'thời hạn và Sau ngày ký hẹp quá thì xếp dọc');
+  assert.match(at('(min-width: 621px) and (max-width: 760px)'), /\.steps > li \{ grid-template-columns: 24px minmax\(0, 1fr\) 44px 132px 132px 40px \}/);
+  assert.match(at('(max-width: 620px)'), /\.steps > li > \.field:nth-child\(4\) \{ grid-column: 1\/3 \}/, 'hết chỗ cho năm cột thì ngày xuống dòng dưới tên');
+  assert.match(at('(max-width: 340px)'), /\.field:is\(:nth-child\(4\), :nth-child\(5\)\) \{ grid-column: 1\/-1 \}/);
+  assert.match(at('(max-width: 760px)'), /\.product-head \{ grid-template-columns: repeat\(auto-fit, minmax\(150px, 1fr\)\) \}/);
+});
