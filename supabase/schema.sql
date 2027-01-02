@@ -2156,22 +2156,23 @@ $function$;
 
 -- gọi được: authenticated, service_role
 CREATE OR REPLACE FUNCTION public.claude_pull()
- RETURNS jsonb
+ RETURNS json
  LANGUAGE plpgsql
  STABLE
  SET search_path TO ''
 AS $function$
-declare t text; list jsonb; out jsonb := '{"duties": []}';
+declare t text; list json; out text := '"duties": []';
 begin
   if private.role() is null then
     raise exception 'Tài khoản này không đọc được dữ liệu.' using errcode = '42501';
   end if;
   foreach t in array array['people', 'projects', 'assignments', 'trips', 'groups', 'settings', 'customers'] loop
-    execute format('select coalesce(jsonb_agg(to_jsonb(x) order by x.id), ''[]'') from public.%I x', t) into list;
-    if t = 'trips' then list := list || private.hidden_trips(); end if;
-    out := out || jsonb_build_object(t, list);
+    -- Chuyến đi của dự án không được xem đứng sau, xem hidden_trips().
+    execute format('select coalesce(json_agg(r.row order by r.part, r.id), ''[]'') from (select to_jsonb(x) as row, 0 as part, x.id from public.%I x%s) r', t,
+      case when t = 'trips' then ' union all select h.value, 1, h.value ->> ''id'' from jsonb_array_elements(private.hidden_trips()) h' else '' end) into list;
+    out := out || ', ' || to_json(t)::text || ': ' || list::text;
   end loop;
-  return jsonb_build_object('seq', private.latest(), 'whole', true, 'rows', out, 'touched', '[]'::jsonb);
+  return json_build_object('seq', private.latest(), 'whole', true, 'rows', ('{' || out || '}')::json, 'touched', '[]'::json);
 end $function$;
 
 -- gọi được: authenticated, service_role
