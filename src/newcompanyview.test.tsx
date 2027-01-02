@@ -90,8 +90,10 @@ test('mã hết hạn lúc đang cài: về trang có ô dán mã, kèm câu bá
   await next();
   fill([['Tên công ty', 'A'], ...ADMIN]);
   has.fail = 401;
+  seen.mockClear();
   await next();
   has.fail = 0;
+  assert.deepEqual(seen.mock.contexts.map(x => (x as Element).textContent), ['Mã hết hạn.'], 'câu báo nằm dưới cả phần hướng dẫn nên phải kéo tới');
   assert.deepEqual([field('Dán mã vào đây').value, document.querySelector('[role=alert]')!.textContent], ['', 'Mã hết hạn.']);
   type(field('Dán mã vào đây'), 'sbp_hai');
   await next();
