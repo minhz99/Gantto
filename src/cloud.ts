@@ -67,7 +67,8 @@ async function self(): Promise<Account | null> {
 
 /** Chỉ nói là sai khi máy chủ thật sự bảo sai. Mất mạng hay thử quá nhiều lần thì nói đúng việc đó, kẻo người dùng gõ lại mãi. */
 const refused = (e: AuthError, wrong: string, status = 422) =>
-  isAuthRetryableFetchError(e) ? new ApiError(0, OFFLINE) : e.status === 429 ? new ApiError(429, 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.') : new ApiError(status, wrong);
+  // Không có mã lỗi nào là thứ trả lời không phải Supabase, như trang chặn của tường lửa.
+  isAuthRetryableFetchError(e) || !(e.status || e.code) ? new ApiError(0, OFFLINE) : e.status === 429 ? new ApiError(429, 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.') : new ApiError(status, wrong);
 
 const REDO = 'Bấm Đổi mật khẩu lại với đúng mật khẩu mới để thử lại.';
 /** Nhập lại mật khẩu trong một phiên riêng, phiên đang dùng giữ nguyên. Dùng xong phải đăng xuất phiên này. */

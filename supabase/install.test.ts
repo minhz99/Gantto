@@ -54,6 +54,12 @@ async function supabase(before = 0) {
 const admin = { name: "Người 'Quản' Trị", email: 'Sep@Vi-Du.vn', password: 'mat-khau-dai' };
 const fast = async () => {};
 
+test('chờ Supabase sẵn sàng mà mất mạng suốt: báo là mất mạng, không bảo Supabase đang tạm dừng', async () => {
+  const s = await supabase(), send = ((url: string, init: RequestInit) => (String(url).includes('/health') ? Promise.reject(new TypeError('mạng')) : s.send(url, init))) as typeof fetch;
+  const said = await setUp({ target: { name: 'A', organization: 'org' }, admin }, { call: apiCall('sbp_dung', send), sources, send, on: () => {}, wait: fast }, () => {}).then(() => '', (e: Error) => e.message);
+  assert.equal(said, 'Không kết nối được Supabase. Kiểm tra mạng rồi thử lại.');
+});
+
 test('cài mới từ đầu đến cuối, chạy lại không làm gì thêm', async () => {
   const s = await supabase(), seen: string[] = [];
   let made = '';

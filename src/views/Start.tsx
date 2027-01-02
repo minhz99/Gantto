@@ -131,17 +131,17 @@ export function Upgrade() {
   useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
   const [turn, setTurn] = useState(0);
   const [trying, setTrying] = useState(true);
-  const [failed, setFailed] = useState('');
+  const [failed, setFailed] = useState(''), [later, setLater] = useState(false);
   useEffect(() => {
-    let timer = 0, over = false;
+    let over = false;
     hold(byItself(here)).then(done => { if (!done && !over) setTrying(false); }, e => {
       if (over) return;
       setFailed(e instanceof Error ? e.message : String(e));
       setTrying(false);
       // Máy lưu hồ sơ thường không có ai ngồi trước, nên mất mạng thì tự thử lại.
-      if ((e instanceof ApiError || e instanceof I.InstallError) && (e.status === 0 || e.status >= 500)) timer = window.setTimeout(() => setTurn(n => n + 1), RETRY_MS);
+      if ((e instanceof ApiError || e instanceof I.InstallError) && (e.status === 0 || e.status >= 500)) setLater(true);
     });
-    return () => { over = true; clearTimeout(timer); };
+    return () => { over = true; };
   }, [turn]);
   const { submit, busy, error } = useSubmit(async () => {
     await hold(I.upgrade(await caller(token), refOf(CLOUD?.url ?? ''), await I.sources()));
@@ -149,11 +149,17 @@ export function Upgrade() {
   });
   const saved = useSubmit(async () => { await hold(byToken(here)); });
   const working = busy || saved.busy, [paste, setPaste] = useState(false);
+  // Đang nâng cấp bằng mã thì máy không tự thử chen vào, hai lần chạy cùng lúc là một lần báo hỏng.
+  useEffect(() => {
+    if (!later || working) return;
+    const t = setTimeout(() => { setLater(false); setTurn(n => n + 1); }, RETRY_MS);
+    return () => clearTimeout(t);
+  }, [later, working]);
   if (trying) return <Panel title="Đang nâng cấp cơ sở dữ liệu" />;
   return (
     <Panel wide title="Nâng cấp cơ sở dữ liệu">
       {failed && !working && !error && !saved.error && <p className="warn" role="alert">{failed}</p>}
-      {failed && <button type="button" disabled={working} onClick={() => { setFailed(''); setTrying(true); setTurn(n => n + 1); }}>Thử lại</button>}
+      {failed && <button type="button" disabled={working} onClick={() => { setFailed(''); setLater(false); setTrying(true); setTurn(n => n + 1); }}>Thử lại</button>}
       {kept && <button type="button" className="primary" disabled={working} onClick={() => void saved.submit()}>{saved.busy ? 'Đang nâng cấp' : 'Nâng cấp bằng mã đã lưu'}</button>}
       {saved.error}
       {kept && !paste ? <button type="button" className="link" disabled={working} onClick={() => setPaste(true)}>Dán mã khác</button> : <form onSubmit={submit}>

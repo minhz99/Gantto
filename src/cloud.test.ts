@@ -57,6 +57,7 @@ test('hỏi lại mật khẩu: thử quá nhiều lần hoặc mất mạng th�
   assert.deepEqual(await ask({ status: 429 }), [SLOW, SLOW]);
   assert.deepEqual(await ask({ status: 400 }), ['Mật khẩu hiện tại không đúng.', 'Email hoặc mật khẩu không đúng.']);
   assert.equal((await ask({ net: true }))[0], 'Không kết nối được Supabase.');
+  assert.deepEqual(await ask({ name: 'AuthUnknownError' }), ['Không kết nối được Supabase.', 'Không kết nối được Supabase.'], 'tường lửa trả về một trang web');
 });
 
 test('đổi mật khẩu không thành: trùng mật khẩu cũ thì điện thoại còn nguyên, hỏng sau khi đã gỡ thì có nói', async () => {
