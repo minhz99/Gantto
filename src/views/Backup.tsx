@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CLOUD, DESKTOP, type Snapshot } from '../backend';
 import { checked, companyOf, FILE_TYPES, openBackup, type Restored, type Staff } from '../backup';
 import { download } from '../download';
@@ -11,6 +11,8 @@ import { keyId, type BackupKey } from '../vault';
 import { LoadError, useSubmit } from './Gate';
 import { RecoveryKey } from './RecoveryKey';
 
+/** Câu báo nằm ở phần vừa bấm, kẻo khuất khi hộp đã cuộn. `dau` là đầu hộp. */
+type Place = 'dau' | 'khoa' | 'file';
 const KINDS: Record<Snapshot['kind'], string> = { auto: 'Tự động', manual: 'Tự bấm', before: 'Trước khi khôi phục' };
 /** Dữ liệu đang chờ xác nhận để thay cho dữ liệu hiện tại. */
 interface Ready { db: Db; from: string; /** Có khi mở từ file, để chuyển file đó sang bản đọc được. */ staff?: Staff[]; /** Công ty và lúc tạo ghi trong file. */ company?: string; at?: string }
@@ -19,7 +21,8 @@ export function Backup({ onClose }: { onClose: () => void }) {
   const { db, unsaved, notice } = useStore();
   const [list, setList] = useState<Snapshot[] | null>(null);
   const [ready, setReady] = useState<Ready | null>(null);
-  const [msg, setMsg] = useState('');
+  const [msg, show] = useState<{ text: string; at: Place }>({ text: '', at: 'dau' }), setMsg = (text: string, at: Place = 'dau') => show({ text, at });
+  const said = (at: Place) => msg.text && msg.at === at && !notice && <p role="status" className="good">{unsaved ? 'Đang lưu' : msg.text}</p>;
   const load = useCallback(async () => { if (CLOUD) setList(await (await backend).snapshots()); }, []);
   const first = useSubmit(load);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -36,7 +39,7 @@ export function Backup({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Sao lưu và khôi phục" onClose={onClose}>
       <div className="body backup">
-        {msg && !notice && <p role="status" className="good">{unsaved ? 'Đang lưu' : msg}</p>}
+        {said('dau')}
         {CLOUD && <section>
           <h3>Bản sao lưu trên Supabase</h3>
           {!list && !first.error && <p role="status">Đang mở...</p>}
@@ -51,7 +54,7 @@ export function Backup({ onClose }: { onClose: () => void }) {
           <div><button type="button" className="primary" disabled={take.busy || unsaved > 0} onClick={() => void take.submit()}>Sao lưu ngay</button></div>
           <LoadError load={first} />{take.error}{open.error}
         </section>}
-        {CLOUD && <Outside db={db} onDone={setMsg} />}
+        {CLOUD && <Outside db={db} said={said} onDone={setMsg} />}
         <section><h3>Khôi phục từ file</h3><OpenFile settings={db.settings} onOpen={(r, name) => setReady({ db: r.db, from: name, staff: r.staff, company: r.company, at: r.at })} /></section>
       </div>
     </Modal>
@@ -63,7 +66,7 @@ const when = (at: string) => {
 };
 
 /** Khoá khôi phục, lưu file bằng tay và thư mục tự lưu. */
-function Outside({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
+function Outside({ db, said, onDone }: { db: Db; said: (at: Place) => ReactNode; onDone: (msg: string, at: Place) => void }) {
   const { unsaved } = useStore();
   const [key, setKey] = useState<BackupKey | null>(null);
   const [id, setId] = useState('');
@@ -76,12 +79,12 @@ function Outside({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
   useEffect(() => { void first.submit(); }, []);
   const toFile = useSubmit(async () => {
     download(await sealNow(await backend, db), fileName());
-    onDone(`Đã lưu ${fileName()}.`);
+    onDone(`Đã lưu ${fileName()}.`, 'file');
   });
   const readable = useSubmit(async () => {
     const { readableBackup, readableName } = await import('../sheets');
     download(await readableBackup(db, await (await backend).backupStaff(), new Date(), companyOf(CLOUD?.url)), readableName(today()));
-    onDone(`Đã lưu ${readableName(today())}.`);
+    onDone(`Đã lưu ${readableName(today())}.`, 'file');
   });
   const toFolder = async () => { setAuto(await saveToFolder(await backend, db)); };
   const pick = useSubmit(async () => { if (await pickFolder()) await toFolder(); });
@@ -91,7 +94,7 @@ function Outside({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
         <h3>Khoá khôi phục</h3>
         {loaded && (key ? <div className="row"><p>Mã khoá <b>{id}</b></p><button type="button" onClick={() => setMaking(true)}>Đổi khoá</button></div>
           : <div className="row"><p className="warn">Chưa có khoá nên chưa lưu được file sao lưu.</p><button type="button" className="primary" onClick={() => setMaking(true)}>Tạo khoá khôi phục</button></div>)}
-        <LoadError load={first} />
+        <LoadError load={first} />{said('khoa')}
       </section>
       <section>
         <h3>Lưu ra ngoài Supabase</h3>
@@ -107,9 +110,9 @@ function Outside({ db, onDone }: { db: Db; onDone: (msg: string) => void }) {
           <button type="button" onClick={() => setAuto(forgetFolder())}>Ngừng tự lưu</button>
         </div>}
         {auto?.error && <p className="warn" role="alert">Không ghi được vào thư mục này: {auto.error}</p>}
-        {toFile.error}{pick.error}{readable.error}
+        {said('file')}{toFile.error}{pick.error}{readable.error}
       </section>
-      {making && <RecoveryKey replacing={!!key} onClose={() => { setMaking(false); void first.submit(); }} onDone={k => { setMaking(false); void use(k); onDone('Đã đặt khoá khôi phục.'); if (auto) void toFolder(); }} />}
+      {making && <RecoveryKey replacing={!!key} onClose={() => { setMaking(false); void first.submit(); }} onDone={k => { setMaking(false); void use(k); onDone('Đã đặt khoá khôi phục.', 'khoa'); if (auto) void toFolder(); }} />}
     </>
   );
 }

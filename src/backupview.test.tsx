@@ -6,7 +6,7 @@ import { makeSeed } from './seed';
 import { button, buttons, click, field, show, type } from './testui';
 import { Backup, OpenFile } from './views/Backup';
 
-const wait = vi.hoisted(() => ({ done: () => {}, old: null as unknown, put: [] as unknown[], lost: false, key: null as unknown }));
+const wait = vi.hoisted(() => ({ done: () => {}, old: null as unknown, put: [] as unknown[], lost: false, sure: false, key: null as unknown }));
 vi.mock('./backend', async load => ({ ...await load<typeof import('./backend')>(), CLOUD: { url: 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co', key: 'sb_publishable_thu' } }));
 vi.mock('./store', async load => ({
   ...await load<typeof import('./store')>(),
@@ -16,7 +16,7 @@ vi.mock('./store', async load => ({
     readSnapshot: async () => wait.old,
     takeSnapshot: () => new Promise<void>(done => { wait.done = done; }),
     backupKey: async () => wait.key,
-    setBackupKey: async (k: unknown) => { wait.key = k; throw new Error('Mất kết nối.'); },
+    setBackupKey: async (k: unknown) => { wait.key = k; if (!wait.sure) throw new Error('Mất kết nối.'); },
   }),
 }));
 
@@ -71,4 +71,15 @@ test('file sao lưu bị ghi đè sau khi chọn thì báo bằng tiếng Việt
   act(() => { input.dispatchEvent(new Event('change', { bubbles: true })); });
   await act(async () => { document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   assert.match(document.querySelector('[role=alert]')!.textContent!, /Không đọc được file này/);
+});
+
+test('đặt khoá xong thì câu báo nằm ngay trong phần Khoá khôi phục, không ở đầu hộp đã cuộn khuất', async () => {
+  Object.assign(wait, { key: null, sure: true });
+  await act(async () => { show(<Backup onClose={() => {}} />); });
+  click(button('Tạo khoá khôi phục'));
+  await vi.waitFor(() => assert.ok(document.querySelector('.issued.key')));
+  type(field('Gõ lại 4 ký tự'), document.querySelector('.issued.key')!.textContent!.slice(-4));
+  await act(async () => { button('Tôi đã cất khoá').click(); });
+  await vi.waitFor(() => assert.ok(document.querySelector('.good')));
+  assert.deepEqual([document.querySelector('.good')!.textContent, document.querySelector('.good')!.closest('section')?.querySelector('h3')?.textContent], ['Đã đặt khoá khôi phục.', 'Khoá khôi phục']);
 });
