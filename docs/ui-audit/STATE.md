@@ -6,9 +6,9 @@ Liên quan: [`AUDIT.md`](../../AUDIT.md) là đợt kiểm giao diện một l�
 
 ## Vòng 9
 
-Lần kiểm màn hình gần nhất: 02/01/2027, lần 33, trên commit `d205c80` (bản 1.9.5).
+Lần kiểm màn hình gần nhất: 02/01/2027, lần 35, trên commit `177789a` (bản 1.9.5).
 
-**Vòng 9 đã kiểm 11 trên 62 màn hình, 18%.** Màn hình đã kiểm ở vòng này ghi "lần 33" trở đi ở cột cuối, còn lại là kết quả của vòng 8. Vòng 1 xong ở lần 5, vòng 2 ở lần 8, vòng 3 ở lần 11, vòng 4 ở lần 14, vòng 5 ở lần 18, vòng 6 ở lần 23, vòng 7 ở lần 28, vòng 8 ở lần 32. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. Phần không thử được ghi ở cột cuối.
+**Vòng 9 đã kiểm 62 trên 62 màn hình, 100%.** Màn hình đã kiểm ở vòng này ghi "lần 33" trở đi ở cột cuối, còn lại là kết quả của vòng 8. Vòng 1 xong ở lần 5, vòng 2 ở lần 8, vòng 3 ở lần 11, vòng 4 ở lần 14, vòng 5 ở lần 18, vòng 6 ở lần 23, vòng 7 ở lần 28, vòng 8 ở lần 32. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. Phần không thử được ghi ở cột cuối.
 
 Từ 31/12/2026, chủ dự án giao: chạy nối các lần kiểm, tự chọn phương án, CI xanh thì tự gộp PR và tự phát hành. Từ lần 13, chủ dự án yêu cầu lại: chỉ mở PR, không tự gộp, không phát hành. Từ 01/01/2027, chủ dự án cho tự gộp PR khi CI xanh. Phát hành vẫn chờ chủ dự án.
 
@@ -18,18 +18,18 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 
 | Mã | Màn hình | File trong `src/views` | Mức | Kiểm gần nhất |
 |---|---|---|---|---|
-| M01 | Đăng nhập | `Gate` | A | 02/01/2027, lần 29, `9de438d`. Mạng giả: tường lửa trả về trang chặn, wifi trả về trang đăng nhập, sai mật khẩu, 420. Chưa thử trên ứng dụng Windows thật |
-| M02 | Đặt mật khẩu mới lần đầu | `Gate` | A | 02/01/2027, lần 32, `974afb0`. Cửa sổ 420×500, máy chủ giả: mật khẩu ngắn, hai lần gõ khác nhau. Chưa thử Supabase thật |
-| M03 | Đang mở, mất mạng, Supabase tạm dừng | `Gate`, `Web` | B | 02/01/2027, lần 29, `9de438d`. Máy chủ nhận mà không trả lời: 10 giây thì báo và có Thử lại, 420. Chưa thử Đổi công ty trên Windows |
-| M04 | Nối điện thoại: hướng dẫn, số ghép, mã hết hạn | `Pair` | A | 02/01/2027, lần 32, `974afb0`. 320×568: từ chối máy ảnh, mất mạng giữa chừng, mã hết hạn. Chưa thử điện thoại thật |
-| M05 | Vào công ty bằng lời mời | `Start` | A | 02/01/2027, lần 32, `974afb0`. Cửa sổ 420×500, máy chủ giả: dán chữ không có mã, dán cả lời mời |
-| M06 | Dựng công ty mới | `Start`, `NewCompany` | B | 02/01/2027, lần 29, `9de438d`. Mất mạng suốt bước chờ Supabase sẵn sàng, bằng test. Supabase giả. Lần này không dựng lại từ file |
-| M07 | Nâng cấp cơ sở dữ liệu, chờ nâng cấp | `Start` | B | 02/01/2027, lần 29, `9de438d`. Tự thử lại trong lúc đang nâng cấp bằng mã, bằng test. Chưa nâng cấp Supabase thật |
-| M08 | Chuyển sang Gantto Admin, sai phần mềm, máy khác đang giữ | `ToAdmin`, `Gate` | B | 02/01/2027, lần 32, `974afb0`. Cửa sổ 420×500, máy chủ giả: máy khác đang giữ, chuyển sang mà máy chủ lỗi, sai phần mềm |
-| M09 | Quản trị quên mật khẩu | `Recover` | B | 02/01/2027, lần 32, `974afb0`. Cửa sổ 420×500, máy chủ giả: mã truy cập sai, đi bằng Tab. Chưa thử Supabase thật |
-| M10 | Chọn dữ liệu ban đầu | `Gate` | C | 02/01/2027, lần 32, `974afb0`. Cửa sổ 420×500, máy chủ giả. Chỉ xem |
-| M11 | Đăng nhập cho kết nối MCP | `ClaudeLogin` | B | 02/01/2027, lần 32, `974afb0`. 320×568: đúng, hết hạn, hàm bản cũ, lỗi 500, sai mật khẩu. Chưa nối Claude, ChatGPT thật |
-| M12 | Màn hình khoá | `Lock` | B | 02/01/2027, lần 32, `974afb0`. Cửa sổ 420×500, máy chủ giả: Escape, sai mật khẩu, đăng xuất |
+| M01 | Đăng nhập | `Gate` | A | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium, máy chủ giả, 420×500 |
+| M02 | Đặt mật khẩu mới lần đầu | `Gate` | A | 02/01/2027, lần 35, `177789a`. Chế độ tương phản cao, giả lập trên Chromium. Giãn chữ theo WCAG 1.4.12, 420×620, mật khẩu ngắn, máy chủ giả |
+| M03 | Đang mở, mất mạng, Supabase tạm dừng | `Gate`, `Web` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium, máy chủ giả, 420×500 |
+| M04 | Nối điện thoại: hướng dẫn, số ghép, mã hết hạn | `Pair` | A | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium, máy chủ giả, 320×568 |
+| M05 | Vào công ty bằng lời mời | `Start` | A | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium, máy chủ giả, 420×500 |
+| M06 | Dựng công ty mới | `Start`, `NewCompany` | B | 02/01/2027, lần 35, `177789a`. Chế độ tương phản cao, giả lập trên Chromium. Giãn chữ theo WCAG 1.4.12, 420×620, tới bước Đang cài đặt, mã truy cập sai. Supabase giả, chưa cài tới cuối |
+| M07 | Nâng cấp cơ sở dữ liệu, chờ nâng cấp | `Start` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium, máy chủ giả, 420×500 |
+| M08 | Chuyển sang Gantto Admin, sai phần mềm, máy khác đang giữ | `ToAdmin`, `Gate` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium, máy chủ giả, 420×500 |
+| M09 | Quản trị quên mật khẩu | `Recover` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium, máy chủ giả, 420×500 |
+| M10 | Chọn dữ liệu ban đầu | `Gate` | C | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium, máy chủ giả, 420×500 |
+| M11 | Đăng nhập cho kết nối MCP | `ClaudeLogin` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium, máy chủ giả, 320×568 |
+| M12 | Màn hình khoá | `Lock` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium, máy chủ giả, 420×500 |
 
 ### Các trang
 
@@ -37,66 +37,66 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 |---|---|---|---|---|
 | M13 | Tổng quan, Việc của tôi | `Overview`, `Work`, `Ahead`, `Team` | A | 02/01/2027, lần 33, `d205c80`. Chế độ tương phản cao của Windows, giả lập trên Chromium, nền đen, 1100. Giãn chữ theo WCAG 1.4.12 ở 1100 và web 360 |
 | M14 | Dự án: Tiến độ | `Projects`, `Gantt` | A | 02/01/2027, lần 33, `d205c80`. Chế độ tương phản cao của Windows, giả lập trên Chromium, nền đen, 1100. Kéo mốc rồi Escape, thả ra ngoài, cuộn, máy khác sửa giữa chừng |
-| M15 | Dự án: Từng người | `Board` | B | 02/01/2027, lần 30, `679872e`. Tên công ty, người, mốc dài, ba vai, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối. Chỉ xem chữ bị cắt, bị đè |
-| M16 | Dự án: Bảng | `Projects` | A | 02/01/2027, lần 30, `679872e`. Tên công ty, người, mốc dài, ba vai, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối. Chỉ xem chữ bị cắt, bị đè |
-| M17 | Dự án: Khách hàng | `Customers` | B | 02/01/2027, lần 30, `679872e`. Tên công ty, người, mốc dài, ba vai, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối. Chỉ xem chữ bị cắt, bị đè |
+| M15 | Dự án: Từng người | `Board` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền trắng, 1000 |
+| M16 | Dự án: Bảng | `Projects` | A | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền trắng, 1000 |
+| M17 | Dự án: Khách hàng | `Customers` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
 | M18 | Điều phối: Lịch, cả bản điện thoại | `TripViews`, `TripPhone` | A | 02/01/2027, lần 33, `d205c80`. Chế độ tương phản cao của Windows, giả lập trên Chromium, nền đen, 1100. Kéo chuyến rồi Escape, thả ra ngoài, cuộn, máy khác sửa giữa chừng |
-| M19 | Điều phối: Danh sách chuyến | `TripViews` | B | 02/01/2027, lần 30, `679872e`. Tên công ty, người, mốc dài, ba vai, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối. Chỉ xem chữ bị cắt, bị đè |
+| M19 | Điều phối: Danh sách chuyến | `TripViews` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
 | M20 | Điều phối: Theo người | `ByPerson` | A | 02/01/2027, lần 33, `d205c80`. Chế độ tương phản cao của Windows, giả lập trên Chromium, nền đen, 1100 |
-| M21 | Điều phối: Theo dự án | `ByProject` | B | 02/01/2027, lần 30, `679872e`. Tên công ty, người, mốc dài, ba vai, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối. Chỉ xem chữ bị cắt, bị đè |
-| M22 | Điều phối: Tải công việc | `Load` | B | 02/01/2027, lần 30, `679872e`. Tên công ty, người, mốc dài, ba vai, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối. Chỉ xem chữ bị cắt, bị đè |
+| M21 | Điều phối: Theo dự án | `ByProject` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền trắng, 1000 |
+| M22 | Điều phối: Tải công việc | `Load` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền trắng, 1000 |
 | M23 | Chấm công: Theo người | `Attendance` | A | 02/01/2027, lần 33, `d205c80`. Chế độ tương phản cao của Windows, giả lập trên Chromium, nền đen, 1100. Giãn chữ ở 1100 và web 360 |
-| M24 | Chấm công: Theo nơi | `Attendance` | B | 02/01/2027, lần 30, `679872e`. Tên công ty, người, mốc dài, ba vai, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối. Chỉ xem chữ bị cắt, bị đè |
-| M25 | Chấm công trên điện thoại | `Punch` | A | 02/01/2027, lần 32, `974afb0`. 320×568: chạm hai lần liền, mất mạng rồi có lại, để mở qua nửa đêm. Chưa thử điện thoại thật |
-| M26 | Hồ sơ | `Docs` | A | 02/01/2027, lần 30, `679872e`. Nhân viên gỡ file nộp dở từ máy khác, tải về bị chặn, bằng test. Chưa thử Google Drive thật |
-| M27 | Nhân sự | `People` | B | 02/01/2027, lần 31, `0b0e9e3`. Quét ô nhập, nút bị cắt chữ ở 9 bề rộng từ 420 đến 1050, mở cả hộp thoại. Thêm người trùng tên, bấm đúp Lưu |
-| M28 | Tài khoản | `Accounts` | B | 02/01/2027, lần 31, `0b0e9e3`. Quét ô nhập, nút bị cắt chữ ở 9 bề rộng từ 420 đến 1050, mở cả hộp thoại. Chưa thử nhiều trăm tài khoản |
-| M29 | Lưu trữ | `Storage` | B | 02/01/2027, lần 31, `0b0e9e3`. Quét ô nhập, nút bị cắt chữ ở 9 bề rộng từ 420 đến 1050, mở cả hộp thoại. Chỉ xem, không chuyển lịch sử |
-| M30 | Bản web | `WebSite` | B | 02/01/2027, lần 31, `0b0e9e3`. Quét ô nhập, nút bị cắt chữ ở 9 bề rộng từ 420 đến 1050, mở cả hộp thoại. Chưa thử Supabase, Cloudflare thật |
-| M31 | Cài đặt công ty, 4 thẻ | `Settings`, `Rows`, `Rights` | B | 02/01/2027, lần 31, `0b0e9e3`. Quét ô nhập, nút bị cắt chữ ở 9 bề rộng từ 420 đến 1050, mở cả hộp thoại, cả 4 thẻ, mở phần Chi tiết. Xem N-61 |
-| M32 | Chiếu TV | `Tv` | C | 02/01/2027, lần 31, `0b0e9e3`. Xem ở 1366. Chưa thử TV thật, chưa chờ tự cuộn |
+| M24 | Chấm công: Theo nơi | `Attendance` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
+| M25 | Chấm công trên điện thoại | `Punch` | A | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền trắng, web 360 |
+| M26 | Hồ sơ | `Docs` | A | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
+| M27 | Nhân sự | `People` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
+| M28 | Tài khoản | `Accounts` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
+| M29 | Lưu trữ | `Storage` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
+| M30 | Bản web | `WebSite` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
+| M31 | Cài đặt công ty, 4 thẻ | `Settings`, `Rows`, `Rights` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền trắng, 1000 |
+| M32 | Chiếu TV | `Tv` | C | 02/01/2027, lần 35, `177789a`. 1366×768, 1920×1080 nền tối, 3840×2160: tự cuộn hết bảng, tự đổi sang lịch rồi quay lại. Chưa thử TV thật |
 
 ### Hộp thoại
 
 | Mã | Màn hình | File trong `src/views` | Mức | Kiểm gần nhất |
 |---|---|---|---|---|
 | M33 | Thêm, sửa dự án, 4 thẻ | `ProjectForm`, `LeadUnits`, `DataList` | A | 02/01/2027, lần 33, `d205c80`. Chế độ tương phản cao của Windows, giả lập trên Chromium, nền đen, 1100. Gõ dở rồi bấm Back, xoá dự án có dấu cách lạ trong tên |
-| M34 | Xem dự án | `ProjectFacts` | A | 02/01/2027, lần 32, `974afb0`. 320×568: tên công ty dài, đường dẫn dài, hai số điện thoại, máy khác xoá dự án lúc đang xem |
-| M35 | Sửa mốc, Thêm mốc | `StepForm` | A | 02/01/2027, lần 30, `679872e`. Nội dung dài, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối |
-| M36 | Thêm, sửa, xem chuyến | `TripForm` | A | 02/01/2027, lần 30, `679872e`. Nội dung dài, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối. Bấm ba cú để mở |
-| M37 | Phân công | `AssignForm` | A | 02/01/2027, lần 30, `679872e`. Nội dung dài, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối |
-| M38 | Tìm nhanh | `Finder` | A | 02/01/2027, lần 29, `9de438d`. Máy khác xoá dự án đúng lúc đang chọn một dòng bằng mũi tên, 420, 1366. Chưa thử bộ gõ tiếng Việt thật |
-| M39 | Thêm, sửa, xem khách hàng | `Customers` | B | 02/01/2027, lần 30, `679872e`. Nội dung dài, 420, 768, 1366, lặp lại ở cỡ chữ Rất lớn nền tối |
+| M34 | Xem dự án | `ProjectFacts` | A | 02/01/2027, lần 35, `177789a`. Chế độ tương phản cao, giả lập trên Chromium. Giãn chữ theo WCAG 1.4.12, bản web 360×740 |
+| M35 | Sửa mốc, Thêm mốc | `StepForm` | A | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
+| M36 | Thêm, sửa, xem chuyến | `TripForm` | A | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền trắng, 1000, cả lịch chọn ngày. Giữ phím Enter ở Lưu, ở Xoá |
+| M37 | Phân công | `AssignForm` | A | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
+| M38 | Tìm nhanh | `Finder` | A | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền trắng, 1000 |
+| M39 | Thêm, sửa, xem khách hàng | `Customers` | B | 02/01/2027, lần 35, `177789a`. Chế độ tương phản cao, giả lập trên Chromium. Giãn chữ theo WCAG 1.4.12, 900×620, tên trùng khách hàng đã có |
 | M40 | Sửa người | `People` | B | 02/01/2027, lần 33, `d205c80`. Dán họ tên từ Word, Zalo: dấu cách đặc biệt, ký tự ẩn, dấu tiếng Việt tách rời |
-| M41 | Nhóm người xem | `GroupsForm` | C | 02/01/2027, lần 32, `974afb0`. 420×500: máy khác vừa thêm một nhóm lúc đang sửa |
-| M42 | Mở quyền xem hàng loạt | `OpenUp` | C | 02/01/2027, lần 32, `974afb0`. 420×500: máy khác hạn chế thêm một dự án lúc đang chọn, bấm đúp nút lưu |
-| M43 | Thông báo trong phần mềm, thẻ nhắc | `Bell`, `Reminder` | A | 02/01/2027, lần 29, `9de438d`. Thẻ nhắc việc với tên công ty dài, 768, 1366. Chưa thử thông báo của Windows |
-| M44 | Thông báo đẩy trên điện thoại | `Notify` | B | 02/01/2027, lần 32, `974afb0`. 320×568: trình duyệt đã chặn thông báo. Chưa thử điện thoại thật |
-| M45 | Tạo ứng dụng | `AddToHome` | B | 02/01/2027, lần 32, `974afb0`. 320×568. Chưa cài thật |
-| M46 | Điện thoại: mã QR, danh sách máy | `Phones` | A | 02/01/2027, lần 32, `974afb0`. 420×500: điện thoại xin vào, gõ sai số. Máy chủ giả |
-| M47 | Kết nối MCP | `Claude` | C | 02/01/2027, lần 32, `974afb0`. 420×500. Lần này chưa bấm Ngắt tới cùng |
-| M48 | Cài đặt cá nhân | `Personal` | B | 02/01/2027, lần 31, `0b0e9e3`. Cả các thẻ ở 420×500 và 1100×500. Chưa thử phần chỉ có trên Windows |
-| M49 | Chụp ảnh | `Shot`, `Shots` | C | 02/01/2027, lần 29, `9de438d`. Chụp cả trang rồi Lưu file, đường dẫn thư mục dài, 1366. Chưa thử lưu vào thư mục Windows thật |
-| M50 | Cập nhật phần mềm | `Update` | B | 02/01/2027, lần 32, `974afb0`. Hộp bản mới có mục Sửa lỗi, 420, 768 tối. Tauri giả, chưa cập nhật thật trên Windows |
-| M51 | Thêm, sửa tài khoản, lời mời, chuyển quyền quản trị | `Accounts` | B | 02/01/2027, lần 31, `0b0e9e3`. Tạo tài khoản, cấp mật khẩu tạm, chuyển quyền rồi huỷ: máy chủ chậm, mất mạng, bấm đúp, Escape giữa chừng. Máy chủ giả |
-| M52 | Sao lưu, khôi phục, khoá khôi phục | `Backup`, `AutoBackup`, `RecoveryKey` | B | 02/01/2027, lần 31, `0b0e9e3`. Sao lưu ngay, tạo khoá: máy chủ chậm, mất mạng, bấm đúp. Lần này không khôi phục |
-| M53 | Cài hàm Supabase, MCP, thông báo đẩy | `Functions`, `ClaudeSetup`, `PushSetup` | C | 02/01/2027, lần 32, `974afb0`. Trang Bản web ở 420×500, bấm Tiếp tục khi chưa dán khoá. Chưa cài hàm lên Supabase thật |
+| M41 | Nhóm người xem | `GroupsForm` | C | 02/01/2027, lần 35, `177789a`. Thêm nhóm, tên trùng, Escape khi đang sửa, 1100×620 |
+| M42 | Mở quyền xem hàng loạt | `OpenUp` | C | 02/01/2027, lần 35, `177789a`. Chế độ tương phản cao, giả lập trên Chromium. Giãn chữ theo WCAG 1.4.12, 600×620, 29 dự án, 20 người xem |
+| M43 | Thông báo trong phần mềm, thẻ nhắc | `Bell`, `Reminder` | A | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
+| M44 | Thông báo đẩy trên điện thoại | `Notify` | B | 02/01/2027, lần 35, `177789a`. Giãn chữ theo WCAG 1.4.12, 360×740, trình duyệt đã chặn thông báo. Chưa thử điện thoại thật |
+| M45 | Tạo ứng dụng | `AddToHome` | B | 02/01/2027, lần 35, `177789a`. Giãn chữ theo WCAG 1.4.12, 360×740. Chưa cài thật |
+| M46 | Điện thoại: mã QR, danh sách máy | `Phones` | A | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
+| M47 | Kết nối MCP | `Claude` | C | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
+| M48 | Cài đặt cá nhân | `Personal` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
+| M49 | Chụp ảnh | `Shot`, `Shots` | C | 02/01/2027, lần 35, `177789a`. Chế độ tương phản cao, giả lập trên Chromium, kéo một vùng, xem lại ảnh chụp ra. Chưa thử lưu vào thư mục Windows thật |
+| M50 | Cập nhật phần mềm | `Update` | B | 02/01/2027, lần 35, `177789a`. Chế độ tương phản cao, giả lập trên Chromium, Cài đặt, mục Cập nhật. Chưa cập nhật thật trên Windows |
+| M51 | Thêm, sửa tài khoản, lời mời, chuyển quyền quản trị | `Accounts` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
+| M52 | Sao lưu, khôi phục, khoá khôi phục | `Backup`, `AutoBackup`, `RecoveryKey` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768 |
+| M53 | Cài hàm Supabase, MCP, thông báo đẩy | `Functions`, `ClaudeSetup`, `PushSetup` | C | 02/01/2027, lần 35, `177789a`. Chế độ tương phản cao, giả lập trên Chromium. Giãn chữ theo WCAG 1.4.12, 600×900, trang Bản web. Chưa cài hàm lên Supabase thật |
 
 ### Dùng chung
 
 | Mã | Thành phần | File trong `src` | Mức | Kiểm gần nhất |
 |---|---|---|---|---|
 | M54 | Khung trang: thanh trên, thẻ, dòng báo, phím tắt | `App`, `views/Web` | A | 02/01/2027, lần 33, `d205c80`. Chế độ tương phản cao của Windows, giả lập trên Chromium, nền đen, 1100. Bộ nhớ trình duyệt đầy |
-| M55 | Hộp thoại, nút xoá hỏi lại | `ui`: `Modal`, `DeleteButton` | A | 02/01/2027, lần 30, `679872e`. Bấm đôi, ba cú liền để mở hộp, 768, 1440. Cuộn với nội dung dài |
+| M55 | Hộp thoại, nút xoá hỏi lại | `ui`: `Modal`, `DeleteButton` | A | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768. Giữ phím Enter ở nút mở, nút Xoá, Đóng khi đang gõ dở |
 | M56 | Ô ngày và lịch | `ui`: `DateInput` | A | 02/01/2027, lần 33, `d205c80`. Dán 20 kiểu ngày. Máy ở múi giờ Mỹ và Kiritimati |
-| M57 | Danh sách chọn người, khách hàng | `views/PeoplePicker`, `views/CustomerPicker` | A | 02/01/2027, lần 31, `0b0e9e3`. Danh sách mở trong cửa sổ cao 500, 420 và 1100 |
+| M57 | Danh sách chọn người, khách hàng | `views/PeoplePicker`, `views/CustomerPicker` | A | 02/01/2027, lần 35, `177789a`. Chỉ dùng bàn phím: mở, gõ không dấu, chọn, Escape, thêm khách hàng mới ngay trong danh sách |
 | M58 | Bảng màu | `ui`: `ColorPick` | C | 02/01/2027, lần 33, `d205c80`. Chế độ tương phản cao của Windows, giả lập trên Chromium, nền đen, 1100 |
 | M59 | Menu | `menu` | A | 02/01/2027, lần 33, `d205c80`. Chế độ tương phản cao của Windows, giả lập trên Chromium, nền đen, 1100. Đi bằng phím mũi tên |
-| M60 | Thanh thời gian, chọn khoảng thời gian | `views/TimeBar`, `views/PeriodPicker` | B | 02/01/2027, lần 32, `974afb0`. Tháng, quý, năm rồi Tiến ba lần, 420, 768, 1100 |
-| M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | 02/01/2027, lần 31, `0b0e9e3`. Quét ô nhập, nút bị cắt chữ ở 9 bề rộng từ 420 đến 1050, mở cả hộp thoại. Lần này không kéo xếp thứ tự |
-| M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 02/01/2027, lần 31, `0b0e9e3`. Theo người: thẻ không ra ngoài ở 420×500, 1100×500, 1366×768, cả tên dài |
+| M60 | Thanh thời gian, chọn khoảng thời gian | `views/TimeBar`, `views/PeriodPicker` | B | 02/01/2027, lần 34, `93dac1f`. Chế độ tương phản cao, giả lập trên Chromium nền đen, 900. Giãn chữ theo WCAG 1.4.12, 768. Giữ phím Enter ở nút Tiến |
+| M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | 02/01/2027, lần 35, `177789a`. Đổi thứ tự bằng phím mũi tên ở 7 danh sách của Cài đặt công ty, xuống cuối rồi về đầu |
+| M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 02/01/2027, lần 35, `177789a`. Rê chuột rồi mở Tìm nhanh, thu nhỏ cửa sổ lúc thẻ đang hiện |
 
-Lần sau: tiếp vòng 9: các màn hình mức A chưa ghi "lần 33", thử thêm tương phản cao nền trắng và hộp thoại.
+Lần sau: vòng 9 đủ 62/62. Vòng 10 bắt đầu từ luồng chính: M13, M14, M18, M20, M23, M36, M40, M54.
 
 ## Đã sửa
 
@@ -426,6 +426,7 @@ Lần sau: tiếp vòng 9: các màn hình mức A chưa ghi "lần 33", thử t
 | G-324 | Thấp | Bộ nhớ trình duyệt đầy thì bấm đổi thẻ xem, đổi cài đặt cá nhân không có tác dụng | `personal.ts` | `personal.test.ts` | [#306](https://github.com/minhz99/Gantto/pull/306) |
 | G-325 | Thấp | Thêm người: họ tên dán từ nơi khác có dấu cách đặc biệt thì tên gọi trên lịch thành cả họ tên | `views/People.tsx`, `settings.ts` | `forms.test.tsx` | [#306](https://github.com/minhz99/Gantto/pull/306) |
 | G-326 | Thấp | Xoá dự án: tên có hai dấu cách liền hoặc dấu cách đặc biệt thì gõ đúng như trên màn hình vẫn không xoá được | `views/ProjectForm.tsx` | `forms.test.tsx` | [#306](https://github.com/minhz99/Gantto/pull/306) |
+| G-327 | Trung bình | Giữ phím Enter hơi lâu thì nhịp lặp bấm tiếp vào nút vừa nhận con trỏ: xoá một mốc thì mất luôn các mốc sau, hộp vừa mở thì đóng lại | `heldkey.ts`, `root.tsx` | `heldkey.test.ts` | [#307](https://github.com/minhz99/Gantto/pull/307) |
 
 G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. G-174, G-217 đến G-221 ra cùng bản 1.8.28. G-141, G-192, G-222, G-224, G-225, G-236 ra cùng bản 1.8.29. G-237 đến G-240 ra cùng bản 1.8.30. G-69, G-100, G-137, G-185 đến G-187, G-223, G-252, G-257 đến G-259, G-266, G-267, G-274, G-279 ra cùng bản 1.8.31. G-67, G-75, G-78, G-79, G-82, G-130 đến G-132, G-268 ra cùng bản 1.8.32, chưa có ảnh trước và sau. G-64, G-65, G-68, G-71, G-72, G-73, G-74, G-76, G-83, G-84, G-85, G-86, G-88, G-89, G-90, G-142, G-143, G-188, G-189, G-190, G-191, G-226 ra cùng bản 1.8.32. G-70, G-77, G-81, G-87, G-184, G-194, G-282 đến G-286, 58 lỗi Thấp ở PR #253 đến #256 và 40 lỗi Thấp ở PR #259, #260 ra cùng bản 1.9.0. 30 lỗi Thấp ở PR #264, #265, #268, #269 ra cùng bản 1.9.1. Ảnh trước và sau nằm trong [`anh/`](anh).
 
@@ -500,6 +501,8 @@ Bổ sung: G-172 bị cả ở cửa sổ 1360 với tên khách 108 ký tự. G
 - **N-61**: đã sửa, thành G-322.
 - **N-62**: ô ngày không nhận ngày dán kèm giờ ("20/12/2026 08:30", như ô ngày giờ của Excel) hoặc kiểu 2026/12/20, báo Ngày không đúng. Có thể coi là tính năng thêm.
 - **N-63**: trình duyệt chặn hẳn việc lưu dữ liệu trang (chặn mọi cookie) thì trang trắng trơn, không báo gì. Mới đo trên bản thử.
+- **N-64**: in ra giấy (Ctrl+P) thì bảng dài chỉ ra phần đang thấy trên màn hình. Phần mềm không có chức năng in, đã có nút Chụp, nên coi là đề xuất.
+- **N-65**: chiếu lên màn hình 3840×2160 mà máy để tỉ lệ 100% thì chữ nhỏ, khó đọc từ xa, vì cỡ chữ chế độ chiếu cố định (`tv.css`). TV thường báo bề rộng 1920 nên không gặp. Coi là đề xuất.
 
 ## Đề xuất, cần chủ dự án duyệt
 
@@ -674,6 +677,10 @@ Lần 32, sửa trên `974afb0`: 831/831 test, lint, `tsc`, bốn bản dựng �
 
 Lần 33, sửa trên `d205c80`: 834/834 test, lint, `tsc`, bốn bản dựng đạt. Test mới hỏng trên mã cũ. Cả bốn lỗi đo trên trình duyệt. `npm run test:sim` do CI chạy. Chưa thử trên ứng dụng Windows, điện thoại, Supabase thật.
 
+Lần 34, sửa trên `93dac1f`: 835/835 test, lint, `tsc`, bốn bản dựng đạt. Test mới hỏng trên mã cũ. G-327 đo trên trình duyệt. Test của G-314 dựng cả Postgres nhúng dù không cần nên quá 5 giây khi máy bận, đã đổi sang máy chủ giả nhẹ, vẫn hỏng trên mã cũ. `npm run test:sim` do CI chạy. Chưa thử trên ứng dụng Windows, điện thoại, Supabase thật.
+
+Lần 35: không sửa mã, chỉ cập nhật sổ. Đo trên bản thử và bản dựng với máy chủ giả. Chưa thử trên ứng dụng Windows, điện thoại, TV, Supabase thật.
+
 ## Nhật ký
 
 - 30/12/2026: lần đầu. Lập danh sách 62 màn hình, kiểm 29 màn hình thuộc luồng chính. Sửa G-01 đến G-05, ghi G-06 đến G-13.
@@ -739,3 +746,5 @@ Lần 33, sửa trên `d205c80`: 834/834 test, lint, `tsc`, bốn bản dựng �
 - 02/01/2027, lần 31: PR #303 đã gộp. Quét cửa sổ rộng vừa và cửa sổ nhỏ nhất, thử trang quản trị lúc máy chủ chậm. Sửa G-319 đến G-321 ở PR #304, ghi N-61. Chưa phát hành.
 - 02/01/2027, lần 32: PR #304 đã gộp. Kiểm 20 màn hình cuối của vòng 8, đủ 62/62. Sửa G-322 ở PR #305. Chưa phát hành.
 - 02/01/2027, lần 33: PR #305 đã gộp. Mở vòng 9 bằng các góc chưa từng thử. Sửa G-323 đến G-326 ở PR #306, ghi N-62, N-63. Chưa phát hành.
+- 02/01/2027, lần 34: PR #306 đã gộp. Kiểm 36 màn hình với tương phản cao, giãn chữ, giữ phím Enter, laptop cảm ứng. Sửa G-327 ở PR #307, ghi N-64. Chưa phát hành.
+- 02/01/2027, lần 35: kiểm 15 màn hình còn lại của vòng 9, đủ 62/62. Không có vấn đề mới. Ghi N-65. Chưa phát hành.

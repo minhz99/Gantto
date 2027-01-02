@@ -6,6 +6,7 @@ import { watchBlank } from './blank';
 import { watchFoothold } from './foothold';
 import { CLOUD, DESKTOP } from './backend';
 import { startDesktop } from './desktop';
+import { watchHeldKey } from './heldkey';
 import { startWorker } from './notify';
 import { look, personal } from './personal';
 import { watchErrors } from './support';
@@ -23,6 +24,7 @@ watchErrors();
 watchBack();
 watchBlank();
 watchFoothold();
+watchHeldKey();
 if (__WEB__) { watchInstall(); startWorker(); }
 if (__EDITION__ === 'admin') document.documentElement.classList.add('admin');
 look(personal());
