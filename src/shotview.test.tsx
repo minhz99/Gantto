@@ -31,6 +31,11 @@ test('đang chọn thư mục khác thì thẻ báo ảnh chụp không tự t�
   assert.include(document.body.textContent, 'Không lưu được vào E:/Anh');
   await act(async () => { at.pick(true); await vi.advanceTimersByTimeAsync(0); });
   assert.include(document.body.textContent, 'Đã lưu vào thư mục');
+  const point = (to: 'over' | 'out') => act(() => { document.querySelector('.shot-done')!.dispatchEvent(new MouseEvent(`mouse${to}`, { bubbles: true })); });
+  point('over');
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  assert.ok(document.querySelector('.shot-done'), 'con trỏ đang ở trên thẻ');
+  point('out');
   await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
   assert.isNull(document.querySelector('.shot-done'));
   vi.useRealTimers();
