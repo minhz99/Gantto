@@ -4,7 +4,7 @@ import { useKept } from '../kept';
 import * as L from '../logic';
 import { during, labelOf, spanOf, type Period } from '../period';
 import { useAccess, useStore } from '../store';
-import { allStages, hueOf, inText, inUnit, isMine, isOver, jobName, nearOf, roleOr, settingsOf, stageName, stageTone, waitName, workName, worksOf } from '../settings';
+import { allStages, hueOf, inText, inUnit, isMine, isOver, jobName, nearOf, roleOr, settingsOf, stageName, stageTone, stepLook, waitName, workName, worksOf } from '../settings';
 import { isTask, leadsIn } from '../units';
 import type { Assignment, Kind, Stage } from '../types';
 import { briefName, dm, wd } from '../ui';
@@ -88,7 +88,9 @@ export function Overview() {
   const names = [...(Object.keys(L.KINDS) as Kind[]).map(k => jobName(set, k)), ...worksOf(set).map(w => w.name)], order = (x: string) => (names.indexOf(x) + 1 || 99);
   const kindCounts = [...L.groupBy(weekAssignments, a => workName(set, a))].map(([label, list]) => {
     const kind = (Object.keys(L.KINDS) as Kind[]).find(k => jobName(set, k) === label), own = kind ? undefined : worksOf(set).find(w => w.name === label);
-    return { kind: label, look: own ? `mix-own w-${hueOf(own)}` : `mix-k-${kind ?? list[0].kind}`, label, count: list.length };
+    // Chuyến nhiều loại việc, hoặc chỉ gắn vào mốc, thì cùng màu với trên Lịch.
+    const step = stepLook(set, { key: list[0].step ?? '' }), tone = own ? hueOf(own) : kind ? 0 : step.name === label ? step.color : label.includes(' + ') ? 'many' : 0;
+    return { kind: label, look: tone ? `mix-own w-${tone}` : `mix-k-${kind ?? list[0].kind}`, label, count: list.length };
   }).sort((a, b) => order(a.label) - order(b.label));
   const totalWeekWork = weekAssignments.length;
 

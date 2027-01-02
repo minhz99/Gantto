@@ -73,6 +73,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
   const { db } = useStore();
   const access = useAccess();
   const p = db.projects.find(x => x.id === project);
+  const gone = !p?.milestones.some(x => x.key === step.key);
   // Chỉ ghi ngày người dùng nhập, không chép ngày suy ra từ lịch vào mốc.
   const [m, setM] = useState<Milestone>(() => openStep(p?.milestones.find(x => x.key === step.key) ?? { key: step.key, name: step.name, plan: '', done: '' }, settingsOf(db)));
   const [first] = useState(m), [was] = useState(() => L.cleanStep(m)), [clash, setClash] = useState(false);
@@ -95,7 +96,7 @@ export function StepForm({ project, step, onClose }: { project: string; step: L.
           <div className="wide step-name"><StepColor value={m} off={!dates} onChange={setM} /></div>
           <label className="check wide"><input type="checkbox" checked={!!m.done} disabled={!tick} onChange={e => setM({ ...m, done: e.target.checked ? L.doneDay(m, L.today()) : '' })} />Đã xong</label>
           {m.done && <Field label="Ngày xong"><DateInput required max={latest} disabled={!tick} value={m.done} onChange={done => done && setM({ ...m, done })} /></Field>}
-          <Clash on={clash} gone={!p} />
+          <Clash on={clash} gone={gone} />
         </div></fieldset>
         {can && <footer>
           {tick && !m.done && <button type="button" onClick={e => { if (e.currentTarget.form!.reportValidity()) save({ ...m, done: L.doneDay(m, L.today()) }); }}>Đã xong ngày {dm(L.doneDay(m, L.today()))}</button>}
@@ -120,7 +121,7 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
   const save = (e: FormEvent) => {
     e.preventDefault();
     const name = m.name.trim();
-    if (!name || L.badRange(m) || L.tooLong(m)) return;
+    if (!p || !name || L.badRange(m) || L.tooLong(m)) return;
     // Người khác vừa thêm đúng loại mốc này thì mốc của mình lấy khoá riêng: database không nhận hai mốc trùng khoá.
     const free = (x: Project) => (x.milestones.some(o => o.key === m.key) ? own : m.key);
     update(d => ({ ...d, projects: d.projects.map(x => (x.id === project ? { ...x, milestones: [...x.milestones, L.cleanStep({ ...m, key: free(x), name })] } : x)) }));
@@ -137,6 +138,7 @@ export function AddStep({ project, day, onClose }: { project: string; day: strin
             <StepColor value={m} onChange={setM} />
           </div>
           <StepDates value={m} tick onChange={setM} />
+          <Clash on={false} gone={!p} />
         </div>
         <footer><button className="primary">Lưu</button></footer>
       </form>
