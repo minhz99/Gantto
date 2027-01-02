@@ -19,7 +19,7 @@ import { DataList } from './views/DataList';
 import { GroupsForm } from './views/GroupsForm';
 import { PersonForm } from './views/People';
 import { ProjectForm } from './views/ProjectForm';
-import { StepDates, StepForm } from './views/StepForm';
+import { AddStep, StepDates, StepForm } from './views/StepForm';
 import { openTrip } from './views/TripForm';
 import { TripCalendar, TripList } from './views/TripViews';
 
@@ -115,6 +115,28 @@ test('mục đang mở bị nơi khác xoá: hộp nói là đã xoá, không b�
   draw(<PersonForm key="3" initial={who} onClose={() => {}} />);
   other(d => ({ people: d.people.filter(x => x.id !== who.id) }));
   assert.include(alerts(), GONE);
+});
+
+test('mốc đang sửa bị nơi khác xoá, dự án vẫn còn: hộp nói là đã xoá', () => {
+  const p = db.projects.find(x => x.milestones.some(m => !m.done && m.plan))!, m = p.milestones.find(x => !x.done && x.plan)!;
+  let closed = false;
+  show(<StepForm project={p.id} step={{ ...m, state: 'later' } as unknown as L.Step} onClose={() => { closed = true; }} />);
+  other(d => ({ projects: d.projects.map(x => (x.id === p.id ? { ...x, milestones: x.milestones.filter(y => y.key !== m.key) } : x)) }));
+  assert.include(alerts(), 'Người khác vừa xoá mục này.');
+  submit();
+  assert.include(alerts(), 'Người khác vừa xoá mục này.');
+  assert.isFalse(closed);
+});
+
+test('thêm mốc: dự án vừa bị nơi khác xoá thì báo, không đóng như đã lưu', () => {
+  const p = db.projects[0];
+  let closed = false;
+  show(<AddStep project={p.id} day="2027-01-09" onClose={() => { closed = true; }} />);
+  type(field('Tên mốc'), 'Bàn giao');
+  other(d => ({ projects: d.projects.filter(x => x.id !== p.id) }));
+  assert.include(alerts(), 'Người khác vừa xoá mục này.');
+  submit();
+  assert.isFalse(closed);
 });
 
 test('phân công: dự án đang chọn bị xoá thì báo chưa chọn dự án, không gửi việc của dự án đã mất', () => {
