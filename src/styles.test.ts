@@ -113,3 +113,8 @@ test('hộp Sửa dự án: cửa sổ hẹp thì ô ngày vẫn đủ chỗ cho
   assert.match(at('(max-width: 340px)'), /\.field:is\(:nth-child\(4\), :nth-child\(5\)\) \{ grid-column: 1\/-1 \}/);
   assert.match(at('(max-width: 760px)'), /\.product-head \{ grid-template-columns: repeat\(auto-fit, minmax\(150px, 1fr\)\) \}/);
 });
+
+test('Cài đặt công ty: bảng vai trò và việc xếp theo ngày xuống hàng trước khi ô chọn bị cắt chữ', () => {
+  const at = Number(css.slice(0, css.indexOf('  .own-steps:is(.works, .roles) > li { grid-template-columns: 24px 1fr 1fr 40px')).match(/@media \(max-width: (\d+)px\) \{\n$/)?.[1]);
+  assert.isAtLeast(at, 700);
+});

@@ -513,19 +513,22 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
   .own-steps:is(.marks, .holidays) > li.heads { display: none } .own-steps:is(.marks, .holidays) > li { align-items: end }
   .own-steps:is(.marks, .holidays) .cell { display: grid; gap: 4px; min-width: 0 } .own-steps:is(.marks, .holidays) .cell > small { display: block }
 }
-@media (max-width: 620px) {
-  .settings .grid { grid-template-columns: 1fr }
-  .own-steps > li { position: relative }
+@media (max-width: 720px) {
   .own-steps:is(.works, .roles) > li { grid-template-columns: 24px 1fr 1fr 40px; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
   .own-steps:is(.works, .roles) > li > :is(input, select, .pick, .color-pick, .check, .more) { grid-column: span 1 }
   .own-steps:is(.works, .roles) > li > [data-name] { grid-area: 1/2/2/4 }
   .own-steps:is(.works, .roles) > li > .danger { grid-area: 1/4 }
   .own-steps:is(.works, .roles) > li > :nth-child(odd):not(.grip, .danger, .details, span) { grid-column: 2 }
   .own-steps.roles .blank { display: none } .own-steps.roles .narrow { display: inline }
-  .settings-part .seg { flex-wrap: wrap }
-  .own-steps > li.heads { display: none } .own-steps:is(.works, .roles) > li { align-items: end }
+  .own-steps:is(.works, .roles) > li.heads { display: none } .own-steps:is(.works, .roles) > li { align-items: end }
   .own-steps:is(.works, .roles) .cell { display: grid; gap: 4px; min-width: 0 } .own-steps:is(.works, .roles) .cell > small { display: block }
+}
+@media (max-width: 620px) {
+  .settings .grid { grid-template-columns: 1fr }
+  .own-steps > li { position: relative }
+  .settings-part .seg { flex-wrap: wrap }
   .steps > li, .step-name { position: relative } .palette button { min-height: 34px }
+  .own-steps > li.heads { display: none }
 }
 
 /* Menu chuột phải */
