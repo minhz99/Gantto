@@ -2,8 +2,9 @@
 import { act, useEffect } from 'react';
 import { afterEach, assert, beforeEach, test, vi } from 'vitest';
 import { punched } from './attendance';
+import { makeSeed } from './seed';
 import { settingsOf } from './settings';
-import { update, useStore } from './store';
+import { replaceAll, update, useStore } from './store';
 import { click, show } from './testui';
 import type { Db } from './types';
 import { Punch } from './views/Punch';
@@ -17,7 +18,7 @@ vi.mock('./store', async load => {
 
 let db: Db;
 const Peek = () => { const now = useStore().db; useEffect(() => { db = now; }, [now]); return null; };
-beforeEach(() => { vi.useFakeTimers({ now: new Date(2026, 11, 30, 9), toFake: ['Date'] }); show(<Peek />); });
+beforeEach(() => { vi.useFakeTimers({ now: new Date(2026, 11, 30, 9), toFake: ['Date'] }); act(() => replaceAll(makeSeed('2026-12-30'))); show(<Peek />); });
 afterEach(() => { vi.useRealTimers(); });
 const today = () => punched(db.duties).filter(d => d.person === 'kt2' && d.date === '2026-12-30').map(d => `${d.shift} ${d.place}`).sort();
 /** Nút loại công của hôm nay, vì thẻ hôm nay nằm trên cùng. */

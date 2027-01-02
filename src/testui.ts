@@ -1,9 +1,15 @@
 // Vẽ giao diện lên một trang giả để kiểm thử. File dùng tới phải mở đầu bằng dòng `// @vitest-environment happy-dom`.
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, assert } from 'vitest';
+import { afterAll, afterEach, assert } from 'vitest';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+// Trang thật đóng thì hẹn giờ của nó cũng dừng. Ở đây trang giả bị dọn mà hẹn giờ còn chạy thì báo lỗi lúc mọi test đã đạt.
+const plain = globalThis.setTimeout, timers = new Set<ReturnType<typeof setTimeout>>();
+globalThis.setTimeout = Object.assign((...a: Parameters<typeof plain>) => { const t = plain(...a); timers.add(t); return t; }, plain);
+afterAll(() => timers.forEach(t => clearTimeout(t)));
+
 const roots: Root[] = [];
 afterEach(() => { act(() => roots.splice(0).forEach(r => r.unmount())); document.body.replaceChildren(); });
 

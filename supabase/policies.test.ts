@@ -1249,9 +1249,10 @@ test('điện thoại chấm công được hôm nay và hôm qua, đúng quyề
   await clean();
   const { jwt } = await joined('nhanvien', 4), boss = await joined('dieuphoi', 5);
   const other = seed.people.find(p => p.id !== me)!.id;
-  const fresh = (await pg.query<{ person: string; date: string }>('select person, date from public.duties')).rows;
-  const free = (person: string, back: number) => !fresh.some(d => d.person === person && d.date === vnDay(back));
-  assert.isTrue(free(me, 0) && free(me, 1) && free(me, 2) && free(other, 0), 'dữ liệu mẫu chưa chấm mấy ngày này');
+  // Dữ liệu mẫu chấm sẵn các thứ Bảy, có khi trúng mấy ngày này.
+  await pg.query("set session_replication_role = replica");
+  await pg.query('delete from public.duties where person = any ($1) and date = any ($2)', [[me, other], [0, 1, 2, 3].map(vnDay)]);
+  await pg.query("set session_replication_role = default");
   const duty = (person: string, back: number, id: string) => ({ id, person, date: vnDay(back), place: 'VP', shift: 'S' });
   const put = (who: Who, d: object, token = jwt) => as(who, 'select public.save($1::jsonb)', [JSON.stringify([{ table: 'duties', id: (d as { id: string }).id, before: null, after: d }])], token);
   assert.equal(await code(put('nhanvien', duty(me, 0, 'd-dt0'))), '');
