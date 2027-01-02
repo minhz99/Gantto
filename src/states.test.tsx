@@ -46,6 +46,21 @@ test('công ty chưa có dữ liệu thì nói là chưa có, không nói là kh
   assert.notInclude(text(), 'khớp');
 });
 
+test('Dự án: người đang lọc bị nơi khác xoá thì danh sách đúng với ô lọc, không trống trơn', () => {
+  const db = makeSeed(NOW), who = db.people.find(p => db.projects.some(x => x.tech === p.id))!.id;
+  fill(db);
+  show(<Projects />);
+  const pick = (name: string) => document.querySelector<HTMLSelectElement>(`[aria-label="${name}"]`)!;
+  const choose = (name: string, v: string) => act(() => { pick(name).value = v; pick(name).dispatchEvent(new Event('change', { bubbles: true })); });
+  const count = () => pick('Giai đoạn').selectedOptions[0].textContent, all = count();
+  choose('Người tham gia', who);
+  assert.notEqual(count(), all);
+  fill({ ...db, people: db.people.filter(p => p.id !== who), projects: db.projects.map(x => (x.tech === who ? { ...x, tech: '' } : x)) });
+  assert.equal(pick('Người tham gia').selectedOptions[0].textContent, 'Mọi người');
+  assert.equal(count(), all);
+  assert.notInclude(text(), 'Không có dự án nào khớp bộ lọc');
+});
+
 test('có dữ liệu mà tìm không ra thì nói là không khớp', () => {
   fill(makeSeed(NOW));
   const draw = show(<Customers words="zzzzqq" />);

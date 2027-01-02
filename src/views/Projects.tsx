@@ -60,10 +60,11 @@ export function Projects() {
   // Mở từ một con số thì luôn theo đúng địa chỉ, không nhớ bộ lọc đổi lần trước, kẻo danh sách khác con số vừa bấm. Bấm thẻ Dự án là về bộ lọc mình đang dùng.
   const spot = (name: string) => (asked ? null : `du-an/${name}`);
   const [q, setQ] = useKept(spot('tim'), '');
-  const [stage, setStage] = useKept<Filter>(spot('giai-doan'), () => filters.find(f => f[0] && f[0] === asked)?.[0] ?? 'open');
+  const [chosenStage, setStage] = useKept<Filter>(spot('giai-doan'), () => filters.find(f => f[0] && f[0] === asked)?.[0] ?? 'open');
+  const stage = filters.some(f => f[0] === chosenStage) ? chosenStage : 'open'; // giai đoạn đang lọc có thể vừa bị xoá trong Cài đặt
   /** Nhân viên bấm thẻ Dự án là thấy dự án của mình trước. Mở từ một con số thì theo đúng địa chỉ. */
   const home = asked ? askedPerson : me;
-  const [person, setPerson] = useKept(spot('nguoi'), home);
+  const [chosen, setPerson] = useKept(spot('nguoi'), home), person = chosen === me || db.people.some(p => p.id === chosen) ? chosen : ''; // người đang lọc có thể vừa bị xoá
   /** Bộ phận: dự án có người của bộ phận đó tham gia. */
   const [unit, setUnit] = useUnit(spot('bo-phan')), staff = unit ? db.people.filter(p => inUnit(set, p, unit)) : [];
   const [period, setPeriod] = useKept<Period | null>(spot('thoi-gian'), () => periodIn(askedPeriod));

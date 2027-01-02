@@ -117,6 +117,24 @@ test('mục đang mở bị nơi khác xoá: hộp nói là đã xoá, không b�
   assert.include(alerts(), GONE);
 });
 
+test('sửa chuyến: bấm Lưu mà không lưu được thì cuộn tới câu báo, không để khuất dưới hộp', () => {
+  const seen: (string | null)[] = [], scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) { seen.push(this.textContent); });
+  other(() => ({ trips: [trip({ place: 'Hà Nội' })] }));
+  act(() => openTrip({ ...trip({ place: 'Hà Nội' }), source: 'trip', rows: [] }));
+  type(field('Nơi đến'), 'Huế');
+  other(d => ({ trips: d.trips.map(t => ({ ...t, place: 'Vinh' })) }));
+  assert.deepEqual(seen, []);
+  submit();
+  assert.match(seen.join(), /^Người khác vừa sửa đúng phần này/);
+  seen.length = 0;
+  act(() => openTrip(blankTrip('2027-01-05')));
+  type(field('Tên chuyến'), 'Dài');
+  type(field('Đến ngày'), '01/12/2027');
+  submit();
+  assert.deepEqual(seen, ['Mỗi chuyến dài tối đa 3 tháng.']);
+  scroll.mockRestore();
+});
+
 test('mốc đang sửa bị nơi khác xoá, dự án vẫn còn: hộp nói là đã xoá', () => {
   const p = db.projects.find(x => x.milestones.some(m => !m.done && m.plan))!, m = p.milestones.find(x => !x.done && x.plan)!;
   let closed = false;

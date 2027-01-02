@@ -108,8 +108,12 @@ export function Modal({ title, onClose, children, guard, dirty, busy }: { title:
 }
 
 /** Người khác vừa sửa đúng chỗ này trong lúc biểu mẫu đang mở. */
-export const Clash = ({ on, gone }: { on: boolean; /** Mục này không còn nữa. */ gone?: boolean }) => (gone ? <p className="warn wide" role="alert">Người khác vừa xoá mục này.</p>
-  : on ? <p className="warn wide" role="alert">Người khác vừa sửa đúng phần này. Đóng rồi mở lại để xem bản mới nhất.</p> : null);
+export function Clash({ on, gone }: { on: boolean; /** Mục này không còn nữa. */ gone?: boolean }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  // `on` là vừa bấm Lưu mà không lưu được: hộp dài thì câu báo nằm ngoài chỗ đang thấy, tưởng là bấm không ăn.
+  useEffect(() => { if (on) ref.current?.scrollIntoView({ block: 'nearest' }); }, [on]);
+  return gone || on ? <p className="warn wide" role="alert" ref={ref}>{gone ? 'Người khác vừa xoá mục này.' : 'Người khác vừa sửa đúng phần này. Đóng rồi mở lại để xem bản mới nhất.'}</p> : null;
+}
 /** Thêm một dòng rồi đưa con trỏ vào ô tên còn trống của nó (`data-name`), để gõ luôn. */
 export function addRow(box: Element | null | undefined, add: () => void) {
   add();
