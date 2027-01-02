@@ -4,9 +4,9 @@ Mỗi lần rà soát đọc file này trước, không báo lại mục đã gh
 
 Quy mô thử: 30 người sau một năm, 240 dự án, 15.660 buổi công, 2.000 hồ sơ.
 
-## Lần chạy gần nhất: lần 6, 02/01/2027, commit `90891b2`, bản 1.9.6
+## Lần chạy gần nhất: lần 7, 8, 9, ngày 02/01/2027, commit `5f84d48`, sau bản 1.9.6
 
-Lần đầu từ lần 1 có Docker. Từ lần 5 không có file nâng cấp nào mới, phần đổi là giao diện và ba bản sửa DB-23, DB-24, DB-25: đọc lại, không thấy lỗi. Phần còn lại là đo lại trên Postgres 17.6 và thử những mục trước đây chưa kiểm được.
+Chạy liền ba lần. Lần 7 đo lại sau DB-26 và DB-27. Lần 8 tìm ra DB-28, DB-29 và lý do phải sửa DB-04. Lần 9 áp cả ba bản sửa vào một database rồi đo lại mọi hàm hay gọi: không có vấn đề mới.
 
 Đừng đo thời gian gọi hàm bằng PGlite: nó là Postgres 19, còn Supabase chạy 17. DB-26 không hiện ra trên PGlite.
 
@@ -39,13 +39,27 @@ Mốc để so các lần sau (Docker, gọi qua PostgREST, trung vị, 1 năm r
 
 `private.log` chiếm 34 MB ở 1 năm, 168 MB ở 5 năm.
 
+Bảng trên là của lần 6. Lần 9, dữ liệu 5 năm khác bộ của lần 6 nên đừng so thẳng hai bảng: 1.200 dự án, 39.150 buổi công, 2.400 chuyến, 10.000 hồ sơ, 1.500 lượt sửa dự án trong tháng, đã áp DB-04, DB-28, DB-29:
+
+| Hàm | Quản lý | Nhân viên |
+|---|---|---|
+| `pull()` toàn bộ | 295 đến 387 ms, 7,2 MB | 123 đến 132 ms, 1,1 MB |
+| `pull()` 10, 300, 1.900 thay đổi | 4, 16, 54 ms | 12, 50, 202 ms |
+| `claude_pull()` | 111 ms, 2,8 MB | 87 ms, 1 MB |
+| `notices()` | 2,7 ms | 12 đến 21 ms |
+| `surveys()` | | 20 đến 33 ms, 215 KB |
+| `files()`, 10.000 hồ sơ | 105 ms, 2,2 MB | 19 ms, 300 KB |
+| `save()` 500 buổi công, 200 dự án | 278, 566 ms | |
+| `health()`, `take_snapshot()`, `snapshots()` 51 bản | 129, 292 đến 363, 232 ms | |
+| `version()`, `my_role()`, `schema_version()` | 2 đến 4 ms | 2 đến 4 ms |
+
 ## Vấn đề đang mở
 
 | Mã | Mức | Vấn đề | Số đo | Trạng thái |
 |---|---|---|---|---|
 | DB-02 | Cao, cần đo production | `auth.audit_log_entries` thêm 2 dòng mỗi lần một phiên làm mới token (mỗi giờ một lần), không có hạn lưu. Trang Lưu trữ gộp nó vào "Hệ thống" nên không thấy | 833 byte mỗi lần làm mới, đo trên 600 lần. Ước tính 30 máy: 66 MB mỗi năm nếu mở 10 giờ mỗi ngày làm việc, 219 MB nếu chạy nền suốt | Chủ dự án duyệt tắt ghi vào database ngày 01/01/2027, phải bật tay trên trang Supabase của từng công ty, xem dưới |
-| DB-04 | Thấp | `vacuum full private.log` chạy hằng tuần kể cả khi chưa bật chuyển lịch sử, tức không có gì để dọn | 31 MB WAL cho bảng 33 MB, bảng không nhỏ đi | Để theo dõi |
-| DB-05 | Thấp | `duties_person_idx` trùng phần đầu của `duties_slot` | 160 kB | Cần `idx_scan` của production trước khi đề xuất bỏ |
+| DB-04 | Vừa khi gần đầy | `vacuum full private.log` chạy hằng tuần kể cả khi chưa bật chuyển lịch sử, tức không có gì để dọn. Lệnh này chép cả bảng nên cần thêm chỗ trống bằng đúng bảng lớn nhất database, lúc gần đầy có thể đẩy qua mức của gói | 31 MB WAL cho bảng 33 MB, 15 MB cho bảng 15 MB, bảng không nhỏ đi | Đã làm, chờ gộp, PR [#313](https://github.com/minhz99/Gantto/pull/313): việc dọn hằng đêm chỉ đặt lịch khi trong 15 ngày qua có lịch sử chuyển đi |
+| DB-05 | Thấp | `duties_person_idx` trùng phần đầu của `duties_slot` | 160 kB, 496 kB ở 5 năm. Thử bỏ rồi chèn 20.000 buổi công: không nhanh hơn rõ ràng | Để nguyên, không đáng sửa |
 | DB-06 | Thấp | `private.files`: file nộp dở và file của dự án đã xoá không có hạn lưu | 2.000 dòng chiếm 360 kB | Để theo dõi |
 | DB-07 | Vừa | Nhân viên được đổi thành quản lý lúc đang mở phần mềm thì chỉ thấy phần dữ liệu cũ của nhân viên, không báo gì, tới khi mở lại. `connect()` trong `src/store.ts` không so quyền nên `pull()` vẫn xin từ số thứ tự cũ | Còn 32 trên 240 dự án, 522 trên 15.660 buổi công | Đã sửa và gộp, PR [#219](https://github.com/minhz99/Gantto/pull/219), bản 1.8.31. Còn sót: đổi quyền ba lần trong khoảng một giây thì có vài khoảng rất hẹp vẫn thiếu dữ liệu |
 | DB-08 | Vừa | Mỗi file nộp phát hai tin `ho-so`, máy nào nghe cũng tải lại nguyên danh sách hồ sơ dù không trang nào hiện hồ sơ. `fresh('files')` chỉ tiết kiệm khi danh sách không đổi | 30 máy, một file: 1,9 MB khi có 2.000 hồ sơ, 9,7 MB khi có 10.000, chưa nén. Khoảng 97% là của máy quản trị và quản lý | Đã sửa và gộp phần ứng dụng, PR [#220](https://github.com/minhz99/Gantto/pull/220), bản 1.8.31. Muốn `fresh()` chỉ trả dòng đổi thì cần migration, chưa đề xuất. Phần sót là lượt hỏi mỗi phút của máy không ai xem hồ sơ: đã sửa, đã gộp, PR [#281](https://github.com/minhz99/Gantto/pull/281). Máy để không 8 giờ từ 481 lượt hỏi còn 1. Lượt tải lúc mở phần mềm vẫn còn |
@@ -68,6 +82,8 @@ Mốc để so các lần sau (Docker, gọi qua PostgREST, trung vị, 1 năm r
 | DB-25 | Vừa | Lời gọi tới Supabase không có giờ chờ. Kết nối treo mà không báo lỗi thì hàng chờ lưu đứng mãi, hàm `mcp` và `push` chạy tới khi bị Supabase ngắt | Máy chủ giả nhận kết nối mà không trả lời: lời gọi không bao giờ xong. Chưa thấy trên Supabase thật | Đã sửa, đã gộp, PR [#286](https://github.com/minhz99/Gantto/pull/286): ứng dụng chờ 2 phút, hai hàm 30 giây, rồi coi như mất mạng. Nâng cấp database và tải file bộ cài không bị giới hạn |
 | DB-26 | Vừa | Hỏi "người này là ai" chậm: bảy hàm như `private.role()`, `private.let_in()` viết bằng `language sql`, mà Postgres 17 lập lại kế hoạch chạy cho hàm SQL ở mỗi câu lệnh. `save()` chạy nhiều câu lệnh cho mỗi dòng nên hỏi lại 11 lần mỗi dòng, trong lúc giữ khoá ghi của cả công ty | 500 buổi công: gọi 5.501 lần, khoảng 83% của 2,8 giây. Khôi phục 6.000 thay đổi, database 1 nhân: 43,7 giây, lượt lưu của người khác phải chờ từng nhóm 3,5 giây | Đã duyệt ngày 02/01/2027, đã làm, PR [#311](https://github.com/minhz99/Gantto/pull/311), xem dưới |
 | DB-27 | Cao khi dữ liệu lớn dần | `pull()` toàn bộ dựng cả bộ dữ liệu thành `jsonb` trong bộ nhớ rồi mới đổi ra chữ. Nhiều máy mở cùng lúc thì Postgres hết bộ nhớ, tự khởi động lại và mọi máy mất kết nối | Quản lý, 5 năm: 251 MB bộ nhớ riêng để trả về 11,4 MB. 30 máy mở cùng lúc: 3 năm dữ liệu với 512 MB RAM thì sập, 5 năm với 1 GB cũng sập, 1 năm với 512 MB thì chịu được nhưng đã dùng 443 MB. Chưa thấy trên Supabase thật | Đã duyệt ngày 02/01/2027, đã làm, PR [#311](https://github.com/minhz99/Gantto/pull/311), xem dưới |
+| DB-28 | Vừa | Ai sửa một dự án thì mọi máy gọi lại `notices()`, mỗi lượt mở lịch sử mọi dự án của công ty trong 30 ngày rồi mới lọc theo người hỏi | 5 năm, 2.700 dòng lịch sử: nhân viên 26,8 còn 8,5 ms, quản lý không gắn với ai 22,7 còn 2,7 ms. Giống hệt trên 62 tổ hợp người và quyền | Đã làm, chờ gộp, PR [#312](https://github.com/minhz99/Gantto/pull/312) |
+| DB-29 | Thấp | `claude_pull()`, chạy ở mỗi lần dùng công cụ MCP, còn dựng cả bộ dữ liệu thành `jsonb` như `pull()` trước DB-27 | 5 năm, quản lý: 247 còn 111 ms, bộ nhớ cao nhất 92 còn 65 MB. Dữ liệu giống hệt | Đã làm, chờ gộp, PR [#314](https://github.com/minhz99/Gantto/pull/314) |
 
 ### DB-02: đề xuất
 
@@ -159,6 +175,12 @@ Chưa sửa: sao lưu đêm dùng tới 425 MB ở 5 năm, tính cả phần b�
 - `notices()` lọc `private.log` theo ngày mà không có chỉ mục: vẫn 42 ms ở 5 năm.
 - Đổi tên khách hàng của một dự án thì 25 trên 29 máy tải đủ cùng lúc, đúng như `view_moved()` cần. 512 MB RAM, 3 năm, 10 kết nối: chịu được, lâu nhất 1,2 giây.
 
+- Nâng cấp từ 1.9.6 lên hai file của DB-26, DB-27 bằng `public.upgrade()` thật, dữ liệu 5 năm, 50 bản sao lưu, bốn máy đang gọi liên tục: 2,2 đến 2,7 giây, không lời gọi nào hỏng, chậm nhất 1 giây, `pull()` trước và sau giống hệt từng bảng.
+- `surveys()` xét mỗi loại đơn vị một lần thay vì từng đơn vị: 19,9 còn 14,9 ms, không đáng đổi.
+- `save()` hỏi quyền khoảng ba lần mỗi dòng, chiếm gần nửa thời gian, còn 0,5 ms mỗi buổi công. Muốn bỏ thì phải nhớ quyền trong phiên, đổi lấy rủi ro phân quyền, không đáng.
+- `private.log` giữ cả bản trước và bản sau của mỗi lần sửa, bản trước chiếm khoảng một nửa. Chỉ giữ phần đổi thì bớt được chừng ấy nhưng phải sửa mọi hàm đọc lịch sử và dạng gói của Hub. Bật chuyển lịch sử đã giải quyết được, nên để nguyên.
+- `push_work()`: điện thoại không có gì để báo vẫn được xét lại mỗi sáng, nên số thứ tự cũ không lùi quá một ngày.
+
 ## Chưa kiểm được
 
 - `auth.refresh_tokens`: mỗi lần làm mới thêm một dòng, 483 byte. GoTrue chỉ dọn dòng cũ khi bật `GOTRUE_DB_CLEANUP_ENABLED`, chưa biết Supabase có bật không. Không bật thì 30 máy thêm 38 đến 127 MB mỗi năm. `realtime.messages`: bộ thử không có máy chủ Realtime. Câu 2 trong `do-luong.sql` cho biết bảng nào lớn.
@@ -184,3 +206,4 @@ Chưa sửa: sao lưu đêm dùng tới 425 MB ở 5 năm, tính cả phần b�
 - 01/01/2027: chủ dự án cho gộp PR #284, #285, #286 và phát hành 1.9.3.
 - 02/01/2027, lần 6: có Docker trở lại. Tìm ra DB-26 và DB-27, cả hai cần đổi database nên chờ duyệt. Đóng mục deadlock và mục dọn hằng đêm.
 - 02/01/2027: chủ dự án duyệt DB-26, DB-27, làm ở PR #311. Chưa phát hành.
+- 02/01/2027, lần 7 đến 9: chủ dự án bảo chạy liên tục tới khi hết lỗi và mở PR, không cần hỏi lại. Mở PR #312, #313, #314, chưa gộp. Dừng vì lần 9 không có vấn đề mới. Phần còn lại cần số đo của production, xem mục Chưa kiểm được. Đọc lại các hàm SQL, `store.ts`, `cloud.ts`, `transfer.ts`, hai hàm `accounts` và `push`, phần máy chủ của `mcp`.
