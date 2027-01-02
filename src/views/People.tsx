@@ -4,7 +4,7 @@ import { useKept } from '../kept';
 import * as L from '../logic';
 import { pickPeople, type PersonKey, type PersonSort } from '../people';
 import { newId, say, update, useAccess, useStore } from '../store';
-import { isOver, nameKey, settingsOf, unitName, unitOf, unitsOf } from '../settings';
+import { isOver, nameKey, settingsOf, tidy, unitName, unitOf, unitsOf } from '../settings';
 import { leadsOf } from '../units';
 import type { Person, Settings } from '../types';
 import { blend } from '../changes';
@@ -82,11 +82,11 @@ export function PersonForm({ initial, onSaved, onClose }: { initial: Person; onS
   const [p, setP] = useState(initial), [clash, setClash] = useState(false);
   const save = (e: FormEvent) => {
     e.preventDefault();
-    const name = p.name.trim();
+    const name = tidy(p.name);
     if (!name) return;
-    const called = (x: string) => x.split(' ').at(-1) ?? x, short = p.short.trim();
+    const called = (x: string) => x.split(' ').at(-1) ?? x, short = tidy(p.short);
     // Tên gọi do phần mềm tự đặt thì đổi theo họ tên.
-    const own = p.id && short === initial.short && short === called(initial.name.trim());
+    const own = p.id && short === initial.short && short === called(tidy(initial.name));
     const next = { ...p, name, short: own ? called(name) : short || called(name) };
     const saved = next.id ? unlessClash(() => blend(db.people.find(x => x.id === next.id), initial, next)) : next;
     if (!saved) return setClash(true);

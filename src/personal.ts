@@ -40,11 +40,16 @@ export function readPersonal(text: string | null): Personal {
 
 const listeners = new Set<() => void>();
 const listen = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
-export const stored = (key: string) => localStorage.getItem(key);
+/** Bộ nhớ của trình duyệt đầy thì giữ tạm ở đây, tới khi đóng trang. */
+const unsaved = new Map<string, string>();
+export const stored = (key: string) => unsaved.get(key) ?? localStorage.getItem(key);
+function put(key: string, value: string) {
+  try { localStorage.setItem(key, value); unsaved.delete(key); } catch { unsaved.set(key, value); }
+}
 /** Mọi mục có khoá bắt đầu như vậy. */
 export const storedAll = (start: string) => Object.keys(localStorage).filter(k => k.startsWith(start)).map(stored);
 export function store(key: string, value: string | null) {
-  if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value);
+  if (value === null) { unsaved.delete(key); localStorage.removeItem(key); } else put(key, value);
   listeners.forEach(f => f());
 }
 export const useStored = (key: string) => useSyncExternalStore(listen, () => stored(key));
@@ -102,4 +107,4 @@ const LAST = 'quan-ly-du-an/dung-cuoi';
 export const idle = (minutes: number, last: number, now: number) => minutes > 0 && last > 0 && now - last >= minutes * 60_000;
 export const isIdle = () => idle(personal().lock, Number(stored(LAST)), Date.now());
 /** Ghi lại lúc còn người dùng. Lưu trên máy để tắt mở lại phần mềm không qua mặt được khoá. */
-export const touch = () => localStorage.setItem(LAST, String(Date.now()));
+export const touch = () => put(LAST, String(Date.now()));

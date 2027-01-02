@@ -5,7 +5,7 @@ import { clientOf, calledOf, clientsOf, mergeClient, nowOf, plain, saveClient, t
 import { HAS_DOCS, useDocs } from '../docs';
 import * as L from '../logic';
 import { openDialog } from '../menu';
-import { nameKey, roleOr, settingsOf, stageName, stageTone, tabOn } from '../settings';
+import { nameKey, roleOr, settingsOf, stageName, stageTone, tabOn, tidy } from '../settings';
 import { newId, update, useAccess, useStore } from '../store';
 import type { Project } from '../types';
 import { blend } from '../changes';
@@ -93,7 +93,7 @@ export function CustomerForm({ initial, onClose, onSaved }: { initial: Client; o
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || twin) return;
-    const clean = (s: string) => s.replace(/\s+/g, ' ').trim(), id = newId('kh'), form = { name: clean(name), short: clean(short) };
+    const id = newId('kh'), form = { name: tidy(name), short: tidy(short) };
     // Chưa có dòng riêng thì tên lấy từ dự án đầu tiên. Dự án đó đi thì cách viết hoa có thể đổi, không phải có người đổi tên.
     const was = now && !initial.id ? now.name : initial.name;
     const next = unlessClash(() => blend(now, { name: was, short: initial.short }, form));

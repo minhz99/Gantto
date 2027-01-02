@@ -497,3 +497,15 @@ test('gõ nhầm năm của thời hạn thì báo ở đúng ô ngày, không b
   type(document.querySelector<HTMLInputElement>('.due-pair input')!, '01/01/2029');
   assert.deepEqual(due('Thời hạn'), []);
 });
+
+test('tên dán từ nơi khác: tên gọi trên lịch vẫn là chữ cuối, dự án có dấu cách lạ trong tên vẫn xoá được', () => {
+  show(<PersonForm initial={{ id: '', name: '', short: '', dept: 'KT', team: '', active: true }} onClose={() => {}} />);
+  type(field('Họ tên'), 'Ngô\u00a0Văn\u00a0Tổ\u200b'.normalize('NFD'));
+  click(button('Lưu'));
+  const { name, short } = db.people.at(-1)!;
+  assert.deepEqual([name, short], ['Ngô Văn Tổ', 'Tổ']);
+  document.body.replaceChildren();
+  show(<ProjectForm initial={{ ...db.projects[0], company: 'Nhà máy\u00a0Dệt  Sông' }} onClose={() => {}} />);
+  type(field('Tên dự án'), 'Nhà máy Dệt Sông');
+  assert.isFalse([...document.querySelectorAll<HTMLButtonElement>('.danger-body .danger')].at(-1)!.disabled);
+});
