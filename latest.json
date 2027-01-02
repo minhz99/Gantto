@@ -1,0 +1,25 @@
+{
+  "version": "1.9.6",
+  "notes": "Chế độ tương phản cao của Windows: thấy rõ bảng màu, mục đang chọn và thanh tiến độ.\nTổng quan, Cơ cấu lịch: chuyến nhiều loại việc có màu riêng như trên Lịch.\nHồ sơ: gỡ được file mình nộp dở từ máy khác.\nSửa lỗi: Giữ phím Enter khi xoá một mốc thì mất luôn các mốc sau.\nSửa lỗi: Bấm Lưu mà còn sai thì câu báo nằm khuất, tưởng là nút Lưu hỏng.\nSửa lỗi: Mốc, dự án, chuyến đang mở mà bị người khác sửa hoặc xoá thì không báo hoặc báo sai.\nSửa lỗi: Tìm nhanh mở nhầm dự án khi máy khác vừa xoá một dự án.\nSửa lỗi: Bấm nhanh nhiều lần vào một chuyến hay dự án làm đổi biểu mẫu vừa mở.\nSửa lỗi: Ô ngày mất phần năm, tên công ty dài bị đè chữ khi cửa sổ hẹp.\nSửa lỗi: Mạng bị chặn lúc đăng nhập thì báo là sai mật khẩu.",
+  "pub_date": "2027-01-02T03:43:18.750Z",
+  "schema": "20270101030000_tai_nhe_don_rieng",
+  "self": "20261227110000_bo_phan_phu_trach",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYTlqSnhRVktialpTUGxwdkQ0d2huQ2pwT2lVRGRYQVJ0Q2xad0U1M09VRnZGMFFPOE1QazVLbUxVV0VqSzk1b1l3MmEzTnkrZVBDb3k5SmpRbGtuZGEzWmxVTXNLQVFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODYxMTcxCWZpbGU6R2FudHRvXzEuOS42X3g2NC1zZXR1cC5leGUJdmVyc2lvbjoxLjkuNgpQTXJVa2dJQ1dIaFp0eDVhc2xGKzVSZ2hmVnRCK3RzK3JERjkvdVNQWS9pa3BpYlBCT1pUTVAvRTZMaEdCTUQxNmp3Ui8vNVcwMTdUV1Qrc2EwdE5Edz09Cg==",
+      "url": "https://github.com/minhz99/Gantto/releases/download/v1.9.6/gantto_1.9.6_x64-setup.exe"
+    },
+    "du-phong": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYTlqSnhRVktialpTUGxwdkQ0d2huQ2pwT2lVRGRYQVJ0Q2xad0U1M09VRnZGMFFPOE1QazVLbUxVV0VqSzk1b1l3MmEzTnkrZVBDb3k5SmpRbGtuZGEzWmxVTXNLQVFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODYxMTcxCWZpbGU6R2FudHRvXzEuOS42X3g2NC1zZXR1cC5leGUJdmVyc2lvbjoxLjkuNgpQTXJVa2dJQ1dIaFp0eDVhc2xGKzVSZ2hmVnRCK3RzK3JERjkvdVNQWS9pa3BpYlBCT1pUTVAvRTZMaEdCTUQxNmp3Ui8vNVcwMTdUV1Qrc2EwdE5Edz09Cg==",
+      "url": "https://raw.githubusercontent.com/minhz99/Gantto/phat-hanh/gantto_1.9.6_x64-setup.exe"
+    },
+    "admin": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYTlqSnhRVktiallpanNlRTRuamhYODNLeUl2ZlJaZDlUZlEyKzFiMzY3UFlrZ01RaUdCdDNIMlFoMU1YTk54RmRtOE1CdmhiY05GK25zeEJzZHFFM1ZpN0RRTko2bVFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODYxMjk0CWZpbGU6R2FudHRvIEFkbWluXzEuOS42X3g2NC1zZXR1cC5leGUJdmVyc2lvbjoxLjkuNgpnY3NZREtyYk8rcWNsM3lmc3Zad0tGdU84Ymx6NGlBem9BZUZUS2hSTTlqZ1BmWGJEbEFyZ0NCaDdoQ0s0Nk0yOEtPNDJXbmtHQkdBckM5azVZOFVEUT09Cg==",
+      "url": "https://github.com/minhz99/Gantto/releases/download/v1.9.6/gantto-admin_1.9.6_x64-setup.exe"
+    },
+    "admin-du-phong": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYTlqSnhRVktiallpanNlRTRuamhYODNLeUl2ZlJaZDlUZlEyKzFiMzY3UFlrZ01RaUdCdDNIMlFoMU1YTk54RmRtOE1CdmhiY05GK25zeEJzZHFFM1ZpN0RRTko2bVFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODYxMjk0CWZpbGU6R2FudHRvIEFkbWluXzEuOS42X3g2NC1zZXR1cC5leGUJdmVyc2lvbjoxLjkuNgpnY3NZREtyYk8rcWNsM3lmc3Zad0tGdU84Ymx6NGlBem9BZUZUS2hSTTlqZ1BmWGJEbEFyZ0NCaDdoQ0s0Nk0yOEtPNDJXbmtHQkdBckM5azVZOFVEUT09Cg==",
+      "url": "https://raw.githubusercontent.com/minhz99/Gantto/phat-hanh/gantto-admin_1.9.6_x64-setup.exe"
+    }
+  }
+}
