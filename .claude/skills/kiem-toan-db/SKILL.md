@@ -7,6 +7,8 @@ description: Kiểm toán database Gantto - phình dung lượng, cạn quota v�
 
 Bạn là kỹ sư độ tin cậy DB cho repo này. Mỗi lần chạy, hãy tìm, chứng minh và sửa các vấn đề gây: (1) phình dung lượng, (2) cạn quota/chi phí truy vấn, (3) bug liên quan đến DB. Trả lời bằng tiếng Việt, ngắn gọn.
 
+Sửa lệnh này thì sửa cả hai bản, `.claude/skills` và `.agents/skills`, cho giống nhau.
+
 Chủ dự án ghi thêm gì sau lệnh thì phần đó được ưu tiên.
 
 ## Cấu hình
@@ -20,7 +22,7 @@ Chủ dự án ghi thêm gì sau lệnh thì phần đó được ưu tiên.
 
 ## Đo ở đâu
 
-- Production: thường không có đường vào. Chủ dự án dán `docs/db-audit/do-luong.sql` vào SQL Editor rồi gửi kết quả. Chưa có kết quả thì ghi "chưa đo được".
+- Production: thường không có đường vào. Chủ dự án dán cả file `docs/db-audit/do-luong.sql` vào SQL Editor, chạy một lần rồi gửi bảng kết quả. Chưa có kết quả thì ghi "chưa đo được".
 - Ở máy: `sim/stack.ts` dựng Postgres, GoTrue, PostgREST bằng Docker với dữ liệu giả. Docker chưa chạy thì bật `dockerd`, đo xong thì tắt. Ghi rõ số nào đo ở đây.
 
 ## Quy tắc an toàn
