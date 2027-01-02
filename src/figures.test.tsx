@@ -119,6 +119,14 @@ test('khoảng trống công tác không tính là bận ở dòng Còn trống'
   assert.equal(Number(free()), Number(all) - 1);
 });
 
+test('Cơ cấu lịch: chuyến nhiều loại việc có màu riêng như trên Lịch, không trùng màu Khảo sát', () => {
+  const who = db.people.find(x => x.dept === 'KT' && x.active)!.id, trip = (id: string, works: string[]) => ({ ...blankTrip(NOW, [who]), id, title: id, works, firm: true });
+  put({ projects: [], assignments: [], duties: [], trips: [trip('t1', ['khaosat']), trip('t2', ['khaosat', 'hientruong'])] as unknown as Db['trips'] });
+  show(<Overview />);
+  const look = Object.fromEntries([...document.querySelectorAll('.mix-item')].map(x => [x.querySelector('.label')!.textContent, x.querySelector('i')!.className]));
+  assert.deepEqual(look, { 'Khảo sát': 'mix-k-khaosat', 'Khảo sát + Hiện trường': 'mix-own w-many' });
+});
+
 test('mốc khảo sát tự thành lịch được tính ở Cơ cấu lịch và ở Phân công. Chuyến Sự kiện không bị gộp vào Hiện trường', () => {
   const p = { ...db.projects.find(x => L.isOpen(x) && x.tech)!, status: 'auto' as const, helpers: [], milestones: [{ key: 'khaosat', name: 'Khảo sát', plan: NOW, done: '' }] };
   const event = settingsOf(db).works.find(w => w.key === 'sukien') ?? { key: 'sukien', name: 'Sự kiện' };
