@@ -11,7 +11,9 @@ export function CustomerPicker({ value, onChange, onAdd, disabled, first }: { va
   useOutside(box, open, () => setOpen(false));
   const words = plain(q.trim()), now = findClient(db, value);
   const found = clientsOf(db).filter(c => plain(`${c.name} ${c.short}`).includes(words));
-  const take = (called: string) => { onChange(called); setOpen(false); setQ(''); box.current?.querySelector<HTMLElement>('.pick-open')?.focus(); };
+  /** Danh sách sắp đóng, con trỏ về nút mở nó. Biểu mẫu thêm khách hàng mở sau đó, đóng lại thì cũng về nút này. */
+  const back = () => box.current?.querySelector<HTMLElement>('.pick-open')?.focus();
+  const take = (called: string) => { onChange(called); setOpen(false); setQ(''); back(); };
   return (
     <div className="field pick" ref={box}>
       <span>Khách hàng</span>
@@ -20,7 +22,7 @@ export function CustomerPicker({ value, onChange, onAdd, disabled, first }: { va
         <input type="search" aria-label="Tìm khách hàng" placeholder="Tìm khách hàng" autoFocus value={q} onChange={e => setQ(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (words && found.length === 1) take(calledOf(found[0])); } }} />
         <div>{found.map(c => <button type="button" key={c.id || c.name} className="pick-one" aria-pressed={c === now} onClick={() => take(calledOf(c))}><span>{calledOf(c)}</span>{c.short && <small>{c.name}</small>}</button>)}</div>
-        <button type="button" onClick={() => { onAdd(found.length ? '' : q.trim()); setOpen(false); setQ(''); }}>{q.trim() && !found.length ? `Thêm khách hàng “${q.trim()}”` : 'Thêm khách hàng'}</button>
+        <button type="button" onClick={() => { back(); onAdd(found.length ? '' : q.trim()); setOpen(false); setQ(''); }}>{q.trim() && !found.length ? `Thêm khách hàng “${q.trim()}”` : 'Thêm khách hàng'}</button>
       </Drop>}
     </div>
   );

@@ -37,10 +37,8 @@ export function GroupsForm({ picked, onClose }: { picked: string[]; onClose: () 
             </li>
           ))}</ul>
           <div><button type="button" data-add onClick={() => setList([...list, blank([])])}>Thêm nhóm</button></div>
-          {twin && <p className="warn" role="alert">Đã có nhóm {twin.name.trim()}.</p>}
-          <Clash on={clash} />
         </div>
-        <footer><button className="primary" disabled={!!twin}>Lưu</button></footer>
+        <footer>{twin && <p className="warn" role="alert">Đã có nhóm {twin.name.trim()}.</p>}<Clash on={clash} /><button className="primary" disabled={!!twin}>Lưu</button></footer>
       </form>
     </Modal>
   );

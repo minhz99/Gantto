@@ -96,11 +96,11 @@ function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: 
   const days = db.people
     .map(x => ({ name: x.name, n: new Set(mine.filter(a => a.person === x.id).map(a => a.date)).size }))
     .filter(x => p.id && x.n);
-  /** Mở thẻ Mốc và đưa tới dòng báo sai đầu tiên, kể cả khi mốc nằm trong phần đang gập. */
-  const showWrong = (form: HTMLFormElement) => {
-    setTab('moc');
+  /** Mở thẻ có chỗ sai và đưa tới dòng báo đầu tiên, kể cả khi mốc nằm trong phần đang gập. */
+  const showWrong = (form: HTMLFormElement, at: Tab) => {
+    setTab(at);
     setTimeout(() => {
-      const warn = form.querySelector('[data-tab="moc"] .warn'), fold = warn?.closest('details');
+      const warn = form.querySelector(`[data-tab="${at}"] .warn`), fold = warn?.closest('details');
       if (fold) fold.open = true;
       warn?.scrollIntoView({ block: 'nearest' });
     });
@@ -118,9 +118,9 @@ function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: 
     const gone = leadsOf(p).some(x => !stillHere(db.people, leadsOf(initial), [x]).length);
     const now = gone ? withUnits(s, p, unitRows(s, p).map(u => ({ ...u, people: stillHere(db.people, leadsOf(initial), u.people) }))) : p;
     const next = { ...now, viewers: stillHere(db.people, initial.viewers, p.viewers), ...Object.fromEntries(back.map(k => [k, initial[k]])), company: access.edit ? calledNow() : p.company, milestones: p.milestones.map(L.cleanStep), helpers: canHelp ? stillHere(db.people, initial.helpers, p.helpers).filter(x => !leadsOf(now).includes(x)) : p.helpers };
-    if (!next.company) { setTab('chung'); return setAsked(true); }
-    if (lateDue) return setTab('chung');
-    if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(m => L.badRange(m) || L.tooLong(m, initial.milestones.find(x => x.key === m.key)))) return showWrong(e.currentTarget);
+    if (!next.company) { setAsked(true); return showWrong(e.currentTarget, 'chung'); }
+    if (lateDue) return showWrong(e.currentTarget, 'chung');
+    if (next.products.some(x => !x.name.trim()) || lateProduct || p.milestones.some(m => L.badRange(m) || L.tooLong(m, initial.milestones.find(x => x.key === m.key)))) return showWrong(e.currentTarget, 'moc');
     const saved = next.id ? unlessClash(() => blend(db.projects.find(x => x.id === next.id), { ...initial, milestones: initial.milestones.map(L.cleanStep) }, next)) : next;
     if (!saved || L.lostProduct(saved, next)) return setClash(true);
     const was = db.projects.find(x => x.id === next.id), id = next.id || newId('p');

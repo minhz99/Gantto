@@ -453,3 +453,38 @@ test('chuyến của mốc đã xong thì không có nút Xoá, vì xoá rồi l
   assert.deepEqual([canDelete(done, [], 0, later), canDelete(open, [own('a', p.id)], 0, later)], [false, false], 'máy khác vừa đổi ngày xong, vừa tích xong');
   assert.isTrue(canDelete(done, [own('a', p.id), own('b', p.id)], 1), 'mốc còn chuyến khác giữ thì xoá là mất hẳn');
 });
+
+test('dự án: bấm Lưu mà còn sai thì cuộn tới câu báo, không để khuất trong thẻ dài', () => {
+  const seen: (string | null)[] = [], scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) { seen.push(this.textContent); });
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  const draw = show(<ProjectForm initial={L.newProject(settingsOf(db), NOW)} onClose={() => {}} />);
+  const save = () => { click(button('Lưu')); act(() => { vi.runAllTimers(); }); };
+  save();
+  assert.deepEqual(seen, ['Chưa chọn khách hàng.']);
+  seen.length = 0;
+  const p = db.projects.find(x => x.signed && x.deadline && !x.products.length)!;
+  draw(<ProjectForm key="2" initial={p} onClose={() => {}} />);
+  type(field('Ngày ký hợp đồng'), '01/01/2040');
+  save();
+  assert.deepEqual(seen, ['Thời hạn đang sớm hơn ngày ký.']);
+  vi.useRealTimers();
+  scroll.mockRestore();
+});
+
+test('nhóm trùng tên: câu báo nằm cạnh nút Lưu đang khoá, không khuất cuối danh sách dài', () => {
+  show(<GroupsForm picked={[]} onClose={() => {}} />);
+  type(field('Tên nhóm'), 'Ban giám đốc');
+  click(button('Thêm nhóm'));
+  type([...document.querySelectorAll<HTMLInputElement>('dialog li input')].at(-1)!, 'ban giám đốc');
+  assert.deepEqual([button('Lưu').disabled, document.querySelector('dialog footer [role=alert]')?.textContent], [true, 'Đã có nhóm ban giám đốc.']);
+});
+
+test('dự án: thêm khách hàng ngay trong ô chọn, lưu xong con trỏ về ô Khách hàng', () => {
+  show(<ProjectForm initial={L.newProject(settingsOf(db), NOW)} onClose={() => {}} />);
+  click(button('Chọn khách hàng'));
+  type(document.querySelector<HTMLInputElement>('[aria-label="Tìm khách hàng"]')!, 'Khách mới tinh');
+  act(() => button('Thêm khách hàng “Khách mới tinh”').focus());
+  click(button('Thêm khách hàng “Khách mới tinh”'));
+  click([...document.querySelectorAll<HTMLButtonElement>('dialog footer button.primary')].at(-1)!);
+  assert.deepEqual([document.querySelectorAll('dialog').length, document.activeElement?.getAttribute('aria-label')], [1, 'Khách hàng: Khách mới tinh']);
+});
