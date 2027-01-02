@@ -4,7 +4,7 @@ import { DESKTOP } from '../backend';
 import { browse, TOKENS } from '../external';
 import { applyToken, FNS, forgetToken, isOld, refresh, rows as ask, useFunctionsError, useKeeping, type Row } from '../functions';
 import { useStore } from '../store';
-import { DeleteButton } from '../ui';
+import { DeleteButton, useStay } from '../ui';
 import { LoadError, useSubmit } from './Gate';
 import { TokenField } from './NewCompany';
 
@@ -51,9 +51,9 @@ export function Functions({ rows, first, settle, rest }: Omit<ReturnType<typeof 
     await settle();
   });
   const start = () => { setSaid(''); send.setError(''); setAsking(true); };
-  const busy = send.busy || now.busy;
+  const busy = send.busy || now.busy, box = useStay<HTMLElement>(asking);
   return (
-    <section className="panel site">
+    <section className="panel site" ref={box}>
       <div className="panel-head"><h2>Hàm trên Supabase</h2>{!first.error && <span className={rows && !old.length ? 'tag on' : 'tag near'}>{busy ? 'Đang cập nhật' : !rows ? 'Đang kiểm tra' : old.length ? 'Có bản mới' : 'Bản mới nhất'}</span>}</div>
       <LoadError load={first} />
       {rows && <table><tbody>{rows.map(r => <tr key={r.fn}><td>{FNS[r.fn]}</td><td>{stateOf(r)}</td></tr>)}</tbody></table>}

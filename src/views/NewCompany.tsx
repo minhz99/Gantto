@@ -130,8 +130,8 @@ export function NewCompany({ from, onBack, onDone }: { from?: Restored; onBack: 
       look.setError(e.message);
     }
   });
-  // Cài hỏng thì biểu mẫu hiện lại từ đầu trang, câu báo nằm ở cuối.
-  const broke = !!run.error && !installing;
+  // Cài hỏng, hay mã hết hạn phải dán lại, thì trang hiện lại từ đầu còn câu báo nằm ở cuối.
+  const broke = !installing && !!(page === 1 ? look.error : run.error);
   useEffect(() => { if (broke) document.querySelector('.setup form [role=alert]')?.scrollIntoView({ block: 'center' }); }, [broke]);
   /** Người đã có mật khẩu tạm thì giữ nguyên, vì có thể đã gửi lời mời cho họ. */
   const redo = useSubmit(async () => {

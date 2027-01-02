@@ -274,6 +274,16 @@ export function ColorPick({ label, value, disabled, onChange }: { label: string;
   );
 }
 
+/** Biểu mẫu dài trong trang vừa đóng thì trang ngắn lại và chỗ đang xem trôi sang phần khác: đưa phần chứa nó về trước mắt. */
+export function useStay<T extends HTMLElement>(open: boolean) {
+  const box = useRef<T>(null), was = useRef(open);
+  useEffect(() => {
+    if (was.current && !open) box.current?.scrollIntoView({ block: 'nearest' });
+    was.current = open;
+  }, [open]);
+  return box;
+}
+
 /** Bảng rộng hơn màn hình thì mở ra là thấy cột hiện tại. `key` đổi thì cuộn lại. */
 export function useNowShown(key: string) {
   const box = useRef<HTMLDivElement>(null);

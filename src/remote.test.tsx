@@ -10,6 +10,7 @@ import { button, buttons, click, field, show, type } from './testui';
 import { Bell } from './views/Bell';
 import { ClaudeHelp } from './views/Claude';
 import { Functions, useFunctions } from './views/Functions';
+import { Keys } from './views/Keys';
 import { PersonalSettings } from './views/Personal';
 import { Storage } from './views/Storage';
 
@@ -79,6 +80,20 @@ test('đang đổi mã thì chưa xoá mã được, kẻo mã mới vẫn đư�
   await act(async () => { document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   assert.isTrue(button('Ngừng tự cập nhật').disabled);
   await act(async () => { done(); });
+});
+
+test('biểu mẫu dán mã dài vừa đóng: phần đó được đưa về trước mắt', async () => {
+  const seen = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+  at.rows = [row('accounts', '9')];
+  const titles = () => seen.mock.contexts.map(x => (x as Element).querySelector('h2')?.textContent);
+  await draw(<><Keys settle={async () => {}} rest={p => p} /><Fns /></>);
+  await tap('Dùng mã quyền hẹp');
+  assert.deepEqual(titles(), []);
+  await tap('Huỷ');
+  await act(async () => { document.querySelector<HTMLElement>('[aria-label="Lưu mã Supabase"]')!.click(); });
+  await tap('Huỷ');
+  assert.deepEqual(titles(), ['Hàm trên Supabase', 'Tự động cập nhật']);
+  seen.mockRestore();
 });
 
 test('chuông: thông báo về lúc hộp đang mở thì đóng hộp cũng tính là đã xem', async () => {

@@ -4,7 +4,7 @@ import { browse } from '../external';
 import { forgetToken, refresh, saveFullToken, useKeeping } from '../functions';
 import { KEY_PAGE } from '../cloudflare';
 import { forgetKey, keepFresh, saveKey, useKeyKept, useSite } from '../site';
-import { DeleteButton, Field } from '../ui';
+import { DeleteButton, Field, useStay } from '../ui';
 import type { useFunctions } from './Functions';
 import { useSubmit } from './Gate';
 import { TokenField, TokenGuide } from './NewCompany';
@@ -21,6 +21,7 @@ export function Keys({ settle, rest }: Pick<ReturnType<typeof useFunctions>, 'se
     setAsking('');
     if (kind === 'supabase') await now.submit(); else await keepFresh();
   });
+  const box = useStay<HTMLElement>(!!asking);
   const busy = save.busy || now.busy, kept = supabase === 'full' && cloudflare, ready = kept && !!site;
   const start = (kind: 'supabase' | 'cloudflare') => { setSaid(''); setText(''); save.setError(''); setAsking(kind); };
   const row = (kind: 'supabase' | 'cloudflare', name: string, kept: boolean, state: string, forget: () => void): ReactNode => (
@@ -30,7 +31,7 @@ export function Keys({ settle, rest }: Pick<ReturnType<typeof useFunctions>, 'se
     </div>}</td></tr>
   );
   return (
-    <section className="panel site">
+    <section className="panel site" ref={box}>
       <div className="panel-head"><h2>Tự động cập nhật</h2><span className={ready ? 'tag on' : 'tag near'}>{busy ? 'Đang cập nhật' : ready ? 'Đang bật' : kept ? 'Chưa có bản web' : 'Chưa đủ mã'}</span></div>
       <table className="keys"><tbody>
         {row('supabase', 'mã Supabase', supabase === 'full', supabase === 'full' ? 'Đã lưu' : supabase ? 'Chỉ cập nhật hàm' : 'Chưa lưu', forgetToken)}
