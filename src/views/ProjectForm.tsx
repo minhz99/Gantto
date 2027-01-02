@@ -4,7 +4,7 @@ import { CLOUD } from '../backend';
 import * as L from '../logic';
 import { newId, update, useAccess, useStore } from '../store';
 import { calledOf, clientOf, clientsOf, findClient, retitle, type Client } from '../customers';
-import { asStage, HELPERS, hasPart, isOver, joinTypes, roleName, setStage, settingsOf, stagesOf, stepsFor, typesOf, waitName, waitsOf } from '../settings';
+import { asStage, HELPERS, hasPart, isOver, joinTypes, roleName, setStage, settingsOf, stagesOf, stepsFor, tidy, typesOf, waitName, waitsOf } from '../settings';
 import type { Milestone, OwnField, Product, Project } from '../types';
 import { blend } from '../changes';
 import { addRow, Clash, DateInput, dmy, dropRow, Field, Modal, NOT_BLANK, tabKeys, unlessClash } from '../ui';
@@ -214,7 +214,7 @@ function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: 
             {access.edit && initial.id && <details className="wide danger-zone"><summary>Xoá dự án</summary><div className="danger-body">
               <p className="hint">Xoá hẳn dự án này{work > 0 && ` cùng ${work} lượt lịch`}. Gõ đúng tên dự án “{initial.company}” để xác nhận.</p>
               <Field label="Tên dự án"><input value={typedName} autoComplete="off" spellCheck={false} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} onChange={e => setTypedName(e.target.value)} /></Field>
-              <div><button type="button" className="solid danger" disabled={typedName.trim() !== initial.company.trim()} onClick={remove}>Xoá dự án</button></div>
+              <div><button type="button" className="solid danger" disabled={tidy(typedName) !== tidy(initial.company)} onClick={remove}>Xoá dự án</button></div>
             </div></details>}
           </div>
           <div {...panel('moc')}>

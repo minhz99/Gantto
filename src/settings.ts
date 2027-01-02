@@ -348,8 +348,10 @@ export function settle(s: Settings, before: Settings, places: Set<string>): Sett
     ...(office ? { office: office.day, satOffice: office.sat } : {}), ...(trip ? { trip: trip.day, satTrip: trip.sat } : {}) };
 }
 
+/** Tên dán từ Word, Zalo hay lẫn dấu cách đặc biệt, ký tự ẩn và dấu tiếng Việt tách rời. */
+export const tidy = (s: string) => s.normalize('NFC').replace(/[\u200b\ufeff]/g, '').replace(/\s+/g, ' ').trim();
 /** So tên không kể chữ hoa, khoảng trắng thừa. */
-export const nameKey = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+export const nameKey = (s: string) => tidy(s).toLowerCase();
 /** Danh sách loại hình ban đầu, lấy từ loại dự án đã gõ tay, dùng nhiều đứng trước. */
 export function typesFrom(projects: Pick<Project, 'type'>[]): ProjectType[] {
   const used = new Map<string, Map<string, number>>();

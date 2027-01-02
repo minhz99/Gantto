@@ -118,3 +118,10 @@ test('Cài đặt công ty: bảng vai trò và việc xếp theo ngày xuống 
   const at = Number(css.slice(0, css.indexOf('  .own-steps:is(.works, .roles) > li { grid-template-columns: 24px 1fr 1fr 40px')).match(/@media \(max-width: (\d+)px\) \{\n$/)?.[1]);
   assert.isAtLeast(at, 700);
 });
+
+test('chế độ tương phản cao của Windows: bảng màu còn màu, nút và thẻ đang chọn, dòng menu đang đứng vẫn thấy', () => {
+  const block = css.split('@media (forced-colors: active) {')[1] ?? '';
+  assert.match(block, /\.palette button[^{]*\{ forced-color-adjust: none \}/);
+  assert.match(block, /\.seg[^{]*aria-pressed=true[^{]*\.menu button:is\(:hover, :focus-visible\)[^{]*\{[^}]*background: Highlight/);
+  assert.match(block, /\.tabs \[role=tab\]:not\(\[aria-selected=true\]\) \{ border-color: Canvas \}/);
+});

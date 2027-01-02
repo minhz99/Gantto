@@ -640,3 +640,14 @@ details.danger-zone { border: 1px solid var(--line); border-radius: var(--radius
   .settings .auto-duty tbody :is(th, td) { width: auto; padding: 0 } .auto-duty tbody th { grid-column: 1/-1 }
   .auto-duty tbody td:not(:empty)::before { content: attr(data-how); display: block; font-size: var(--fs-sm); color: var(--mute) }
 }
+
+/* Chế độ tương phản cao của Windows bỏ hết màu nền và bóng. Chỗ nào chỉ phân biệt bằng nền, bóng thì vẽ lại bằng màu của Windows. */
+@media (forced-colors: active) {
+  i:empty, .meter i, .stack-bar > span, .palette button { forced-color-adjust: none }
+  .pg-due > i:empty { background: CanvasText }
+  :is(.seg, .ahead-days, .cal-grid, .personal .groups, .finder, .preview-bar) :is([aria-pressed=true], [aria-selected=true]), .pick-one[aria-pressed=true], .menu-row [aria-checked=true], nav a[aria-current], .menu button:is(:hover, :focus-visible):not(:disabled) { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important }
+  :is(.seg, .ahead-days, .cal-grid, .personal .groups, .finder, .preview-bar) :is([aria-pressed=true], [aria-selected=true]) *, .pick-one[aria-pressed=true] *, .menu button:is(:hover, :focus-visible):not(:disabled) * { color: inherit !important }
+  .menu button:focus-visible { outline: 2px solid CanvasText !important; outline-offset: -4px }
+  .tabs [role=tab]:not([aria-selected=true]) { border-color: Canvas }
+  :is(.att, .plan, .runs) .clash { outline: 2px dashed CanvasText; outline-offset: -3px }
+}
