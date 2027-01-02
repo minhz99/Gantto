@@ -64,3 +64,19 @@ test('danh sách hồ sơ hỏi quyền một lần cho cả lượt gọi, khô
   assert.equal(n, 2000);
   assert.isBelow(await asked() - was, 10);
 }));
+
+/* Ai sửa một dự án thì mọi máy hỏi lại thông báo, nên không được mở lịch sử dự án của người khác, xem DB-28 trong docs/db-audit/STATE.md. */
+test('thông báo chỉ xét lịch sử những dự án của người hỏi', () => pg.transaction(async tx => {
+  const person = (await tx.query<{ id: string }>('select id from public.people order by id limit 1')).rows[0].id;
+  await tx.query("select set_config('track_functions', 'all', true), set_config('test.uid', $1, true), set_config('test.jwt', $2, true)", [uuid(1), JSON.stringify({ session_id: session(1) })]);
+  await tx.exec('set local session_replication_role = replica'); // công ty thử này không có quản trị
+  await tx.query('update public.accounts set person = $1 where id = $2', [person, uuid(1)]);
+  await tx.exec('set local session_replication_role = origin');
+  await tx.exec("update public.projects set deadline = '2027-06-01' where true; update private.log set who = null where tbl = 'projects'");
+  const asked = async () => (await tx.query<{ n: number }>("select coalesce(pg_stat_get_xact_function_calls('private.leads(text,text,jsonb,text)'::regprocedure), 0)::int as n")).rows[0].n;
+  const mine = (await tx.query<{ n: number }>('select count(*)::int as n from public.projects where $1 in (tech, sales)', [person])).rows[0].n;
+  const was = await asked(), { rows: [{ n }] } = await tx.query<{ n: number }>("select jsonb_array_length(public.notices() -> 'list') as n");
+  assert.isAtLeast(n, mine);
+  assert.isBelow(await asked() - was, 240); // ít hơn số dự án, trong khi lịch sử có đủ mọi dự án
+  await tx.rollback();
+}));
