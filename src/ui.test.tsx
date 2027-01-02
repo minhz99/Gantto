@@ -52,6 +52,9 @@ test('bấm đúp thứ mở hộp thoại: cú thứ hai không trúng ô trong
   assert.isFalse(tick.checked);
   clickAgain(tick);
   assert.isFalse(tick.checked, 'bấm ba cú liền');
+  const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 2 });
+  act(() => { tick.dispatchEvent(down); });
+  assert.isTrue(down.defaultPrevented, 'danh sách chọn không được mở ra lúc nhấn xuống');
   click(tick);
   assert.isTrue(tick.checked);
 });

@@ -488,3 +488,12 @@ test('dự án: thêm khách hàng ngay trong ô chọn, lưu xong con trỏ v�
   click([...document.querySelectorAll<HTMLButtonElement>('dialog footer button.primary')].at(-1)!);
   assert.deepEqual([document.querySelectorAll('dialog').length, document.activeElement?.getAttribute('aria-label')], [1, 'Khách hàng: Khách mới tinh']);
 });
+
+test('gõ nhầm năm của thời hạn thì báo ở đúng ô ngày, không báo ở ô Sau ngày ký', () => {
+  const p = db.projects.find(x => x.signed && x.deadline && !x.products.length)!, due = (at: string) => [...document.querySelectorAll<HTMLInputElement>('.due-pair input')].filter(x => x.validationMessage).map(x => x.closest('.field')!.textContent!.slice(0, at.length));
+  show(<ProjectForm initial={{ ...p, signed: '2026-10-28' }} onClose={() => {}} />);
+  type(document.querySelector<HTMLInputElement>('.due-pair input')!, '01/01/2927');
+  assert.equal(due('Thời hạn')[0], 'Thời hạn');
+  type(document.querySelector<HTMLInputElement>('.due-pair input')!, '01/01/2029');
+  assert.deepEqual(due('Thời hạn'), []);
+});

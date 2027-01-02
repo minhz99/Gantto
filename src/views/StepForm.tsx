@@ -11,6 +11,8 @@ import { Clash, ColorPick, DateInput, dm, Field, Modal, NOT_BLANK, unlessClash, 
 /** Loại mốc thường kéo dài mà chưa có ngày thì để trống sẵn ngày bắt đầu. */
 export const openStep = (m: Milestone, s: Settings): Milestone => (L.isRanged(m, s) && !m.plan && !m.done ? { from: '', ...m } : m);
 
+/** Thời hạn xa nhất, tính bằng ngày từ ngày ký. Gõ nhầm năm thì lỗi hiện ở ô ngày. */
+export const LAST_DUE = 9999;
 /** Đặt thời hạn bằng cách đếm từ ngày ký, như cách hợp đồng hay ghi. Sửa ngày trực tiếp thì con số tự đổi theo. */
 export function AfterSigned({ signed, value, off, onChange }: { signed: string; value: string; off?: boolean; onChange: (d: string) => void }) {
   const s = settingsOf(useStore().db);
@@ -22,7 +24,7 @@ export function AfterSigned({ signed, value, off, onChange }: { signed: string; 
   const apply = (n: string, u: L.Unit) => { setTyped(n); setUnit(u); const d = at(n, u); if (d) onChange(d); };
   return (
     <div className="field"><span>Sau ngày ký</span><div className="after">
-      <input type="number" min={0} max={9999} step={1} aria-label="Số, tính từ ngày ký" disabled={!signed || off} value={shown} onChange={e => apply(e.target.value, unit)} onBlur={() => { if (!typed) setTyped(null); }} />
+      <input type="number" min={0} max={LAST_DUE} step={1} aria-label="Số, tính từ ngày ký" disabled={!signed || off} value={shown} onChange={e => apply(e.target.value, unit)} onBlur={() => { if (!typed) setTyped(null); }} />
       <select aria-label="Đơn vị" disabled={!signed || off} value={unit} onChange={e => apply(shown, e.target.value as L.Unit)}>
         {Object.entries(L.UNITS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
       </select>

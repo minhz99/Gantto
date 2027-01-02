@@ -19,7 +19,7 @@ import { PeoplePicker, Picker } from './PeoplePicker';
 import { DataList } from './DataList';
 import { ProjectFacts } from './ProjectFacts';
 import { pastSteps } from '../stepcolor';
-import { AfterSigned, missingSteps, openStep, pickStep, StepColor, StepDates, StepOptions } from './StepForm';
+import { AfterSigned, LAST_DUE, missingSteps, openStep, pickStep, StepColor, StepDates, StepOptions } from './StepForm';
 
 /** Ô nhập của một mục công ty tự đặt. Giá trị cũ không hợp với kiểu mới thì vẫn hiện như chữ, để không bị giấu mất. */
 function OwnInput({ field, value, off, onChange }: { field: OwnField; value: string; off: boolean; onChange: (v: string) => void }) {
@@ -86,8 +86,9 @@ function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: 
   };
   const text = (k: (typeof CONTACT)[number]) =>
     <input value={p[k].replace(/\n+/g, ', ')} type={k === 'phone' ? 'tel' : 'text'} disabled={!canContact} onChange={e => set(k, e.target.value)} />;
+  const lastDue = p.signed && L.addDays(p.signed, LAST_DUE);
   const date = (k: 'signed' | 'deadline' | 'waitingSince') =>
-    <DateInput value={p[k]} disabled={k === 'waitingSince' ? !canInfo : !canDue} onChange={d => set(k, d)} />;
+    <DateInput value={p[k]} disabled={k === 'waitingSince' ? !canInfo : !canDue} max={k === 'deadline' ? lastDue : ''} onChange={d => set(k, d)} />;
   const holders = [...unitRows(s, p).map(u => u.key), ...(hasPart(s, 'hotro') || p.helpers.length ? [HELPERS] : [])], own = Object.keys(p.rights).length > 0;
   const load = Math.max(0, ...leadsIn(s, p, 'KT').map(id => db.projects.filter(x => x.id !== p.id && L.isWorking(x, s) && leadsIn(s, x, 'KT').includes(id)).length + (L.isWorking(p, s) ? 1 : 0)));
   const lateDue = !!p.signed && !!p.deadline && p.deadline < p.signed, lateProduct = p.products.some(x => x.deadline && x.deadline < p.signed);
@@ -225,7 +226,7 @@ function Edit({ initial, onSaved, onClose }: { initial: Project; onSaved?: (id: 
                 <section key={x.id} className="product" aria-label={x.name || 'Sản phẩm mới'}>
                   <div className="product-head">
                     <Field label="Tên sản phẩm"><input required {...NOT_BLANK} value={x.name} disabled={!canDate} onChange={e => setProduct(x.id, { name: e.target.value })} /></Field>
-                    <Field label="Thời hạn"><DateInput value={x.deadline} disabled={!canDue} onChange={deadline => setProduct(x.id, { deadline })} /></Field>
+                    <Field label="Thời hạn"><DateInput value={x.deadline} max={lastDue} disabled={!canDue} onChange={deadline => setProduct(x.id, { deadline })} /></Field>
                     <AfterSigned signed={p.signed} off={!canDue} value={x.deadline} onChange={deadline => setProduct(x.id, { deadline })} />
                     {canDate && droppable(x) && access.may(initial, L.removeProduct(p, x.id)) && <button type="button" className="danger" onClick={() => setP(L.removeProduct(p, x.id))}>Xoá</button>}
                   </div>

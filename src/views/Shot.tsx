@@ -26,13 +26,15 @@ export function ShotButton({ label }: { label: string }) {
   const [on, setOn] = useState(false);
   const [done, setDone] = useState<Done | 'busy' | 'bad' | null>(null);
   const [saving, setSaving] = useState(false);
+  /** Con trỏ đang ở trên thẻ báo. */
+  const [held, setHeld] = useState(false);
   const url = done && typeof done === 'object' ? done.url : '';
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   useEffect(() => {
-    if (!done || done === 'busy' || saving) return;
+    if (!done || done === 'busy' || saving || held) return;
     const t = setTimeout(() => setDone(null), 20_000);
     return () => clearTimeout(t);
-  }, [done, saving]);
+  }, [done, saving, held]);
   const take: Take = (el, shot) => {
     setOn(false);
     setDone('busy');
@@ -54,7 +56,7 @@ export function ShotButton({ label }: { label: string }) {
     <>
       <button type="button" className="shot-open" onClick={() => { swallowSecond(); setDone(null); setOn(true); }}><svg viewBox="0 0 18 16" aria-hidden="true"><path d="M1.5 4.5h3.2L6 2.5h6l1.3 2h3.2v9h-15z" /><circle cx="9" cy="8.8" r="2.7" /></svg>Chụp</button>
       {on && <Picker onTake={take} onClose={() => setOn(false)} />}
-      {done && <div className="shot-done" role="status">
+      {done && <div className="shot-done" role="status" onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}>
         {typeof done === 'object' && <img src={done.url} alt="" />}
         <b>{done === 'busy' ? 'Đang chụp' : done === 'bad' ? 'Không chụp được' : done.copied ? 'Đã chép ảnh vào clipboard' : done.again ? 'Vẫn chưa chép được, bấm Lưu file' : 'Chưa chép được ảnh vào clipboard'}</b>
         {typeof done === 'object' && done.saved !== undefined && <p className="shot-path">{done.saved ? <>Đã lưu vào thư mục <b title={done.saved}>{done.saved.replace(/[\\/][^\\/]*$/, '')}</b></> : 'Đã lưu vào thư mục tải xuống của trình duyệt'}</p>}
@@ -64,7 +66,7 @@ export function ShotButton({ label }: { label: string }) {
           {typeof done === 'object' && (done.failed ? <button type="button" disabled={saving} onClick={() => void save(done, true)}>Chọn thư mục khác</button>
             : done.saved === undefined ? <button type="button" disabled={saving} onClick={() => void save(done)}>Lưu file</button>
               : DESKTOP && <button type="button" onClick={() => void reveal(done.saved!).catch(() => {})}>Mở thư mục</button>)}
-          <button type="button" onClick={() => setDone(null)}>Đóng</button>
+          <button type="button" onClick={() => { setHeld(false); setDone(null); }}>Đóng</button>
         </div>}
       </div>}
     </>

@@ -27,8 +27,9 @@ export const secondClick = (e: { detail: number }) => e.detail > 1;
 /** Hộp thoại, menu, thẻ nổi đóng ngay ở cú bấm đầu, nên cú thứ hai của bấm đúp trúng thứ nằm bên dưới, như ô ngày của lịch, và mở thêm một hộp khác. Hộp thoại vừa mở thì cú đó trúng một ô trong hộp. Bỏ cú đó và các cú liền sau. */
 export function swallowSecond() {
   const stop = (e: globalThis.MouseEvent) => { if (secondClick(e)) { e.preventDefault(); e.stopPropagation(); } else off(); };
-  const off = () => removeEventListener('click', stop, true);
-  addEventListener('click', stop, true);
+  // Danh sách chọn mở ngay từ lúc nhấn xuống, trước khi có click.
+  const off = () => ['mousedown', 'click'].forEach(x => removeEventListener(x, stop as EventListener, true));
+  ['mousedown', 'click'].forEach(x => addEventListener(x, stop as EventListener, true));
   setTimeout(off, 600);
 }
 
