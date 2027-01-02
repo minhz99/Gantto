@@ -55,8 +55,8 @@ const admin = { name: "Người 'Quản' Trị", email: 'Sep@Vi-Du.vn', password
 const fast = async () => {};
 
 test('chờ Supabase sẵn sàng mà mất mạng suốt: báo là mất mạng, không bảo Supabase đang tạm dừng', async () => {
-  const s = await supabase(), send = ((url: string, init: RequestInit) => (String(url).includes('/health') ? Promise.reject(new TypeError('mạng')) : s.send(url, init))) as typeof fetch;
-  const said = await setUp({ target: { name: 'A', organization: 'org' }, admin }, { call: apiCall('sbp_dung', send), sources, send, on: () => {}, wait: fast }, () => {}).then(() => '', (e: Error) => e.message);
+  const send = ((url: string) => (String(url).includes('/health') ? Promise.reject(new TypeError('mạng')) : Promise.resolve(json(200, { id: REF, ref: REF, status: 'ACTIVE_HEALTHY' })))) as typeof fetch;
+  const said = await setUp({ target: { ref: REF }, admin }, { call: apiCall('sbp_dung', send), sources, send, on: () => {}, wait: fast }, () => {}).then(() => '', (e: Error) => e.message);
   assert.equal(said, 'Không kết nối được Supabase. Kiểm tra mạng rồi thử lại.');
 });
 
