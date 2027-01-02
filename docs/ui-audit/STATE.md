@@ -748,3 +748,4 @@ Lần 35: không sửa mã, chỉ cập nhật sổ. Đo trên bản thử và b
 - 02/01/2027, lần 33: PR #305 đã gộp. Mở vòng 9 bằng các góc chưa từng thử. Sửa G-323 đến G-326 ở PR #306, ghi N-62, N-63. Chưa phát hành.
 - 02/01/2027, lần 34: PR #306 đã gộp. Kiểm 36 màn hình với tương phản cao, giãn chữ, giữ phím Enter, laptop cảm ứng. Sửa G-327 ở PR #307, ghi N-64. Chưa phát hành.
 - 02/01/2027, lần 35: kiểm 15 màn hình còn lại của vòng 9, đủ 62/62. Không có vấn đề mới. Ghi N-65. Chưa phát hành.
+- 02/01/2027: chủ dự án cho phát hành. G-298 đến G-327 ra cùng bản 1.9.6.
