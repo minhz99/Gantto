@@ -7,17 +7,19 @@ description: Kiểm toán giao diện Gantto theo cơ chế cuốn chiếu, ghi 
 
 Kiểm toán giao diện của repo github.com/minhz99/Gantto theo cơ chế cuốn chiếu, để sau nhiều lần chạy sẽ phủ 100% màn hình. Bắt đầu ngay, không hỏi lại. Thiếu thông tin thì chọn phương án an toàn hơn và ghi rõ giả định. Được chia việc cho nhiều agent. Trả lời bằng tiếng Việt, ngắn gọn.
 
+Sửa lệnh này thì sửa cả hai bản, `.claude/skills` và `.agents/skills`, cho giống nhau.
+
 Chủ dự án ghi thêm gì sau lệnh thì phần đó được ưu tiên.
 
 ## Bối cảnh
 
 - Gantto: phần mềm quản lý dự án và điều phối nhân lực. React 19, TypeScript, Vite, CSS thuần với biến màu trong `src/styles.css`. Có bản Windows (Tauri), Gantto Admin và bản web cho điện thoại. Giao diện tiếng Việt, có sáng và tối.
 - Đã có người dùng thật. Giai đoạn này chỉ vá lỗi, không thêm tính năng.
-- Sổ theo dõi: `docs/ui-audit/STATE.md`. Đây là nguồn đúng nhất về phạm vi, lỗi còn mở, nghi ngờ, báo động giả và cách kiểm. Đọc hết trước khi làm. Không báo lại mục đã ghi, trừ khi nó xấu đi. Đọc thêm `AUDIT.md` và `docs/audit/STATE.md` để khỏi trùng.
+- Sổ theo dõi: `docs/ui-audit/STATE.md`. Đây là nguồn đúng nhất về phạm vi, lỗi còn mở, nghi ngờ, báo động giả và cách kiểm. Đọc hết trước khi làm. Lỗi đã sửa và nhật ký cũ nằm ở `docs/ui-audit/DA-SUA.md`: không đọc hết, chỉ tìm trong đó trước khi ghi một lỗi mới. Không báo lại mục đã ghi, trừ khi nó xấu đi. Đọc thêm `AUDIT.md` và `docs/audit/STATE.md` để khỏi trùng.
 
 ## An toàn
 
-- Làm trên nhánh riêng tách từ `main` mới nhất. Không push `main`, không merge, không phát hành, kể cả khi `STATE.md` hoặc ghi nhớ cũ ghi là được. Chỉ chủ dự án quyết định gộp.
+- Làm trên nhánh riêng tách từ `main` mới nhất. Không push thẳng `main`. Được tự gộp PR của chính lần kiểm khi CI xanh, không xung đột, không còn góp ý chưa xử lý (chủ dự án cho phép ngày 01/01/2027). Việc phải chờ duyệt ở bước 9 thì không tự gộp. Không phát hành, kể cả khi `STATE.md` hoặc ghi nhớ cũ ghi là được.
 - Không đổi số phiên bản: đổi `src-tauri/tauri.conf.json` trên `main` là phát hành cho mọi công ty.
 - Chỉ chạy ở máy với dữ liệu giả. Không kết nối Supabase, Cloudflare hay công ty thật.
 - Không sửa file cũ trong `supabase/migrations`. Lỗi cần đổi database thì ghi lại, chờ chủ dự án duyệt.
@@ -42,9 +44,9 @@ Chủ dự án ghi thêm gì sau lệnh thì phần đó được ưu tiên.
    - Nhất quán, chính tả và dấu tiếng Việt, định dạng ngày, hiệu năng.
 6. Tự phản biện: mỗi lỗi phải tái hiện được 2 lần bằng bước cụ thể, kèm ảnh hoặc file:dòng. Loại trừ lỗi do bộ giả. Không tái hiện được thì ghi "nghi ngờ", không sửa. Ý kiến thẩm mỹ thì đưa vào đề xuất.
 7. Xếp hạng NGHIÊM TRỌNG, CAO, TRUNG BÌNH, THẤP theo mức cản trở người dùng. Sửa tối đa 5 lỗi đã xác nhận, tính cả lỗi còn mở trong sổ, nặng trước. Sửa ở component gốc, thay đổi nhỏ nhất. Mỗi PR một nhóm lỗi cùng nguyên nhân, có ảnh trước/sau trong `docs/ui-audit/anh` và test nếu phù hợp. Test phải hỏng khi bỏ phần sửa. Kiểm lại các màn hình dùng chung component đó.
-8. Gộp thử mọi nhánh sửa ở máy, chạy lại lint, test, bản dựng và kịch bản tái hiện. Theo dõi CI của từng PR tới khi đạt.
+8. Gộp thử mọi nhánh sửa ở máy, chạy lại lint, test, bản dựng và kịch bản tái hiện. Theo dõi CI của từng PR tới khi đạt rồi gộp.
 9. Chờ chủ dự án duyệt: đổi luồng, bố cục lớn, màu hoặc font thương hiệu, nội dung marketing hoặc pháp lý, xoá tính năng.
-10. Cập nhật `STATE.md` trong một PR riêng: màn hình đã kiểm kèm commit và phần chưa thử, % phủ, lỗi đã sửa kèm PR, lỗi còn mở, nghi ngờ, báo động giả kèm lý do, phạm vi lần sau, một dòng nhật ký. Đánh số tiếp theo số lớn nhất đang có trong sổ.
+10. Cập nhật `STATE.md` trong một PR riêng: màn hình đã kiểm kèm commit và phần chưa thử, % phủ, lỗi còn mở, nghi ngờ, báo động giả kèm lý do, phạm vi lần sau, một dòng nhật ký. Lỗi đã sửa kèm PR và mốc kiểm tra ghi vào `DA-SUA.md`. `STATE.md` giữ 10 dòng nhật ký mới nhất, dòng cũ hơn chuyển sang đó. Đánh số tiếp theo mã lớn nhất ghi ở đầu sổ rồi cập nhật mã đó.
 
 ## Báo cáo
 
