@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import '../trips.css';
 import { labelOf } from '../customers';
 import * as L from '../logic';
@@ -32,28 +32,34 @@ function TripForm({ initial, also, onClose }: { initial: Visit; also?: Partial<V
   /** Đã bấm Lưu mà còn thiếu. */
   const [asked, setAsked] = useState(false), title = useRef<HTMLInputElement>(null);
   const push = useEnd(v.to);
+  /** Người chỉ xem thì thấy bản mới nhất. Chuyến vừa bị xoá thì vẫn hiện bản thấy lần cuối. */
+  const found = all.find(x => x.id === initial.id), last = useRef(initial), seen = found ?? last.current;
+  useEffect(() => { if (found) last.current = found; }, [found]);
   const set = (part: Partial<Visit>) => { setV(old => ({ ...old, ...part })); setDirty(true); };
   const name = (id: string) => db.people.find(p => p.id === id)?.name ?? '';
   const months = [...new Set([...(v.month ? [v.month] : []), ...Array.from({ length: 12 }, (_, i) => L.addMonths(now.slice(0, 7), i))])].sort();
   const long = !!v.from && L.diffDays(v.from, v.to) > L.MAX_TRIP_DAYS;
   const ready = !!v.title.trim() && !long && (v.from ? v.from <= v.to : !!v.month);
-  const save = (e: FormEvent) => {
+  const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!ready) { setAsked(true); if (!v.title.trim()) title.current?.focus(); return; }
+    if (!ready) { setAsked(true); if (!v.title.trim()) title.current?.focus(); else e.currentTarget.querySelector('[role=alert]')?.scrollIntoView({ block: 'nearest' }); return; }
     const now = all.find(x => x.id === initial.id), mine = { ...v, ...(v.from ? {} : { firm: false }), people: v.people.filter(c => name(c.person)), ...(!v.project || db.projects.some(p => p.id === v.project) ? {} : { project: '', ...bind('') }) }, next = isNew ? mine : unlessClash(() => blend(now, initial, mine));
     if (!next || next.from > next.to) return setClash(true);
     update(d => saveTrip(d, isNew ? null : now!, next, () => newId('c')));
     onClose();
   };
   if (!access.edit) return (
-    <Modal title={v.title} onClose={onClose}>
-      <dl className="body trip-facts">
-        <dt>Ngày</dt><dd>{whenOf(v)}</dd>
-        {v.place && <><dt>Nơi đến</dt><dd>{v.place}</dd></>}
-        {workNames(v, s) && <><dt>Loại việc</dt><dd>{workNames(v, s)}</dd></>}
-        <dt>Người đi</dt><dd>{v.people.map(c => name(c.person) + (c.role && ` (${c.role})`)).filter(Boolean).join(', ') || 'Chưa có'}</dd>
-        {v.gear.length > 0 && <><dt>Thiết bị</dt><dd>{gearText(v.gear)}</dd></>}
-      </dl>
+    <Modal title={seen.title} onClose={onClose}>
+      <div className="body">
+        <Clash on={false} gone={!found} />
+        <dl className="trip-facts">
+          <dt>Ngày</dt><dd>{whenOf(seen)}</dd>
+          {seen.place && <><dt>Nơi đến</dt><dd>{seen.place}</dd></>}
+          {workNames(seen, s) && <><dt>Loại việc</dt><dd>{workNames(seen, s)}</dd></>}
+          <dt>Người đi</dt><dd>{seen.people.map(c => name(c.person) + (c.role && ` (${c.role})`)).filter(Boolean).join(', ') || 'Chưa có'}</dd>
+          {seen.gear.length > 0 && <><dt>Thiết bị</dt><dd>{gearText(seen.gear)}</dd></>}
+        </dl>
+      </div>
     </Modal>
   );
   /** Mốc đang gắn vẫn hiện, kể cả khi Cài đặt không còn cho lên lịch. */
