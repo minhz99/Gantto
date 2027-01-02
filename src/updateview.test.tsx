@@ -4,6 +4,7 @@ import { assert, test, vi } from 'vitest';
 import { button, click, show } from './testui';
 import release from './release.json';
 import { Modal } from './ui';
+import { sorted } from './update';
 import { drafting, skipNotes, UpdateButton, WhatsNew } from './views/Update';
 
 const next = vi.hoisted(() => ({ version: '9.9.9', body: undefined as string | undefined, rawJson: { pub_date: '2026-12-30T04:00:00Z' }, download: async () => {}, install: async () => {} }));
@@ -22,6 +23,17 @@ test('hộp Cập nhật hiện ghi chú của bản sắp cài', async () => {
   button('Cập nhật ngay');
 });
 
+test('dòng sửa lỗi nằm ở mục Sửa lỗi, bản chỉ sửa lỗi thì không có mục trống', async () => {
+  const parts = () => [...document.querySelectorAll('.release-notes')].map(x => [x.querySelector('h3')!.textContent, ...[...x.querySelectorAll('li')].map(y => y.textContent)]);
+  next.body = 'Sửa lỗi: Lưu chuyến hai lần\nTìm nhanh hơn\nSửa lỗi: Mất tên khách';
+  await open();
+  assert.deepEqual(parts(), [['Có gì trong bản này', 'Tìm nhanh hơn'], ['Sửa lỗi', 'Lưu chuyến hai lần', 'Mất tên khách']]);
+  document.body.replaceChildren();
+  next.body = 'Sửa lỗi: Mất tên khách';
+  await open();
+  assert.deepEqual(parts(), [['Sửa lỗi', 'Mất tên khách']]);
+});
+
 test('bản không kèm ghi chú thì không có khung trống', async () => {
   next.body = undefined;
   await open();
@@ -33,7 +45,7 @@ test('vừa cập nhật xong thì hiện ghi chú một lần, đóng rồi m�
   localStorage.clear();
   const draw = show(<WhatsNew key="1" />);
   assert.equal(document.querySelector('dialog h2')!.textContent, `Đã cập nhật lên bản ${__VERSION__}`);
-  assert.deepEqual(notes(), release.notes);
+  assert.deepEqual(notes(), Object.values(sorted(release.notes)).flat());
   draw(<WhatsNew key="2" />);
   assert.exists(document.querySelector('dialog'), 'tắt phần mềm mà chưa đóng thì lần mở sau vẫn hiện');
   click(button('Đóng'));

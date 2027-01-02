@@ -1,11 +1,14 @@
 {
-  "version": "1.9.3",
+  "version": "1.9.4",
   "notes": [
-    "Mạng treo giữa chừng: phần mềm tự bỏ lượt đó rồi gửi lại, thay đổi chưa lưu vẫn còn.",
-    "Nhân viên nhận thay đổi về chuyến công tác nhanh hơn.",
-    "Nộp hồ sơ lúc mạng chập chờn: bấm Thử lại thì không còn hai dòng trong danh sách.",
-    "Bản web: đăng xuất ở một thẻ thì dữ liệu giữ trên máy được xoá ở mọi thẻ.",
-    "Tạo tài khoản bị lỗi giữa chừng thì tạo lại được bằng đúng email đó. Supabase bận thì báo rõ.",
-    "Lưu trữ: việc dọn dữ liệu tạm bị hỏng thì có báo."
+    "Ghi chú bản mới có mục Sửa lỗi riêng.",
+    "Ô tìm: gõ thừa dấu cách vẫn tìm ra.",
+    "Gỡ bản web: nút xác nhận ghi rõ khoá Cloudflare cũng bị xoá khỏi máy.",
+    "Sửa lỗi: Người hoặc dự án vừa bị xoá ở máy khác vẫn được gửi đi khi chấm công, phân công, lưu chuyến, lưu dự án.",
+    "Sửa lỗi: Khách hàng vừa có dự án mới từ máy khác vẫn xoá được, mất tên công ty đầy đủ.",
+    "Sửa lỗi: Dự án, khách hàng đang mở mà bị người khác xoá thì không báo hoặc báo sai.",
+    "Sửa lỗi: Gantto Admin tự cập nhật lúc vừa dán mã Supabase hay khoá Cloudflare, làm mất mã.",
+    "Sửa lỗi: Xem dự án trên điện thoại, khoảng ngày đè lên tên mốc.",
+    "Sửa lỗi: Ô lọc bộ phận và ô thời gian bị cắt chữ."
   ]
 }

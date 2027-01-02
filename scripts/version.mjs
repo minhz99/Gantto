@@ -20,4 +20,4 @@ for (const [file, text, times] of [['package.json', json, 1], ['package-lock.jso
   out.push([file, s]);
 }
 for (const [file, s] of out) fs.writeFileSync(file, s);
-console.log(`${old} thành ${next}. Viết ghi chú cho bản ${next} trong src/release.json, thiếu thì test báo hỏng.`);
+console.log(`${old} thành ${next}. Viết ghi chú cho bản ${next} trong src/release.json, dòng nào là sửa lỗi thì mở đầu bằng "Sửa lỗi: ". Thiếu thì test báo hỏng.`);

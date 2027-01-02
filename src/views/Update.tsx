@@ -6,7 +6,7 @@ import { browse, RELEASES } from '../external';
 import { personal, store, stored } from '../personal';
 import { EVENTS, holding, quietClock } from '../quiet';
 import release from '../release.json';
-import { automatic, explain, lines, offered, retry, type Release } from '../update';
+import { automatic, explain, lines, offered, retry, sorted, type Release } from '../update';
 import { today } from '../logic';
 import { dmy, Modal } from '../ui';
 
@@ -22,7 +22,11 @@ const working = () => !!document.querySelector('dialog[open]') || (document.acti
 /** Đã lâu không ai dùng thì con trỏ nằm trong ô tìm kiếm không sao, chỉ giữ lại những gì đang nhập dở. Màn hình khoá không phải biểu mẫu, ghi chú bản mới cũng vậy: máy lưu hồ sơ không có ai ngồi trước để đóng. */
 export const drafting = () => hasDraft() || !!document.querySelector('dialog[open]:not(.lock, :has(.whats-new)), [data-unsaved]') || !!(document.activeElement?.closest('form:not(.lock form)') && (document.activeElement as HTMLInputElement).value);
 
-export const Notes = ({ list = [] }: { list?: string[] }) => list.length > 0 && <section className="release-notes"><h3>Có gì trong bản này</h3><ul>{list.map(x => <li key={x}>{x}</li>)}</ul></section>;
+export function Notes({ list = [] }: { list?: string[] }) {
+  const { news, fixes } = sorted(list);
+  const part = (title: string, items: string[]) => items.length > 0 && <section className="release-notes"><h3>{title}</h3><ul>{items.map(x => <li key={x}>{x}</li>)}</ul></section>;
+  return <>{part('Có gì trong bản này', news)}{part('Sửa lỗi', fixes)}</>;
+}
 
 /** Máy chưa vào công ty nào là vừa cài, không phải vừa cập nhật, nên coi như đã xem. */
 export const skipNotes = () => store(SEEN, __VERSION__);
