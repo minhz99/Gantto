@@ -6,9 +6,9 @@ Liên quan: [`AUDIT.md`](../../AUDIT.md) là đợt kiểm giao diện một l�
 
 ## Vòng 7
 
-Lần kiểm màn hình gần nhất: 02/01/2027, lần 27, trên commit `835a581` (bản 1.9.5).
+Lần kiểm màn hình gần nhất: 02/01/2027, lần 28, trên commit `e7a4936` (bản 1.9.5).
 
-**Vòng 7 đã kiểm 43 trên 62 màn hình, 69%.** Màn hình đã kiểm ở vòng này có ngày từ 02/01/2027 ở cột cuối, còn lại là kết quả của vòng 6. Vòng 1 xong ở lần 5, vòng 2 ở lần 8, vòng 3 ở lần 11, vòng 4 ở lần 14, vòng 5 ở lần 18, vòng 6 ở lần 23. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. Phần không thử được ghi ở cột cuối.
+**Vòng 7 đã kiểm 62 trên 62 màn hình, 100%.** Màn hình đã kiểm ở vòng này có ngày từ 02/01/2027 ở cột cuối, còn lại là kết quả của vòng 6. Vòng 1 xong ở lần 5, vòng 2 ở lần 8, vòng 3 ở lần 11, vòng 4 ở lần 14, vòng 5 ở lần 18, vòng 6 ở lần 23. "Đã kiểm" là đã xem ảnh, thao tác thật và đọc mã. Phần không thử được ghi ở cột cuối.
 
 Từ 31/12/2026, chủ dự án giao: chạy nối các lần kiểm, tự chọn phương án, CI xanh thì tự gộp PR và tự phát hành. Từ lần 13, chủ dự án yêu cầu lại: chỉ mở PR, không tự gộp, không phát hành. Từ 01/01/2027, chủ dự án cho tự gộp PR khi CI xanh. Phát hành vẫn chờ chủ dự án.
 
@@ -20,16 +20,16 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 |---|---|---|---|---|
 | M01 | Đăng nhập | `Gate` | A | 02/01/2027, `1ccb5e4`. Mạng giả: sai mật khẩu, thử quá nhiều lần, lỗi 500, mất mạng, xem ở 420, 768 tối. Chưa thử trên ứng dụng Windows thật |
 | M02 | Đặt mật khẩu mới lần đầu | `Gate` | A | 02/01/2027, `8d69b85`. Mạng giả: mật khẩu ngắn, toàn dấu cách, nhập lại không khớp, mật khẩu hiện tại sai, xem ở 420. Chưa thử Supabase thật |
-| M03 | Đang mở, mất mạng, Supabase tạm dừng | `Gate`, `Web` | B | 01/01/2027, `fd61474`. Mất mạng, máy chủ không trả lời, 420. Chưa thử Đổi công ty trên Windows |
+| M03 | Đang mở, mất mạng, Supabase tạm dừng | `Gate`, `Web` | B | 02/01/2027, `e7a4936`. Mất mạng, máy chủ không trả lời, 420. Chưa thử Đổi công ty trên Windows |
 | M04 | Nối điện thoại: hướng dẫn, số ghép, mã hết hạn | `Pair` | A | 02/01/2027, `8d69b85`. Mạng chập chờn lúc chờ, mã hết hạn, không mở được máy ảnh, xem ở 360. Chưa thử máy ảnh thật, iPhone |
 | M05 | Vào công ty bằng lời mời | `Start` | A | 02/01/2027, `1ccb5e4`. Dán chữ không có mã công ty, mất mạng, xem ở 420. Chưa thử vào một công ty thật |
-| M06 | Dựng công ty mới | `Start`, `NewCompany` | B | 01/01/2027, `fd61474`. Đi hết bằng bàn phím tới Đã cài xong ở 420, 768 tối, 1440, mã sai, hai mật khẩu không khớp. Supabase giả. Lần này không dựng lại từ file |
-| M07 | Nâng cấp cơ sở dữ liệu, chờ nâng cấp | `Start` | B | 01/01/2027, `fd61474`. Trang dán mã, lỗi máy chủ, màn chờ của nhân viên. Lần này không nâng cấp tới khi xong |
-| M08 | Chuyển sang Gantto Admin, sai phần mềm, máy khác đang giữ | `ToAdmin`, `Gate` | B | 01/01/2027, `fd61474`. Máy khác đang giữ, máy chủ lỗi, sai phần mềm cả hai chiều. Chưa thử cài Gantto Admin thật |
-| M09 | Quản trị quên mật khẩu | `Recover` | B | 01/01/2027, `fd61474`. Tab hết trang, máy chủ báo lỗi. Mạng giả |
-| M10 | Chọn dữ liệu ban đầu | `Gate` | C | 01/01/2027, `fd61474`. Xem quản trị và nhân viên. Lần này không bấm chọn |
-| M11 | Đăng nhập cho kết nối MCP | `ClaudeLogin` | B | 01/01/2027, `fd61474`. Sai mật khẩu, hết hạn, bản cũ, lỗi 500. Chưa nối Claude hay ChatGPT thật |
-| M12 | Màn hình khoá | `Lock` | B | 01/01/2027, `fd61474`. Escape, sai mật khẩu, đăng xuất từ màn khoá. Chưa thử máy ngủ dậy thật |
+| M06 | Dựng công ty mới | `Start`, `NewCompany` | B | 02/01/2027, `e7a4936`. Đi hết bằng bàn phím tới Đã cài xong ở 420, 768 tối, 1440. Mã hết hạn giữa chừng ở 420, 1366. Supabase giả. Lần này không dựng lại từ file |
+| M07 | Nâng cấp cơ sở dữ liệu, chờ nâng cấp | `Start` | B | 02/01/2027, `e7a4936`. Trang dán mã ở nền tối, máy chủ từ chối, màn chờ của nhân viên. Lần này không nâng cấp tới khi xong |
+| M08 | Chuyển sang Gantto Admin, sai phần mềm, máy khác đang giữ | `ToAdmin`, `Gate` | B | 02/01/2027, `e7a4936`. Máy khác đang giữ, máy chủ lỗi lúc chuyển, sai phần mềm cả hai chiều. Chưa thử cài Gantto Admin thật |
+| M09 | Quản trị quên mật khẩu | `Recover` | B | 02/01/2027, `e7a4936`. Tab hết trang, máy chủ báo lỗi, không tràn. Mạng giả, chưa đi tới mật khẩu tạm |
+| M10 | Chọn dữ liệu ban đầu | `Gate` | C | 02/01/2027, `e7a4936`. Xem quản trị và nhân viên. Lần này không bấm chọn |
+| M11 | Đăng nhập cho kết nối MCP | `ClaudeLogin` | B | 02/01/2027, `e7a4936`. Sai mật khẩu, bấm đúp, hết hạn, bản cũ, lỗi 500. Chưa nối Claude hay ChatGPT thật |
+| M12 | Màn hình khoá | `Lock` | B | 02/01/2027, `e7a4936`. Escape, sai mật khẩu bấm đúp, đăng xuất từ màn khoá, tối. Chưa thử máy ngủ dậy thật |
 
 ### Các trang
 
@@ -52,9 +52,9 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M27 | Nhân sự | `People` | B | 02/01/2027, `835a581`. Xếp theo cột, cho nghỉ việc rồi hoàn tác, 420, 1366. Công ty trống và tên 90 chữ liền ở 420, 768, 1366 không tràn. |
 | M28 | Tài khoản | `Accounts` | B | 02/01/2027, `835a581`. Tạo tài khoản, cấp mật khẩu tạm lúc đang sửa dở, khoá tài khoản, 420, 1366. Máy chủ giả. Chưa thử lời mời hết hạn |
 | M29 | Lưu trữ | `Storage` | B | 02/01/2027, `835a581`. Đổi gói lúc mất mạng thì về gói cũ, bật tự chuyển lịch sử, 420, 1366. Máy chủ giả |
-| M30 | Bản web | `WebSite` | B | 01/01/2027, `4c9cd49`. Câu xác nhận gỡ ở 420 và 1440. Cloudflare là giả. Chưa thử gửi file theo nhóm |
+| M30 | Bản web | `WebSite` | B | 02/01/2027, `e7a4936`. Lưu mã Supabase, dán mã quyền hẹp, ngừng tự cập nhật, 420, 1366. Cloudflare và Supabase giả |
 | M31 | Cài đặt công ty, 4 thẻ | `Settings`, `Rows`, `Rights` | B | 02/01/2027, `835a581`. Sửa dở rồi sang trang khác, Ctrl+S, hoàn tác, thiếu tên, trùng tên, 420, 1366 |
-| M32 | Chiếu TV | `Tv` | C | 01/01/2027, `fd61474`. Bản web ở 1280, máy khác đổi tên dự án thì tự đổi theo. Chưa thử TV thật |
+| M32 | Chiếu TV | `Tv` | C | 02/01/2027, `e7a4936`. 420, 1280, 1920, không còn dự án nào, máy khác đổi tên thì tự đổi theo. Chưa thử TV thật |
 
 ### Hộp thoại
 
@@ -68,19 +68,19 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M38 | Tìm nhanh | `Finder` | A | 02/01/2027, `1ccb5e4`. Có dấu, không dấu, thừa dấu cách, không thấy gì, mũi tên, Enter, 420 tối, 768. Chưa thử bộ gõ tiếng Việt thật |
 | M39 | Thêm, sửa, xem khách hàng | `Customers` | B | 02/01/2027, `835a581`. Gộp vào khách hàng đã có, mọi dự án còn đủ, hoàn tác thì như cũ, 420 tối, 1366 |
 | M40 | Sửa người | `People` | B | 02/01/2027, `835a581`. Thêm người trùng tên thì nhắc, bỏ Đang làm việc rồi hoàn tác, 420, 1366 |
-| M41 | Nhóm người xem | `GroupsForm` | C | 01/01/2027, `2978e34`. Thành viên bị xoá từ máy khác, chỉ bằng test. Lần này không xem ảnh |
-| M42 | Mở quyền xem hàng loạt | `OpenUp` | C | 01/01/2027, `fd61474`. Lưu lúc mất mạng, có mạng thì tự gửi, 420 tối. Chưa thử danh sách rất dài |
+| M41 | Nhóm người xem | `GroupsForm` | C | 02/01/2027, `e7a4936`. Trùng tên lúc nhiều nhóm ở 420 (sửa G-305), cuộn tới câu báo |
+| M42 | Mở quyền xem hàng loạt | `OpenUp` | C | 02/01/2027, `e7a4936`. 29 dự án, mỗi dự án 20 người xem, máy khác mở và xoá dự án lúc đang chọn, 420, 1366 |
 | M43 | Thông báo trong phần mềm, thẻ nhắc | `Bell`, `Reminder` | A | 02/01/2027, `1ccb5e4`. Mở một dự án từ Thông báo rồi dự án đó bị xoá từ máy khác, Escape về lại danh sách, 420 tối. Chưa thử thông báo của Windows |
-| M44 | Thông báo đẩy trên điện thoại | `Notify` | B | 01/01/2027, `fd61474`. Bị chặn quyền, 360 tối. Chưa bật được vì trình duyệt thử chặn thông báo, chưa thử điện thoại thật |
-| M45 | Tạo ứng dụng | `AddToHome` | B | 01/01/2027, `fd61474`. Xem hướng dẫn của Chrome Android, 360. Chưa thử điện thoại thật |
+| M44 | Thông báo đẩy trên điện thoại | `Notify` | B | 02/01/2027, `e7a4936`. Chọn giờ rồi bật, trình duyệt không đăng ký được thì báo, 360 tối, 1366. Chưa bật được vì trình duyệt thử không nhận thông báo, chưa thử điện thoại thật |
+| M45 | Tạo ứng dụng | `AddToHome` | B | 02/01/2027, `e7a4936`. Hướng dẫn trên iPhone, trong Zalo, trên máy tính, 360 tối. Chưa thử điện thoại thật |
 | M46 | Điện thoại: mã QR, danh sách máy | `Phones` | A | 02/01/2027, `8d69b85`. Gõ sai số, mất mạng lúc cho vào và lúc gỡ rồi làm lại, 420 tối, 1440. Chưa quét bằng điện thoại thật |
-| M47 | Kết nối MCP | `Claude` | C | 01/01/2027, `fd61474`. Đổi ứng dụng, ngắt kết nối, 420. Hàm mcp là giả |
+| M47 | Kết nối MCP | `Claude` | C | 02/01/2027, `e7a4936`. Mở hướng dẫn ở 420, không tràn. Hàm mcp là giả |
 | M48 | Cài đặt cá nhân | `Personal` | B | 02/01/2027, `835a581`. Thẻ Đăng nhập: hai lần gõ không khớp, mất mạng lúc đổi mật khẩu, 420, 1366. Chưa thử đổi được và trên Windows thật |
-| M49 | Chụp ảnh | `Shot`, `Shots` | C | 01/01/2027, `fd61474`. Chụp ở 420 và 1440. Chưa thử kéo vùng, lưu vào thư mục Windows |
+| M49 | Chụp ảnh | `Shot`, `Shots` | C | 02/01/2027, `e7a4936`. Kéo vùng, lưu file, Escape trả con trỏ về nút, 420, 1440. Chưa thử lưu vào thư mục Windows |
 | M50 | Cập nhật phần mềm | `Update` | B | 02/01/2027, `b17350c`. Hộp "Đã cập nhật lên bản 1.9.5" với mục Sửa lỗi riêng, 420 sáng, không tràn. Bộ cập nhật giả, lần này không đi tới bước cài. Chưa thử bộ cài và chữ ký thật |
 | M51 | Thêm, sửa tài khoản, lời mời, chuyển quyền quản trị | `Accounts` | B | 02/01/2027, `835a581`. Tạo, khoá, cấp lại mật khẩu, lời mời chuyển quyền, bấm đúp, 420, 1366. Chưa chuyển quyền thật |
 | M52 | Sao lưu, khôi phục, khoá khôi phục | `Backup`, `AutoBackup`, `RecoveryKey` | B | 02/01/2027, `835a581`. Tạo khoá khôi phục, gõ sai 4 ký tự, lưu file, tải bản đọc được, 420, 1366. Lần này không khôi phục |
-| M53 | Cài hàm Supabase, MCP, thông báo đẩy | `Functions`, `ClaudeSetup`, `PushSetup` | C | 01/01/2027, `fd61474`. Cập nhật hàm, đổi mã, mở phần Thông báo đẩy. Supabase là giả |
+| M53 | Cài hàm Supabase, MCP, thông báo đẩy | `Functions`, `ClaudeSetup`, `PushSetup` | C | 02/01/2027, `e7a4936`. Dán mã quyền hẹp, xoá mã, 420, 1366. Supabase giả, chưa bật thông báo đẩy tới khi xong |
 
 ### Dùng chung
 
@@ -90,13 +90,13 @@ Mức: **A** luồng chính, dùng hằng ngày. **B** dùng thường xuyên ho
 | M55 | Hộp thoại, nút xoá hỏi lại | `ui`: `Modal`, `DeleteButton` | A | 02/01/2027, `8d69b85`. Hai hộp chồng nhau, Escape hỏi lại từng lớp, 60 lần Tab không ra khỏi hộp, bấm đúp nút mở và nút Lưu, 420 tối, 768, 1366 |
 | M56 | Ô ngày và lịch | `ui`: `DateInput` | A | 02/01/2027, `8d69b85`. Chọn trên lịch, ngày không có thật, 29/02, xoá trống, Escape chỉ đóng lịch, lịch nằm trọn trong cửa sổ cao 600. Chưa thử bàn phím điện thoại thật |
 | M57 | Danh sách chọn người, khách hàng | `views/PeoplePicker`, `views/CustomerPicker` | A | 02/01/2027, `8d69b85`. Tìm không dấu, chọn bằng phím, người đang chọn bị xoá từ máy khác, thêm khách hàng ngay trong ô chọn, 420 tối, 1366. Chưa thử bộ gõ tiếng Việt thật |
-| M58 | Bảng màu | `ui`: `ColorPick` | C | 01/01/2027, `fd61474`. Mở, đổi bằng phím ở 420 |
+| M58 | Bảng màu | `ui`: `ColorPick` | C | 02/01/2027, `e7a4936`. Ô đầu và ô cuối ở hai thẻ cài đặt, đổi bằng phím, bảng nằm trọn màn hình ở 420 tối, 1366 cao 640 |
 | M59 | Menu | `menu` | A | 02/01/2027, `8d69b85`. Dự án bị xoá từ máy khác lúc menu đang mở rồi mới chọn mục, 1440. Menu kéo từ đáy trên bản web 360. Chưa giữ lâu bằng ngón tay thật |
 | M60 | Thanh thời gian, chọn khoảng thời gian | `views/TimeBar`, `views/PeriodPicker` | B | 02/01/2027, `835a581`. Kéo khung, kéo mép, PageDown, Home, Toàn bộ, Hiện tại ở 1440. Ở 420 mới thử bằng phím. Chưa thử điện thoại thật |
 | M61 | Danh sách sửa được, kéo xếp thứ tự | `views/Rows` | B | 02/01/2027, `835a581`. Đổi thứ tự bằng phím và kéo chuột, 420, 1366. Chưa thử kéo bằng ngón tay thật |
-| M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 01/01/2027, `fd61474`. Thẻ của chuyến trong Theo người nằm trọn trong cửa sổ cao 600, Escape tắt được |
+| M62 | Thẻ thông tin khi rê chuột | `views/Peek` | C | 02/01/2027, `e7a4936`. Theo người ở 1366x640, 1024x600 tối, thẻ nằm trọn màn hình, dữ liệu đổi thì thẻ tắt |
 
-Lần sau: hết vòng 7: các màn hình còn ngày kiểm 01/01/2027, chủ yếu là đăng nhập, cài đặt và phần chung mức B, C. Ưu tiên phần "Chưa thử" ở cột cuối.
+Lần sau: vòng 7 đã phủ đủ. Vòng 8 bắt đầu từ các màn hình mức A kiểm lâu nhất, rồi phần "Chưa thử" ở cột cuối.
 
 ## Đã sửa
 
@@ -407,6 +407,8 @@ Lần sau: hết vòng 7: các màn hình còn ngày kiểm 01/01/2027, chủ y�
 | G-305 | Thấp | Nhóm người xem: đặt trùng tên thì nút Lưu khoá mà câu báo nằm cuối danh sách dài, không thấy vì sao | `views/GroupsForm.tsx` | `forms.test.tsx` | [#299](https://github.com/minhz99/Gantto/pull/299) |
 | G-306 | Thấp | Thêm khách hàng ngay trong ô chọn của dự án: lưu xong con trỏ về đầu hộp thay vì ô Khách hàng | `views/CustomerPicker.tsx` | `forms.test.tsx` | [#299](https://github.com/minhz99/Gantto/pull/299) |
 | G-307 | Thấp, cùng kiểu G-301 | Sao lưu và khôi phục: lưu file, tải bản đọc được, đặt khoá xong thì câu báo hiện ở đầu hộp đã cuộn khuất, không biết là đã xong | `views/Backup.tsx` | `backupview.test.tsx` | [#300](https://github.com/minhz99/Gantto/pull/300) |
+| G-308 | Trung bình | Dựng công ty mới: mã truy cập hết hạn lúc đang cài thì về đầu trang Lấy mã truy cập, câu báo lý do nằm khuất ở cuối trang | `views/NewCompany.tsx` | `newcompanyview.test.tsx` | [#301](https://github.com/minhz99/Gantto/pull/301) |
+| G-309 | Thấp | Bản web: lưu hoặc huỷ dán mã thì biểu mẫu dài đóng lại, chỗ đang xem trôi sang phần khác, không thấy kết quả của phần vừa làm | `ui.tsx` (`useStay`), `views/Keys.tsx`, `Functions.tsx`, `PushSetup.tsx` | `remote.test.tsx` | [#301](https://github.com/minhz99/Gantto/pull/301) |
 
 G-01 đến G-05 đã gộp, ra cùng bản 1.8.22. G-06, G-12, G-14 đến G-16 ra cùng bản 1.8.23, có cả D-02, D-03. G-17 đến G-19, G-22, G-24, G-25, G-29 đến G-32, G-37 đến G-41 ra cùng bản 1.8.24. G-11, G-26, G-43, G-47 đến G-49, G-51 đến G-55, G-57 đến G-61 ra cùng bản 1.8.25, có cả D-05. G-62, G-63, G-66, G-120 đến G-125, G-129, G-140, G-146, G-148 ra cùng bản 1.8.26. G-80, G-126 đến G-128, G-133 đến G-136, G-138, G-139, G-144, G-154, G-155, G-173, G-175 đến G-183 ra cùng bản 1.8.27, có cả D-06. G-174, G-217 đến G-221 ra cùng bản 1.8.28. G-141, G-192, G-222, G-224, G-225, G-236 ra cùng bản 1.8.29. G-237 đến G-240 ra cùng bản 1.8.30. G-69, G-100, G-137, G-185 đến G-187, G-223, G-252, G-257 đến G-259, G-266, G-267, G-274, G-279 ra cùng bản 1.8.31. G-67, G-75, G-78, G-79, G-82, G-130 đến G-132, G-268 ra cùng bản 1.8.32, chưa có ảnh trước và sau. G-64, G-65, G-68, G-71, G-72, G-73, G-74, G-76, G-83, G-84, G-85, G-86, G-88, G-89, G-90, G-142, G-143, G-188, G-189, G-190, G-191, G-226 ra cùng bản 1.8.32. G-70, G-77, G-81, G-87, G-184, G-194, G-282 đến G-286, 58 lỗi Thấp ở PR #253 đến #256 và 40 lỗi Thấp ở PR #259, #260 ra cùng bản 1.9.0. 30 lỗi Thấp ở PR #264, #265, #268, #269 ra cùng bản 1.9.1. Ảnh trước và sau nằm trong [`anh/`](anh).
 
@@ -557,6 +559,7 @@ Bổ sung: G-172 bị cả ở cửa sổ 1360 với tên khách 108 ký tự. G
 - Nhân viên bấm Alt+6 không có gì xảy ra: vai này chỉ có năm thẻ.
 - Lịch và Theo người: bộ đo báo tên chuyến đè nhau. Chữ bị khung thanh cắt, mắt không thấy đè. Tên trang và số "4" ở trục Tổng quan là chữ ẩn.
 - axe `target-size` ở ô ngày của Theo dự án: cùng loại với biểu đồ Tiến độ đã xét ở `AUDIT.md`.
+- Ảnh chụp lưu ra tên `download` khi chạy Playwright: trình duyệt thử bỏ tên file có dấu tiếng Việt, file tên không dấu thì đúng tên.
 
 ## Cách kiểm
 
@@ -638,6 +641,8 @@ Lần 26, sửa trên `8d69b85`: 821/821 test, lint, `tsc`, bốn bản dựng �
 
 Lần 27, sửa trên `835a581`: 822/822 test, lint, `tsc`, bốn bản dựng đạt. Test mới hỏng trên mã cũ. G-307 đo ở 420x740 và 1366x640, ba nút. `npm run test:sim` do CI chạy. Chưa thử trên ứng dụng Windows, điện thoại, Supabase thật.
 
+Lần 28, sửa trên `e7a4936`: 823/823 test, lint, `tsc`, bốn bản dựng đạt. Hai test mới hỏng trên mã cũ. G-308, G-309 đo ở 420x740 và 1366x640. `npm run test:sim` do CI chạy. Chưa thử trên ứng dụng Windows, điện thoại, Supabase và Cloudflare thật.
+
 ## Nhật ký
 
 - 30/12/2026: lần đầu. Lập danh sách 62 màn hình, kiểm 29 màn hình thuộc luồng chính. Sửa G-01 đến G-05, ghi G-06 đến G-13.
@@ -697,3 +702,4 @@ Lần 27, sửa trên `835a581`: 822/822 test, lint, `tsc`, bốn bản dựng �
 - 02/01/2027, lần 25: PR #297 đã gộp. Kiểm thêm 9 màn hình của vòng 7. Sửa G-301 đến G-303 ở PR #298, ghi N-59. Chưa phát hành.
 - 02/01/2027, lần 26: PR #298 đã gộp. Kiểm 9 màn hình, hết mức A của vòng 7. Sửa G-304 đến G-306 ở PR #299. Chưa phát hành.
 - 02/01/2027, lần 27: PR #299 đã gộp. Kiểm 17 màn hình. Sửa G-307 ở PR #300, ghi N-60. Chưa phát hành.
+- 02/01/2027, lần 28: PR #300 đã gộp. Kiểm 19 màn hình, hết vòng 7, 62/62. Sửa G-308, G-309 ở PR #301. Chưa phát hành.
