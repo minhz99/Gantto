@@ -218,7 +218,7 @@ export async function setUp(plan: Plan, { call, sources, send, on, wait = ms => 
 
   on('health');
   for (let i = 0; ; i++) {
-    const list = await call('GET', `/v1/projects/${ref}/health?services=db,rest,auth,storage`).catch((e: InstallError) => { if ([401, 403].includes(e.status)) throw e; return []; }) as { status: string }[];
+    const list = await call('GET', `/v1/projects/${ref}/health?services=db,rest,auth,storage`).catch((e: InstallError) => { if ([401, 403].includes(e.status) || (i >= 60 && !e.status)) throw e; return []; }) as { status: string }[];
     if (list.length && list.every(s => s.status === 'ACTIVE_HEALTHY')) break;
     if (i >= 60) throw new InstallError(504, 'Supabase chưa sẵn sàng. Nếu dự án đang tạm dừng, hãy bật lại trên trang Supabase rồi thử lại.');
     await wait(5000);

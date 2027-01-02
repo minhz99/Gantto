@@ -43,10 +43,12 @@ export function Finder({ tabs }: { tabs: { id: string; label: string }[] }) {
 function Finding({ tabs, onClose }: { tabs: { id: string; label: string }[]; onClose: () => void }) {
   const { db } = useStore(), access = useAccess(), s = settingsOf(db), now = L.today();
   const outside = useRef(false), box = useRef<HTMLDialogElement>(null), list = useRef<HTMLDivElement>(null);
-  const [q, setQ] = useState(''), [at, setAt] = useState(0);
+  const [q, setQ] = useState('');
+  /** Mã của dòng đang chọn, rỗng là dòng đầu. Máy khác xoá bớt dự án thì các dòng dồn lên, nhớ số thứ tự là Enter mở nhầm. */
+  const [on, setOn] = useState('');
   useReturn();
   useEffect(() => { if (!box.current?.open) box.current?.showModal(); return swallowSecond; }, []);
-  useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [at, q]);
+  useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [on, q]);
 
   const go = (tab: string, key?: string, view?: string) => () => { if (key && view) store(key, view); if (location.hash === `#${tab}`) dispatchEvent(new Event(AGAIN)); else location.hash = tab; };
   const acts: Row[] = access.edit ? [
@@ -69,6 +71,7 @@ function Finding({ tabs, onClose }: { tabs: { id: string; label: string }[]; onC
     }),
     ...best([...acts, ...pages], r => r.label, words, 5),
   ];
+  const at = on ? rows.findIndex(r => r.key === on) : 0;
   const pick = (r?: Row) => { if (!r) return; onClose(); r.run(); };
   const key = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return; // đang gõ dấu tiếng Việt
@@ -76,18 +79,18 @@ function Finding({ tabs, onClose }: { tabs: { id: string; label: string }[]; onC
     const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
     if (!by || !rows.length) return;
     e.preventDefault();
-    setAt((at + by + rows.length) % rows.length);
+    setOn(rows[at < 0 ? 0 : (at + by + rows.length) % rows.length].key);
   };
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- bấm ra ngoài thì đóng, bàn phím dùng Esc
     <dialog ref={box} className="finder" aria-label="Tìm" onClose={onClose} onMouseDown={e => { outside.current = e.target === box.current; }} onClick={e => { if (e.target === box.current && outside.current) onClose(); }}>
       <input type="search" autoFocus role="combobox" aria-expanded={rows.length > 0} aria-controls="finder-list" aria-activedescendant={rows[at] && `find-${at}`} aria-label="Tìm" placeholder="Dự án, khách hàng, người, trang"
-        value={q} onChange={e => { setQ(e.target.value); setAt(0); }} onKeyDown={key} />
+        value={q} onChange={e => { setQ(e.target.value); setOn(''); }} onKeyDown={key} />
       <div id="finder-list" role="listbox" aria-label="Kết quả" hidden={!rows.length} ref={list}>
         {rows.map((r, i) => (
           <div key={r.key} role="presentation">
             {r.group !== rows[i - 1]?.group && <p>{r.group}</p>}
-            <button type="button" id={`find-${i}`} role="option" tabIndex={-1} aria-selected={i === at} onPointerMove={() => setAt(i)} onClick={() => pick(r)}><span>{r.label}</span>{r.more && <small>{r.more}</small>}</button>
+            <button type="button" id={`find-${i}`} role="option" tabIndex={-1} aria-selected={i === at} onPointerMove={() => setOn(r.key)} onClick={() => pick(r)}><span>{r.label}</span>{r.more && <small>{r.more}</small>}</button>
           </div>
         ))}
       </div>

@@ -58,6 +58,23 @@ test('hộp Tìm: kéo chọn chữ rồi thả chuột ra ngoài thì không đ
   assert.isNull(document.querySelector('dialog'));
 });
 
+test('hộp Tìm: máy khác xoá bớt dự án thì dòng đang chọn vẫn là dòng đó, chính nó bị xoá thì Enter không mở nhầm dòng khác', () => {
+  show(<Finder tabs={[]} />);
+  act(() => { dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, cancelable: true })); });
+  const input = document.querySelector<HTMLInputElement>('dialog input')!, press = (key: string) => act(() => { input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+  type(input, 'nhà máy');
+  press('ArrowDown');
+  press('ArrowDown');
+  const chosen = () => document.querySelector('dialog [aria-selected=true] span')?.textContent, was = chosen()!, first = document.querySelector('dialog [role=option] span')!.textContent;
+  put({ projects: db.projects.filter(p => p.company !== first) });
+  assert.equal(chosen(), was);
+  put({ projects: db.projects.filter(p => p.company !== was) });
+  press('Enter');
+  assert.ok(document.querySelector('dialog'));
+  press('ArrowDown');
+  assert.ok(chosen());
+});
+
 test('mã công ty dính dấu câu hoặc ngoặc kép vẫn nhận ra', () => {
   const code = `QLDA-${'a'.repeat(20)}.khoa_cong-khai`;
   for (const said of [code, `${code}.`, `"${code}"`, `Mã: *${code}*,`, `“${code}”`]) assert.equal(linkOf(said)?.key, 'sb_publishable_khoa_cong-khai', said);

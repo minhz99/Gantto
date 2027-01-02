@@ -25,6 +25,12 @@ test('viền con trỏ màu trắng chỉ dành cho thanh trên cùng, không la
   for (const ground of [...pairs('card'), ...pairs('bg')]) for (const i of [0, 1]) assert.isAtLeast(contrast(pairs('link')[0][i], ground[i]), 3);
 });
 
+test('thẻ nổi mở từ thanh trên cùng được xuống dòng, không theo luật giữ một dòng của các nút ở đó', () => {
+  assert.match(css, /^\.actions \{[^}]*white-space: nowrap/m);
+  const other = (name: string) => fs.readFileSync(new URL(`./${name}.css`, import.meta.url), 'utf8');
+  for (const [from, rule] of [[other('account'), '.due-pop'], [other('shot'), '.shot-done']]) assert.include(from.split('\n').find(x => x.startsWith(`${rule} {`)), 'white-space: normal', rule);
+});
+
 test('viền đỏ chỉ dành cho ô nhập sai, vì React ghi aria-invalid="false" cho ô nhập đúng', () => {
   assert.match(css, /\[aria-invalid=true\] \{ border-color: var\(--red\) \}/);
   assert.notMatch(css, /\[aria-invalid\]/);
