@@ -670,4 +670,4 @@ Lần 23, ở `fd61474`: lint, `tsc`, bốn bản dựng đạt, 811/811 test. K
 - 01/01/2027, lần 21: PR #291 đã gộp. Kiểm thêm 11 màn hình của vòng 6. Sửa G-295 ở PR #292, sửa lại mô tả G-294. Chưa phát hành.
 - 01/01/2027, lần 22: PR #292 đã gộp. Kiểm thêm 7 màn hình của vòng 6. Sửa G-296, G-297 ở PR #293. Chưa phát hành.
 - 01/01/2027, lần 23: PR #293 đã gộp. Kiểm nốt 24 màn hình, xong vòng 6. Không có vấn đề mới. Chưa phát hành.
-- 01/01/2027: chủ dự án cho phát hành. G-287 đến G-297 ra cùng bản 1.9.4 ở PR #295, kèm mục Sửa lỗi riêng trong ghi chú bản mới.
+- 01/01/2027: chủ dự án cho phát hành. G-287 đến G-297 ra cùng bản 1.9.5, kèm mục Sửa lỗi riêng trong ghi chú bản mới ở PR #295. Bản 1.9.4 không ra vì một test trùng ngày thứ Bảy 02/01/2027 với dữ liệu mẫu.
