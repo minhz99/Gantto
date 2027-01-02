@@ -124,6 +124,21 @@ test('việc chạy đêm trên Postgres của Supabase: sao lưu, ghi đã ch�
   assert.lengthOf(await world.stack.sql("select 1 from private.beats where name = 'sao-luu' and note = '' and ok_at > now() - interval '1 minute'"), 1);
 });
 
+test('chỉ dọn bảng lịch sử hằng tuần khi vừa có lịch sử chuyển đi', async () => {
+  const planned = async () => (await world.stack.sql<{ schedule: string; command: string }>("select schedule, command from cron.job where jobname = 'qlda-don-lich-su'"));
+  const night = async () => { await world.stack.exec('select private.nightly()'); return planned(); };
+  const job = [{ schedule: '30 19 * * 6', command: 'vacuum full private.log' }];
+  assert.deepEqual(await night(), [], 'chưa chuyển gì');
+  await world.stack.exec("insert into private.packs (first, last, since, until, rows, sha, size, device, path) values (-2, -1, now(), now(), 1, 'x', 1, 'd', 'p')");
+  try {
+    assert.deepEqual(await night(), job);
+    assert.deepEqual(await night(), job, 'không đặt trùng');
+    await world.stack.exec("update private.packs set at = now() - interval '16 days' where first = -2");
+    assert.deepEqual(await night(), [], 'đã dọn xong từ lâu');
+  } finally { await world.stack.exec('delete from private.packs where first = -2'); }
+  assert.lengthOf(await world.stack.sql("select 1 from private.beats where name = 'don-dep' and note = ''"), 1);
+});
+
 test('sao lưu bất cứ lúc nào khi mọi người đang làm: file luôn mở lại được', async () => {
   const boss = await world.join('quantri'), a = await world.join('ql1'), b = await world.join('ql2'), { key } = await toFile(boss), bk = await boss.app.backend;
   for (let i = 0; i < 8; i++) {

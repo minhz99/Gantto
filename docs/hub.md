@@ -31,7 +31,7 @@ Mặc định tắt. Quản trị bật một lần ở trang **Lưu trữ** tr�
 3. Chép thêm một bản mã hoá `lich-su-<số>.qlda` vào thư mục sao lưu, đọc lại từng byte.
 4. `history_trim()` tự tính lại mã băm từ dữ liệu đang có, khớp mới xoá đoạn đó và ghi vào sổ `private.packs`.
 
-Hỏng hay mất mạng ở bước nào thì lần sau làm lại đoạn đó, không mất dòng nào. Dung lượng giảm sau lần `vacuum full private.log` hằng tuần, việc ghi phải chờ vài giây lúc đó.
+Hỏng hay mất mạng ở bước nào thì lần sau làm lại đoạn đó, không mất dòng nào. Dung lượng giảm sau lần `vacuum full private.log` cuối tuần, chỉ đặt lịch khi trong 15 ngày qua có gói được chuyển (`private.tidy()`), việc ghi phải chờ vài giây lúc đó.
 
 ## Không phụ thuộc máy lưu hồ sơ
 
