@@ -1,14 +1,15 @@
 {
-  "version": "1.9.5",
+  "version": "1.9.6",
   "notes": [
-    "Ghi chú bản mới có mục Sửa lỗi riêng.",
-    "Ô tìm: gõ thừa dấu cách vẫn tìm ra.",
-    "Gỡ bản web: nút xác nhận ghi rõ khoá Cloudflare cũng bị xoá khỏi máy.",
-    "Sửa lỗi: Người hoặc dự án vừa bị xoá ở máy khác vẫn được gửi đi khi chấm công, phân công, lưu chuyến, lưu dự án.",
-    "Sửa lỗi: Khách hàng vừa có dự án mới từ máy khác vẫn xoá được, mất tên công ty đầy đủ.",
-    "Sửa lỗi: Dự án, khách hàng đang mở mà bị người khác xoá thì không báo hoặc báo sai.",
-    "Sửa lỗi: Gantto Admin tự cập nhật lúc vừa dán mã Supabase hay khoá Cloudflare, làm mất mã.",
-    "Sửa lỗi: Xem dự án trên điện thoại, khoảng ngày đè lên tên mốc.",
-    "Sửa lỗi: Ô lọc bộ phận và ô thời gian bị cắt chữ."
+    "Chế độ tương phản cao của Windows: thấy rõ bảng màu, mục đang chọn và thanh tiến độ.",
+    "Tổng quan, Cơ cấu lịch: chuyến nhiều loại việc có màu riêng như trên Lịch.",
+    "Hồ sơ: gỡ được file mình nộp dở từ máy khác.",
+    "Sửa lỗi: Giữ phím Enter khi xoá một mốc thì mất luôn các mốc sau.",
+    "Sửa lỗi: Bấm Lưu mà còn sai thì câu báo nằm khuất, tưởng là nút Lưu hỏng.",
+    "Sửa lỗi: Mốc, dự án, chuyến đang mở mà bị người khác sửa hoặc xoá thì không báo hoặc báo sai.",
+    "Sửa lỗi: Tìm nhanh mở nhầm dự án khi máy khác vừa xoá một dự án.",
+    "Sửa lỗi: Bấm nhanh nhiều lần vào một chuyến hay dự án làm đổi biểu mẫu vừa mở.",
+    "Sửa lỗi: Ô ngày mất phần năm, tên công ty dài bị đè chữ khi cửa sổ hẹp.",
+    "Sửa lỗi: Mạng bị chặn lúc đăng nhập thì báo là sai mật khẩu."
   ]
 }
