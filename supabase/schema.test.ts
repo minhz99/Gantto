@@ -12,10 +12,10 @@ test('bản chụp schema khớp với các file nâng cấp', async () => {
   assert.notInclude(now.join('\n'), 'KHÔNG BẬT RLS');
 }, 60_000);
 
-test('hàm hỏi quyền và pull() không quay lại cách chậm, tốn bộ nhớ', () => {
+test('hàm hỏi quyền và hai hàm tải toàn bộ không quay lại cách chậm, tốn bộ nhớ', () => {
   const all = fs.readFileSync(FILE, 'utf8').replaceAll('\r\n', '\n'), head = (f: string) => all.split(`CREATE OR REPLACE FUNCTION ${f}(`)[1]!.split('AS $function$')[0]!;
   // Postgres 17 lập lại kế hoạch cho hàm "language sql" ở mỗi câu lệnh, xem DB-26 trong docs/db-audit/STATE.md.
   for (const f of ['on_phone', 'signed_in', 'let_in', 'role', 'person', 'manages', 'sees_duties']) assert.match(head(`private.${f}`), /LANGUAGE plpgsql/, f);
   // Trả về jsonb thì cả bộ dữ liệu nằm trong bộ nhớ hai lần, xem DB-27.
-  assert.match(head('public.pull'), /RETURNS json\n/);
+  for (const f of ['pull', 'claude_pull']) assert.match(head(`public.${f}`), /RETURNS json\n/, f);
 });
