@@ -4,9 +4,11 @@ Mỗi lần rà soát đọc file này trước, không báo lại mục đã gh
 
 Quy mô thử: 30 người sau một năm, 240 dự án, 15.660 buổi công, 2.000 hồ sơ.
 
-## Lần chạy gần nhất: lần 5, 01/01/2027, commit `020ac2d`, sau bản 1.9.2
+## Lần chạy gần nhất: lần 6, 02/01/2027, commit `90891b2`, bản 1.9.6
 
-Soi lại các bản sửa của lần 4, rồi đọc hàm `mcp`, `push`, lớp gọi database của ứng dụng, chuyển lịch sử, sao lưu tự động và các hàm database được gọi nhiều nhất. Từ lần 2 database chỉ thêm ba file ngày `20270101`, không đổi dữ liệu ghi thêm, nên dung lượng và thời gian của các hàm giữ số đo ở `1800b13`. Máy chạy không có Docker, nên số đo mới lấy từ PGlite 0.6.4 (nhân Postgres 19) với dữ liệu giả cùng quy mô, thêm một bộ 5 năm (78.300 buổi công, 10.000 hồ sơ). Chỉ so với nhau, không so thẳng với số của lần đầu.
+Lần đầu từ lần 1 có Docker. Từ lần 5 không có file nâng cấp nào mới, phần đổi là giao diện và ba bản sửa DB-23, DB-24, DB-25: đọc lại, không thấy lỗi. Phần còn lại là đo lại trên Postgres 17.6 và thử những mục trước đây chưa kiểm được.
+
+Đừng đo thời gian gọi hàm bằng PGlite: nó là Postgres 19, còn Supabase chạy 17. DB-26 không hiện ra trên PGlite.
 
 | Quota | Đang dùng |
 |---|---|
@@ -23,15 +25,19 @@ Dự báo từ dữ liệu giả, gói 500 MB, chưa bật chuyển lịch sử,
 | Cộng phần Gantto | khoảng 62 MB: chạm 70% sau khoảng 5,5 năm, đầy sau khoảng 8 năm |
 | Thêm DB-02, 66 đến 219 MB | chạm 70% sau 1,2 đến 2,7 năm, đầy sau 1,8 đến 3,8 năm |
 
-Mốc để so các lần sau (PGlite, trung vị, 1 năm rồi 5 năm):
+Mốc để so các lần sau (Docker, gọi qua PostgREST, trung vị, 1 năm rồi 5 năm, chưa nén):
 
 | Hàm | Quản lý | Nhân viên |
 |---|---|---|
-| `pull()` toàn bộ | 126 ms, 2.356 KB rồi 1.404 ms, 11.762 KB | 28 ms, 230 KB rồi 328 ms, 1.136 KB |
-| `pull()` 10 thay đổi | 2 ms rồi 3,4 ms | 4,5 ms rồi 14,4 ms |
-| `claude_pull()` | 30 ms, 596 KB rồi 348 ms, 2.961 KB | 21 ms, 172 KB rồi 184 ms, 842 KB |
-| `save()` một dự án | 4,7 ms rồi 7,2 ms | 7,4 ms rồi 17 ms |
-| `health()` | 68 ms rồi 668 ms, 6 giờ một lần | |
+| `pull()` toàn bộ | 190 ms, 2.328 KB rồi 911 ms, 11.624 KB | 56 ms, 255 KB rồi 200 ms, 1.257 KB |
+| `pull()` 10 thay đổi, tuỳ đổi gì | 4 đến 6 ms, cả hai mức | 9 đến 14 rồi 15 đến 23 ms |
+| `fresh('notices')` | 42 ms, 143 KB, cả hai mức | 41 ms, cả hai mức |
+| `fresh('files')`, 2.000 rồi 10.000 hồ sơ | 31 ms, 448 KB rồi 144 ms, 2.245 KB | 9 rồi 28 ms |
+| `save()` một buổi công | 10 ms, cả hai mức | |
+| `save()` 500 buổi công | 2,8 giây, cả hai mức | |
+| `health()` | 66 rồi 399 ms, 6 giờ một lần | |
+
+`private.log` chiếm 34 MB ở 1 năm, 168 MB ở 5 năm.
 
 ## Vấn đề đang mở
 
@@ -60,6 +66,8 @@ Mốc để so các lần sau (PGlite, trung vị, 1 năm rồi 5 năm):
 | DB-23 | Thấp | Mỗi máy ghi một lượt vào database mỗi ngày và đánh dấu bằng `localStorage`. Bộ nhớ đầy hoặc bị chặn thì lượt hỏi nào cũng ghi | 600 lượt ghi trên 600 lượt hỏi, đúng ra 1 | Đã sửa, đã gộp, PR [#284](https://github.com/minhz99/Gantto/pull/284): nhớ thêm trong phần mềm đang mở |
 | DB-24 | Thấp | O-05 trong `docs/audit/STATE.md`: điện thoại bị máy chủ thông báo từ chối hẳn thì hàm `push` đọc cả dữ liệu ở mọi lượt | 58 lượt, 23,2 MB một ngày, bình thường 3 lượt | Đã sửa, đã gộp, PR [#285](https://github.com/minhz99/Gantto/pull/285): mã 4xx trừ 408, 425, 429 thì coi như đã báo |
 | DB-25 | Vừa | Lời gọi tới Supabase không có giờ chờ. Kết nối treo mà không báo lỗi thì hàng chờ lưu đứng mãi, hàm `mcp` và `push` chạy tới khi bị Supabase ngắt | Máy chủ giả nhận kết nối mà không trả lời: lời gọi không bao giờ xong. Chưa thấy trên Supabase thật | Đã sửa, đã gộp, PR [#286](https://github.com/minhz99/Gantto/pull/286): ứng dụng chờ 2 phút, hai hàm 30 giây, rồi coi như mất mạng. Nâng cấp database và tải file bộ cài không bị giới hạn |
+| DB-26 | Vừa | Hỏi "người này là ai" chậm: bảy hàm như `private.role()`, `private.let_in()` viết bằng `language sql`, mà Postgres 17 lập lại kế hoạch chạy cho hàm SQL ở mỗi câu lệnh. `save()` chạy nhiều câu lệnh cho mỗi dòng nên hỏi lại 11 lần mỗi dòng, trong lúc giữ khoá ghi của cả công ty | 500 buổi công: gọi 5.501 lần, khoảng 83% của 2,8 giây. Khôi phục 6.000 thay đổi, database 1 nhân: 43,7 giây, lượt lưu của người khác phải chờ từng nhóm 3,5 giây | Đã duyệt ngày 02/01/2027, đã làm, PR [#311](https://github.com/minhz99/Gantto/pull/311), xem dưới |
+| DB-27 | Cao khi dữ liệu lớn dần | `pull()` toàn bộ dựng cả bộ dữ liệu thành `jsonb` trong bộ nhớ rồi mới đổi ra chữ. Nhiều máy mở cùng lúc thì Postgres hết bộ nhớ, tự khởi động lại và mọi máy mất kết nối | Quản lý, 5 năm: 251 MB bộ nhớ riêng để trả về 11,4 MB. 30 máy mở cùng lúc: 3 năm dữ liệu với 512 MB RAM thì sập, 5 năm với 1 GB cũng sập, 1 năm với 512 MB thì chịu được nhưng đã dùng 443 MB. Chưa thấy trên Supabase thật | Đã duyệt ngày 02/01/2027, đã làm, PR [#311](https://github.com/minhz99/Gantto/pull/311), xem dưới |
 
 ### DB-02: đề xuất
 
@@ -84,6 +92,37 @@ PGlite, 1.200 dự án, 5.000 chuyến, 15.000 phân công, tài khoản nhân v
 | DB-14, `board()` | 887 ms | 146 ms, câu trả lời giống hệt |
 | DB-15, ép bước dọn sổ chạy nền hỏng | Mã nối quá hạn không được dọn, không báo | Vẫn dọn, `health()` nói bước nào hỏng |
 | DB-20, hạ quyền quản lý rồi trả lại | Chỉ trả phần đổi | Tải đủ |
+
+### DB-26, DB-27: số đo
+
+| | DB-26 | DB-27 |
+|---|---|---|
+| File SQL | [`20270102010000_hoi_quyen_nhanh.sql`](../../supabase/migrations/20270102010000_hoi_quyen_nhanh.sql) | [`20270102020000_tai_du_nhe.sql`](../../supabase/migrations/20270102020000_tai_du_nhe.sql) |
+| Việc làm | Đổi bảy hàm sang `plpgsql`, điều kiện bên trong giữ nguyên | `pull()` ghép thẳng thành chữ, trả về `json` thay cho `jsonb` |
+| Dòng dữ liệu bị đụng | 0 | 0 |
+| Khoá | Chỉ thay định nghĩa hàm, không khoá bảng nào | Như bên, nhưng phải xoá rồi tạo lại hàm: lời gọi đúng lúc đó có thể hỏng một lần, máy tự gọi lại |
+| Sao lưu | `public.upgrade()` tự sao lưu trước khi chạy | Như bên |
+| Quay lại | Thêm một file nâng cấp đưa các hàm về định nghĩa cũ | Như bên |
+
+Đo trên Postgres 17.6:
+
+| | Cũ | Mới |
+|---|---|---|
+| DB-26, `save()` 500 buổi công | 2.782 ms | 642 ms |
+| DB-26, `save()` một buổi công | 9,6 ms | 4,3 ms |
+| DB-26, `pull()` 10 thay đổi, nhân viên, 5 năm | 23 ms | 12 ms |
+| DB-27, `pull()` toàn bộ của quản lý, 5 năm | 251 MB, 936 ms | 122 MB, 461 ms |
+| DB-27, 30 máy mở cùng lúc, 1 năm, 512 MB, 10 kết nối | 443 MB | 293 MB |
+| DB-27, như trên, 3 năm, 5 kết nối | Sập | Chịu được, 348 MB |
+| DB-27, như trên, 3 năm, 10 kết nối | Sập | Vẫn sập một lần |
+| DB-27, như trên, 5 năm, 1 GB, 10 kết nối | Sập | Chịu được, 673 MB |
+| Cả hai, khôi phục 6.000 thay đổi, 1 nhân, 30 máy đang mở | 43,7 giây | 13,6 giây |
+
+Đã thử: bảy hàm của DB-26 cho kết quả giống hệt trên 12.964 tổ hợp tài khoản, phiên, cách đăng nhập và máy quản trị, quyền gọi hàm giữ nguyên. `pull()` của DB-27 trả về giống hệt từng dòng, từng khoá trên 15 câu hỏi của quản lý và nhân viên. Chạy cả hai file trong một bản sao repo: 835/835 test, mô phỏng 37/37.
+
+Giới hạn của số đo: bộ nhớ bị chặn cứng, không có bộ nhớ tráo đổi, và chỉ có Postgres trong đó. Trên Supabase các dịch vụ khác cùng chia RAM. Gói Nano có tối đa 0,5 GB, Micro 1 GB ([tài liệu](https://supabase.com/docs/guides/platform/compute-and-disk), đọc qua kết quả tìm kiếm). Số kết nối của PostgREST do Supabase đặt theo cỡ máy, chưa biết chính xác, nên thử cả 5 và 10.
+
+Chưa sửa: sao lưu đêm dùng tới 425 MB ở 5 năm, tính cả phần bộ nhớ chung, mỗi lần chỉ một lượt. Gói miễn phí giữ 3 năm dữ liệu trở lên thì vẫn nên nâng lên gói có 1 GB RAM.
 
 ## Đã xong
 
@@ -114,12 +153,18 @@ PGlite, 1.200 dự án, 5.000 chuyến, 15.000 phân công, tài khoản nhân v
 - `view_moved()` từ bản 1.9.1, PGlite, 1.200 dự án và 5.000 chuyến: 200 dự án mới thêm thì từ 0,4 lên 1,5 ms. Xoá một dự án còn chuyến thì mỗi nhân viên tải lại đủ một lần, đúng như DB-22 cần.
 - `part_person()` từ bản 1.9.2: 20 lượt xoá rồi thêm lại một người, tài khoản nối lại đúng, `private.parted` không còn dòng nào.
 
+- Deadlock khi quản trị sửa tài khoản đúng lúc nơi khác xoá người gắn với nó: có thật, 4 trên 4 lượt khi ép đúng thứ tự, nhưng PostgREST tự chạy lại nên cả hai việc đều xong, chỉ chậm thêm 1 giây.
+- Việc dọn hằng đêm chạy qua `pg_cron` thật: mã nối quá hạn và sổ `cron.job_run_details` quá 7 ngày được xoá, `private.beats` ghi đúng. `net._http_response` tự xoá sau 6 giờ.
+- 20 người lưu trong 2 giây, 30 máy chạy mã thật của ứng dụng: khoảng nửa số `pull()` là trùng nhưng mỗi lần lưu chỉ tốn 0,2 giây CPU, mọi máy khớp dữ liệu. Khôi phục 6.000 thay đổi thì không lượt nào trùng. Gộp lượt hỏi không đáng làm.
+- `notices()` lọc `private.log` theo ngày mà không có chỉ mục: vẫn 42 ms ở 5 năm.
+- Đổi tên khách hàng của một dự án thì 25 trên 29 máy tải đủ cùng lúc, đúng như `view_moved()` cần. 512 MB RAM, 3 năm, 10 kết nối: chịu được, lâu nhất 1,2 giây.
+
 ## Chưa kiểm được
 
-- `auth.refresh_tokens`, `cron.job_run_details`, `net._http_response`, `realtime.messages`: có tự dọn không. Câu 2 trong `do-luong.sql` cho biết bảng nào lớn.
+- `auth.refresh_tokens`: mỗi lần làm mới thêm một dòng, 483 byte. GoTrue chỉ dọn dòng cũ khi bật `GOTRUE_DB_CLEANUP_ENABLED`, chưa biết Supabase có bật không. Không bật thì 30 máy thêm 38 đến 127 MB mỗi năm. `realtime.messages`: bộ thử không có máy chủ Realtime. Câu 2 trong `do-luong.sql` cho biết bảng nào lớn.
 - Ba chỉ mục có thể thừa ngoài DB-05: `projects_tech_idx`, `projects_sales_idx`, `files_project`, tổng 256 KB ở 5 năm, không lần nào được dùng trong bộ lời gọi thử. `trips_project` thì có dùng, đừng bỏ. Cần `idx_scan` của production.
 - Egress thật mỗi tháng. Ước tính ở 5 năm: tải lại lúc mở phần mềm khoảng 2,2 GB, bật Xem chấm công của nhau thì khoảng 9,8 GB, đều chưa nén. Chưa biết Supabase tính trước hay sau khi nén.
-- Nhiều kết nối cùng lưu một lúc: PGlite chỉ có một kết nối. Gồm cả ca quản trị sửa tài khoản đúng lúc nơi khác xoá người gắn với nó: hai bên lấy khoá ngược thứ tự nên có thể một bên bị Postgres huỷ. Mới đọc mã.
+- RAM và số kết nối PostgREST thật của từng công ty, để biết DB-27 còn cách bao xa: xem trang Reports, mục Database, trên Supabase.
 
 ## Nhật ký
 
@@ -137,3 +182,5 @@ PGlite, 1.200 dự án, 5.000 chuyến, 15.000 phân công, tài khoản nhân v
 - 01/01/2027: chủ dự án cho gộp PR #279, #280, #281, #282, #283.
 - 01/01/2027, lần 5: tìm ra DB-23 đến DB-25, sửa ở PR #284, #285, #286. Không thấy lỗi trong các bản sửa của lần 4.
 - 01/01/2027: chủ dự án cho gộp PR #284, #285, #286 và phát hành 1.9.3.
+- 02/01/2027, lần 6: có Docker trở lại. Tìm ra DB-26 và DB-27, cả hai cần đổi database nên chờ duyệt. Đóng mục deadlock và mục dọn hằng đêm.
+- 02/01/2027: chủ dự án duyệt DB-26, DB-27, làm ở PR #311. Chưa phát hành.

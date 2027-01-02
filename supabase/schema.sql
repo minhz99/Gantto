@@ -1139,14 +1139,15 @@ $function$;
 -- gọi được: chỉ database
 CREATE OR REPLACE FUNCTION private.let_in(role text)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select private.signed_in() and case when private.on_phone() then role <> 'admin'
+begin
+  return private.signed_in() and case when private.on_phone() then let_in.role <> 'admin'
       and exists (select from private.phones p where p.account = (select auth.uid()) and p.session::text = (select auth.jwt()) ->> 'session_id')
-    else role <> 'admin' or private.right_machine() end
-$function$;
+    else let_in.role <> 'admin' or private.right_machine() end;
+end $function$;
 
 -- gọi được: authenticated
 CREATE OR REPLACE FUNCTION private.lock_writes()
@@ -1177,12 +1178,13 @@ end $function$;
 -- gọi được: authenticated
 CREATE OR REPLACE FUNCTION private.manages()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select coalesce(private.role() in ('admin', 'dieuphoi'), false)
-$function$;
+begin
+  return coalesce(private.role() in ('admin', 'dieuphoi'), false);
+end $function$;
 
 -- gọi được: authenticated, service_role
 CREATE OR REPLACE FUNCTION private.marks_ok(v jsonb)
@@ -1356,14 +1358,15 @@ end $function$;
 -- gọi được: chỉ database
 CREATE OR REPLACE FUNCTION private.on_phone()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE
  SET search_path TO ''
 AS $function$
-  select jsonb_typeof(m.amr) = 'array' and jsonb_array_length(m.amr) > 0
+begin
+  return (select jsonb_typeof(m.amr) = 'array' and jsonb_array_length(m.amr) > 0
     and not exists (select from jsonb_array_elements(m.amr) x where coalesce(x ->> 'method', x #>> '{}') = 'password')
-  from (select coalesce((select auth.jwt()) -> 'amr', '[]') as amr) m
-$function$;
+    from (select coalesce((select auth.jwt()) -> 'amr', '[]') as amr) m);
+end $function$;
 
 -- gọi được: chỉ database
 CREATE OR REPLACE FUNCTION private.on_trip(t jsonb, me text)
@@ -1426,12 +1429,13 @@ end $function$;
 -- gọi được: authenticated
 CREATE OR REPLACE FUNCTION private.person()
  RETURNS text
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select nullif(a.person, '') from public.accounts a where a.id = (select auth.uid()) and a.active and not a.must_change and private.let_in(a.role)
-$function$;
+begin
+  return (select nullif(a.person, '') from public.accounts a where a.id = (select auth.uid()) and a.active and not a.must_change and private.let_in(a.role));
+end $function$;
 
 -- gọi được: chỉ database
 CREATE OR REPLACE FUNCTION private.phone_days()
@@ -1589,12 +1593,13 @@ $function$;
 -- gọi được: authenticated
 CREATE OR REPLACE FUNCTION private.role()
  RETURNS text
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select a.role from public.accounts a where a.id = (select auth.uid()) and a.active and not a.must_change and private.let_in(a.role)
-$function$;
+begin
+  return (select a.role from public.accounts a where a.id = (select auth.uid()) and a.active and not a.must_change and private.let_in(a.role));
+end $function$;
 
 -- gọi được: authenticated, service_role
 CREATE OR REPLACE FUNCTION private.rules_ok(v jsonb)
@@ -1640,13 +1645,14 @@ end $function$;
 -- gọi được: authenticated
 CREATE OR REPLACE FUNCTION private.sees_duties()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select coalesce(private.role() = 'nhanvien', false) and not coalesce(private.on_phone(), false)
-    and exists (select from public.settings s where s.rules -> 'openDuties' = 'true')
-$function$;
+begin
+  return coalesce(private.role() = 'nhanvien', false) and not coalesce(private.on_phone(), false)
+    and exists (select from public.settings s where s.rules -> 'openDuties' = 'true');
+end $function$;
 
 -- gọi được: chỉ database
 CREATE OR REPLACE FUNCTION private.sees_project(p text)
@@ -1680,13 +1686,14 @@ $function$;
 -- gọi được: chỉ database
 CREATE OR REPLACE FUNCTION private.signed_in()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select exists (select from auth.sessions s where s.id::text = (select auth.jwt()) ->> 'session_id'
-    and s.user_id = (select auth.uid()) and (s.not_after is null or s.not_after > now()))
-$function$;
+begin
+  return exists (select from auth.sessions s where s.id::text = (select auth.jwt()) ->> 'session_id'
+    and s.user_id = (select auth.uid()) and (s.not_after is null or s.not_after > now()));
+end $function$;
 
 -- gọi được: chỉ database
 CREATE OR REPLACE FUNCTION private.site_units(units jsonb)
@@ -2655,14 +2662,14 @@ end $function$;
 
 -- gọi được: authenticated, service_role
 CREATE OR REPLACE FUNCTION public.pull(since bigint DEFAULT NULL::bigint)
- RETURNS jsonb
+ RETURNS json
  LANGUAGE plpgsql
  STABLE
  SET search_path TO ''
 AS $function$
 declare
   v bigint := private.latest(); boss boolean := private.manages();
-  t text; list jsonb; ids text[]; touched jsonb := '[]'; out jsonb := '{}';
+  t text; list json; ids text[]; touched jsonb := '[]'; out text := '';
   whole boolean := since is null or since > v or v - since > 2000 or since < private.trimmed_to();
 begin
   if private.role() is null then
@@ -2674,20 +2681,17 @@ begin
     else select coalesce(jsonb_agg(jsonb_build_array(c.tbl, c.id)), '[]') into touched from private.changed_for_me(since) c; end if;
   end if;
   foreach t in array array['people', 'projects', 'assignments', 'duties', 'trips', 'groups', 'settings', 'customers'] loop
-    if whole then
-      execute format('select coalesce(jsonb_agg(to_jsonb(x) order by x.id), ''[]'') from public.%I x', t) into list;
-      if t = 'trips' then list := list || private.hidden_trips(); end if;
-    else
-      ids := array(select e ->> 1 from jsonb_array_elements(touched) e where e ->> 0 = t);
-      list := '[]';
-      if cardinality(ids) > 0 then
-        execute format('select coalesce(jsonb_agg(to_jsonb(x) order by x.id), ''[]'') from public.%I x where x.id = any ($1)', t) into list using ids;
-        if t = 'trips' then list := list || private.hidden_trips(ids); end if;
-      end if;
+    ids := case when whole then null else array(select e ->> 1 from jsonb_array_elements(touched) e where e ->> 0 = t) end;
+    list := '[]';
+    if whole or cardinality(ids) > 0 then
+      -- Chuyến đi của dự án không được xem đứng sau, xem hidden_trips().
+      execute format('select coalesce(json_agg(r.row order by r.part, r.id), ''[]'') from (select to_jsonb(x) as row, 0 as part, x.id from public.%I x where $2 or x.id = any ($1)%s) r', t,
+        case when t = 'trips' then ' union all select h.value, 1, h.value ->> ''id'' from jsonb_array_elements(case when $2 then private.hidden_trips() else private.hidden_trips($1) end) h' else '' end)
+        into list using ids, whole;
     end if;
-    out := out || jsonb_build_object(t, list);
+    out := out || case when out = '' then '' else ', ' end || to_json(t)::text || ': ' || list::text;
   end loop;
-  return jsonb_build_object('seq', v, 'whole', whole, 'rows', out, 'touched', touched);
+  return json_build_object('seq', v, 'whole', whole, 'rows', ('{' || out || '}')::json, 'touched', touched);
 end $function$;
 
 -- gọi được: service_role
