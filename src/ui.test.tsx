@@ -50,6 +50,8 @@ test('bấm đúp thứ mở hộp thoại: cú thứ hai không trúng ô trong
   const tick = field('Người đi');
   clickAgain(tick);
   assert.isFalse(tick.checked);
+  clickAgain(tick);
+  assert.isFalse(tick.checked, 'bấm ba cú liền');
   click(tick);
   assert.isTrue(tick.checked);
 });

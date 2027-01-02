@@ -9,11 +9,11 @@ import { click, show } from './testui';
 import type { Shown } from './transfer';
 import { Docs } from './views/Docs';
 
-const at = vi.hoisted(() => ({ now: null as unknown, got: [] as string[] }));
-vi.mock('./docs', async load => ({ ...await load<typeof import('./docs')>(), useDocs: () => at.now, reveal: async () => { throw new Error('không có file'); }, docs: () => ({ fetchDoc: async (x: { id: string }) => { at.got.push(x.id); }, drop: (id: string) => { at.got.push(`go ${id}`); return at.got.length > 1 ? Promise.reject(new Error('Bạn không gỡ được file này')) : new Promise<void>(() => {}); } }) }));
+const at = vi.hoisted(() => ({ now: null as unknown, got: [] as string[], staff: false }));
+vi.mock('./docs', async load => ({ ...await load<typeof import('./docs')>(), useDocs: () => at.now, reveal: async () => { throw new Error('không có file'); }, docs: () => ({ fetchDoc: async (x: { id: string }) => { at.got.push(x.id); if (x.id === 'hong') throw new Error('Ổ đĩa đầy.'); }, drop: (id: string) => { at.got.push(`go ${id}`); return at.got.length > 1 ? Promise.reject(new Error('Bạn không gỡ được file này')) : new Promise<void>(() => {}); } }) }));
 vi.mock('./store', async load => {
   const real = await load<typeof import('./store')>();
-  return { ...real, useAccess: () => ({ ...real.useAccess(), admin: false, can: () => true }) };
+  return { ...real, useAccess: () => ({ ...real.useAccess(), admin: false, ...(at.staff ? { edit: false } : {}), can: () => true }) };
 });
 
 test('khách có nhiều dự án thì hộp hồ sơ, nút nộp và dòng đang chuyển đều ghi rõ dự án nào', () => {
@@ -84,4 +84,16 @@ test('mạng chậm, bấm Gỡ hai lần thì chỉ gửi một lần', () => {
   const box = document.querySelector(`[data-project="${p.id}"]`)!, press = (x: string) => { const b = [...box.querySelectorAll('button')].find(y => y.textContent === x); if (b) click(b); };
   for (let i = 0; i < 2; i++) { press('Gỡ'); press('Gỡ khỏi dự án'); }
   assert.deepEqual(at.got, ['go f1']);
+});
+
+test('nhân viên gỡ được file mình nộp dở từ máy khác, tải về không được thì nói ra', async () => {
+  const db = makeSeed('2026-12-30'), p = db.projects[0], doc = (id: string, x: object) => ({ id, project: p.id, name: `${id}.pdf`, kind: 'nop', size: 1, who: 'A', at: '2026-12-30T01:00:00Z', ready: true, path: '', mine: true, ...x });
+  Object.assign(at, { got: [], staff: true, now: { docs: { hub: { name: 'Máy', on: true, device: '' }, list: [doc('do', { ready: false }), doc('nguoi-khac', { ready: false, mine: false }), doc('hong', {})] }, error: '', hubError: '', lost: false, live: {}, jobs: [] } });
+  act(() => replaceAll(db));
+  show(<Docs />);
+  const box = document.querySelector(`[data-project="${p.id}"]`)!;
+  assert.deepEqual([...box.querySelectorAll('.docs li')].map(li => [...li.querySelectorAll('button')].map(b => b.textContent)), [['Gỡ'], [], ['Tải về']]);
+  await act(async () => { [...box.querySelectorAll('button')].find(b => b.textContent === 'Tải về')!.click(); });
+  assert.include(box.textContent, 'Chưa tải được: Ổ đĩa đầy.');
+  at.staff = false;
 });
